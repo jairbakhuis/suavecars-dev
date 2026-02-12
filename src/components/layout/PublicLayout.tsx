@@ -21,12 +21,20 @@ interface PublicLayoutProps {
 }
 
 export function PublicLayout({ children }: PublicLayoutProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isMobile = useIsMobile();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showLoader, setShowLoader] = useState(true);
   const { data: settings = [], isLoading } = useBusinessSettings();
   const { tenantSlug, tenantName } = useTenant();
+
+  // Apply tenant's language setting from the database
+  useEffect(() => {
+    const langSetting = settings.find((s) => s.key === "website_language");
+    if (langSetting?.value && langSetting.value !== i18n.language) {
+      i18n.changeLanguage(langSetting.value);
+    }
+  }, [settings, i18n]);
 
   // Build tenant-scoped base path
   const basePath = tenantSlug ? `/t/${tenantSlug}` : "";

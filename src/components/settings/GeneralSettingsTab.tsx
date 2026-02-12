@@ -69,11 +69,21 @@ export function GeneralSettingsTab() {
     if (cutoffSetting) {
       setModificationCutoff(cutoffSetting.value);
     }
+
+    // Apply saved language from database
+    const langSetting = settings?.find((s) => s.key === "website_language");
+    if (langSetting?.value && langSetting.value !== i18n.language) {
+      i18n.changeLanguage(langSetting.value);
+    }
   }, [settings]);
 
   const handleLanguageChange = (langCode: string) => {
     i18n.changeLanguage(langCode);
-    toast.success(t("settings.saved"));
+    // Persist language to database so public website picks it up
+    updateSetting.mutate(
+      { key: "website_language", value: langCode, is_public: true },
+      { onSuccess: () => toast.success(t("settings.saved")) }
+    );
   };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
