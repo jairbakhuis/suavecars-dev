@@ -72,6 +72,13 @@ function generateDocumentPackagePDF(data: {
   depositEnabled: boolean;
   depositAmount: number;
   currencySymbol: string;
+  // Downpayment
+  downpaymentEnabled: boolean;
+  downpaymentAmount: number;
+  downpaymentBankName?: string;
+  downpaymentBankAccount?: string;
+  downpaymentBicSwift?: string;
+  reservationStatus?: string;
 }): string {
   const cs = data.currencySymbol || "$";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
@@ -289,6 +296,37 @@ function generateDocumentPackagePDF(data: {
     doc.setTextColor(102, 102, 102);
     doc.text(`Security Deposit (refundable): ${fmt(data.depositAmount)}`, totalsX - 30, y);
     y += 8;
+  }
+
+  // Downpayment note
+  if (data.downpaymentEnabled && data.downpaymentAmount > 0 && data.reservationStatus === "pending") {
+    checkPageBreak(40);
+    y += 4;
+    doc.setFillColor(254, 243, 199);
+    doc.rect(margin, y - 4, contentWidth, 36, "F");
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(146, 64, 14);
+    doc.text("Downpayment Required", margin + 5, y + 2);
+    y += 8;
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(120, 53, 15);
+    doc.text(`A downpayment of ${fmt(data.downpaymentAmount)} is required to confirm your reservation.`, margin + 5, y);
+    y += 6;
+    if (data.downpaymentBankName) {
+      doc.text(`Bank Name: ${data.downpaymentBankName}`, margin + 5, y);
+      y += 5;
+    }
+    if (data.downpaymentBankAccount) {
+      doc.text(`Bank Account: ${data.downpaymentBankAccount}`, margin + 5, y);
+      y += 5;
+    }
+    if (data.downpaymentBicSwift) {
+      doc.text(`BIC/SWIFT: ${data.downpaymentBicSwift}`, margin + 5, y);
+      y += 5;
+    }
+    y += 4;
   }
 
   // Payment terms
@@ -745,6 +783,12 @@ serve(async (req) => {
       depositEnabled,
       depositAmount,
       currencySymbol: cs,
+      downpaymentEnabled,
+      downpaymentAmount,
+      downpaymentBankName,
+      downpaymentBankAccount,
+      downpaymentBicSwift,
+      reservationStatus: reservation.status,
     });
     console.log("PDF document package generated successfully");
 
