@@ -1,78 +1,66 @@
 
 
-# Fleet Calendar View - Gantt-style Timeline
+# Downpayment Feature
 
 ## Overview
-Build a Gantt-style calendar component showing all vehicles as rows with colored horizontal bars for reservations and maintenance blocks. This gives an instant visual overview of fleet utilization.
+Add a per-tenant "Downpayment" toggle in General Settings. When enabled, reservations start as **pending** (instead of confirmed), the client receives an email with bank transfer details, and the reservation only becomes **confirmed** when the admin manually changes the status -- which then auto-triggers a confirmation email.
 
-## Where It Will Be Added
+## Settings UI Changes
 
-1. **Reservations Page** - New tab toggle (List | Calendar) above the current table. This is the primary location since it's all about reservation scheduling.
-2. **Fleet Page** - New "Calendar" tab alongside the existing "Models" and "Vehicles" tabs.
+**File: `src/components/settings/GeneralSettingsTab.tsx`**
 
-The Dashboard will NOT get the full calendar (too heavy), but could get a small utilization summary in the future.
+Add a new "Downpayment" card (between the Deposit card and WhatsApp card, or after Deposit) with:
+- A **Switch** toggle: "Require Downpayment"
+- When enabled, show 3 fields:
+  - **Bank Account (IBAN)** - text input
+  - **BIC/SWIFT Code** - text input
+  - **Downpayment Amount** - number input (with currency symbol)
+- Each field has a Save button (same pattern as existing tax rate / deposit fields)
+- These are stored as `business_settings` keys: `downpayment_enabled`, `downpayment_bank_account`, `downpayment_bic_swift`, `downpayment_amount`
 
-## Visual Design (matching your reference image)
+## Reservation Flow Changes
 
-- **Left frozen columns**: License Plate | Car Model (sticky while scrolling horizontally)
-- **Top header**: Date columns with day number + weekday abbreviation
-- **Colored bars** spanning reservation periods:
-  - Blue = Confirmed
-  - Green = Active
-  - Yellow/Gold = Pending
-  - Gray = Completed
-  - Red striped/hatched = Maintenance (vehicle status = "maintenance")
-- **Weekend columns**: Slightly shaded background
-- **Today**: Highlighted vertical line/border
-- **Navigation**: Previous/Next week buttons + "Today" jump button + Week/Month toggle
-- **Click a bar**: Opens the ReservationDetailsDialog
-- **Maintenance blocks**: When a vehicle has status "maintenance", it shows as a blocked bar across the entire visible date range (since there's no specific maintenance date range on the vehicle record, it spans the full view to indicate unavailability)
+### 1. Public Checkout (`src/pages/public/Checkout.tsx`)
+- After creating the reservation, check the `downpayment_enabled` setting
+- If enabled: reservation status stays **pending** (it already defaults to pending, so no change needed here)
+- If disabled: keep current behavior (reservation is created as pending anyway, emails still go out)
 
-## Technical Details
+### 2. Email with Downpayment Info (`supabase/functions/send-reservation-email/index.ts`)
+- When generating the reservation email, check if `downpayment_enabled` is true for that tenant
+- If yes, add an extra section to the email HTML (similar to the deposit block) showing:
+  - "A downpayment of [amount] is required to confirm your reservation"
+  - Bank Account: [IBAN]
+  - BIC/SWIFT: [code]
+  - "After receiving your payment, we will confirm your reservation"
+- Also include this info in the PDF if relevant
 
-### New Files
+### 3. Auto-send Confirmation Email on Status Change (`src/pages/Reservations.tsx` + `src/hooks/use-reservations.ts`)
+- In the `handleUpdateReservation` function on the Reservations page: after updating status to "confirmed", automatically trigger the `send-reservation-email` edge function
+- This sends a confirmation email to the client (the existing email template, but now without the downpayment block since it's confirmed)
+- The edge function already handles the email -- we just need to call it when status changes to "confirmed"
 
-**`src/components/reservations/FleetCalendarView.tsx`**
-- Main component accepting `vehicles`, `reservations`, and `maintenanceVehicleIds` as props
-- Uses CSS Grid for the timeline layout
-- Sticky left panel (vehicle info) + scrollable right panel (date grid)
-- Calculates bar positions based on reservation start/end dates relative to visible date range
-- Handles week/month navigation with `date-fns` (already installed)
-- Renders maintenance vehicles as blocked/hatched bars spanning full visible range
-- Clicking a reservation bar calls `onReservationClick` callback
+## Translation Keys
 
-### Modified Files
+Add to both `en.json` and `nl.json`:
+- `settings.downpayment` / `Aanbetaling`
+- `settings.downpaymentDescription` / `Vereis een aanbetaling voordat de reservering wordt bevestigd`
+- `settings.requireDownpayment` / `Aanbetaling vereist`
+- `settings.bankAccount` / `Bankrekening (IBAN)`
+- `settings.bicSwift` / `BIC/SWIFT code`
+- `settings.downpaymentAmount` / `Aanbetalingsbedrag`
+- `settings.downpaymentEnabled` / `Aanbetaling ingeschakeld`
+- `settings.downpaymentDisabled` / `Aanbetaling uitgeschakeld`
+- `reservations.confirmationEmailSent` / `Bevestigingsmail verstuurd`
 
-**`src/pages/Reservations.tsx`**
-- Import `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` from UI
-- Import `FleetCalendarView`
-- Wrap the existing content (stats + table + completed toggle) in a "list" tab
-- Add a "calendar" tab rendering `FleetCalendarView` with existing `reservations` and `vehicles` data
-- Pass vehicles with status "maintenance" as blocked
+## Technical Summary
 
-**`src/pages/Fleet.tsx`**
-- Add a third `TabsTrigger` for "Calendar" alongside "Models" and "Vehicles"
-- Add `TabsContent` rendering the same `FleetCalendarView`
-- Import reservations data via `useReservations` hook
+| What | Where | Change |
+|------|-------|--------|
+| Settings UI | `GeneralSettingsTab.tsx` | New card with toggle + 3 fields |
+| Settings storage | `business_settings` table | 4 new keys (no schema change needed) |
+| Email template | `send-reservation-email/index.ts` | Add downpayment block with bank details |
+| Auto-confirm email | `Reservations.tsx` | Call email function when status changes to confirmed |
+| Translations | `en.json`, `nl.json` | ~10 new keys |
 
-**`src/i18n/locales/en.json`** and **`src/i18n/locales/nl.json`**
-- Add keys under a new `calendar` namespace:
-  - `calendar.calendarView` / `Kalenderweergave`
-  - `calendar.listView` / `Lijstweergave`
-  - `calendar.today` / `Vandaag`
-  - `calendar.week` / `Week`
-  - `calendar.month` / `Maand`
-  - `calendar.maintenance` / `Onderhoud`
-  - `calendar.blocked` / `Geblokkeerd`
-  - `calendar.noVehicles` / `Geen voertuigen`
-
-### Maintenance Blocking Logic
-- Vehicles with `status === "maintenance"` will be rendered with a red/orange hatched bar spanning the entire visible date range
-- This clearly communicates the vehicle is unavailable without needing a specific maintenance period
-- The bar will show a wrench icon and the label "Maintenance" / "Onderhoud"
-
-### Interaction
-- Hovering a reservation bar shows a tooltip with: client name, dates, status
-- Clicking a reservation bar opens `ReservationDetailsDialog`
-- Clicking a maintenance bar shows the vehicle details
+No database schema changes are needed -- the existing `business_settings` table handles everything via key-value pairs, and the reservation status "pending" already exists.
 
