@@ -231,7 +231,7 @@ export function AppLayout({ children }: AppLayoutProps) {
               </div>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleSignOut} className="text-destructive focus:text-destructive">
-                <LogOut className="mr-2 h-4 w-4" /> Sign out
+                <LogOut className="mr-2 h-4 w-4" /> {t("settings.signOut")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
