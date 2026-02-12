@@ -652,6 +652,13 @@ serve(async (req) => {
       .select("key, value")
       .eq("tenant_id", tenantId);
 
+    // Fetch tenant slug for building URLs
+    const { data: tenantData } = await supabase
+      .from("tenants")
+      .select("slug, custom_domain")
+      .eq("id", tenantId)
+      .single();
+
     const settings = settingsData || [];
     const getSetting = (key: string, defaultValue: string = "") => {
       return settings.find((s: any) => s.key === key)?.value || defaultValue;
@@ -672,6 +679,13 @@ serve(async (req) => {
     // Email settings for Reply-To functionality
     const emailSenderName = getSetting("email_sender_name", companyName);
     const emailReplyTo = getSetting("email_reply_to", companyEmail);
+
+    // Build manage reservation URL dynamically based on tenant
+    const siteUrl = Deno.env.get("SITE_URL") || getSetting("site_url", "https://id-preview--6b175862-eb6c-4965-b9a5-28f28fb3caf9.lovable.app");
+    const baseUrl = tenantData?.custom_domain
+      ? `https://${tenantData.custom_domain}`
+      : `${siteUrl}/t/${tenantData?.slug || "unknown"}`;
+    const manageReservationUrl = `${baseUrl}/manage-reservation?ref=${reservation.reservation_number}&email=${encodeURIComponent(client?.email || "")}`;
 
     const pickupLocation = reservation.pickup_locations;
     const returnLocation = reservation.return_locations;
@@ -822,7 +836,7 @@ serve(async (req) => {
   ` : ""}
 
   <div style="text-align: center; margin: 30px 0;">
-    <a href="https://gdcarrental.lovable.app/manage-reservation?ref=${reservation.reservation_number}&email=${encodeURIComponent(client?.email || "")}"
+    <a href="${manageReservationUrl}"
        style="display: inline-block; background: #2563eb; color: white; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: bold; font-size: 14px;">
       Modify or Cancel Reservation
     </a>
