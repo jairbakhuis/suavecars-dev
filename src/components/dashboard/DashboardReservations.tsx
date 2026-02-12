@@ -1,0 +1,301 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
+import { Reservation as FullReservation } from "@/hooks/use-reservations";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Calendar, Clock, CheckCircle, ArrowUp, ArrowDown } from "lucide-react";
+import { format, isToday, isFuture, parseISO, startOfDay } from "date-fns";
+
+interface Reservation {
+  id: string;
+  reservation_number: string;
+  start_date: string;
+  end_date: string;
+  status: "pending" | "confirmed" | "active" | "completed" | "cancelled";
+  clients?: {
+    first_name: string;
+    last_name: string;
+  };
+  vehicles?: {
+    license_plate: string;
+    car_models?: {
+      brand: string;
+      model: string;
+    };
+  };
+}
+
+interface DashboardReservationsProps {
+  reservations: Reservation[];
+  isLoading?: boolean;
+}
+
+export function DashboardReservations({
+  reservations,
+  isLoading,
+}: DashboardReservationsProps) {
+  const { t } = useTranslation();
+  const [showCompleted, setShowCompleted] = useState(false);
+  const [selectedReservation, setSelectedReservation] = useState<FullReservation | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  const today = startOfDay(new Date());
+
+  // Filter reservations
+  const todaysActivity = reservations.filter((r) => {
+    if (r.status === "cancelled" || r.status === "completed") return false;
+    const startDate = startOfDay(parseISO(r.start_date));
+    const endDate = startOfDay(parseISO(r.end_date));
+    return isToday(startDate) || isToday(endDate);
+  });
+
+  const upcomingReservations = reservations.filter((r) => {
+    if (r.status === "cancelled" || r.status === "completed") return false;
+    const startDate = startOfDay(parseISO(r.start_date));
+    const endDate = startOfDay(parseISO(r.end_date));
+    // Exclude today's activity
+    if (isToday(startDate) || isToday(endDate)) return false;
+    // Include future reservations or active ones
+    return isFuture(startDate) || r.status === "active" || r.status === "confirmed" || r.status === "pending";
+  });
+
+  const completedReservations = reservations.filter(
+    (r) => r.status === "completed"
+  );
+
+  const getActivityType = (reservation: Reservation): "pickup" | "return" => {
+    const startDate = startOfDay(parseISO(reservation.start_date));
+    if (isToday(startDate)) return "pickup";
+    return "return";
+  };
+
+  const todaysColumns = [
+    {
+      header: t("common.status"),
+      cell: (row: Reservation) => {
+        const activityType = getActivityType(row);
+        return (
+          <Badge
+            variant={activityType === "pickup" ? "default" : "secondary"}
+            className="flex items-center gap-1 w-fit"
+          >
+            {activityType === "pickup" ? (
+              <ArrowUp className="h-3 w-3" />
+            ) : (
+              <ArrowDown className="h-3 w-3" />
+            )}
+            {activityType === "pickup"
+              ? t("reservations.pickup")
+              : t("reservations.return")}
+          </Badge>
+        );
+      },
+    },
+    {
+      header: t("reservations.reservationNumber"),
+      accessorKey: "reservation_number" as const,
+    },
+    {
+      header: t("reservations.client"),
+      cell: (row: Reservation) =>
+        row.clients
+          ? `${row.clients.first_name} ${row.clients.last_name}`
+          : "-",
+    },
+    {
+      header: t("reservations.vehicle"),
+      cell: (row: Reservation) =>
+        row.vehicles?.car_models
+          ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model} (${row.vehicles.license_plate})`
+          : "-",
+    },
+    {
+      header: t("common.status"),
+      cell: (row: Reservation) => (
+        <StatusBadge variant={row.status}>
+          {t(`reservations.status.${row.status}`)}
+        </StatusBadge>
+      ),
+    },
+  ];
+
+  const upcomingColumns = [
+    {
+      header: t("reservations.reservationNumber"),
+      accessorKey: "reservation_number" as const,
+    },
+    {
+      header: t("reservations.client"),
+      cell: (row: Reservation) =>
+        row.clients
+          ? `${row.clients.first_name} ${row.clients.last_name}`
+          : "-",
+    },
+    {
+      header: t("reservations.vehicle"),
+      cell: (row: Reservation) =>
+        row.vehicles?.car_models
+          ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model}`
+          : "-",
+    },
+    {
+      header: t("common.date"),
+      cell: (row: Reservation) =>
+        `${format(parseISO(row.start_date), "MMM d")} - ${format(
+          parseISO(row.end_date),
+          "MMM d, yyyy"
+        )}`,
+    },
+    {
+      header: t("common.status"),
+      cell: (row: Reservation) => (
+        <StatusBadge variant={row.status}>
+          {t(`reservations.status.${row.status}`)}
+        </StatusBadge>
+      ),
+    },
+  ];
+
+  const completedColumns = [
+    {
+      header: t("reservations.reservationNumber"),
+      accessorKey: "reservation_number" as const,
+    },
+    {
+      header: t("reservations.client"),
+      cell: (row: Reservation) =>
+        row.clients
+          ? `${row.clients.first_name} ${row.clients.last_name}`
+          : "-",
+    },
+    {
+      header: t("reservations.vehicle"),
+      cell: (row: Reservation) =>
+        row.vehicles?.car_models
+          ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model}`
+          : "-",
+    },
+    {
+      header: t("common.date"),
+      cell: (row: Reservation) =>
+        `${format(parseISO(row.start_date), "MMM d")} - ${format(
+          parseISO(row.end_date),
+          "MMM d, yyyy"
+        )}`,
+    },
+    {
+      header: t("common.status"),
+      cell: () => (
+        <StatusBadge variant="completed">
+          {t("reservations.status.completed")}
+        </StatusBadge>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {/* Today's Activity */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Clock className="h-5 w-5" />
+            {t("dashboard.todaysActivity")}
+            {todaysActivity.length > 0 && (
+              <Badge variant="secondary">{todaysActivity.length}</Badge>
+            )}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <DataTable
+            columns={todaysColumns}
+            data={todaysActivity}
+            onRowClick={(row) => {
+              setSelectedReservation(row as unknown as FullReservation);
+              setDialogOpen(true);
+            }}
+            emptyMessage={t("dashboard.noActivityToday")}
+            isLoading={isLoading}
+          />
+        </CardContent>
+      </Card>
+
+      {/* Upcoming Reservations */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Calendar className="h-5 w-5" />
+            {t("dashboard.upcomingReservations")}
+            {upcomingReservations.length > 0 && (
+              <Badge variant="secondary">{upcomingReservations.length}</Badge>
+            )}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <DataTable
+            columns={upcomingColumns}
+            data={upcomingReservations.slice(0, 10)}
+            onRowClick={(row) => {
+              setSelectedReservation(row as unknown as FullReservation);
+              setDialogOpen(true);
+            }}
+            emptyMessage={t("dashboard.noUpcoming")}
+            isLoading={isLoading}
+          />
+        </CardContent>
+      </Card>
+
+      {/* Completed Reservations Toggle */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-3">
+          <Switch
+            id="show-completed"
+            checked={showCompleted}
+            onCheckedChange={setShowCompleted}
+          />
+          <Label htmlFor="show-completed" className="flex items-center gap-2">
+            <CheckCircle className="h-4 w-4" />
+            {t("dashboard.showCompleted")}
+            {completedReservations.length > 0 && (
+              <Badge variant="outline">{completedReservations.length}</Badge>
+            )}
+          </Label>
+        </div>
+
+        {showCompleted && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <CheckCircle className="h-5 w-5" />
+                {t("dashboard.completedReservations")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <DataTable
+                columns={completedColumns}
+                data={completedReservations.slice(0, 10)}
+                onRowClick={(row) => {
+                  setSelectedReservation(row as unknown as FullReservation);
+                  setDialogOpen(true);
+                }}
+                emptyMessage={t("dashboard.noCompleted")}
+                isLoading={isLoading}
+              />
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      <ReservationDetailsDialog
+        reservation={selectedReservation}
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,106 @@
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { startOfMonth, endOfMonth, addMonths, eachDayOfInterval, isSameDay } from "date-fns";
+
+export interface DayAvailability {
+  date: Date;
+  available: boolean;
+  totalVehicles: number;
+  availableCount: number;
+}
+
+// Fetch calendar availability for a car model over a month range
+export function useCarModelCalendarAvailability(
+  modelId: string | undefined,
+  viewMonth: Date
+) {
+  const monthStart = startOfMonth(viewMonth);
+  const monthEnd = endOfMonth(addMonths(viewMonth, 1)); // Fetch 2 months
+
+  return useQuery({
+    queryKey: ["car-model-calendar", modelId, monthStart.toISOString()],
+    queryFn: async (): Promise<DayAvailability[]> => {
+      if (!modelId) return [];
+
+      // Get all vehicles of this model
+      const { data: vehicles, error: vehiclesError } = await supabase
+        .from("vehicles")
+        .select("id")
+        .eq("car_model_id", modelId)
+        .neq("status", "maintenance");
+
+      if (vehiclesError) throw vehiclesError;
+      if (!vehicles || vehicles.length === 0) {
+        // No vehicles - all days unavailable
+        return eachDayOfInterval({ start: monthStart, end: monthEnd }).map((date) => ({
+          date,
+          available: false,
+          totalVehicles: 0,
+          availableCount: 0,
+        }));
+      }
+
+      const vehicleIds = vehicles.map((v) => v.id);
+
+      // Get all reservations for these vehicles in the date range
+      const { data: reservations, error: resError } = await supabase
+        .from("reservations")
+        .select("vehicle_id, start_date, end_date")
+        .in("vehicle_id", vehicleIds)
+        .not("status", "in", '("cancelled","completed")')
+        .gte("end_date", monthStart.toISOString())
+        .lte("start_date", monthEnd.toISOString());
+
+      if (resError) throw resError;
+
+      // Build availability for each day
+      const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
+      
+      return days.map((date) => {
+        // Count how many vehicles are reserved on this day
+        const reservedOnDay = new Set<string>();
+        
+        reservations?.forEach((res) => {
+          const resStart = new Date(res.start_date);
+          resStart.setHours(0, 0, 0, 0);
+          const resEnd = new Date(res.end_date);
+          resEnd.setHours(23, 59, 59, 999);
+          
+          const checkDate = new Date(date);
+          checkDate.setHours(12, 0, 0, 0);
+          
+          if (checkDate >= resStart && checkDate <= resEnd) {
+            reservedOnDay.add(res.vehicle_id);
+          }
+        });
+
+        const availableCount = vehicles.length - reservedOnDay.size;
+        
+        return {
+          date,
+          available: availableCount > 0,
+          totalVehicles: vehicles.length,
+          availableCount,
+        };
+      });
+    },
+    enabled: !!modelId,
+    staleTime: 30000, // 30 seconds
+  });
+}
+
+// Helper to check if a date range is available
+export function isRangeAvailable(
+  availability: DayAvailability[] | undefined,
+  startDate: Date | undefined,
+  endDate: Date | undefined
+): boolean {
+  if (!availability || !startDate || !endDate) return false;
+  
+  const daysInRange = eachDayOfInterval({ start: startDate, end: endDate });
+  
+  return daysInRange.every((day) => {
+    const dayAvail = availability.find((a) => isSameDay(a.date, day));
+    return dayAvail?.available ?? false;
+  });
+}

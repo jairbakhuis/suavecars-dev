@@ -1,0 +1,664 @@
+import { useState } from "react";
+import { format } from "date-fns";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Reservation } from "@/hooks/use-reservations";
+import { Contract } from "@/hooks/use-contracts";
+import { VehicleInspection } from "@/hooks/use-vehicle-inspections";
+import { DamageReport } from "@/hooks/use-damage-reports";
+import { Invoice } from "@/hooks/use-invoices";
+import { InvoiceDetailsDialog } from "@/components/invoices/InvoiceDetailsDialog";
+import { ContractData } from "@/lib/contract-template";
+import { useCurrency, formatCurrency as formatCurrencyUtil } from "@/hooks/use-currency";
+import {
+  downloadDocumentPackagePdf,
+  generateDocumentPackageHtml,
+  DocumentPackageData,
+  InvoiceData,
+  DamageMarkerData,
+} from "@/lib/document-package-generator";
+import {
+  downloadReturnDocument,
+  generateReturnDocumentHtml,
+  ReturnDocumentData,
+  ReturnDamageMarker,
+} from "@/lib/return-document-generator";
+import {
+  downloadInvoicePdf,
+  viewInvoicePdf,
+  InvoicePDFData,
+} from "@/lib/invoice-pdf-generator";
+import { Client } from "@/hooks/use-clients";
+import {
+  Download,
+  Eye,
+  FileText,
+  ClipboardCheck,
+  ArrowRight,
+  ArrowLeft,
+  Car,
+  Fuel,
+  Gauge,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+} from "lucide-react";
+import { toast } from "sonner";
+
+interface ReservationDocumentsCardProps {
+  reservation: Reservation;
+  contract: Contract | undefined;
+  client: Client;
+  pickupInspection: VehicleInspection | undefined;
+  returnInspection: VehicleInspection | undefined;
+  damageReports: DamageReport[];
+  invoices: Invoice[];
+  settings: {
+    companyName: string;
+    companyAddress?: string;
+    companyPhone?: string;
+    companyEmail?: string;
+    customTemplate?: string;
+    taxRate: number;
+    currencyCode?: string;
+  };
+}
+
+export function ReservationDocumentsCard({
+  reservation,
+  contract,
+  client,
+  pickupInspection,
+  returnInspection,
+  damageReports,
+  invoices,
+  settings,
+}: ReservationDocumentsCardProps) {
+  const vehicle = reservation.vehicles;
+  const carModel = vehicle?.car_models;
+  const vehicleName = `${carModel?.brand || ""} ${carModel?.model || ""}`.trim();
+  const currencyCode = settings.currencyCode || "EUR";
+  const formatCurrency = (amount: number) => formatCurrencyUtil(amount, currencyCode);
+
+  // Separate rental and damage invoices
+  const rentalInvoice = invoices.find((inv) => inv.invoice_type === "rental");
+  const damageInvoice = invoices.find((inv) => inv.invoice_type === "damage");
+
+  // Use the same invoice dialog everywhere (Invoices page + here)
+  const [invoiceDialogOpen, setInvoiceDialogOpen] = useState(false);
+  const [invoiceDialogId, setInvoiceDialogId] = useState<string | null>(null);
+
+  // Build document package data for contract
+  const buildDocumentPackageData = (): DocumentPackageData | null => {
+    if (!contract || !vehicle || !carModel) return null;
+
+    const startDate = new Date(reservation.start_date);
+    const endDate = new Date(reservation.end_date);
+    const rentalDays = Math.ceil(
+      (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)
+    );
+
+    const lineItems: InvoiceData["lineItems"] = [
+      {
+        description: `Vehicle Rental - ${rentalDays} day${rentalDays !== 1 ? "s" : ""}`,
+        quantity: rentalDays,
+        unitPrice: reservation.daily_rate,
+        total: reservation.daily_rate * rentalDays,
+      },
+    ];
+
+    const pickupFee = reservation.pickup_location?.pickup_fee || 0;
+    const dropoffFee = reservation.return_location?.dropoff_fee || 0;
+    if (pickupFee > 0) {
+      lineItems.push({
+        description: "Pickup Fee",
+        quantity: 1,
+        unitPrice: pickupFee,
+        total: pickupFee,
+      });
+    }
+    if (dropoffFee > 0) {
+      lineItems.push({
+        description: "Drop-off Fee",
+        quantity: 1,
+        unitPrice: dropoffFee,
+        total: dropoffFee,
+      });
+    }
+
+    const subtotal = lineItems.reduce((sum, item) => sum + item.total, 0);
+    const taxAmount = subtotal * (settings.taxRate / 100);
+    const total = subtotal + taxAmount;
+
+    // Get pickup damages for the condition report
+    const pickupDamages = damageReports.filter((d) => {
+      if (!pickupInspection) return false;
+      const reportDate = new Date(d.reported_at);
+      const pickupDate = new Date(pickupInspection.inspected_at);
+      // Damages reported around pickup time (within 5 minutes)
+      return Math.abs(reportDate.getTime() - pickupDate.getTime()) < 5 * 60 * 1000;
+    });
+
+    const damageMarkers: DamageMarkerData[] = pickupDamages.map((d, index) => ({
+      id: index + 1,
+      x: d.marker_x || 0,
+      y: d.marker_y || 0,
+      damage_type: d.damage_type,
+      severity: d.severity,
+      description: d.description,
+      location: (d.location_on_vehicle === "interior" ? "interior" : "exterior") as "exterior" | "interior",
+    }));
+
+    const contractData: ContractData = {
+      contractNumber: contract.contract_number,
+      date: new Date(contract.created_at),
+      clientName: `${client.first_name} ${client.last_name}`.trim(),
+      clientPhone: client.phone,
+      clientEmail: client.email || "",
+      clientAddress: [client.address, client.city, client.country]
+        .filter(Boolean)
+        .join(", ") || undefined,
+      clientIdType: client.id_type || undefined,
+      clientIdNumber: client.id_number || undefined,
+      clientLicenseNumber: client.driver_license_number || undefined,
+      clientLicenseExpiry: client.driver_license_expiry || undefined,
+      vehicleBrand: carModel.brand,
+      vehicleModel: carModel.model,
+      vehicleYear: carModel.year || undefined,
+      vehicleLicensePlate: vehicle.license_plate,
+      vehicleColor: vehicle.color || undefined,
+      vehicleVin: vehicle.vin || undefined,
+      startDate,
+      endDate,
+      pickupLocation: reservation.pickup_location?.name,
+      returnLocation: reservation.return_location?.name,
+      dailyRate: reservation.daily_rate,
+      rentalDays,
+      rentalSubtotal: reservation.daily_rate * rentalDays,
+      extras: [],
+      pickupFee,
+      dropoffFee,
+      subtotal: total,
+      totalAmount: total,
+      depositAmount: reservation.deposit_amount || undefined,
+      taxRate: settings.taxRate,
+      taxAmount,
+    };
+
+    const invoiceData: InvoiceData = {
+      invoiceNumber: rentalInvoice?.invoice_number || `INV-${reservation.reservation_number}`,
+      invoiceDate: rentalInvoice ? new Date(rentalInvoice.created_at) : new Date(),
+      dueDate: rentalInvoice?.due_date ? new Date(rentalInvoice.due_date) : undefined,
+      clientName: contractData.clientName,
+      clientAddress: contractData.clientAddress,
+      clientPhone: contractData.clientPhone,
+      clientEmail: contractData.clientEmail,
+      reservationNumber: reservation.reservation_number,
+      contractNumber: contract.contract_number,
+      vehicle: vehicleName,
+      licensePlate: vehicle.license_plate,
+      rentalPeriod: { start: startDate, end: endDate },
+      lineItems,
+      subtotal,
+      taxRate: settings.taxRate,
+      taxAmount,
+      total,
+      depositAmount: reservation.deposit_amount || undefined,
+      companyInfo: {
+        name: settings.companyName,
+        address: settings.companyAddress,
+        phone: settings.companyPhone,
+        email: settings.companyEmail,
+      },
+    };
+
+    return {
+      invoice: invoiceData,
+      contract: contractData,
+      customTemplate: settings.customTemplate,
+      damageMarkers,
+      vehicleName,
+      licensePlate: vehicle.license_plate,
+      inspectionDate: pickupInspection ? new Date(pickupInspection.inspected_at) : undefined,
+      signatureUrl: contract.signature_url || undefined,
+      signedAt: contract.signed_at ? new Date(contract.signed_at) : undefined,
+    };
+  };
+
+  // Build return document data
+  const buildReturnDocumentData = (): ReturnDocumentData | null => {
+    if (!returnInspection || !pickupInspection || !vehicle || !carModel) {
+      return null;
+    }
+
+    // Get damage reports recorded during return inspection only (within 5 minutes of return)
+    const returnDamageReports = damageReports.filter((d) => {
+      const reportDate = new Date(d.reported_at);
+      const returnDate = new Date(returnInspection.inspected_at);
+      // Damages reported around return time (within 5 minutes)
+      return Math.abs(reportDate.getTime() - returnDate.getTime()) < 5 * 60 * 1000;
+    });
+
+    const damageMarkers: ReturnDamageMarker[] = returnDamageReports.map((d, index) => ({
+      id: index + 1,
+      x: d.marker_x || 0,
+      y: d.marker_y || 0,
+      damage_type: d.damage_type,
+      severity: d.severity,
+      description: d.description,
+      location: (d.location_on_vehicle === "interior" ? "interior" : "exterior") as "exterior" | "interior",
+    }));
+
+    return {
+      reservationNumber: reservation.reservation_number,
+      vehicleName,
+      licensePlate: vehicle.license_plate,
+      clientName: `${client.first_name} ${client.last_name}`,
+      clientPhone: client.phone,
+      clientEmail: client.email || undefined,
+      pickupDate: new Date(pickupInspection.inspected_at),
+      returnDate: new Date(returnInspection.inspected_at),
+      pickupMileage: pickupInspection.mileage,
+      returnMileage: returnInspection.mileage,
+      pickupFuelLevel: pickupInspection.fuel_level,
+      returnFuelLevel: returnInspection.fuel_level,
+      damageMarkers,
+      signatureUrl: returnInspection.signature_url || undefined,
+      signedAt: returnInspection.signed_at ? new Date(returnInspection.signed_at) : undefined,
+      companyName: settings.companyName,
+      companyAddress: settings.companyAddress,
+      companyPhone: settings.companyPhone,
+      inspectedBy: returnInspection.inspected_by || undefined,
+    };
+  };
+
+  // Handlers
+  const handleViewContract = () => {
+    const data = buildDocumentPackageData();
+    if (!data) {
+      toast.error("Contract document not available");
+      return;
+    }
+    const html = generateDocumentPackageHtml(data);
+    const newWindow = window.open("", "_blank");
+    if (newWindow) {
+      newWindow.document.write(html);
+      newWindow.document.close();
+    }
+  };
+
+  const handleDownloadContract = async () => {
+    const data = buildDocumentPackageData();
+    if (!data) {
+      toast.error("Contract document not available");
+      return;
+    }
+    try {
+      await downloadDocumentPackagePdf(data);
+      toast.success("Contract package downloaded");
+    } catch (error) {
+      toast.error("Failed to download contract");
+    }
+  };
+
+  const handleViewReturnDocument = () => {
+    const data = buildReturnDocumentData();
+    if (!data) {
+      toast.error("Return document not available");
+      return;
+    }
+    const html = generateReturnDocumentHtml(data);
+    const newWindow = window.open("", "_blank");
+    if (newWindow) {
+      newWindow.document.write(html);
+      newWindow.document.close();
+    }
+  };
+
+  const handleDownloadReturnDocument = async () => {
+    const data = buildReturnDocumentData();
+    if (!data) {
+      toast.error("Return document not available");
+      return;
+    }
+    try {
+      await downloadReturnDocument(data);
+      toast.success("Return report downloaded");
+    } catch (error) {
+      toast.error("Failed to download return report");
+    }
+  };
+
+  const formatFuelLevel = (level: string) => {
+    return level.replace("_", " ").replace(/\b\w/g, (l) => l.toUpperCase());
+  };
+
+  // Build damage invoice PDF data - enrich with reservation and client data from props
+  const buildDamageInvoicePdfData = (): InvoicePDFData | null => {
+    if (!damageInvoice) return null;
+    
+    // Always use the complete reservation and client from component props
+    // The invoice's own reservations/clients may be incomplete (missing nested vehicle data)
+    const enrichedInvoice: Invoice = {
+      ...damageInvoice,
+      reservations: reservation, // Always use prop - has complete vehicle/car_model data
+      clients: client, // Always use prop - complete client data
+    };
+    
+    return {
+      invoice: enrichedInvoice,
+      companyInfo: {
+        name: settings.companyName,
+        address: settings.companyAddress,
+        phone: settings.companyPhone,
+        email: settings.companyEmail,
+      },
+      taxRate: settings.taxRate,
+      currencyCode: settings.currencyCode || "EUR",
+    };
+  };
+
+  const handleViewDamageInvoice = async () => {
+    const data = buildDamageInvoicePdfData();
+    if (!data) {
+      toast.error("Damage invoice not available");
+      return;
+    }
+    try {
+      await viewInvoicePdf(data);
+    } catch (error) {
+      console.error("Failed to view damage invoice:", error);
+      toast.error("Failed to view damage invoice");
+    }
+  };
+
+  const handleDownloadDamageInvoice = async () => {
+    const data = buildDamageInvoicePdfData();
+    if (!data) {
+      toast.error("Damage invoice not available");
+      return;
+    }
+    try {
+      await downloadInvoicePdf(data, `damage-invoice-${damageInvoice?.invoice_number}.pdf`);
+      toast.success("Damage invoice downloaded");
+    } catch (error) {
+      console.error("Failed to download damage invoice:", error);
+      toast.error("Failed to download damage invoice");
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Reservation Summary */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+        <div className="space-y-1">
+          <span className="text-muted-foreground text-xs">Reservation #</span>
+          <p className="font-mono font-medium">{reservation.reservation_number}</p>
+        </div>
+        <div className="space-y-1">
+          <span className="text-muted-foreground text-xs">Vehicle</span>
+          <p className="font-medium">{vehicleName}</p>
+        </div>
+        <div className="space-y-1">
+          <span className="text-muted-foreground text-xs">Total Amount</span>
+          <p className="font-medium">{formatCurrency(reservation.total_amount)}</p>
+        </div>
+        <div className="space-y-1">
+          <span className="text-muted-foreground text-xs">Period</span>
+          <p className="text-xs">
+            {format(new Date(reservation.start_date), "MMM d")} - {format(new Date(reservation.end_date), "MMM d, yyyy")}
+          </p>
+        </div>
+      </div>
+
+      <Separator />
+
+      {/* Documents Grid */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Contract Document */}
+        <Card className={contract ? "border-green-200 bg-green-50/30" : "border-dashed"}>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <FileText className="h-4 w-4" />
+              Rental Contract
+              {contract?.signed_at && (
+                <Badge variant="outline" className="text-green-600 text-xs ml-auto">
+                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                  Signed
+                </Badge>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {contract ? (
+              <>
+                <div className="text-xs space-y-1 text-muted-foreground">
+                  <p>Contract #: <span className="font-mono text-foreground">{contract.contract_number}</span></p>
+                  {contract.signed_at && (
+                    <p>Signed: {format(new Date(contract.signed_at), "MMM d, yyyy HH:mm")}</p>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleViewContract}>
+                    <Eye className="h-3 w-3 mr-1" />
+                    View
+                  </Button>
+                  <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleDownloadContract}>
+                    <Download className="h-3 w-3 mr-1" />
+                    PDF
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground text-center py-2">
+                No contract generated
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Pickup Document */}
+        <Card className={pickupInspection ? "border-blue-200 bg-blue-50/30" : "border-dashed"}>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <ArrowRight className="h-4 w-4 text-green-600" />
+              Pickup Inspection
+              {pickupInspection && (
+                <Badge variant="outline" className="text-blue-600 text-xs ml-auto">
+                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                  Completed
+                </Badge>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {pickupInspection ? (
+              <>
+                <div className="text-xs space-y-1.5">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Calendar className="h-3 w-3" />
+                    {format(new Date(pickupInspection.inspected_at), "MMM d, yyyy HH:mm")}
+                  </div>
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Gauge className="h-3 w-3" />
+                    <span className="text-foreground font-medium">{pickupInspection.mileage.toLocaleString()} km</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Fuel className="h-3 w-3" />
+                    <span className="text-foreground font-medium">{formatFuelLevel(pickupInspection.fuel_level)}</span>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleViewContract}>
+                    <Eye className="h-3 w-3 mr-1" />
+                    View
+                  </Button>
+                  <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleDownloadContract}>
+                    <Download className="h-3 w-3 mr-1" />
+                    PDF
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <div className="text-center py-2">
+                <Clock className="h-6 w-6 mx-auto text-muted-foreground/50 mb-1" />
+                <p className="text-xs text-muted-foreground">Pending pickup</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Return Document */}
+        <Card className={returnInspection ? "border-orange-200 bg-orange-50/30" : "border-dashed"}>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <ArrowLeft className="h-4 w-4 text-orange-600" />
+              Return Inspection
+              {returnInspection && (
+                <Badge variant="outline" className="text-orange-600 text-xs ml-auto">
+                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                  Completed
+                </Badge>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {returnInspection ? (
+              <>
+                <div className="text-xs space-y-1.5">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Calendar className="h-3 w-3" />
+                    {format(new Date(returnInspection.inspected_at), "MMM d, yyyy HH:mm")}
+                  </div>
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Gauge className="h-3 w-3" />
+                    <span className="text-foreground font-medium">{returnInspection.mileage.toLocaleString()} km</span>
+                    {pickupInspection && (
+                      <span className="text-muted-foreground">
+                        (+{(returnInspection.mileage - pickupInspection.mileage).toLocaleString()})
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Fuel className="h-3 w-3" />
+                    <span className="text-foreground font-medium">{formatFuelLevel(returnInspection.fuel_level)}</span>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleViewReturnDocument}>
+                    <Eye className="h-3 w-3 mr-1" />
+                    View
+                  </Button>
+                  <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleDownloadReturnDocument}>
+                    <Download className="h-3 w-3 mr-1" />
+                    PDF
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <div className="text-center py-2">
+                <Clock className="h-6 w-6 mx-auto text-muted-foreground/50 mb-1" />
+                <p className="text-xs text-muted-foreground">
+                  {reservation.status === "completed" ? "No return recorded" : "Pending return"}
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Damage Invoice Card */}
+        {damageInvoice && (
+          <Card className="border-red-200 bg-red-50/30">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-destructive" />
+                Damage Invoice
+                <Badge 
+                  variant="outline" 
+                  className={`text-xs ml-auto ${
+                    damageInvoice.payment_status === "paid" 
+                      ? "text-green-600" 
+                      : damageInvoice.payment_status === "partial"
+                      ? "text-amber-600"
+                      : "text-red-600"
+                  }`}
+                >
+                  {damageInvoice.payment_status === "paid" && <CheckCircle2 className="h-3 w-3 mr-1" />}
+                  {damageInvoice.payment_status === "partial" ? "Partial" : damageInvoice.payment_status}
+                </Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="text-xs space-y-1 text-muted-foreground">
+                <p>Invoice #: <span className="font-mono text-foreground">{damageInvoice.invoice_number}</span></p>
+                <p>Total: <span className="font-medium text-foreground">{formatCurrency(damageInvoice.total_amount)}</span></p>
+                {damageInvoice.deposit_applied && damageInvoice.deposit_applied > 0 && (
+                  <p>Deposit Applied: <span className="text-green-600">-{formatCurrency(damageInvoice.deposit_applied)}</span></p>
+                )}
+                {damageInvoice.payment_status !== "paid" && (
+                  <p>Balance Due: <span className="font-medium text-destructive">
+                    {formatCurrency(damageInvoice.total_amount - (damageInvoice.amount_paid || 0))}
+                  </span></p>
+                )}
+                <p>Created: {format(new Date(damageInvoice.created_at), "MMM d, yyyy")}</p>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleViewDamageInvoice}>
+                  <Eye className="h-3 w-3 mr-1" />
+                  View
+                </Button>
+                <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleDownloadDamageInvoice}>
+                  <Download className="h-3 w-3 mr-1" />
+                  PDF
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      {/* Damage Summary */}
+      {damageReports.length > 0 && (
+        <>
+          <Separator />
+          <div className="space-y-2">
+            <h4 className="text-sm font-medium flex items-center gap-2">
+              <Car className="h-4 w-4" />
+              Damage Reports ({damageReports.length})
+            </h4>
+            <div className="flex flex-wrap gap-2">
+              {damageReports.map((damage) => (
+                <Badge
+                  key={damage.id}
+                  variant="outline"
+                  className={
+                    damage.severity === "severe"
+                      ? "border-red-300 bg-red-50 text-red-700"
+                      : damage.severity === "moderate"
+                      ? "border-orange-300 bg-orange-50 text-orange-700"
+                      : "border-yellow-300 bg-yellow-50 text-yellow-700"
+                  }
+                >
+                  {damage.damage_type.replace("_", " ")} ({damage.severity})
+                </Badge>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Reuse the same invoice viewer logic as the Invoices page */}
+      <InvoiceDetailsDialog
+        invoiceId={invoiceDialogId}
+        open={invoiceDialogOpen}
+        onOpenChange={(open) => {
+          setInvoiceDialogOpen(open);
+          if (!open) setInvoiceDialogId(null);
+        }}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,1080 @@
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Progress } from "@/components/ui/progress";
+import {
+  useReservationInspections,
+  useCreateVehicleInspection,
+  FuelLevel,
+} from "@/hooks/use-vehicle-inspections";
+import {
+  useVehicleDamageReports,
+  useCreateDamageReport,
+} from "@/hooks/use-damage-reports";
+import { useUpdateReservation, Reservation } from "@/hooks/use-reservations";
+import { useUpdateVehicle, Vehicle } from "@/hooks/use-vehicles";
+import { useContracts, useUpdateContract } from "@/hooks/use-contracts";
+import { useCreateInvoice, useInvoices, useUpdateInvoice } from "@/hooks/use-invoices";
+import { supabase } from "@/integrations/supabase/client";
+import { VehicleDamageDiagram, DamageMarker, ExistingDamage } from "./VehicleDamageDiagram";
+import { SignaturePad } from "@/components/contracts/SignaturePad";
+import { PickupPaymentStep, PaymentFormData } from "./PickupPaymentStep";
+import { ReturnPaymentStep, ReturnPaymentFormData } from "./ReturnPaymentStep";
+import {
+  Fuel,
+  Gauge,
+  Check,
+  ArrowLeftRight,
+  AlertTriangle,
+  ArrowRight,
+  ArrowLeft,
+  Clock,
+  ClipboardCheck,
+  PenTool,
+  Car,
+  Armchair,
+  CreditCard,
+} from "lucide-react";
+import { format } from "date-fns";
+import { toast } from "sonner";
+
+export type InspectionType = "pickup" | "return";
+
+interface VehiclePickupReturnProps {
+  reservation: Reservation;
+  vehicle: Vehicle;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  type: InspectionType;
+}
+
+const FUEL_LEVELS: { value: FuelLevel; label: string; icon: string }[] = [
+  { value: "empty", label: "Empty", icon: "🔴" },
+  { value: "quarter", label: "1/4", icon: "🟠" },
+  { value: "half", label: "1/2", icon: "🟡" },
+  { value: "three_quarters", label: "3/4", icon: "🟢" },
+  { value: "full", label: "Full", icon: "🟢" },
+];
+
+export function VehiclePickupReturn({
+  reservation,
+  vehicle,
+  open,
+  onOpenChange,
+  type,
+}: VehiclePickupReturnProps) {
+  const { data: inspections = [] } = useReservationInspections(reservation.id);
+  const { data: existingDamages = [] } = useVehicleDamageReports(vehicle.id);
+  const { data: contracts = [] } = useContracts();
+  const { data: invoices = [] } = useInvoices();
+  const createInspection = useCreateVehicleInspection();
+  const createDamageReport = useCreateDamageReport();
+  const updateReservation = useUpdateReservation();
+  const updateVehicle = useUpdateVehicle();
+  const updateContract = useUpdateContract();
+  const createInvoice = useCreateInvoice();
+  const updateInvoice = useUpdateInvoice();
+
+  // Find the contract for this reservation
+  const contract = contracts.find((c) => c.reservation_id === reservation.id);
+  
+  // Find the rental invoice for this reservation
+  const rentalInvoice = invoices.find(
+    (inv) => inv.reservation_id === reservation.id && inv.invoice_type === "rental"
+  );
+
+  // Find pickup inspection for return comparison
+  const pickupInspection = inspections.find(
+    (i) => i.inspection_type === "pickup" || i.inspection_type === "check_out"
+  );
+
+  const isReturn = type === "return";
+  
+  // Determine if we need a payment step for return
+  const remainingRentalBalance = rentalInvoice 
+    ? Math.max(0, rentalInvoice.total_amount - (rentalInvoice.amount_paid || 0))
+    : 0;
+  const depositReceived = rentalInvoice?.deposit_received || 0;
+
+  // Wizard step state - dynamic based on whether payment step is needed
+  const [currentStep, setCurrentStep] = useState(1);
+  const [damageMarkers, setDamageMarkers] = useState<DamageMarker[]>([]);
+  
+  // Return needs payment step if: partial payment at pickup OR damages reported OR deposit to handle
+  const needsReturnPaymentStep = isReturn && (
+    remainingRentalBalance > 0 || 
+    damageMarkers.length > 0 || 
+    depositReceived > 0
+  );
+
+  // Pickup has 5 steps, Return has 4 or 5 steps (5 if payment needed)
+  const PICKUP_STEPS = 5;
+  const RETURN_STEPS = needsReturnPaymentStep ? 5 : 4;
+  const TOTAL_STEPS = isReturn ? RETURN_STEPS : PICKUP_STEPS;
+
+  // Step 1: Inspection form
+  const [form, setForm] = useState({
+    mileage: vehicle.mileage || 0,
+    fuel_level: "full" as FuelLevel,
+    exterior_condition: "",
+    interior_condition: "",
+    notes: "",
+    inspected_by: "",
+  });
+
+  // Step 3: Signature
+  const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
+  const [showSignaturePad, setShowSignaturePad] = useState(false);
+  const [uploadingSignature, setUploadingSignature] = useState(false);
+
+  // Step 4 (pickup only): Payment form
+  const [paymentForm, setPaymentForm] = useState<PaymentFormData>({
+    paymentReceived: false,
+    paymentMethod: "",
+    amountPaid: reservation.total_amount || 0,
+    depositReceived: false,
+    depositAmount: reservation.deposit_amount || 0,
+  });
+
+  // Return payment form
+  const [returnPaymentForm, setReturnPaymentForm] = useState<ReturnPaymentFormData>({
+    refundDeposit: true,
+    depositRefundAmount: depositReceived,
+    applyDepositToDamages: false,
+    depositAppliedAmount: 0,
+    collectRemainingRental: remainingRentalBalance > 0,
+    remainingRentalAmount: remainingRentalBalance,
+    collectDamagePayment: false,
+    damagePaymentAmount: 0,
+    paymentMethod: "",
+    totalCollected: remainingRentalBalance,
+    totalRefunded: depositReceived,
+  });
+
+  // Update return payment form when damages change
+  useEffect(() => {
+    if (isReturn) {
+      const totalDamageCost = damageMarkers.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
+      setReturnPaymentForm(prev => ({
+        ...prev,
+        applyDepositToDamages: totalDamageCost > 0 && depositReceived > 0,
+        depositAppliedAmount: totalDamageCost > 0 ? Math.min(depositReceived, totalDamageCost) : 0,
+        refundDeposit: totalDamageCost === 0 || depositReceived > totalDamageCost,
+        depositRefundAmount: totalDamageCost === 0 ? depositReceived : Math.max(0, depositReceived - totalDamageCost),
+        collectDamagePayment: totalDamageCost > depositReceived,
+        damagePaymentAmount: Math.max(0, totalDamageCost - depositReceived),
+      }));
+    }
+  }, [damageMarkers, isReturn, depositReceived]);
+
+  const unrepairedDamages = existingDamages.filter((d) => !d.repaired_at);
+  const vehicleName = vehicle.car_models
+    ? `${vehicle.car_models.brand} ${vehicle.car_models.model}`
+    : "Vehicle";
+
+  const handleSignatureCapture = async (dataUrl: string) => {
+    setUploadingSignature(true);
+    try {
+      const response = await fetch(dataUrl);
+      const blob = await response.blob();
+      
+      const fileName = `${reservation.id}/${Date.now()}-signature.png`;
+      const { error: uploadError } = await supabase.storage
+        .from("signatures")
+        .upload(fileName, blob, { contentType: "image/png" });
+
+      if (uploadError) throw uploadError;
+
+      const { data } = supabase.storage.from("signatures").getPublicUrl(fileName);
+      setSignatureUrl(data.publicUrl);
+      setShowSignaturePad(false);
+      toast.success("Signature captured successfully");
+    } catch (error) {
+      console.error("Signature upload failed:", error);
+      toast.error("Failed to save signature");
+    } finally {
+      setUploadingSignature(false);
+    }
+  };
+
+  const validateStep1 = () => {
+    if (!form.mileage) {
+      toast.error("Please enter the mileage");
+      return false;
+    }
+    return true;
+  };
+
+  const handleNext = () => {
+    if (currentStep === 1 && !validateStep1()) return;
+    setCurrentStep((prev) => Math.min(prev + 1, TOTAL_STEPS));
+  };
+
+  const handleBack = () => {
+    setCurrentStep((prev) => Math.max(prev - 1, 1));
+  };
+
+  const handleSubmit = async () => {
+    try {
+      // 1. Create vehicle inspection record
+      await createInspection.mutateAsync({
+        reservation_id: reservation.id,
+        vehicle_id: vehicle.id,
+        inspection_type: type,
+        mileage: form.mileage,
+        fuel_level: form.fuel_level,
+        exterior_condition: form.exterior_condition || null,
+        interior_condition: form.interior_condition || null,
+        photos: [],
+        notes: form.notes || null,
+        inspected_by: form.inspected_by || null,
+        inspected_at: new Date().toISOString(),
+        signature_url: isReturn ? signatureUrl : null,
+        signed_at: isReturn && signatureUrl ? new Date().toISOString() : null,
+      });
+
+      // 2. Create damage reports from markers
+      for (const marker of damageMarkers) {
+        await createDamageReport.mutateAsync({
+          vehicle_id: vehicle.id,
+          reservation_id: reservation.id,
+          reported_at: new Date().toISOString(),
+          damage_type: marker.damage_type,
+          severity: marker.severity,
+          location_on_vehicle: marker.location,
+          description: marker.description || "",
+          repair_cost: marker.repair_cost || null,
+          repaired_at: null,
+          images: marker.images || null,
+          notes: null,
+          marker_x: marker.location === "exterior" ? marker.x : null,
+          marker_y: marker.location === "exterior" ? marker.y : null,
+        });
+      }
+
+      // 3. Update contract with signature only for pickup (not return)
+      if (signatureUrl && contract && !isReturn) {
+        await updateContract.mutateAsync({
+          id: contract.id,
+          signature_url: signatureUrl,
+          signed_at: new Date().toISOString(),
+          start_mileage: form.mileage,
+          fuel_level_start: form.fuel_level,
+        });
+      }
+
+      // 4. Update reservation and vehicle status
+      if (isReturn) {
+        // Return: reservation -> completed, vehicle -> available
+        await updateReservation.mutateAsync({
+          id: reservation.id,
+          status: "completed",
+          actual_return_date: new Date().toISOString(),
+        });
+        await updateVehicle.mutateAsync({
+          id: vehicle.id,
+          status: "available",
+          mileage: form.mileage,
+        });
+
+        // Update contract with return info
+        if (contract) {
+          await updateContract.mutateAsync({
+            id: contract.id,
+            end_mileage: form.mileage,
+            fuel_level_end: form.fuel_level,
+          });
+        }
+
+        // Handle return payments if needed
+        if (needsReturnPaymentStep && rentalInvoice) {
+          // Update rental invoice with remaining payment
+          if (returnPaymentForm.collectRemainingRental && returnPaymentForm.remainingRentalAmount > 0) {
+            const newAmountPaid = (rentalInvoice.amount_paid || 0) + returnPaymentForm.remainingRentalAmount;
+            const newStatus = newAmountPaid >= rentalInvoice.total_amount ? "paid" : "partial";
+            
+            await updateInvoice.mutateAsync({
+              id: rentalInvoice.id,
+              amount_paid: newAmountPaid,
+              payment_status: newStatus,
+              paid_at: newStatus === "paid" ? new Date().toISOString() : null,
+              payment_method: returnPaymentForm.paymentMethod || null,
+              deposit_applied: returnPaymentForm.applyDepositToDamages ? returnPaymentForm.depositAppliedAmount : 0,
+            });
+          }
+
+          // Create damage invoice if damages were reported
+          if (damageMarkers.length > 0) {
+            const totalDamageCost = damageMarkers.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
+            const depositApplied = returnPaymentForm.applyDepositToDamages ? returnPaymentForm.depositAppliedAmount : 0;
+            const damagePaymentReceived = returnPaymentForm.collectDamagePayment ? returnPaymentForm.damagePaymentAmount : 0;
+            const damageAmountDue = Math.max(0, totalDamageCost - depositApplied);
+            
+            await createInvoice.mutateAsync({
+              reservation_id: reservation.id,
+              client_id: reservation.client_id,
+              subtotal: totalDamageCost,
+              tax_amount: 0,
+              discount_amount: 0,
+              total_amount: damageAmountDue,
+              amount_paid: damagePaymentReceived,
+              payment_status: damagePaymentReceived >= damageAmountDue ? "paid" : damagePaymentReceived > 0 ? "partial" : "pending",
+              due_date: null,
+              paid_at: damagePaymentReceived >= damageAmountDue ? new Date().toISOString() : null,
+              payment_method: returnPaymentForm.paymentMethod || null,
+              notes: `Damage charges from return inspection. ${damageMarkers.length} damage(s) reported.${depositApplied > 0 ? ` Deposit of $${depositApplied} applied.` : ""}`,
+              invoice_type: "damage",
+              deposit_received: 0,
+              deposit_applied: depositApplied,
+            });
+          }
+        }
+      } else {
+        // Pickup: reservation -> active, vehicle -> rented
+        await updateReservation.mutateAsync({
+          id: reservation.id,
+          status: "active",
+          deposit_received: paymentForm.depositReceived,
+          deposit_received_at: paymentForm.depositReceived ? new Date().toISOString() : null,
+        });
+        await updateVehicle.mutateAsync({
+          id: vehicle.id,
+          status: "rented",
+          mileage: form.mileage,
+        });
+
+        // 5. Create rental invoice for pickup
+        const computedPaymentStatus = (() => {
+          if (!paymentForm.paymentReceived) return "pending" as const;
+          const total = reservation.total_amount || 0;
+          const paid = paymentForm.amountPaid || 0;
+          if (paid <= 0) return "pending" as const;
+          if (paid + 1e-9 >= total) return "paid" as const;
+          return "partial" as const;
+        })();
+
+        const amountPaidValue = paymentForm.paymentReceived ? (paymentForm.amountPaid || 0) : 0;
+
+        await createInvoice.mutateAsync({
+          reservation_id: reservation.id,
+          client_id: reservation.client_id,
+          subtotal: reservation.total_amount,
+          tax_amount: 0,
+          discount_amount: 0,
+          total_amount: reservation.total_amount,
+          amount_paid: amountPaidValue,
+          payment_status: computedPaymentStatus,
+          due_date: null,
+          paid_at: computedPaymentStatus === "paid" ? new Date().toISOString() : null,
+          payment_method:
+            computedPaymentStatus === "pending" ? null : paymentForm.paymentMethod || null,
+          notes: paymentForm.depositReceived 
+            ? `Deposit of $${paymentForm.depositAmount.toLocaleString()} received.` 
+            : null,
+          invoice_type: "rental",
+          deposit_received: paymentForm.depositReceived ? paymentForm.depositAmount : 0,
+          deposit_applied: 0,
+        });
+      }
+
+      // Send inspection email to client
+      try {
+        await supabase.functions.invoke("send-inspection-email", {
+          body: {
+            reservationId: reservation.id,
+            inspectionType: type,
+            recipientEmail: reservation.clients?.email,
+          },
+        });
+        console.log(`${type} email sent successfully`);
+      } catch (emailError) {
+        console.error(`Failed to send ${type} email:`, emailError);
+        // Don't fail the process if email fails
+      }
+
+      toast.success(
+        isReturn
+          ? "Vehicle returned successfully. Confirmation email sent."
+          : "Vehicle pickup completed successfully. Invoice created and email sent."
+      );
+      onOpenChange(false);
+    } catch (error) {
+      console.error("Inspection error:", error);
+      toast.error("Failed to complete inspection");
+    }
+  };
+
+  const progressValue = (currentStep / TOTAL_STEPS) * 100;
+
+  // Get step labels based on pickup vs return
+  const getStepLabels = () => {
+    if (isReturn) {
+      if (needsReturnPaymentStep) {
+        return ["Inspection", "Damage Report", "Client Signature", "Payment", "Confirmation"];
+      }
+      return ["Inspection", "Damage Report", "Client Signature", "Confirmation"];
+    }
+    return ["Inspection", "Damage Report", "Client Signature", "Payment", "Confirmation"];
+  };
+
+  const stepLabels = getStepLabels();
+
+  // Determine which step index is for payment and confirmation
+  const getPaymentStepIndex = () => {
+    if (isReturn) {
+      return needsReturnPaymentStep ? 4 : -1; // No payment step if not needed
+    }
+    return 4; // Pickup always has payment at step 4
+  };
+
+  const getConfirmationStepIndex = () => {
+    if (isReturn) {
+      return needsReturnPaymentStep ? 5 : 4;
+    }
+    return 5; // Pickup confirmation is always step 5
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-5xl max-h-[90vh] overflow-hidden">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <ArrowLeftRight className="h-5 w-5" />
+            {isReturn ? "Vehicle Return" : "Vehicle Pickup"}: {vehicleName} (
+            {vehicle.license_plate})
+          </DialogTitle>
+        </DialogHeader>
+
+        {/* Progress indicator */}
+        <div className="space-y-2">
+          <div className="flex justify-between text-xs text-muted-foreground">
+            {stepLabels.map((label, idx) => (
+              <span key={idx} className={currentStep >= idx + 1 ? "text-primary font-medium" : ""}>
+                {idx + 1}. {label}
+              </span>
+            ))}
+          </div>
+          <Progress value={progressValue} className="h-2" />
+        </div>
+
+        <ScrollArea className="max-h-[calc(90vh-180px)] pr-4">
+          <div className="space-y-6 py-4">
+            {/* STEP 1: Inspection Form */}
+            {currentStep === 1 && (
+              <>
+                {/* Previous inspection comparison for return */}
+                {isReturn && pickupInspection && (
+                  <Card className="border-accent">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <Check className="h-4 w-4 text-accent" />
+                        Pickup Condition (Reference)
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-3 gap-4 text-sm">
+                        <div>
+                          <span className="text-muted-foreground">Mileage:</span>
+                          <span className="ml-2 font-medium">
+                            {pickupInspection.mileage.toLocaleString()} km
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Fuel:</span>
+                          <span className="ml-2 font-medium capitalize">
+                            {pickupInspection.fuel_level.replace("_", " ")}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Date:</span>
+                          <span className="ml-2 font-medium">
+                            {format(
+                              new Date(pickupInspection.inspected_at),
+                              "MMM d, yyyy"
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Inspection Form */}
+                <div className="grid grid-cols-2 gap-6">
+                  {/* Left Column */}
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label className="flex items-center gap-2">
+                        <Gauge className="h-4 w-4" />
+                        Mileage (km) *
+                      </Label>
+                      <Input
+                        type="number"
+                        value={form.mileage}
+                        onChange={(e) =>
+                          setForm({ ...form, mileage: parseInt(e.target.value) || 0 })
+                        }
+                        placeholder="Current mileage"
+                      />
+                      {isReturn && pickupInspection && form.mileage > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          Distance traveled:{" "}
+                          {(form.mileage - pickupInspection.mileage).toLocaleString()}{" "}
+                          km
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="flex items-center gap-2">
+                        <Fuel className="h-4 w-4" />
+                        Fuel Level *
+                      </Label>
+                      <div className="flex gap-2">
+                        {FUEL_LEVELS.map((level) => (
+                          <Button
+                            key={level.value}
+                            type="button"
+                            variant={form.fuel_level === level.value ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setForm({ ...form, fuel_level: level.value })}
+                            className="flex-1"
+                          >
+                            <span className="mr-1">{level.icon}</span>
+                            {level.label}
+                          </Button>
+                        ))}
+                      </div>
+                      {isReturn &&
+                        pickupInspection &&
+                        form.fuel_level !== pickupInspection.fuel_level && (
+                          <p className="text-xs text-warning">
+                            ⚠️ Fuel level differs from pickup (
+                            {pickupInspection.fuel_level.replace("_", " ")})
+                          </p>
+                        )}
+                    </div>
+
+                  </div>
+
+                  {/* Right Column */}
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label>Inspected By</Label>
+                      <Input
+                        value={form.inspected_by}
+                        onChange={(e) =>
+                          setForm({ ...form, inspected_by: e.target.value })
+                        }
+                        placeholder="Staff name"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Notes</Label>
+                      <Textarea
+                        value={form.notes}
+                        onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                        placeholder="Any additional notes about the vehicle condition..."
+                        rows={3}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* STEP 2: Interactive Damage Report */}
+            {currentStep === 2 && (
+              <div className="space-y-4">
+                <VehicleDamageDiagram
+                  markers={damageMarkers}
+                  onMarkersChange={setDamageMarkers}
+                  reservationId={reservation.id}
+                  existingDamages={unrepairedDamages.map((d) => ({
+                    id: d.id,
+                    damage_type: d.damage_type,
+                    severity: d.severity,
+                    description: d.description,
+                    location_on_vehicle: d.location_on_vehicle,
+                    marker_x: d.marker_x,
+                    marker_y: d.marker_y,
+                    reported_at: d.reported_at,
+                    images: d.images,
+                  }))}
+                />
+              </div>
+            )}
+
+            {/* STEP 3: Client Signature */}
+            {currentStep === 3 && (
+              <div className="space-y-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <ClipboardCheck className="h-4 w-4" />
+                      Summary Before Signing
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <span className="text-muted-foreground">Mileage:</span>
+                        <span className="ml-2 font-medium">
+                          {form.mileage.toLocaleString()} km
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Fuel Level:</span>
+                        <span className="ml-2 font-medium capitalize">
+                          {form.fuel_level.replace("_", " ")}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Exterior Damages:</span>
+                        <span className="ml-2 font-medium">
+                          {damageMarkers.filter(d => d.location === "exterior").length === 0 ? (
+                            <span className="text-green-600">None</span>
+                          ) : (
+                            <span className="text-destructive">{damageMarkers.filter(d => d.location === "exterior").length}</span>
+                          )}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Interior Damages:</span>
+                        <span className="ml-2 font-medium">
+                          {damageMarkers.filter(d => d.location === "interior").length === 0 ? (
+                            <span className="text-green-600">None</span>
+                          ) : (
+                            <span className="text-destructive">{damageMarkers.filter(d => d.location === "interior").length}</span>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                    {damageMarkers.filter(d => d.location === "exterior").length > 0 && (
+                      <div className="mt-3 pt-3 border-t">
+                        <p className="text-sm font-medium text-destructive mb-2 flex items-center gap-2">
+                          <Car className="h-4 w-4" />
+                          Exterior Damages:
+                        </p>
+                        <ul className="text-sm space-y-1">
+                          {damageMarkers.filter(d => d.location === "exterior").map((d, idx) => (
+                            <li key={d.id} className="flex items-center gap-2">
+                              <span className="w-5 h-5 rounded-full bg-destructive text-destructive-foreground text-xs flex items-center justify-center">
+                                {idx + 1}
+                              </span>
+                              <span className="capitalize">
+                                {d.damage_type.replace("_", " ")}
+                              </span>
+                              <StatusBadge variant={d.severity}>{d.severity}</StatusBadge>
+                              {d.description && (
+                                <span className="text-muted-foreground text-xs">- {d.description}</span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {damageMarkers.filter(d => d.location === "interior").length > 0 && (
+                      <div className="mt-3 pt-3 border-t">
+                        <p className="text-sm font-medium text-destructive mb-2 flex items-center gap-2">
+                          <Armchair className="h-4 w-4" />
+                          Interior Damages:
+                        </p>
+                        <ul className="text-sm space-y-1">
+                          {damageMarkers.filter(d => d.location === "interior").map((d, idx) => (
+                            <li key={d.id} className="flex items-center gap-2">
+                              <span className="w-5 h-5 rounded-full bg-orange-500 text-white text-xs flex items-center justify-center">
+                                {idx + 1}
+                              </span>
+                              <span className="capitalize">
+                                {d.damage_type.replace("_", " ")}
+                              </span>
+                              <StatusBadge variant={d.severity}>{d.severity}</StatusBadge>
+                              {d.description && (
+                                <span className="text-muted-foreground text-xs">- {d.description}</span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card className="border-primary">
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <PenTool className="h-4 w-4" />
+                      Client Signature
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {signatureUrl ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 text-green-600">
+                          <Check className="h-4 w-4" />
+                          <span className="text-sm font-medium">Signature captured</span>
+                        </div>
+                        <div className="border rounded-lg p-2 bg-white">
+                          <img
+                            src={signatureUrl}
+                            alt="Client signature"
+                            className="max-h-20 mx-auto"
+                          />
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setSignatureUrl(null);
+                            setShowSignaturePad(true);
+                          }}
+                        >
+                          Re-capture Signature
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="text-center space-y-3">
+                        <p className="text-sm text-muted-foreground">
+                          Client can sign to confirm the vehicle condition and damage report
+                        </p>
+                        <Button onClick={() => setShowSignaturePad(true)}>
+                          <PenTool className="mr-2 h-4 w-4" />
+                          Capture Client Signature
+                        </Button>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            {/* STEP 4: Payment (pickup OR return with payments) */}
+            {currentStep === 4 && (
+              <div className="space-y-4">
+                {!isReturn ? (
+                  <PickupPaymentStep
+                    reservation={reservation}
+                    form={paymentForm}
+                    onChange={setPaymentForm}
+                  />
+                ) : needsReturnPaymentStep ? (
+                  <ReturnPaymentStep
+                    reservation={reservation}
+                    rentalInvoice={rentalInvoice || null}
+                    damageMarkers={damageMarkers}
+                    depositReceived={depositReceived}
+                    form={returnPaymentForm}
+                    onChange={setReturnPaymentForm}
+                  />
+                ) : null}
+              </div>
+            )}
+
+            {/* STEP 5 (or 4 for return without payment): Confirmation */}
+            {currentStep === TOTAL_STEPS && (
+              <div className="space-y-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <ClipboardCheck className="h-4 w-4" />
+                      Inspection Summary
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <span className="text-muted-foreground">Mileage:</span>
+                        <span className="ml-2 font-medium">
+                          {form.mileage.toLocaleString()} km
+                        </span>
+                        {isReturn && pickupInspection && (
+                          <span className="text-xs text-muted-foreground ml-2">
+                            (+{(form.mileage - pickupInspection.mileage).toLocaleString()} km)
+                          </span>
+                        )}
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Fuel Level:</span>
+                        <span className="ml-2 font-medium capitalize">
+                          {form.fuel_level.replace("_", " ")}
+                        </span>
+                      </div>
+                      {form.inspected_by && (
+                        <div>
+                          <span className="text-muted-foreground">Inspected By:</span>
+                          <span className="ml-2">{form.inspected_by}</span>
+                        </div>
+                      )}
+                      {damageMarkers.length > 0 && (
+                        <div>
+                          <span className="text-muted-foreground">Damages:</span>
+                          <span className="ml-2">{damageMarkers.length} reported</span>
+                        </div>
+                      )}
+                    </div>
+                    {form.notes && (
+                      <div className="mt-3 text-sm">
+                        <span className="text-muted-foreground">Notes:</span>
+                        <p className="mt-1">{form.notes}</p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <AlertTriangle className="h-4 w-4" />
+                      Damage Report Summary
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {damageMarkers.length === 0 ? (
+                      <div className="flex items-center gap-2 text-sm text-green-600">
+                        <Check className="h-4 w-4" />
+                        No damage reported - Vehicle in excellent condition
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <p className="text-sm font-medium text-destructive">
+                          {damageMarkers.length} damage(s) to be recorded:
+                        </p>
+                        <ul className="text-sm space-y-1">
+                          {damageMarkers.map((d, idx) => (
+                            <li key={d.id} className="flex items-center gap-2">
+                              <span className="w-5 h-5 rounded-full bg-destructive text-destructive-foreground text-xs flex items-center justify-center">
+                                {idx + 1}
+                              </span>
+                              <span className="capitalize">
+                                {d.damage_type.replace("_", " ")}
+                              </span>
+                              <StatusBadge variant={d.severity}>{d.severity}</StatusBadge>
+                              {d.repair_cost && d.repair_cost > 0 && (
+                                <span className="text-muted-foreground text-xs">
+                                  - ${d.repair_cost.toLocaleString()}
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Signature Status */}
+                <Card className={signatureUrl ? "border-green-500" : "border-muted"}>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <PenTool className="h-4 w-4" />
+                      Signature Status
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {signatureUrl ? (
+                      <div className="flex items-center gap-2 text-green-600">
+                        <Check className="h-4 w-4" />
+                        <span className="text-sm font-medium">Client signature captured</span>
+                      </div>
+                    ) : (
+                      <div className="text-sm text-muted-foreground">
+                        No signature captured (optional)
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Payment Summary */}
+                {!isReturn && (
+                  <Card className={paymentForm.paymentReceived ? "border-green-500" : "border-amber-500"}>
+                    <CardHeader>
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <CreditCard className="h-4 w-4" />
+                        Payment Summary
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-2 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Rental Total:</span>
+                          <span>${reservation.total_amount.toLocaleString()}</span>
+                        </div>
+                        {paymentForm.depositReceived && paymentForm.depositAmount > 0 && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Deposit:</span>
+                            <span className="text-green-600">
+                              ${paymentForm.depositAmount.toLocaleString()} ✓
+                            </span>
+                          </div>
+                        )}
+                        <div className="border-t pt-2 flex justify-between font-medium">
+                          <span>Payment Status:</span>
+                          <span className={paymentForm.paymentReceived ? "text-green-600" : "text-amber-600"}>
+                            {paymentForm.paymentReceived ? "Paid" : "Pending"}
+                          </span>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Return Payment Summary */}
+                {isReturn && needsReturnPaymentStep && (
+                  <Card className="border-primary">
+                    <CardHeader>
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <CreditCard className="h-4 w-4" />
+                        Payment Summary
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-2 text-sm">
+                        {returnPaymentForm.collectRemainingRental && returnPaymentForm.remainingRentalAmount > 0 && (
+                          <div className="flex justify-between">
+                            <span>Rental Balance Collected:</span>
+                            <span className="text-green-600">${returnPaymentForm.remainingRentalAmount.toLocaleString()}</span>
+                          </div>
+                        )}
+                        {returnPaymentForm.applyDepositToDamages && returnPaymentForm.depositAppliedAmount > 0 && (
+                          <div className="flex justify-between">
+                            <span>Deposit Applied to Damages:</span>
+                            <span>${returnPaymentForm.depositAppliedAmount.toLocaleString()}</span>
+                          </div>
+                        )}
+                        {returnPaymentForm.collectDamagePayment && returnPaymentForm.damagePaymentAmount > 0 && (
+                          <div className="flex justify-between">
+                            <span>Damage Payment Collected:</span>
+                            <span className="text-green-600">${returnPaymentForm.damagePaymentAmount.toLocaleString()}</span>
+                          </div>
+                        )}
+                        {returnPaymentForm.refundDeposit && returnPaymentForm.depositRefundAmount > 0 && (
+                          <div className="flex justify-between">
+                            <span>Deposit Refunded:</span>
+                            <span className="text-destructive">-${returnPaymentForm.depositRefundAmount.toLocaleString()}</span>
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                <Card className="border-muted">
+                  <CardContent className="pt-4">
+                    <div className="text-sm text-center space-y-1">
+                      <p className="font-medium">
+                        {isReturn
+                          ? "Completing this return will:"
+                          : "Completing this pickup will:"}
+                      </p>
+                      <ul className="text-muted-foreground">
+                        <li>• Record the vehicle inspection</li>
+                        {damageMarkers.length > 0 && (
+                          <li>• Create {damageMarkers.length} damage report(s)</li>
+                        )}
+                        {signatureUrl && <li>• Save client signature to contract</li>}
+                        {!isReturn && (
+                          <li>
+                            • <strong>Create rental invoice</strong>
+                            {paymentForm.paymentReceived && " (marked as paid)"}
+                          </li>
+                        )}
+                        {!isReturn && paymentForm.depositReceived && (
+                          <li>• Record deposit of ${paymentForm.depositAmount.toLocaleString()}</li>
+                        )}
+                        {isReturn && damageMarkers.length > 0 && (
+                          <li>• <strong>Create damage invoice</strong></li>
+                        )}
+                        <li>
+                          • Update reservation status to{" "}
+                          <strong>{isReturn ? "Completed" : "Active"}</strong>
+                        </li>
+                        <li>
+                          • Set vehicle status to{" "}
+                          <strong>{isReturn ? "Available" : "Rented"}</strong>
+                        </li>
+                      </ul>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+          </div>
+        </ScrollArea>
+
+        <Separator />
+
+        {/* Navigation Buttons */}
+        <div className="flex justify-between pt-2">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <div className="flex gap-2">
+            {currentStep > 1 && (
+              <Button variant="outline" onClick={handleBack}>
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back
+              </Button>
+            )}
+            {currentStep < TOTAL_STEPS ? (
+              <Button onClick={handleNext}>
+                Next
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            ) : (
+              <Button
+                onClick={handleSubmit}
+                disabled={
+                  createInspection.isPending ||
+                  createDamageReport.isPending ||
+                  updateReservation.isPending ||
+                  updateVehicle.isPending ||
+                  createInvoice.isPending ||
+                  updateInvoice.isPending
+                }
+              >
+                {createInspection.isPending ||
+                createDamageReport.isPending ||
+                updateReservation.isPending ||
+                updateVehicle.isPending ||
+                createInvoice.isPending ||
+                updateInvoice.isPending
+                  ? "Saving..."
+                  : isReturn
+                  ? "Complete Return"
+                  : "Complete Pickup"}
+              </Button>
+            )}
+          </div>
+        </div>
+      </DialogContent>
+
+      {/* Signature Pad Dialog */}
+      <SignaturePad
+        open={showSignaturePad}
+        onOpenChange={setShowSignaturePad}
+        onSignatureCapture={handleSignatureCapture}
+      />
+    </Dialog>
+  );
+}

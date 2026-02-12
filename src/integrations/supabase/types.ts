@@ -1,0 +1,1816 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.1"
+  }
+  public: {
+    Tables: {
+      authorized_admin_emails: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          invited_by: string | null
+          role: Database["public"]["Enums"]["app_role"]
+          tenant_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          invited_by?: string | null
+          role?: Database["public"]["Enums"]["app_role"]
+          tenant_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          invited_by?: string | null
+          role?: Database["public"]["Enums"]["app_role"]
+          tenant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authorized_admin_emails_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authorized_admin_emails_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      business_settings: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          is_public: boolean | null
+          key: string
+          label: string | null
+          tenant_id: string | null
+          updated_at: string
+          value: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_public?: boolean | null
+          key: string
+          label?: string | null
+          tenant_id?: string | null
+          updated_at?: string
+          value: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_public?: boolean | null
+          key?: string
+          label?: string | null
+          tenant_id?: string | null
+          updated_at?: string
+          value?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_settings_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_settings_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      car_categories: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean | null
+          name: string
+          sort_order: number | null
+          tenant_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          name: string
+          sort_order?: number | null
+          tenant_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          name?: string
+          sort_order?: number | null
+          tenant_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "car_categories_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "car_categories_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      car_models: {
+        Row: {
+          brand: string
+          category: string | null
+          created_at: string
+          daily_rate: number
+          deposit_amount: number | null
+          features: string[] | null
+          fuel_type: string | null
+          id: string
+          image_url: string | null
+          model: string
+          monthly_rate: number | null
+          seats: number | null
+          tenant_id: string | null
+          transmission: string | null
+          updated_at: string
+          weekly_rate: number | null
+          year: number | null
+        }
+        Insert: {
+          brand: string
+          category?: string | null
+          created_at?: string
+          daily_rate?: number
+          deposit_amount?: number | null
+          features?: string[] | null
+          fuel_type?: string | null
+          id?: string
+          image_url?: string | null
+          model: string
+          monthly_rate?: number | null
+          seats?: number | null
+          tenant_id?: string | null
+          transmission?: string | null
+          updated_at?: string
+          weekly_rate?: number | null
+          year?: number | null
+        }
+        Update: {
+          brand?: string
+          category?: string | null
+          created_at?: string
+          daily_rate?: number
+          deposit_amount?: number | null
+          features?: string[] | null
+          fuel_type?: string | null
+          id?: string
+          image_url?: string | null
+          model?: string
+          monthly_rate?: number | null
+          seats?: number | null
+          tenant_id?: string | null
+          transmission?: string | null
+          updated_at?: string
+          weekly_rate?: number | null
+          year?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "car_models_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "car_models_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clients: {
+        Row: {
+          address: string | null
+          city: string | null
+          communication_preference: string
+          country: string | null
+          created_at: string
+          date_of_birth: string | null
+          driver_license_expiry: string | null
+          driver_license_number: string | null
+          email: string | null
+          first_name: string
+          id: string
+          id_number: string | null
+          id_type: string | null
+          last_name: string
+          notes: string | null
+          phone: string
+          tenant_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          city?: string | null
+          communication_preference?: string
+          country?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          driver_license_expiry?: string | null
+          driver_license_number?: string | null
+          email?: string | null
+          first_name: string
+          id?: string
+          id_number?: string | null
+          id_type?: string | null
+          last_name: string
+          notes?: string | null
+          phone: string
+          tenant_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          communication_preference?: string
+          country?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          driver_license_expiry?: string | null
+          driver_license_number?: string | null
+          email?: string | null
+          first_name?: string
+          id?: string
+          id_number?: string | null
+          id_type?: string | null
+          last_name?: string
+          notes?: string | null
+          phone?: string
+          tenant_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clients_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clients_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      config_options: {
+        Row: {
+          category: string
+          created_at: string
+          id: string
+          is_active: boolean | null
+          label: string
+          sort_order: number | null
+          tenant_id: string | null
+          updated_at: string
+          value: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          id?: string
+          is_active?: boolean | null
+          label: string
+          sort_order?: number | null
+          tenant_id?: string | null
+          updated_at?: string
+          value: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean | null
+          label?: string
+          sort_order?: number | null
+          tenant_id?: string | null
+          updated_at?: string
+          value?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "config_options_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "config_options_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      contracts: {
+        Row: {
+          additional_drivers: string[] | null
+          contract_number: string
+          created_at: string
+          document_locked_at: string | null
+          end_mileage: number | null
+          fuel_level_end: string | null
+          fuel_level_start: string | null
+          id: string
+          insurance_type: string | null
+          notes: string | null
+          pickup_document_url: string | null
+          reservation_id: string
+          return_document_url: string | null
+          signature_url: string | null
+          signed_at: string | null
+          signed_document_url: string | null
+          start_mileage: number | null
+          tenant_id: string | null
+          terms_accepted: boolean | null
+          updated_at: string
+        }
+        Insert: {
+          additional_drivers?: string[] | null
+          contract_number: string
+          created_at?: string
+          document_locked_at?: string | null
+          end_mileage?: number | null
+          fuel_level_end?: string | null
+          fuel_level_start?: string | null
+          id?: string
+          insurance_type?: string | null
+          notes?: string | null
+          pickup_document_url?: string | null
+          reservation_id: string
+          return_document_url?: string | null
+          signature_url?: string | null
+          signed_at?: string | null
+          signed_document_url?: string | null
+          start_mileage?: number | null
+          tenant_id?: string | null
+          terms_accepted?: boolean | null
+          updated_at?: string
+        }
+        Update: {
+          additional_drivers?: string[] | null
+          contract_number?: string
+          created_at?: string
+          document_locked_at?: string | null
+          end_mileage?: number | null
+          fuel_level_end?: string | null
+          fuel_level_start?: string | null
+          id?: string
+          insurance_type?: string | null
+          notes?: string | null
+          pickup_document_url?: string | null
+          reservation_id?: string
+          return_document_url?: string | null
+          signature_url?: string | null
+          signed_at?: string | null
+          signed_document_url?: string | null
+          start_mileage?: number | null
+          tenant_id?: string | null
+          terms_accepted?: boolean | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contracts_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contracts_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contracts_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      damage_reports: {
+        Row: {
+          created_at: string
+          damage_type: string
+          description: string
+          id: string
+          images: string[] | null
+          location_on_vehicle: string | null
+          marker_x: number | null
+          marker_y: number | null
+          notes: string | null
+          repair_cost: number | null
+          repaired_at: string | null
+          reported_at: string
+          reservation_id: string | null
+          severity: Database["public"]["Enums"]["damage_severity"]
+          tenant_id: string | null
+          updated_at: string
+          vehicle_id: string
+        }
+        Insert: {
+          created_at?: string
+          damage_type: string
+          description: string
+          id?: string
+          images?: string[] | null
+          location_on_vehicle?: string | null
+          marker_x?: number | null
+          marker_y?: number | null
+          notes?: string | null
+          repair_cost?: number | null
+          repaired_at?: string | null
+          reported_at?: string
+          reservation_id?: string | null
+          severity?: Database["public"]["Enums"]["damage_severity"]
+          tenant_id?: string | null
+          updated_at?: string
+          vehicle_id: string
+        }
+        Update: {
+          created_at?: string
+          damage_type?: string
+          description?: string
+          id?: string
+          images?: string[] | null
+          location_on_vehicle?: string | null
+          marker_x?: number | null
+          marker_y?: number | null
+          notes?: string | null
+          repair_cost?: number | null
+          repaired_at?: string | null
+          reported_at?: string
+          reservation_id?: string | null
+          severity?: Database["public"]["Enums"]["damage_severity"]
+          tenant_id?: string | null
+          updated_at?: string
+          vehicle_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "damage_reports_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "damage_reports_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "damage_reports_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "damage_reports_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      extra_categories: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean | null
+          name: string
+          sort_order: number | null
+          tenant_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          name: string
+          sort_order?: number | null
+          tenant_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          name?: string
+          sort_order?: number | null
+          tenant_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "extra_categories_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_categories_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoices: {
+        Row: {
+          amount_paid: number | null
+          client_id: string
+          created_at: string
+          deposit_applied: number | null
+          deposit_received: number | null
+          discount_amount: number | null
+          due_date: string | null
+          id: string
+          invoice_number: string
+          invoice_type: string
+          notes: string | null
+          paid_at: string | null
+          payment_method: string | null
+          payment_status: Database["public"]["Enums"]["payment_status"]
+          reservation_id: string
+          subtotal: number
+          tax_amount: number | null
+          tenant_id: string | null
+          total_amount: number
+          updated_at: string
+        }
+        Insert: {
+          amount_paid?: number | null
+          client_id: string
+          created_at?: string
+          deposit_applied?: number | null
+          deposit_received?: number | null
+          discount_amount?: number | null
+          due_date?: string | null
+          id?: string
+          invoice_number: string
+          invoice_type?: string
+          notes?: string | null
+          paid_at?: string | null
+          payment_method?: string | null
+          payment_status?: Database["public"]["Enums"]["payment_status"]
+          reservation_id: string
+          subtotal: number
+          tax_amount?: number | null
+          tenant_id?: string | null
+          total_amount: number
+          updated_at?: string
+        }
+        Update: {
+          amount_paid?: number | null
+          client_id?: string
+          created_at?: string
+          deposit_applied?: number | null
+          deposit_received?: number | null
+          discount_amount?: number | null
+          due_date?: string | null
+          id?: string
+          invoice_number?: string
+          invoice_type?: string
+          notes?: string | null
+          paid_at?: string | null
+          payment_method?: string | null
+          payment_status?: Database["public"]["Enums"]["payment_status"]
+          reservation_id?: string
+          subtotal?: number
+          tax_amount?: number | null
+          tenant_id?: string | null
+          total_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_locations: {
+        Row: {
+          address: string
+          city: string | null
+          created_at: string
+          dropoff_fee: number | null
+          email: string | null
+          id: string
+          is_active: boolean | null
+          latitude: number | null
+          longitude: number | null
+          name: string
+          operating_hours: string | null
+          phone: string | null
+          pickup_fee: number | null
+          tenant_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          address: string
+          city?: string | null
+          created_at?: string
+          dropoff_fee?: number | null
+          email?: string | null
+          id?: string
+          is_active?: boolean | null
+          latitude?: number | null
+          longitude?: number | null
+          name: string
+          operating_hours?: string | null
+          phone?: string | null
+          pickup_fee?: number | null
+          tenant_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string
+          city?: string | null
+          created_at?: string
+          dropoff_fee?: number | null
+          email?: string | null
+          id?: string
+          is_active?: boolean | null
+          latitude?: number | null
+          longitude?: number | null
+          name?: string
+          operating_hours?: string | null
+          phone?: string | null
+          pickup_fee?: number | null
+          tenant_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_locations_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_locations_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_invoices: {
+        Row: {
+          billing_period_end: string
+          billing_period_start: string
+          created_at: string
+          id: string
+          invoice_number: string
+          notes: string | null
+          paid_at: string | null
+          payment_status: Database["public"]["Enums"]["payment_status"]
+          subtotal: number
+          tax_amount: number
+          tenant_id: string
+          total_amount: number
+          unit_price: number
+          updated_at: string
+          vehicle_count: number
+        }
+        Insert: {
+          billing_period_end: string
+          billing_period_start: string
+          created_at?: string
+          id?: string
+          invoice_number: string
+          notes?: string | null
+          paid_at?: string | null
+          payment_status?: Database["public"]["Enums"]["payment_status"]
+          subtotal?: number
+          tax_amount?: number
+          tenant_id: string
+          total_amount?: number
+          unit_price?: number
+          updated_at?: string
+          vehicle_count?: number
+        }
+        Update: {
+          billing_period_end?: string
+          billing_period_start?: string
+          created_at?: string
+          id?: string
+          invoice_number?: string
+          notes?: string | null
+          paid_at?: string | null
+          payment_status?: Database["public"]["Enums"]["payment_status"]
+          subtotal?: number
+          tax_amount?: number
+          tenant_id?: string
+          total_amount?: number
+          unit_price?: number
+          updated_at?: string
+          vehicle_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_invoices_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "platform_invoices_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          email: string | null
+          first_name: string | null
+          id: string
+          last_name: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          email?: string | null
+          first_name?: string | null
+          id?: string
+          last_name?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          email?: string | null
+          first_name?: string | null
+          id?: string
+          last_name?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      rental_extras: {
+        Row: {
+          category: string | null
+          created_at: string
+          daily_rate: number
+          description: string | null
+          flat_fee: number | null
+          id: string
+          is_active: boolean | null
+          name: string
+          tenant_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string
+          daily_rate?: number
+          description?: string | null
+          flat_fee?: number | null
+          id?: string
+          is_active?: boolean | null
+          name: string
+          tenant_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          daily_rate?: number
+          description?: string | null
+          flat_fee?: number | null
+          id?: string
+          is_active?: boolean | null
+          name?: string
+          tenant_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rental_extras_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rental_extras_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reservation_extras: {
+        Row: {
+          created_at: string
+          id: string
+          quantity: number
+          rental_extra_id: string
+          reservation_id: string
+          total_price: number
+          unit_price: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          quantity?: number
+          rental_extra_id: string
+          reservation_id: string
+          total_price: number
+          unit_price: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          quantity?: number
+          rental_extra_id?: string
+          reservation_id?: string
+          total_price?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservation_extras_rental_extra_id_fkey"
+            columns: ["rental_extra_id"]
+            isOneToOne: false
+            referencedRelation: "rental_extras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_extras_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reservations: {
+        Row: {
+          actual_return_date: string | null
+          client_id: string
+          communication_preference: string
+          created_at: string
+          daily_rate: number
+          deposit_amount: number | null
+          deposit_received: boolean
+          deposit_received_at: string | null
+          end_date: string
+          id: string
+          notes: string | null
+          pickup_location_id: string | null
+          reservation_number: string
+          return_location_id: string | null
+          start_date: string
+          status: Database["public"]["Enums"]["reservation_status"]
+          tenant_id: string | null
+          total_amount: number
+          updated_at: string
+          vehicle_id: string
+        }
+        Insert: {
+          actual_return_date?: string | null
+          client_id: string
+          communication_preference?: string
+          created_at?: string
+          daily_rate: number
+          deposit_amount?: number | null
+          deposit_received?: boolean
+          deposit_received_at?: string | null
+          end_date: string
+          id?: string
+          notes?: string | null
+          pickup_location_id?: string | null
+          reservation_number: string
+          return_location_id?: string | null
+          start_date: string
+          status?: Database["public"]["Enums"]["reservation_status"]
+          tenant_id?: string | null
+          total_amount: number
+          updated_at?: string
+          vehicle_id: string
+        }
+        Update: {
+          actual_return_date?: string | null
+          client_id?: string
+          communication_preference?: string
+          created_at?: string
+          daily_rate?: number
+          deposit_amount?: number | null
+          deposit_received?: boolean
+          deposit_received_at?: string | null
+          end_date?: string
+          id?: string
+          notes?: string | null
+          pickup_location_id?: string | null
+          reservation_number?: string
+          return_location_id?: string | null
+          start_date?: string
+          status?: Database["public"]["Enums"]["reservation_status"]
+          tenant_id?: string | null
+          total_amount?: number
+          updated_at?: string
+          vehicle_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_pickup_location_id_fkey"
+            columns: ["pickup_location_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_return_location_id_fkey"
+            columns: ["return_location_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      seasons: {
+        Row: {
+          created_at: string
+          end_date: string
+          id: string
+          is_active: boolean | null
+          name: string
+          rate_multiplier: number
+          start_date: string
+          tenant_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          end_date: string
+          id?: string
+          is_active?: boolean | null
+          name: string
+          rate_multiplier?: number
+          start_date: string
+          tenant_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          end_date?: string
+          id?: string
+          is_active?: boolean | null
+          name?: string
+          rate_multiplier?: number
+          start_date?: string
+          tenant_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seasons_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seasons_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tenant_memberships: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["tenant_role"]
+          tenant_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["tenant_role"]
+          tenant_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["tenant_role"]
+          tenant_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tenant_memberships_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tenant_memberships_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tenants: {
+        Row: {
+          created_at: string
+          custom_domain: string | null
+          id: string
+          logo_url: string | null
+          name: string
+          owner_user_id: string
+          primary_color: string | null
+          secondary_color: string | null
+          slug: string
+          subscription_status: Database["public"]["Enums"]["subscription_status"]
+          trial_ends_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          custom_domain?: string | null
+          id?: string
+          logo_url?: string | null
+          name: string
+          owner_user_id: string
+          primary_color?: string | null
+          secondary_color?: string | null
+          slug: string
+          subscription_status?: Database["public"]["Enums"]["subscription_status"]
+          trial_ends_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          custom_domain?: string | null
+          id?: string
+          logo_url?: string | null
+          name?: string
+          owner_user_id?: string
+          primary_color?: string | null
+          secondary_color?: string | null
+          slug?: string
+          subscription_status?: Database["public"]["Enums"]["subscription_status"]
+          trial_ends_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      vehicle_inspections: {
+        Row: {
+          created_at: string
+          exterior_condition: string | null
+          fuel_level: Database["public"]["Enums"]["fuel_level"]
+          id: string
+          inspected_at: string
+          inspected_by: string | null
+          inspection_type: string
+          interior_condition: string | null
+          mileage: number
+          notes: string | null
+          photos: string[] | null
+          reservation_id: string
+          signature_url: string | null
+          signed_at: string | null
+          tenant_id: string | null
+          updated_at: string
+          vehicle_id: string
+        }
+        Insert: {
+          created_at?: string
+          exterior_condition?: string | null
+          fuel_level?: Database["public"]["Enums"]["fuel_level"]
+          id?: string
+          inspected_at?: string
+          inspected_by?: string | null
+          inspection_type: string
+          interior_condition?: string | null
+          mileage: number
+          notes?: string | null
+          photos?: string[] | null
+          reservation_id: string
+          signature_url?: string | null
+          signed_at?: string | null
+          tenant_id?: string | null
+          updated_at?: string
+          vehicle_id: string
+        }
+        Update: {
+          created_at?: string
+          exterior_condition?: string | null
+          fuel_level?: Database["public"]["Enums"]["fuel_level"]
+          id?: string
+          inspected_at?: string
+          inspected_by?: string | null
+          inspection_type?: string
+          interior_condition?: string | null
+          mileage?: number
+          notes?: string | null
+          photos?: string[] | null
+          reservation_id?: string
+          signature_url?: string | null
+          signed_at?: string | null
+          tenant_id?: string | null
+          updated_at?: string
+          vehicle_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vehicle_inspections_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_inspections_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_inspections_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_inspections_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vehicle_insurance: {
+        Row: {
+          coverage_type: string | null
+          created_at: string
+          document_url: string | null
+          end_date: string
+          id: string
+          notes: string | null
+          policy_number: string
+          premium_amount: number
+          provider: string
+          start_date: string
+          tenant_id: string | null
+          updated_at: string
+          vehicle_id: string
+        }
+        Insert: {
+          coverage_type?: string | null
+          created_at?: string
+          document_url?: string | null
+          end_date: string
+          id?: string
+          notes?: string | null
+          policy_number: string
+          premium_amount?: number
+          provider: string
+          start_date: string
+          tenant_id?: string | null
+          updated_at?: string
+          vehicle_id: string
+        }
+        Update: {
+          coverage_type?: string | null
+          created_at?: string
+          document_url?: string | null
+          end_date?: string
+          id?: string
+          notes?: string | null
+          policy_number?: string
+          premium_amount?: number
+          provider?: string
+          start_date?: string
+          tenant_id?: string | null
+          updated_at?: string
+          vehicle_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vehicle_insurance_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_insurance_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_insurance_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vehicle_maintenance: {
+        Row: {
+          cost: number
+          created_at: string
+          damage_report_id: string | null
+          description: string
+          documents: string[] | null
+          id: string
+          maintenance_type: string
+          mileage_at_service: number
+          notes: string | null
+          service_date: string
+          service_provider: string | null
+          tenant_id: string | null
+          updated_at: string
+          vehicle_id: string
+        }
+        Insert: {
+          cost?: number
+          created_at?: string
+          damage_report_id?: string | null
+          description: string
+          documents?: string[] | null
+          id?: string
+          maintenance_type: string
+          mileage_at_service: number
+          notes?: string | null
+          service_date?: string
+          service_provider?: string | null
+          tenant_id?: string | null
+          updated_at?: string
+          vehicle_id: string
+        }
+        Update: {
+          cost?: number
+          created_at?: string
+          damage_report_id?: string | null
+          description?: string
+          documents?: string[] | null
+          id?: string
+          maintenance_type?: string
+          mileage_at_service?: number
+          notes?: string | null
+          service_date?: string
+          service_provider?: string | null
+          tenant_id?: string | null
+          updated_at?: string
+          vehicle_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vehicle_maintenance_damage_report_id_fkey"
+            columns: ["damage_report_id"]
+            isOneToOne: false
+            referencedRelation: "damage_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_maintenance_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_maintenance_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_maintenance_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vehicle_road_tax: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          notes: string | null
+          payment_date: string
+          period_end: string
+          period_start: string
+          period_type: string
+          tenant_id: string | null
+          updated_at: string
+          vehicle_id: string
+        }
+        Insert: {
+          amount?: number
+          created_at?: string
+          id?: string
+          notes?: string | null
+          payment_date: string
+          period_end: string
+          period_start: string
+          period_type: string
+          tenant_id?: string | null
+          updated_at?: string
+          vehicle_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          notes?: string | null
+          payment_date?: string
+          period_end?: string
+          period_start?: string
+          period_type?: string
+          tenant_id?: string | null
+          updated_at?: string
+          vehicle_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vehicle_road_tax_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_road_tax_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_road_tax_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vehicles: {
+        Row: {
+          car_model_id: string
+          color: string | null
+          created_at: string
+          id: string
+          insurance_expiry: string | null
+          last_maintenance_km: number | null
+          license_plate: string
+          mileage: number | null
+          notes: string | null
+          registration_expiry: string | null
+          status: Database["public"]["Enums"]["vehicle_status"]
+          tenant_id: string | null
+          updated_at: string
+          vin: string | null
+        }
+        Insert: {
+          car_model_id: string
+          color?: string | null
+          created_at?: string
+          id?: string
+          insurance_expiry?: string | null
+          last_maintenance_km?: number | null
+          license_plate: string
+          mileage?: number | null
+          notes?: string | null
+          registration_expiry?: string | null
+          status?: Database["public"]["Enums"]["vehicle_status"]
+          tenant_id?: string | null
+          updated_at?: string
+          vin?: string | null
+        }
+        Update: {
+          car_model_id?: string
+          color?: string | null
+          created_at?: string
+          id?: string
+          insurance_expiry?: string | null
+          last_maintenance_km?: number | null
+          license_plate?: string
+          mileage?: number | null
+          notes?: string | null
+          registration_expiry?: string | null
+          status?: Database["public"]["Enums"]["vehicle_status"]
+          tenant_id?: string | null
+          updated_at?: string
+          vin?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vehicles_car_model_id_fkey"
+            columns: ["car_model_id"]
+            isOneToOne: false
+            referencedRelation: "car_models"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicles_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicles_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      tenants_public: {
+        Row: {
+          custom_domain: string | null
+          id: string | null
+          logo_url: string | null
+          name: string | null
+          primary_color: string | null
+          secondary_color: string | null
+          slug: string | null
+        }
+        Insert: {
+          custom_domain?: string | null
+          id?: string | null
+          logo_url?: string | null
+          name?: string | null
+          primary_color?: string | null
+          secondary_color?: string | null
+          slug?: string | null
+        }
+        Update: {
+          custom_domain?: string | null
+          id?: string | null
+          logo_url?: string | null
+          name?: string | null
+          primary_color?: string | null
+          secondary_color?: string | null
+          slug?: string | null
+        }
+        Relationships: []
+      }
+    }
+    Functions: {
+      get_user_tenant_ids: { Args: { _user_id: string }; Returns: string[] }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      has_tenant_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["tenant_role"]
+          _tenant_id: string
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_super_admin: { Args: { _user_id: string }; Returns: boolean }
+      is_tenant_member: {
+        Args: { _tenant_id: string; _user_id: string }
+        Returns: boolean
+      }
+      user_has_tenant_access: { Args: { _tenant_id: string }; Returns: boolean }
+    }
+    Enums: {
+      app_role: "admin" | "staff" | "super_admin"
+      damage_severity: "minor" | "moderate" | "severe"
+      fuel_level: "empty" | "quarter" | "half" | "three_quarters" | "full"
+      payment_status: "pending" | "paid" | "partial" | "overdue" | "refunded"
+      reservation_status:
+        | "pending"
+        | "confirmed"
+        | "active"
+        | "completed"
+        | "cancelled"
+      subscription_status: "active" | "trial" | "suspended" | "cancelled"
+      tenant_role: "owner" | "admin" | "staff"
+      vehicle_status: "available" | "rented" | "maintenance" | "reserved"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      app_role: ["admin", "staff", "super_admin"],
+      damage_severity: ["minor", "moderate", "severe"],
+      fuel_level: ["empty", "quarter", "half", "three_quarters", "full"],
+      payment_status: ["pending", "paid", "partial", "overdue", "refunded"],
+      reservation_status: [
+        "pending",
+        "confirmed",
+        "active",
+        "completed",
+        "cancelled",
+      ],
+      subscription_status: ["active", "trial", "suspended", "cancelled"],
+      tenant_role: ["owner", "admin", "staff"],
+      vehicle_status: ["available", "rented", "maintenance", "reserved"],
+    },
+  },
+} as const

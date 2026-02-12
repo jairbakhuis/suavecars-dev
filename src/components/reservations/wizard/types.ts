@@ -1,0 +1,65 @@
+import { ReservationStatus } from "@/hooks/use-reservations";
+
+export interface SelectedExtra {
+  extra_id: string;
+  name: string;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+  is_daily: boolean;
+}
+
+export interface WizardState {
+  currentStep: 1 | 2 | 3 | 4;
+  
+  // Step 1: Details
+  client_id: string;
+  vehicle_id: string;
+  start_date: Date | undefined;
+  end_date: Date | undefined;
+  pickup_location_id: string;
+  return_location_id: string;
+  notes: string;
+  communication_preference: string;
+  
+  // Step 2: Extras
+  selectedExtras: SelectedExtra[];
+  
+  // Step 3: Contract
+  signatureUrl: string | null;
+  termsAccepted: boolean;
+  
+  // After submission
+  reservationId: string | null;
+  contractId: string | null;
+  contractNumber: string | null;
+  reservationNumber: string | null;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+}
+
+export const initialWizardState: WizardState = {
+  currentStep: 1,
+  client_id: "",
+  vehicle_id: "",
+  start_date: undefined,
+  end_date: undefined,
+  pickup_location_id: "",
+  return_location_id: "",
+  notes: "",
+  communication_preference: "email",
+  selectedExtras: [],
+  signatureUrl: null,
+  termsAccepted: false,
+  reservationId: null,
+  contractId: null,
+  contractNumber: null,
+  reservationNumber: null,
+  invoiceId: null,
+  invoiceNumber: null,
+};
+
+export interface StepProps {
+  state: WizardState;
+  setState: React.Dispatch<React.SetStateAction<WizardState>>;
+}

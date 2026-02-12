@@ -1,0 +1,366 @@
+import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { PageHeader } from "@/components/ui/page-header";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { DashboardFinancialSummary } from "@/components/dashboard/DashboardFinancialSummary";
+import { DashboardRevenueBreakdown } from "@/components/dashboard/DashboardRevenueBreakdown";
+import { DashboardReservations } from "@/components/dashboard/DashboardReservations";
+import { useVehicles } from "@/hooks/use-vehicles";
+import { useReservations } from "@/hooks/use-reservations";
+import { useClients } from "@/hooks/use-clients";
+import { useInvoices } from "@/hooks/use-invoices";
+import { useAllMaintenance } from "@/hooks/use-maintenance";
+import { useDamageReports } from "@/hooks/use-damage-reports";
+import { useAllVehicleInsurance } from "@/hooks/use-vehicle-insurance";
+import { useAllVehicleRoadTax, getRoadTaxRenewalStatus } from "@/hooks/use-vehicle-road-tax";
+import { useBusinessSettings } from "@/hooks/use-settings";
+import { checkMaintenanceStatus } from "@/hooks/use-maintenance";
+import { Wrench, AlertTriangle, Receipt } from "lucide-react";
+import { format } from "date-fns";
+
+const Dashboard = () => {
+  const { t } = useTranslation();
+  const { data: vehicles = [], isLoading: vehiclesLoading } = useVehicles();
+  const { data: reservations = [], isLoading: reservationsLoading } = useReservations();
+  const { data: clients = [] } = useClients();
+  const { data: invoices = [] } = useInvoices();
+  const { data: maintenance = [] } = useAllMaintenance();
+  const { data: damageReports = [] } = useDamageReports();
+  const { data: insurances = [] } = useAllVehicleInsurance();
+  const { data: roadTaxPayments = [] } = useAllVehicleRoadTax();
+  const { data: settings = [] } = useBusinessSettings();
+
+  const intervalSetting = settings.find((s) => s.key === "maintenance_interval_km");
+  const reminderSetting = settings.find((s) => s.key === "maintenance_reminder_km");
+  const intervalKm = parseInt(intervalSetting?.value || "10000");
+  const reminderKm = parseInt(reminderSetting?.value || "1000");
+
+  // Calculate financial totals
+  const financials = useMemo(() => {
+    // Total income from paid invoices
+    const totalIncome = invoices
+      .filter((i) => i.payment_status === "paid")
+      .reduce((sum, i) => sum + i.total_amount, 0);
+
+    // Total maintenance costs
+    const maintenanceCosts = maintenance.reduce((sum, m) => sum + (m.cost || 0), 0);
+
+    // Total damage repair costs (repaired damages only)
+    const damageRepairCosts = damageReports
+      .filter((d) => d.repaired_at !== null)
+      .reduce((sum, d) => sum + (d.repair_cost || 0), 0);
+
+    // Total insurance premiums
+    const insuranceCosts = insurances.reduce((sum, i) => sum + (i.premium_amount || 0), 0);
+
+    // Total road tax payments
+    const roadTaxCosts = roadTaxPayments.reduce((sum, rt) => sum + (rt.amount || 0), 0);
+
+    const totalCosts = maintenanceCosts + damageRepairCosts + insuranceCosts + roadTaxCosts;
+
+    return { totalIncome, totalCosts };
+  }, [invoices, maintenance, damageReports, insurances, roadTaxPayments]);
+
+  // Calculate revenue breakdown by car model
+  const modelFinancials = useMemo(() => {
+    // Create a map of vehicle_id to car_model info
+    const vehicleModelMap = new Map(
+      vehicles.map((v) => [
+        v.id,
+        {
+          modelId: v.car_model_id,
+          brand: v.car_models?.brand || "Unknown",
+          model: v.car_models?.model || "Unknown",
+          licensePlate: v.license_plate,
+        },
+      ])
+    );
+
+    // Create reservation to vehicle mapping
+    const reservationVehicleMap = new Map(
+      reservations.map((r) => [r.id, r.vehicle_id])
+    );
+
+    // Calculate income per vehicle from paid invoices
+    const vehicleIncome = new Map<string, number>();
+    invoices
+      .filter((i) => i.payment_status === "paid")
+      .forEach((invoice) => {
+        const vehicleId = reservationVehicleMap.get(invoice.reservation_id);
+        if (vehicleId) {
+          vehicleIncome.set(
+            vehicleId,
+            (vehicleIncome.get(vehicleId) || 0) + invoice.total_amount
+          );
+        }
+      });
+
+    // Calculate costs per vehicle from maintenance
+    const vehicleCosts = new Map<string, number>();
+    maintenance.forEach((m) => {
+      vehicleCosts.set(
+        m.vehicle_id,
+        (vehicleCosts.get(m.vehicle_id) || 0) + (m.cost || 0)
+      );
+    });
+
+    // Add damage repair costs per vehicle
+    damageReports
+      .filter((d) => d.repaired_at !== null)
+      .forEach((d) => {
+        vehicleCosts.set(
+          d.vehicle_id,
+          (vehicleCosts.get(d.vehicle_id) || 0) + (d.repair_cost || 0)
+        );
+      });
+
+    // Add insurance costs per vehicle
+    insurances.forEach((i) => {
+      vehicleCosts.set(
+        i.vehicle_id,
+        (vehicleCosts.get(i.vehicle_id) || 0) + (i.premium_amount || 0)
+      );
+    });
+
+    // Add road tax costs per vehicle
+    roadTaxPayments.forEach((rt) => {
+      vehicleCosts.set(
+        rt.vehicle_id,
+        (vehicleCosts.get(rt.vehicle_id) || 0) + (rt.amount || 0)
+      );
+    });
+
+    // Group by car model
+    const modelMap = new Map<
+      string,
+      {
+        modelId: string;
+        brand: string;
+        model: string;
+        income: number;
+        costs: number;
+        vehicles: Array<{
+          vehicleId: string;
+          licensePlate: string;
+          income: number;
+          costs: number;
+        }>;
+      }
+    >();
+
+    vehicles.forEach((vehicle) => {
+      const modelInfo = vehicleModelMap.get(vehicle.id);
+      if (!modelInfo) return;
+
+      const income = vehicleIncome.get(vehicle.id) || 0;
+      const costs = vehicleCosts.get(vehicle.id) || 0;
+
+      if (!modelMap.has(modelInfo.modelId)) {
+        modelMap.set(modelInfo.modelId, {
+          modelId: modelInfo.modelId,
+          brand: modelInfo.brand,
+          model: modelInfo.model,
+          income: 0,
+          costs: 0,
+          vehicles: [],
+        });
+      }
+
+      const modelData = modelMap.get(modelInfo.modelId)!;
+      modelData.income += income;
+      modelData.costs += costs;
+      modelData.vehicles.push({
+        vehicleId: vehicle.id,
+        licensePlate: vehicle.license_plate,
+        income,
+        costs,
+      });
+    });
+
+    // Sort by income descending
+    return Array.from(modelMap.values()).sort((a, b) => b.income - a.income);
+  }, [vehicles, reservations, invoices, maintenance, damageReports, insurances, roadTaxPayments]);
+
+  const availableVehicles = vehicles.filter((v) => v.status === "available").length;
+  const activeReservations = reservations.filter((r) => r.status === "active").length;
+  const vehiclesInMaintenance = vehicles.filter((v) => v.status === "maintenance");
+
+  // Get vehicles needing maintenance
+  const vehiclesNeedingMaintenance = vehicles.filter((v) => {
+    const status = checkMaintenanceStatus(
+      v.mileage || 0,
+      v.last_maintenance_km || 0,
+      intervalKm,
+      reminderKm
+    );
+    return status.needsMaintenance || status.isDueSoon;
+  });
+
+  // Get vehicles needing road tax renewal
+  const vehiclesNeedingRoadTaxRenewal = useMemo(() => {
+    // Group road tax payments by vehicle, get latest for each
+    const latestByVehicle = new Map<string, typeof roadTaxPayments[0]>();
+    roadTaxPayments.forEach((rt) => {
+      const existing = latestByVehicle.get(rt.vehicle_id);
+      if (!existing || new Date(rt.period_end) > new Date(existing.period_end)) {
+        latestByVehicle.set(rt.vehicle_id, rt);
+      }
+    });
+
+    return vehicles
+      .map((v) => {
+        const latestRoadTax = latestByVehicle.get(v.id);
+        const status = getRoadTaxRenewalStatus(latestRoadTax);
+        return {
+          vehicle: v,
+          latestRoadTax,
+          status,
+        };
+      })
+      .filter((item) => item.status.needsRenewal || item.status.renewalDueSoon);
+  }, [vehicles, roadTaxPayments]);
+
+  return (
+    <AppLayout>
+      <PageHeader
+        title={t("dashboard.title")}
+        description={t("dashboard.description")}
+      />
+
+      {/* Reservations Section - Activity Overview */}
+      <div className="mb-8">
+        <DashboardReservations
+          reservations={reservations}
+          isLoading={reservationsLoading}
+        />
+      </div>
+
+      {/* Alerts Section */}
+      {(vehiclesNeedingMaintenance.length > 0 || vehiclesInMaintenance.length > 0 || vehiclesNeedingRoadTaxRenewal.length > 0) && (
+        <div className="mb-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {/* Road Tax Renewal Alerts */}
+          {vehiclesNeedingRoadTaxRenewal.length > 0 && (
+            <Card className="border-orange-500">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium flex items-center gap-2 text-orange-600">
+                  <Receipt className="h-4 w-4" />
+                  Road Tax Renewal ({vehiclesNeedingRoadTaxRenewal.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {vehiclesNeedingRoadTaxRenewal.slice(0, 5).map((item) => (
+                    <div
+                      key={item.vehicle.id}
+                      className="flex items-center justify-between text-sm p-2 rounded-lg bg-orange-50 dark:bg-orange-950/20"
+                    >
+                      <span className="font-medium">
+                        {item.vehicle.car_models?.brand} {item.vehicle.car_models?.model} - {item.vehicle.license_plate}
+                      </span>
+                      <span className={item.status.needsRenewal ? "text-destructive font-semibold" : "text-orange-600"}>
+                        {item.status.needsRenewal 
+                          ? "Expired!" 
+                          : item.status.nextPeriodStart 
+                            ? format(item.status.nextPeriodStart, "MMM d")
+                            : `${item.status.daysUntilRenewal}d`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Maintenance Alerts */}
+          {vehiclesNeedingMaintenance.length > 0 && (
+            <Card className="border-amber-500">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium flex items-center gap-2 text-amber-600">
+                  <AlertTriangle className="h-4 w-4" />
+                  {t("fleet.maintenance")} ({vehiclesNeedingMaintenance.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {vehiclesNeedingMaintenance.slice(0, 5).map((v) => {
+                    const status = checkMaintenanceStatus(
+                      v.mileage || 0,
+                      v.last_maintenance_km || 0,
+                      intervalKm,
+                      reminderKm
+                    );
+                    return (
+                      <div
+                        key={v.id}
+                        className="flex items-center justify-between text-sm p-2 rounded-lg bg-amber-50 dark:bg-amber-950/20"
+                      >
+                        <span className="font-medium">
+                          {v.car_models?.brand} {v.car_models?.model} - {v.license_plate}
+                        </span>
+                        <span className={status.needsMaintenance ? "text-destructive font-semibold" : "text-amber-600"}>
+                          {status.needsMaintenance ? "Overdue!" : `${status.kmRemaining.toLocaleString()} km`}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {vehiclesInMaintenance.length > 0 && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium flex items-center gap-2">
+                  <Wrench className="h-4 w-4" />
+                  {t("fleet.status.maintenance")} ({vehiclesInMaintenance.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {vehiclesInMaintenance.slice(0, 5).map((v) => (
+                    <div
+                      key={v.id}
+                      className="flex items-center justify-between text-sm p-2 rounded-lg bg-muted"
+                    >
+                      <span className="font-medium">
+                        {v.car_models?.brand} {v.car_models?.model} - {v.license_plate}
+                      </span>
+                      <StatusBadge variant="maintenance">
+                        {t("fleet.status.maintenance")}
+                      </StatusBadge>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
+
+      {/* Financial Summary Stats */}
+      <div className="mb-8">
+        <DashboardFinancialSummary
+          totalIncome={financials.totalIncome}
+          totalCosts={financials.totalCosts}
+          availableVehicles={availableVehicles}
+          totalVehicles={vehicles.length}
+          activeReservations={activeReservations}
+          totalReservations={reservations.length}
+          totalClients={clients.length}
+          isLoading={vehiclesLoading || reservationsLoading}
+        />
+      </div>
+
+      {/* Revenue Breakdown by Car Model */}
+      <DashboardRevenueBreakdown
+        modelFinancials={modelFinancials}
+        isLoading={vehiclesLoading}
+      />
+    </AppLayout>
+  );
+};
+
+export default Dashboard;

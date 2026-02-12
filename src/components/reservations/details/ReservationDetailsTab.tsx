@@ -1,0 +1,939 @@
+import { useState, useMemo } from "react";
+import { format } from "date-fns";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { cn } from "@/lib/utils";
+import { Reservation, ReservationStatus, useUpdateReservation, useReservations } from "@/hooks/use-reservations";
+import { useVehicles } from "@/hooks/use-vehicles";
+import { useLocations } from "@/hooks/use-locations";
+import {
+  useRentalExtras,
+  useReservationExtras,
+  useAddReservationExtra,
+  useRemoveReservationExtra,
+  RentalExtra,
+} from "@/hooks/use-rental-extras";
+import {
+  Calendar as CalendarIcon,
+  Car,
+  DollarSign,
+  Edit2,
+  Fuel,
+  Loader2,
+  Package,
+  Plus,
+  Save,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+
+interface ReservationDetailsTabProps {
+  reservation: Reservation;
+  onUpdate: () => void;
+}
+
+const STATUS_OPTIONS: { value: ReservationStatus; label: string }[] = [
+  { value: "pending", label: "Pending" },
+  { value: "confirmed", label: "Confirmed" },
+  { value: "active", label: "Active" },
+  { value: "completed", label: "Completed" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
+export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDetailsTabProps) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [isAddingExtra, setIsAddingExtra] = useState(false);
+  const [selectedExtraId, setSelectedExtraId] = useState("");
+  const [extraQuantity, setExtraQuantity] = useState(1);
+  const [editData, setEditData] = useState({
+    start_date: new Date(reservation.start_date),
+    end_date: new Date(reservation.end_date),
+    status: reservation.status,
+    vehicle_id: reservation.vehicle_id,
+    pickup_location_id: reservation.pickup_location_id || "",
+    return_location_id: reservation.return_location_id || "",
+    notes: reservation.notes || "",
+    communication_preference: reservation.communication_preference || "email",
+  });
+
+  const { data: vehicles = [] } = useVehicles();
+  const { data: locations = [] } = useLocations();
+  const { data: allReservations = [] } = useReservations();
+  const { data: rentalExtras = [] } = useRentalExtras();
+  const { data: reservationExtras = [], refetch: refetchExtras } = useReservationExtras(reservation.id);
+  const updateReservation = useUpdateReservation();
+  const addExtra = useAddReservationExtra();
+  const removeExtra = useRemoveReservationExtra();
+
+  const vehicle = reservation.vehicles;
+  const carModel = vehicle?.car_models;
+
+  const startDate = new Date(reservation.start_date);
+  const endDate = new Date(reservation.end_date);
+  const rentalDays = Math.max(1, Math.ceil(
+    (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)
+  ));
+
+  // Calculate pricing
+  const baseRentalCost = reservation.daily_rate * rentalDays;
+  const pickupFee = reservation.pickup_location?.pickup_fee || 0;
+  const dropoffFee = reservation.return_location?.dropoff_fee || 0;
+  const extrasTotal = reservationExtras.reduce((sum, re) => sum + re.total_price, 0);
+  const grandTotal = baseRentalCost + pickupFee + dropoffFee + extrasTotal;
+
+  // Available extras (not already added)
+  const addedExtraIds = reservationExtras.map((re) => re.rental_extra_id);
+  const availableExtras = rentalExtras.filter((re) => !addedExtraIds.includes(re.id));
+
+  const calculateExtraPrice = (extra: RentalExtra, qty: number) => {
+    const dailyTotal = extra.daily_rate * rentalDays * qty;
+    const flatTotal = (extra.flat_fee || 0) * qty;
+    return dailyTotal + flatTotal;
+  };
+
+  const handleStartEdit = () => {
+    setEditData({
+      start_date: new Date(reservation.start_date),
+      end_date: new Date(reservation.end_date),
+      status: reservation.status,
+      vehicle_id: reservation.vehicle_id,
+      pickup_location_id: reservation.pickup_location_id || "",
+      return_location_id: reservation.return_location_id || "",
+      notes: reservation.notes || "",
+      communication_preference: reservation.communication_preference || "email",
+    });
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    setIsEditing(false);
+  };
+
+  const handleSave = async () => {
+    const editRentalDays = Math.max(1, Math.ceil(
+      (editData.end_date.getTime() - editData.start_date.getTime()) / (1000 * 60 * 60 * 24)
+    ));
+    
+    // Get daily rate from selected vehicle
+    const selectedVehicle = vehicles.find(v => v.id === editData.vehicle_id);
+    const dailyRate = selectedVehicle?.car_models?.daily_rate || reservation.daily_rate;
+    
+    // Recalculate extras based on new dates
+    const newExtrasTotal = reservationExtras.reduce((sum, re) => {
+      const extra = rentalExtras.find(e => e.id === re.rental_extra_id);
+      if (extra) {
+        return sum + calculateExtraPriceForDays(extra, re.quantity, editRentalDays);
+      }
+      return sum + re.total_price;
+    }, 0);
+    
+    // Get location fees
+    const newPickupLocation = locations.find(l => l.id === editData.pickup_location_id);
+    const newReturnLocation = locations.find(l => l.id === editData.return_location_id);
+    const newPickupFee = newPickupLocation?.pickup_fee || 0;
+    const newDropoffFee = newReturnLocation?.dropoff_fee || 0;
+    
+    const totalAmount = (dailyRate * editRentalDays) + newPickupFee + newDropoffFee + newExtrasTotal;
+
+    try {
+      await updateReservation.mutateAsync({
+        id: reservation.id,
+        start_date: editData.start_date.toISOString(),
+        end_date: editData.end_date.toISOString(),
+        status: editData.status,
+        vehicle_id: editData.vehicle_id,
+        pickup_location_id: editData.pickup_location_id || null,
+        return_location_id: editData.return_location_id || null,
+        notes: editData.notes || null,
+        communication_preference: editData.communication_preference,
+        daily_rate: dailyRate,
+        total_amount: totalAmount,
+      });
+      
+      // Update extras prices if dates changed
+      if (editRentalDays !== rentalDays) {
+        for (const resExtra of reservationExtras) {
+          const extra = rentalExtras.find(e => e.id === resExtra.rental_extra_id);
+          if (extra) {
+            const newUnitPrice = extra.daily_rate * editRentalDays + (extra.flat_fee || 0);
+            const newTotalPrice = calculateExtraPriceForDays(extra, resExtra.quantity, editRentalDays);
+            // Note: We'd need an update mutation for reservation extras to update individual items
+          }
+        }
+      }
+      
+      toast.success("Reservation updated successfully");
+      setIsEditing(false);
+      onUpdate();
+    } catch (error) {
+      console.error("Error updating reservation:", error);
+      toast.error("Failed to update reservation");
+    }
+  };
+
+  const calculateExtraPriceForDays = (extra: RentalExtra, qty: number, days: number) => {
+    const dailyTotal = extra.daily_rate * days * qty;
+    const flatTotal = (extra.flat_fee || 0) * qty;
+    return dailyTotal + flatTotal;
+  };
+
+  const handleAddExtra = async () => {
+    const selectedExtra = rentalExtras.find((e) => e.id === selectedExtraId);
+    if (!selectedExtra) return;
+
+    const totalPrice = calculateExtraPrice(selectedExtra, extraQuantity);
+    const unitPrice = selectedExtra.daily_rate * rentalDays + (selectedExtra.flat_fee || 0);
+
+    try {
+      await addExtra.mutateAsync({
+        reservation_id: reservation.id,
+        rental_extra_id: selectedExtraId,
+        quantity: extraQuantity,
+        unit_price: unitPrice,
+        total_price: totalPrice,
+      });
+
+      // Update reservation total
+      const newTotal = reservation.total_amount + totalPrice;
+      await updateReservation.mutateAsync({
+        id: reservation.id,
+        total_amount: newTotal,
+      });
+
+      toast.success("Extra added successfully");
+      setIsAddingExtra(false);
+      setSelectedExtraId("");
+      setExtraQuantity(1);
+      refetchExtras();
+      onUpdate();
+    } catch (error) {
+      console.error("Error adding extra:", error);
+      toast.error("Failed to add extra");
+    }
+  };
+
+  const handleRemoveExtra = async (extraId: string, totalPrice: number) => {
+    try {
+      await removeExtra.mutateAsync({
+        id: extraId,
+        reservationId: reservation.id,
+      });
+
+      // Update reservation total
+      const newTotal = reservation.total_amount - totalPrice;
+      await updateReservation.mutateAsync({
+        id: reservation.id,
+        total_amount: newTotal,
+      });
+
+      toast.success("Extra removed");
+      refetchExtras();
+      onUpdate();
+    } catch (error) {
+      console.error("Error removing extra:", error);
+      toast.error("Failed to remove extra");
+    }
+  };
+
+  const getCategoryColor = (category: string | null) => {
+    switch (category) {
+      case "insurance":
+        return "bg-blue-500/10 text-blue-700 border-blue-200";
+      case "equipment":
+        return "bg-green-500/10 text-green-700 border-green-200";
+      case "service":
+        return "bg-purple-500/10 text-purple-700 border-purple-200";
+      case "fee":
+        return "bg-orange-500/10 text-orange-700 border-orange-200";
+      default:
+        return "bg-muted text-muted-foreground";
+    }
+  };
+
+  // Helper to normalize dates to start of day for comparison (ignoring time)
+  const normalizeDate = (date: Date) => {
+    const d = new Date(date);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  };
+
+  // Filter vehicles available for the selected edit dates (excluding current reservation)
+  const availableVehicles = useMemo(() => {
+    const checkStartDate = normalizeDate(editData.start_date);
+    const checkEndDate = normalizeDate(editData.end_date);
+
+    return vehicles.filter((v) => {
+      // Always include current vehicle as an option
+      if (v.id === reservation.vehicle_id) return true;
+      
+      // Exclude vehicles in maintenance
+      if (v.status === "maintenance") return false;
+
+      // Check for conflicts with other reservations (excluding current one)
+      const hasConflict = allReservations.some((res) => {
+        // Skip cancelled, completed, and current reservation
+        if (res.status === "cancelled" || res.status === "completed") return false;
+        if (res.id === reservation.id) return false;
+        if (res.vehicle_id !== v.id) return false;
+
+        const resStart = normalizeDate(new Date(res.start_date));
+        const resEnd = normalizeDate(new Date(res.end_date));
+        
+        // Check date overlap: ranges overlap if (StartA <= EndB) AND (EndA >= StartB)
+        return checkStartDate <= resEnd && checkEndDate >= resStart;
+      });
+
+      return !hasConflict;
+    });
+  }, [vehicles, allReservations, editData.start_date, editData.end_date, reservation.id, reservation.vehicle_id]);
+
+  if (isEditing) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-semibold">Edit Reservation</h3>
+          <div className="flex gap-2">
+            <Button variant="ghost" size="sm" onClick={handleCancelEdit}>
+              <X className="mr-1 h-4 w-4" />
+              Cancel
+            </Button>
+            <Button size="sm" onClick={handleSave} disabled={updateReservation.isPending}>
+              {updateReservation.isPending ? (
+                <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="mr-1 h-4 w-4" />
+              )}
+              Save
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-4">
+          {/* Status */}
+          <div className="space-y-2">
+            <Label>Status</Label>
+            <Select
+              value={editData.status}
+              onValueChange={(value) => setEditData(prev => ({ ...prev, status: value as ReservationStatus }))}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {STATUS_OPTIONS.map(option => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Vehicle */}
+          <div className="space-y-2">
+            <Label>Vehicle</Label>
+            <Select
+              value={editData.vehicle_id}
+              onValueChange={(value) => setEditData(prev => ({ ...prev, vehicle_id: value }))}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select vehicle" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableVehicles.length === 0 ? (
+                  <div className="px-2 py-4 text-center text-sm text-muted-foreground">
+                    No vehicles available for these dates
+                  </div>
+                ) : (
+                  availableVehicles.map(v => {
+                    const isCurrentVehicle = v.id === reservation.vehicle_id;
+                    return (
+                      <SelectItem key={v.id} value={v.id}>
+                        {v.car_models?.brand} {v.car_models?.model} - {v.license_plate}
+                        {isCurrentVehicle && " (current)"}
+                      </SelectItem>
+                    );
+                  })
+                )}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {availableVehicles.length} vehicle{availableVehicles.length !== 1 ? "s" : ""} available for selected dates
+            </p>
+          </div>
+
+          {/* Pickup Date */}
+          <div className="space-y-2">
+            <Label>Pickup Date</Label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(
+                    "w-full justify-start text-left font-normal",
+                    !editData.start_date && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {editData.start_date ? format(editData.start_date, "PPP") : "Pick a date"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={editData.start_date}
+                  onSelect={(date) => date && setEditData(prev => ({ ...prev, start_date: date }))}
+                  initialFocus
+                  className="p-3 pointer-events-auto"
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          {/* Return Date */}
+          <div className="space-y-2">
+            <Label>Return Date</Label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(
+                    "w-full justify-start text-left font-normal",
+                    !editData.end_date && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {editData.end_date ? format(editData.end_date, "PPP") : "Pick a date"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={editData.end_date}
+                  onSelect={(date) => date && setEditData(prev => ({ ...prev, end_date: date }))}
+                  disabled={(date) => date < editData.start_date}
+                  initialFocus
+                  className="p-3 pointer-events-auto"
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          {/* Pickup Location */}
+          <div className="space-y-2">
+            <Label>Pickup Location</Label>
+            <Select
+              value={editData.pickup_location_id || "none"}
+              onValueChange={(value) => setEditData(prev => ({ ...prev, pickup_location_id: value === "none" ? "" : value }))}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select location" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No specific location</SelectItem>
+                {locations.map(loc => (
+                  <SelectItem key={loc.id} value={loc.id}>
+                    {loc.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Return Location */}
+          <div className="space-y-2">
+            <Label>Return Location</Label>
+            <Select
+              value={editData.return_location_id || "none"}
+              onValueChange={(value) => setEditData(prev => ({ ...prev, return_location_id: value === "none" ? "" : value }))}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select location" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No specific location</SelectItem>
+                {locations.map(loc => (
+                  <SelectItem key={loc.id} value={loc.id}>
+                    {loc.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label>Communication Preference</Label>
+          <Select
+            value={editData.communication_preference}
+            onValueChange={(value) => setEditData(prev => ({ ...prev, communication_preference: value }))}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="email">Email</SelectItem>
+              <SelectItem value="whatsapp">WhatsApp</SelectItem>
+              <SelectItem value="both">Both</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-2">
+          <Label>Notes</Label>
+          <Textarea
+            value={editData.notes}
+            onChange={(e) => setEditData(prev => ({ ...prev, notes: e.target.value }))}
+            placeholder="Add notes..."
+            rows={3}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-end">
+        <Button variant="outline" size="sm" onClick={handleStartEdit}>
+          <Edit2 className="mr-1 h-4 w-4" />
+          Edit
+        </Button>
+      </div>
+
+      <div className="grid md:grid-cols-2 gap-4">
+        {/* Reservation Info */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <CalendarIcon className="h-4 w-4" />
+              Reservation Details
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Pickup Date</span>
+              <span className="font-medium">{format(startDate, "PPP")}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Return Date</span>
+              <span className="font-medium">{format(endDate, "PPP")}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Duration</span>
+              <span className="font-medium">{rentalDays} days</span>
+            </div>
+            {reservation.pickup_location && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Pickup Location</span>
+                <span className="font-medium text-right">{reservation.pickup_location.name}</span>
+              </div>
+            )}
+            {reservation.return_location && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Return Location</span>
+                <span className="font-medium text-right">{reservation.return_location.name}</span>
+              </div>
+            )}
+            {reservation.notes && (
+              <>
+                <Separator />
+                <div>
+                  <span className="text-muted-foreground text-sm">Notes</span>
+                  <p className="text-sm mt-1">{reservation.notes}</p>
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Vehicle Info */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Car className="h-4 w-4" />
+              Vehicle Information
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {carModel?.image_url && (
+              <div className="aspect-video rounded-md overflow-hidden bg-muted mb-3">
+                <img
+                  src={carModel.image_url}
+                  alt={`${carModel.brand} ${carModel.model}`}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            )}
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Vehicle</span>
+              <span className="font-medium">
+                {carModel ? `${carModel.brand} ${carModel.model}` : "N/A"}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">License Plate</span>
+              <span className="font-medium">{vehicle?.license_plate || "N/A"}</span>
+            </div>
+            {vehicle?.color && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Color</span>
+                <span className="font-medium">{vehicle.color}</span>
+              </div>
+            )}
+            {carModel?.transmission && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Transmission</span>
+                <span className="font-medium capitalize">{carModel.transmission}</span>
+              </div>
+            )}
+            {carModel?.fuel_type && (
+              <div className="flex justify-between items-center">
+                <span className="text-muted-foreground">Fuel Type</span>
+                <span className="font-medium capitalize flex items-center gap-1">
+                  <Fuel className="h-3 w-3" />
+                  {carModel.fuel_type}
+                </span>
+              </div>
+            )}
+            {carModel?.seats && (
+              <div className="flex justify-between items-center">
+                <span className="text-muted-foreground">Seats</span>
+                <span className="font-medium flex items-center gap-1">
+                  <Users className="h-3 w-3" />
+                  {carModel.seats}
+                </span>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Deposit Status Card */}
+      {reservation.deposit_amount && reservation.deposit_amount > 0 && (
+        <DepositStatusCard
+          reservation={reservation}
+          onDepositUpdate={async (received) => {
+            try {
+              await updateReservation.mutateAsync({
+                id: reservation.id,
+                deposit_received: received,
+                deposit_received_at: received ? new Date().toISOString() : null,
+              });
+              toast.success(received ? "Deposit marked as received" : "Deposit status updated");
+              onUpdate();
+            } catch (error) {
+              toast.error("Failed to update deposit status");
+            }
+          }}
+          isUpdating={updateReservation.isPending}
+        />
+      )}
+
+      {/* Extras & Add-ons */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Package className="h-4 w-4" />
+              Extras & Add-ons
+            </CardTitle>
+            {!isAddingExtra && availableExtras.length > 0 && (
+              <Button variant="outline" size="sm" onClick={() => setIsAddingExtra(true)}>
+                <Plus className="mr-1 h-4 w-4" />
+                Add Extra
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* Add new extra form */}
+          {isAddingExtra && (
+            <div className="border rounded-lg p-4 bg-muted/30 space-y-4">
+              <div className="flex items-center justify-between">
+                <h4 className="font-medium">Add Extra</h4>
+                <Button variant="ghost" size="sm" onClick={() => setIsAddingExtra(false)}>
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+
+              <div className="grid md:grid-cols-3 gap-4">
+                <div className="md:col-span-2 space-y-2">
+                  <Label>Select Extra</Label>
+                  <Select value={selectedExtraId} onValueChange={setSelectedExtraId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Choose an extra..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableExtras.map((extra) => (
+                        <SelectItem key={extra.id} value={extra.id}>
+                          {extra.name} - ${extra.daily_rate}/day
+                          {extra.flat_fee ? ` + $${extra.flat_fee} flat` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Quantity</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    value={extraQuantity}
+                    onChange={(e) => setExtraQuantity(parseInt(e.target.value) || 1)}
+                  />
+                </div>
+              </div>
+
+              {selectedExtraId && (
+                <div className="flex items-center justify-between bg-background p-3 rounded-md">
+                  <span className="text-sm text-muted-foreground">
+                    Price for {rentalDays} days × {extraQuantity}:
+                  </span>
+                  <span className="font-semibold">
+                    ${calculateExtraPrice(
+                      rentalExtras.find((e) => e.id === selectedExtraId)!,
+                      extraQuantity
+                    ).toFixed(2)}
+                  </span>
+                </div>
+              )}
+
+              <Button
+                onClick={handleAddExtra}
+                disabled={!selectedExtraId || addExtra.isPending}
+                className="w-full"
+              >
+                {addExtra.isPending ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Plus className="mr-2 h-4 w-4" />
+                )}
+                Add Extra
+              </Button>
+            </div>
+          )}
+
+          {/* Current extras list */}
+          {reservationExtras.length > 0 ? (
+            <div className="space-y-2">
+              {reservationExtras.map((resExtra) => (
+                <div
+                  key={resExtra.id}
+                  className="flex items-center justify-between border rounded-lg p-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium">
+                          {resExtra.rental_extras?.name || "Unknown Extra"}
+                        </span>
+                        {resExtra.rental_extras?.category && (
+                          <Badge
+                            variant="outline"
+                            className={getCategoryColor(resExtra.rental_extras.category)}
+                          >
+                            {resExtra.rental_extras.category}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {resExtra.quantity > 1 ? `${resExtra.quantity}x ` : ""}
+                        {resExtra.rental_extras?.daily_rate 
+                          ? `$${resExtra.rental_extras.daily_rate}/day × ${rentalDays} days`
+                          : `$${resExtra.unit_price.toFixed(2)}`
+                        }
+                        {resExtra.rental_extras?.flat_fee && resExtra.rental_extras.flat_fee > 0 
+                          ? ` + $${resExtra.rental_extras.flat_fee} flat` 
+                          : ""
+                        }
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-semibold">${resExtra.total_price.toFixed(2)}</span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-destructive hover:text-destructive"
+                      onClick={() => handleRemoveExtra(resExtra.id, resExtra.total_price)}
+                      disabled={removeExtra.isPending}
+                    >
+                      {removeExtra.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-4 text-muted-foreground">
+              <p className="text-sm">No extras added</p>
+              {availableExtras.length > 0 && !isAddingExtra && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="mt-1"
+                  onClick={() => setIsAddingExtra(true)}
+                >
+                  Add your first extra
+                </Button>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Unified Pricing Summary */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <DollarSign className="h-4 w-4" />
+            Total Price Breakdown
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-2">
+            {/* Base Rental */}
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">
+                Vehicle Rental ({rentalDays} days × ${reservation.daily_rate}/day)
+              </span>
+              <span>${baseRentalCost.toFixed(2)}</span>
+            </div>
+
+            {/* Location Fees */}
+            {pickupFee > 0 && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Pickup Fee</span>
+                <span>${pickupFee.toFixed(2)}</span>
+              </div>
+            )}
+            {dropoffFee > 0 && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Drop-off Fee</span>
+                <span>${dropoffFee.toFixed(2)}</span>
+              </div>
+            )}
+
+            {/* Extras */}
+            {reservationExtras.length > 0 && (
+              <>
+                <Separator className="my-2" />
+                <div className="text-sm font-medium text-muted-foreground mb-1">Extras</div>
+                {reservationExtras.map((resExtra) => (
+                  <div key={resExtra.id} className="flex justify-between text-sm">
+                    <span className="text-muted-foreground pl-2">
+                      {resExtra.rental_extras?.name}
+                      {resExtra.quantity > 1 ? ` (×${resExtra.quantity})` : ""}
+                    </span>
+                    <span>${resExtra.total_price.toFixed(2)}</span>
+                  </div>
+                ))}
+              </>
+            )}
+
+            {/* Deposit */}
+            {reservation.deposit_amount && reservation.deposit_amount > 0 && (
+              <>
+                <Separator className="my-2" />
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Security Deposit (refundable)</span>
+                  <div className="flex items-center gap-2">
+                    <span>${reservation.deposit_amount.toFixed(2)}</span>
+                    {reservation.deposit_received ? (
+                      <Badge variant="outline" className="bg-green-500/10 text-green-700 border-green-200">
+                        Received
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="bg-amber-500/10 text-amber-700 border-amber-200">
+                        Pending
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+
+            <Separator className="my-2" />
+
+            {/* Grand Total */}
+            <div className="flex justify-between text-lg font-bold">
+              <span>Total Amount</span>
+              <span className="text-primary">${reservation.total_amount.toFixed(2)}</span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// Deposit Status Card Component
+function DepositStatusCard({
+  reservation,
+  onDepositUpdate,
+  isUpdating,
+}: {
+  reservation: Reservation;
+  onDepositUpdate: (received: boolean) => Promise<void>;
+  isUpdating: boolean;
+}) {
+  return (
+    <Card className={reservation.deposit_received ? "border-green-200 bg-green-50/30" : "border-amber-200 bg-amber-50/30"}>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <DollarSign className="h-4 w-4" />
+          Deposit Status
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="font-medium">Security Deposit</p>
+            <p className="text-2xl font-bold">${reservation.deposit_amount?.toFixed(2) || "0.00"}</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-muted-foreground">
+              {reservation.deposit_received ? "Received" : "Mark as received"}
+            </span>
+            <Switch
+              checked={reservation.deposit_received}
+              onCheckedChange={onDepositUpdate}
+              disabled={isUpdating}
+            />
+          </div>
+        </div>
+        {reservation.deposit_received && reservation.deposit_received_at && (
+          <p className="text-xs text-muted-foreground">
+            Received on {format(new Date(reservation.deposit_received_at), "PPP 'at' p")}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

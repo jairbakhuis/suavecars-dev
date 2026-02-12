@@ -1,0 +1,1164 @@
+import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { jsPDF } from "https://esm.sh/jspdf@2.5.1";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+interface InspectionEmailRequest {
+  reservationId: string;
+  inspectionType: "pickup" | "return";
+  recipientEmail?: string;
+}
+
+function formatDate(dateStr: string): string {
+  return new Date(dateStr).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function formatDateShort(dateStr: string): string {
+  return new Date(dateStr).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+function generatePickupDocumentPDF(data: {
+  reservationNumber: string;
+  contractNumber: string;
+  vehicleName: string;
+  licensePlate: string;
+  clientName: string;
+  clientPhone: string;
+  clientEmail?: string;
+  pickupDate: string;
+  returnDate: string;
+  pickupMileage: number;
+  fuelLevel: string;
+  existingDamages: any[];
+  companyName: string;
+  companyAddress?: string;
+  companyPhone?: string;
+  inspectedBy?: string;
+  totalAmount: number;
+  depositAmount?: number;
+  paymentStatus: string;
+  amountPaid?: number;
+  amountRemaining?: number;
+  signatureUrl?: string;
+  signedAt?: string;
+}): string {
+  const doc = new jsPDF();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 20;
+  const contentWidth = pageWidth - margin * 2;
+  let y = margin;
+
+  const checkPageBreak = (requiredHeight: number) => {
+    if (y + requiredHeight > pageHeight - margin) {
+      doc.addPage();
+      y = margin;
+    }
+  };
+
+  // Header
+  doc.setFontSize(20);
+  doc.setFont("helvetica", "bold");
+  doc.text("VEHICLE PICKUP REPORT", pageWidth / 2, y, { align: "center" });
+  y += 10;
+
+  doc.setDrawColor(51, 51, 51);
+  doc.setLineWidth(0.5);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 8;
+
+  // Company info
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(51, 51, 51);
+  doc.text(data.companyName, margin, y);
+  y += 5;
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(102, 102, 102);
+  if (data.companyAddress) {
+    doc.text(data.companyAddress, margin, y);
+    y += 4;
+  }
+  if (data.companyPhone) {
+    doc.text(`Phone: ${data.companyPhone}`, margin, y);
+    y += 4;
+  }
+  y += 6;
+
+  // Reservation & Contract info
+  doc.setFontSize(10);
+  doc.setTextColor(102, 102, 102);
+  doc.text(`Reservation: ${data.reservationNumber}`, margin, y);
+  doc.text(`Contract: ${data.contractNumber}`, pageWidth / 2, y);
+  y += 5;
+  doc.text(`Pickup Date: ${formatDate(data.pickupDate)}`, margin, y);
+  y += 8;
+
+  // Vehicle & Client info
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(51, 51, 51);
+  doc.text("Vehicle Information", margin, y);
+  y += 6;
+
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.text(`Vehicle: ${data.vehicleName}`, margin, y);
+  doc.text(`License Plate: ${data.licensePlate}`, pageWidth / 2, y);
+  y += 5;
+  doc.text(`Client: ${data.clientName}`, margin, y);
+  doc.text(`Phone: ${data.clientPhone}`, pageWidth / 2, y);
+  y += 10;
+
+  // Pickup Condition
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.text("Pickup Condition", margin, y);
+  y += 8;
+
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.text(`Mileage: ${data.pickupMileage.toLocaleString()} km`, margin, y);
+  doc.text(`Fuel Level: ${data.fuelLevel.replace("_", " ")}`, pageWidth / 2, y);
+  y += 10;
+
+  // Rental Summary
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.text("Rental Summary", margin, y);
+  y += 8;
+
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.text(`Expected Return: ${formatDateShort(data.returnDate)}`, margin, y);
+  y += 5;
+  doc.text(`Total Amount: $${data.totalAmount.toLocaleString()}`, margin, y);
+  if (data.depositAmount && data.depositAmount > 0) {
+    doc.text(`Security Deposit: $${data.depositAmount.toLocaleString()}`, pageWidth / 2, y);
+  }
+  y += 10;
+
+  // Payment Status Section
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.text("Payment Status", margin, y);
+  y += 8;
+
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+
+  const statusColors: Record<string, { bg: [number, number, number]; text: [number, number, number]; label: string }> = {
+    paid: { bg: [34, 197, 94], text: [255, 255, 255], label: "FULLY PAID" },
+    partial: { bg: [245, 158, 11], text: [255, 255, 255], label: "PARTIALLY PAID" },
+    pending: { bg: [239, 68, 68], text: [255, 255, 255], label: "PENDING" },
+  };
+
+  const status = statusColors[data.paymentStatus] || statusColors.pending;
+  
+  const badgeWidth = 30;
+  const badgeHeight = 6;
+  doc.setFillColor(status.bg[0], status.bg[1], status.bg[2]);
+  doc.roundedRect(margin, y - 4, badgeWidth, badgeHeight, 1, 1, "F");
+  doc.setTextColor(status.text[0], status.text[1], status.text[2]);
+  doc.setFontSize(7);
+  doc.setFont("helvetica", "bold");
+  doc.text(status.label, margin + badgeWidth / 2, y - 0.5, { align: "center" });
+
+  doc.setTextColor(51, 51, 51);
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+
+  if (data.paymentStatus === "paid") {
+    doc.text(`Amount Paid: $${data.totalAmount.toLocaleString()}`, margin + badgeWidth + 5, y);
+  } else if (data.paymentStatus === "partial") {
+    const amountPaid = data.amountPaid || 0;
+    const amountRemaining = data.amountRemaining || (data.totalAmount - amountPaid);
+    doc.text(`Amount Paid: $${amountPaid.toLocaleString()}`, margin + badgeWidth + 5, y);
+    y += 5;
+    doc.setTextColor(220, 38, 38);
+    doc.text(`Remaining Balance: $${amountRemaining.toLocaleString()}`, margin, y);
+    doc.setTextColor(51, 51, 51);
+  } else {
+    doc.text(`Amount Due: $${data.totalAmount.toLocaleString()}`, margin + badgeWidth + 5, y);
+  }
+  y += 10;
+
+  // Pre-existing Damages Section
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.text("Pre-existing Vehicle Condition", margin, y);
+  y += 8;
+
+  if (data.existingDamages.length === 0) {
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(34, 139, 34);
+    doc.text("No pre-existing damage - Vehicle in excellent condition", margin, y);
+    doc.setTextColor(51, 51, 51);
+    y += 10;
+  } else {
+    // Table header
+    doc.setFillColor(245, 245, 245);
+    doc.rect(margin, y - 4, contentWidth, 8, "F");
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(51, 51, 51);
+    doc.text("#", margin + 3, y);
+    doc.text("Type", margin + 15, y);
+    doc.text("Severity", margin + 50, y);
+    doc.text("Description", margin + 85, y);
+    y += 8;
+
+    doc.setFont("helvetica", "normal");
+    data.existingDamages.forEach((damage: any, index: number) => {
+      checkPageBreak(10);
+      doc.setTextColor(51, 51, 51);
+      doc.text((index + 1).toString(), margin + 3, y);
+      doc.text(damage.damage_type.replace("_", " "), margin + 15, y);
+
+      const severityColors: Record<string, [number, number, number]> = {
+        minor: [34, 139, 34],
+        moderate: [255, 165, 0],
+        severe: [220, 38, 38],
+      };
+      const color = severityColors[damage.severity] || [51, 51, 51];
+      doc.setTextColor(color[0], color[1], color[2]);
+      doc.text(damage.severity.charAt(0).toUpperCase() + damage.severity.slice(1), margin + 50, y);
+
+      doc.setTextColor(51, 51, 51);
+      const descLines = doc.splitTextToSize(damage.description || "No description", contentWidth - 85);
+      doc.text(descLines[0], margin + 85, y);
+      y += 6;
+
+      if (descLines.length > 1) {
+        for (let i = 1; i < descLines.length; i++) {
+          doc.text(descLines[i], margin + 85, y);
+          y += 5;
+        }
+      }
+
+      doc.setDrawColor(229, 231, 235);
+      doc.line(margin, y, pageWidth - margin, y);
+      y += 3;
+    });
+  }
+
+  y += 15;
+  checkPageBreak(60);
+
+  // Acknowledgment section
+  doc.setDrawColor(221, 221, 221);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 10;
+
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(51, 51, 51);
+  const ackText =
+    "By signing below, the customer acknowledges receiving the vehicle in the condition described above. Any pre-existing damages noted have been reviewed and accepted.";
+  const ackLines = doc.splitTextToSize(ackText, contentWidth);
+  ackLines.forEach((line: string) => {
+    doc.text(line, margin, y);
+    y += 5;
+  });
+
+  y += 15;
+
+  // Signature section
+  const sigBoxWidth = (contentWidth - 20) / 2;
+
+  if (data.signatureUrl) {
+    // Customer signed digitally - show signature and date
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(51, 51, 51);
+    doc.text("Customer Signature:", margin, y);
+    y += 5;
+    
+    // Draw signature image
+    try {
+      doc.addImage(data.signatureUrl, "PNG", margin, y, 60, 25);
+      y += 28;
+    } catch (e) {
+      console.error("Failed to add signature image:", e);
+      doc.setFont("helvetica", "italic");
+      doc.setTextColor(102, 102, 102);
+      doc.text("[Digital signature on file]", margin, y);
+      y += 8;
+    }
+    
+    doc.setDrawColor(51, 51, 51);
+    doc.line(margin, y, margin + sigBoxWidth, y);
+    doc.setFontSize(8);
+    doc.setTextColor(102, 102, 102);
+    doc.setFont("helvetica", "normal");
+    doc.text("Customer Signature", margin, y + 5);
+    
+    // Show signed date
+    y += 3;
+    const signedDate = data.signedAt ? formatDate(data.signedAt) : formatDate(new Date().toISOString());
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(51, 51, 51);
+    doc.text(`Signed: ${signedDate}`, pageWidth - margin - sigBoxWidth, y);
+  } else {
+    // No digital signature - show blank signature boxes
+    doc.setDrawColor(51, 51, 51);
+    doc.line(margin, y, margin + sigBoxWidth, y);
+    doc.setFontSize(8);
+    doc.setTextColor(102, 102, 102);
+    doc.text("Customer Signature", margin, y + 5);
+
+    doc.line(pageWidth - margin - sigBoxWidth, y, pageWidth - margin, y);
+    doc.text("Date", pageWidth - margin - sigBoxWidth, y + 5);
+  }
+
+  return doc.output("datauristring").split(",")[1];
+}
+
+function generateReturnDocumentPDF(data: {
+  reservationNumber: string;
+  vehicleName: string;
+  licensePlate: string;
+  clientName: string;
+  clientPhone: string;
+  pickupDate: string;
+  returnDate: string;
+  pickupMileage: number;
+  returnMileage: number;
+  pickupFuelLevel: string;
+  returnFuelLevel: string;
+  newDamages: any[];
+  companyName: string;
+  companyAddress?: string;
+  companyPhone?: string;
+  inspectedBy?: string;
+  signatureUrl?: string;
+  signedAt?: string;
+}): string {
+  const doc = new jsPDF();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 20;
+  const contentWidth = pageWidth - margin * 2;
+  let y = margin;
+
+  const checkPageBreak = (requiredHeight: number) => {
+    if (y + requiredHeight > pageHeight - margin) {
+      doc.addPage();
+      y = margin;
+    }
+  };
+
+  // Header
+  doc.setFontSize(20);
+  doc.setFont("helvetica", "bold");
+  doc.text("VEHICLE RETURN REPORT", pageWidth / 2, y, { align: "center" });
+  y += 10;
+
+  doc.setDrawColor(51, 51, 51);
+  doc.setLineWidth(0.5);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 8;
+
+  // Company info
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(51, 51, 51);
+  doc.text(data.companyName, margin, y);
+  y += 5;
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(102, 102, 102);
+  if (data.companyAddress) {
+    doc.text(data.companyAddress, margin, y);
+    y += 4;
+  }
+  if (data.companyPhone) {
+    doc.text(`Phone: ${data.companyPhone}`, margin, y);
+    y += 4;
+  }
+  y += 6;
+
+  // Reservation & Client info
+  doc.setFontSize(10);
+  doc.setTextColor(102, 102, 102);
+  doc.text(`Reservation: ${data.reservationNumber}`, margin, y);
+  doc.text(`Return Date: ${formatDate(data.returnDate)}`, pageWidth - margin, y, { align: "right" });
+  y += 6;
+
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(51, 51, 51);
+  doc.text("Vehicle Information", margin, y);
+  y += 6;
+  
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.text(`Vehicle: ${data.vehicleName}`, margin, y);
+  doc.text(`License Plate: ${data.licensePlate}`, pageWidth / 2, y);
+  y += 5;
+  doc.text(`Client: ${data.clientName}`, margin, y);
+  doc.text(`Phone: ${data.clientPhone}`, pageWidth / 2, y);
+  y += 10;
+
+  // Comparison section
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.text("Pickup vs Return Comparison", margin, y);
+  y += 8;
+
+  // Table header
+  doc.setFillColor(245, 245, 245);
+  doc.rect(margin, y - 4, contentWidth, 8, "F");
+  doc.setFontSize(9);
+  doc.text("", margin + 3, y);
+  doc.text("Pickup", margin + contentWidth * 0.4, y);
+  doc.text("Return", margin + contentWidth * 0.7, y);
+  y += 8;
+
+  // Mileage row
+  doc.setFont("helvetica", "normal");
+  doc.text("Mileage", margin + 3, y);
+  doc.text(`${data.pickupMileage.toLocaleString()} km`, margin + contentWidth * 0.4, y);
+  doc.text(`${data.returnMileage.toLocaleString()} km`, margin + contentWidth * 0.7, y);
+  y += 6;
+  
+  const distanceTraveled = data.returnMileage - data.pickupMileage;
+  doc.setTextColor(102, 102, 102);
+  doc.text(`Distance traveled: ${distanceTraveled.toLocaleString()} km`, margin + 3, y);
+  doc.setTextColor(51, 51, 51);
+  y += 6;
+
+  // Fuel row
+  doc.text("Fuel Level", margin + 3, y);
+  doc.text(data.pickupFuelLevel.replace("_", " "), margin + contentWidth * 0.4, y);
+  doc.text(data.returnFuelLevel.replace("_", " "), margin + contentWidth * 0.7, y);
+  y += 10;
+
+  // Damage Section
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.text("New Damage Reported", margin, y);
+  y += 8;
+
+  if (data.newDamages.length === 0) {
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(34, 139, 34);
+    doc.text("No new damage reported - Vehicle returned in good condition", margin, y);
+    doc.setTextColor(51, 51, 51);
+    y += 10;
+  } else {
+    // Table header
+    doc.setFillColor(245, 245, 245);
+    doc.rect(margin, y - 4, contentWidth, 8, "F");
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(51, 51, 51);
+    doc.text("#", margin + 3, y);
+    doc.text("Type", margin + 15, y);
+    doc.text("Severity", margin + 50, y);
+    doc.text("Location", margin + 85, y);
+    doc.text("Cost", margin + 120, y);
+    y += 8;
+
+    doc.setFont("helvetica", "normal");
+    data.newDamages.forEach((damage: any, index: number) => {
+      checkPageBreak(10);
+      doc.setTextColor(51, 51, 51);
+      doc.text((index + 1).toString(), margin + 3, y);
+      doc.text(damage.damage_type.replace("_", " "), margin + 15, y);
+
+      const severityColors: Record<string, [number, number, number]> = {
+        minor: [34, 139, 34],
+        moderate: [255, 165, 0],
+        severe: [220, 38, 38],
+      };
+      const color = severityColors[damage.severity] || [51, 51, 51];
+      doc.setTextColor(color[0], color[1], color[2]);
+      doc.text(damage.severity.charAt(0).toUpperCase() + damage.severity.slice(1), margin + 50, y);
+
+      doc.setTextColor(51, 51, 51);
+      doc.text(damage.location_on_vehicle || "N/A", margin + 85, y);
+      doc.text(damage.repair_cost ? `$${damage.repair_cost}` : "TBD", margin + 120, y);
+      y += 6;
+
+      doc.setDrawColor(229, 231, 235);
+      doc.line(margin, y, pageWidth - margin, y);
+      y += 3;
+    });
+  }
+
+  y += 15;
+  checkPageBreak(60);
+
+  // Acknowledgment section
+  doc.setDrawColor(221, 221, 221);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 10;
+
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(51, 51, 51);
+  const ackText = "By signing below, the customer acknowledges and agrees that the vehicle has been returned and inspected. The damage report above accurately reflects any new damage found during the return inspection.";
+  const ackLines = doc.splitTextToSize(ackText, contentWidth);
+  ackLines.forEach((line: string) => {
+    doc.text(line, margin, y);
+    y += 5;
+  });
+
+  y += 15;
+
+  // Signature section
+  const sigBoxWidth = (contentWidth - 20) / 2;
+
+  if (data.signatureUrl) {
+    // Customer signed digitally - show signature and date
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(51, 51, 51);
+    doc.text("Customer Signature:", margin, y);
+    y += 5;
+    
+    // Draw signature image
+    try {
+      doc.addImage(data.signatureUrl, "PNG", margin, y, 60, 25);
+      y += 28;
+    } catch (e) {
+      console.error("Failed to add signature image:", e);
+      doc.setFont("helvetica", "italic");
+      doc.setTextColor(102, 102, 102);
+      doc.text("[Digital signature on file]", margin, y);
+      y += 8;
+    }
+    
+    doc.setDrawColor(51, 51, 51);
+    doc.line(margin, y, margin + sigBoxWidth, y);
+    doc.setFontSize(8);
+    doc.setTextColor(102, 102, 102);
+    doc.setFont("helvetica", "normal");
+    doc.text("Customer Signature", margin, y + 5);
+    
+    // Show signed date
+    y += 3;
+    const signedDate = data.signedAt ? formatDate(data.signedAt) : formatDate(new Date().toISOString());
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(51, 51, 51);
+    doc.text(`Signed: ${signedDate}`, pageWidth - margin - sigBoxWidth, y);
+  } else {
+    // No digital signature - show blank signature boxes
+    doc.setDrawColor(51, 51, 51);
+    doc.line(margin, y, margin + sigBoxWidth, y);
+    doc.setFontSize(8);
+    doc.setTextColor(102, 102, 102);
+    doc.text("Customer Signature", margin, y + 5);
+
+    doc.line(pageWidth - margin - sigBoxWidth, y, pageWidth - margin, y);
+    doc.text("Date", pageWidth - margin - sigBoxWidth, y + 5);
+  }
+
+  return doc.output("datauristring").split(",")[1];
+}
+
+function generateDamageInvoicePDF(data: {
+  invoiceNumber: string;
+  reservationNumber: string;
+  clientName: string;
+  clientPhone: string;
+  clientEmail?: string;
+  vehicleName: string;
+  licensePlate: string;
+  damages: any[];
+  totalDamageCost: number;
+  depositApplied: number;
+  amountDue: number;
+  companyName: string;
+  companyAddress?: string;
+  companyPhone?: string;
+  companyEmail?: string;
+}): string {
+  const doc = new jsPDF();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const margin = 20;
+  const contentWidth = pageWidth - margin * 2;
+  let y = margin;
+
+  // Header
+  doc.setFontSize(24);
+  doc.setFont("helvetica", "bold");
+  doc.text("DAMAGE INVOICE", pageWidth / 2, y, { align: "center" });
+  y += 12;
+
+  // Invoice number and date
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(102, 102, 102);
+  doc.text(`Invoice #: ${data.invoiceNumber}`, margin, y);
+  doc.text(`Date: ${formatDateShort(new Date().toISOString())}`, pageWidth - margin, y, { align: "right" });
+  y += 12;
+
+  // Line separator
+  doc.setDrawColor(221, 221, 221);
+  doc.setLineWidth(0.5);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 10;
+
+  // Company info
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(51, 51, 51);
+  doc.text(data.companyName, margin, y);
+  y += 5;
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(102, 102, 102);
+  if (data.companyAddress) {
+    doc.text(data.companyAddress, margin, y);
+    y += 4;
+  }
+  if (data.companyPhone) {
+    doc.text(`Phone: ${data.companyPhone}`, margin, y);
+    y += 4;
+  }
+  if (data.companyEmail) {
+    doc.text(`Email: ${data.companyEmail}`, margin, y);
+    y += 4;
+  }
+  y += 8;
+
+  // Bill To section
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(102, 102, 102);
+  doc.text("BILL TO", margin, y);
+  y += 6;
+  doc.setTextColor(51, 51, 51);
+  doc.setFontSize(11);
+  doc.text(data.clientName, margin, y);
+  y += 5;
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(102, 102, 102);
+  doc.text(`Phone: ${data.clientPhone}`, margin, y);
+  y += 4;
+  if (data.clientEmail) {
+    doc.text(`Email: ${data.clientEmail}`, margin, y);
+    y += 4;
+  }
+  y += 8;
+
+  // Reference numbers
+  doc.setFontSize(9);
+  doc.setTextColor(102, 102, 102);
+  doc.text(`Reservation: ${data.reservationNumber}`, margin, y);
+  y += 6;
+
+  // Vehicle info
+  doc.text(`Vehicle: ${data.vehicleName} (${data.licensePlate})`, margin, y);
+  y += 12;
+
+  // Damage items table header
+  doc.setFillColor(245, 245, 245);
+  doc.rect(margin, y - 4, contentWidth, 10, "F");
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(51, 51, 51);
+  doc.text("Description", margin + 3, y + 2);
+  doc.text("Severity", pageWidth - margin - 70, y + 2, { align: "right" });
+  doc.text("Amount", pageWidth - margin - 3, y + 2, { align: "right" });
+  y += 10;
+
+  // Damage items
+  doc.setFont("helvetica", "normal");
+  data.damages.forEach((damage: any) => {
+    doc.setTextColor(51, 51, 51);
+    const desc = `${damage.damage_type.replace("_", " ")} - ${damage.description || "No description"}`;
+    const descLines = doc.splitTextToSize(desc, contentWidth - 80);
+    doc.text(descLines[0], margin + 3, y);
+    
+    doc.text(damage.severity, pageWidth - margin - 70, y, { align: "right" });
+    doc.text(`$${(damage.repair_cost || 0).toFixed(2)}`, pageWidth - margin - 3, y, { align: "right" });
+    y += 6;
+    
+    if (descLines.length > 1) {
+      for (let i = 1; i < descLines.length; i++) {
+        doc.text(descLines[i], margin + 3, y);
+        y += 5;
+      }
+    }
+    
+    doc.setDrawColor(229, 231, 235);
+    doc.setLineWidth(0.1);
+    doc.line(margin, y - 1, pageWidth - margin, y - 1);
+  });
+
+  y += 6;
+
+  // Totals section
+  const totalsX = pageWidth - margin - 60;
+
+  // Total damages
+  doc.setFontSize(9);
+  doc.setTextColor(102, 102, 102);
+  doc.text("Total Damage Cost:", totalsX, y);
+  doc.setTextColor(51, 51, 51);
+  doc.text(`$${data.totalDamageCost.toFixed(2)}`, pageWidth - margin - 3, y, { align: "right" });
+  y += 6;
+
+  // Deposit applied
+  if (data.depositApplied > 0) {
+    doc.setTextColor(34, 139, 34);
+    doc.text("Deposit Applied:", totalsX, y);
+    doc.text(`-$${data.depositApplied.toFixed(2)}`, pageWidth - margin - 3, y, { align: "right" });
+    doc.setTextColor(51, 51, 51);
+    y += 6;
+  }
+
+  // Amount due
+  y += 2;
+  doc.setDrawColor(51, 51, 51);
+  doc.setLineWidth(0.5);
+  doc.line(totalsX - 10, y, pageWidth - margin, y);
+  y += 8;
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.text("AMOUNT DUE:", totalsX, y);
+  doc.text(`$${data.amountDue.toFixed(2)}`, pageWidth - margin - 3, y, { align: "right" });
+
+  return doc.output("datauristring").split(",")[1];
+}
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  try {
+    const { reservationId, inspectionType, recipientEmail }: InspectionEmailRequest = await req.json();
+
+    if (!reservationId || !inspectionType) {
+      throw new Error("Missing required fields: reservationId and inspectionType");
+    }
+
+    console.log(`Processing ${inspectionType} inspection email for reservation:`, reservationId);
+
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
+    );
+
+    // Fetch reservation with related data
+    const { data: reservation, error: reservationError } = await supabase
+      .from("reservations")
+      .select(`
+        *,
+        clients(*),
+        vehicles(*, car_models(*)),
+        pickup_locations:pickup_location_id(name, address)
+      `)
+      .eq("id", reservationId)
+      .single();
+
+    if (reservationError || !reservation) {
+      throw new Error(`Reservation not found: ${reservationError?.message}`);
+    }
+
+    const client = reservation.clients;
+    const vehicle = reservation.vehicles;
+    const carModel = vehicle?.car_models;
+    const vehicleName = `${carModel?.brand || ""} ${carModel?.model || ""}`.trim();
+
+    const targetEmail = recipientEmail || client?.email;
+    if (!targetEmail) {
+      throw new Error("No recipient email address available");
+    }
+
+    // Fetch tenant settings
+    const tenantId = reservation.tenant_id;
+    const { data: settingsData } = await supabase
+      .from("business_settings")
+      .select("key, value")
+      .eq("tenant_id", tenantId);
+
+    const settings = settingsData || [];
+    const getSetting = (key: string, defaultValue: string = "") => {
+      return settings.find((s: any) => s.key === key)?.value || defaultValue;
+    };
+
+    const companyName = getSetting("business_name", getSetting("company_name", "Car Rental Company"));
+    const companyAddress = getSetting("business_address", getSetting("company_address"));
+    const companyPhone = getSetting("business_phone", getSetting("company_phone"));
+    const companyEmail = getSetting("business_email", getSetting("company_email"));
+    const emailSenderName = getSetting("email_sender_name", companyName);
+    const emailReplyTo = getSetting("email_reply_to", companyEmail);
+
+    // Fetch contract
+    const { data: contract } = await supabase
+      .from("contracts")
+      .select("*")
+      .eq("reservation_id", reservationId)
+      .single();
+
+    // Fetch inspection
+    const { data: inspection } = await supabase
+      .from("vehicle_inspections")
+      .select("*")
+      .eq("reservation_id", reservationId)
+      .eq("inspection_type", inspectionType)
+      .order("inspected_at", { ascending: false })
+      .limit(1)
+      .single();
+
+    // Fetch rental invoice for payment status
+    const { data: rentalInvoice } = await supabase
+      .from("invoices")
+      .select("*")
+      .eq("reservation_id", reservationId)
+      .eq("invoice_type", "rental")
+      .single();
+
+    let pdfAttachments: { filename: string; content: string }[] = [];
+    let emailSubject = "";
+    let emailHtml = "";
+
+    if (inspectionType === "pickup") {
+      // Fetch existing damages
+      const { data: existingDamages } = await supabase
+        .from("damage_reports")
+        .select("*")
+        .eq("vehicle_id", vehicle.id)
+        .is("repaired_at", null)
+        .lt("reported_at", inspection?.inspected_at || new Date().toISOString());
+
+      const paymentStatus = rentalInvoice?.payment_status || "pending";
+      const amountPaid = rentalInvoice?.amount_paid || 0;
+
+      const pickupPdf = generatePickupDocumentPDF({
+        reservationNumber: reservation.reservation_number,
+        contractNumber: contract?.contract_number || "N/A",
+        vehicleName,
+        licensePlate: vehicle?.license_plate || "N/A",
+        clientName: `${client?.first_name || ""} ${client?.last_name || ""}`.trim(),
+        clientPhone: client?.phone || "N/A",
+        clientEmail: client?.email,
+        pickupDate: inspection?.inspected_at || new Date().toISOString(),
+        returnDate: reservation.end_date,
+        pickupMileage: inspection?.mileage || vehicle?.mileage || 0,
+        fuelLevel: inspection?.fuel_level || "full",
+        existingDamages: existingDamages || [],
+        companyName,
+        companyAddress,
+        companyPhone,
+        inspectedBy: inspection?.inspected_by,
+        totalAmount: reservation.total_amount,
+        depositAmount: rentalInvoice?.deposit_received || reservation.deposit_amount,
+        paymentStatus,
+        amountPaid,
+        amountRemaining: reservation.total_amount - amountPaid,
+        signatureUrl: inspection?.signature_url || contract?.signature_url,
+        signedAt: inspection?.signed_at || contract?.signed_at,
+      });
+
+      pdfAttachments.push({
+        filename: `Pickup-Report-${reservation.reservation_number}.pdf`,
+        content: pickupPdf,
+      });
+
+      emailSubject = `Vehicle Pickup Confirmation - ${reservation.reservation_number}`;
+      emailHtml = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vehicle Pickup Confirmation</title>
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+  <div style="text-align: center; padding: 20px 0; border-bottom: 2px solid #22c55e;">
+    <h1 style="margin: 0; color: #22c55e; font-size: 24px;">Vehicle Pickup Complete ✓</h1>
+  </div>
+
+  <div style="padding: 20px 0;">
+    <p>Dear ${client?.first_name || "Customer"},</p>
+    <p>Your vehicle has been successfully picked up! Please find your pickup report attached.</p>
+  </div>
+
+  <div style="background: #f8fafc; border-radius: 8px; padding: 20px; margin: 20px 0;">
+    <h2 style="margin: 0 0 15px 0; font-size: 16px; color: #64748b; text-transform: uppercase; letter-spacing: 1px;">Pickup Details</h2>
+    <table style="width: 100%;">
+      <tr>
+        <td style="padding: 8px 0; color: #64748b;">Vehicle:</td>
+        <td style="padding: 8px 0; font-weight: bold;">${vehicleName}</td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; color: #64748b;">License Plate:</td>
+        <td style="padding: 8px 0;">${vehicle?.license_plate || "N/A"}</td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; color: #64748b;">Mileage:</td>
+        <td style="padding: 8px 0;">${(inspection?.mileage || vehicle?.mileage || 0).toLocaleString()} km</td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; color: #64748b;">Fuel Level:</td>
+        <td style="padding: 8px 0; text-transform: capitalize;">${(inspection?.fuel_level || "full").replace("_", " ")}</td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; color: #64748b;">Expected Return:</td>
+        <td style="padding: 8px 0;">${formatDateShort(reservation.end_date)}</td>
+      </tr>
+    </table>
+  </div>
+
+  <div style="background: #fef3c7; border-radius: 8px; padding: 20px; margin: 20px 0; border-left: 4px solid #f59e0b;">
+    <h2 style="margin: 0 0 10px 0; font-size: 14px; color: #92400e;">📎 Documents Attached</h2>
+    <p style="margin: 0; font-size: 14px; color: #78350f;">
+      Your pickup report is attached. Please keep this for your records.
+    </p>
+  </div>
+
+  <div style="padding: 20px 0; border-top: 1px solid #eee; margin-top: 20px;">
+    <p style="margin: 0; color: #64748b; font-size: 14px;">
+      Have a safe trip! If you have any questions, please contact us.
+    </p>
+    <p style="margin: 15px 0 0 0; color: #64748b; font-size: 14px;">
+      Thank you for choosing ${companyName}!
+    </p>
+  </div>
+</body>
+</html>
+      `;
+    } else {
+      // Return inspection
+      // Fetch pickup inspection for comparison
+      const { data: pickupInspection } = await supabase
+        .from("vehicle_inspections")
+        .select("*")
+        .eq("reservation_id", reservationId)
+        .eq("inspection_type", "pickup")
+        .single();
+
+      // Fetch new damages reported during return (after pickup inspection)
+      const { data: newDamages } = await supabase
+        .from("damage_reports")
+        .select("*")
+        .eq("vehicle_id", vehicle.id)
+        .eq("reservation_id", reservationId)
+        .gte("reported_at", pickupInspection?.inspected_at || reservation.start_date);
+
+      const returnPdf = generateReturnDocumentPDF({
+        reservationNumber: reservation.reservation_number,
+        vehicleName,
+        licensePlate: vehicle?.license_plate || "N/A",
+        clientName: `${client?.first_name || ""} ${client?.last_name || ""}`.trim(),
+        clientPhone: client?.phone || "N/A",
+        pickupDate: pickupInspection?.inspected_at || reservation.start_date,
+        returnDate: inspection?.inspected_at || new Date().toISOString(),
+        pickupMileage: pickupInspection?.mileage || vehicle?.mileage || 0,
+        returnMileage: inspection?.mileage || vehicle?.mileage || 0,
+        pickupFuelLevel: pickupInspection?.fuel_level || "full",
+        returnFuelLevel: inspection?.fuel_level || "full",
+        newDamages: newDamages || [],
+        companyName,
+        companyAddress,
+        companyPhone,
+        inspectedBy: inspection?.inspected_by,
+        signatureUrl: inspection?.signature_url,
+        signedAt: inspection?.signed_at,
+      });
+
+      pdfAttachments.push({
+        filename: `Return-Report-${reservation.reservation_number}.pdf`,
+        content: returnPdf,
+      });
+
+      // If there are new damages, also generate and attach damage invoice
+      if (newDamages && newDamages.length > 0) {
+        const { data: damageInvoice } = await supabase
+          .from("invoices")
+          .select("*")
+          .eq("reservation_id", reservationId)
+          .eq("invoice_type", "damage")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .single();
+
+        if (damageInvoice) {
+          const totalDamageCost = newDamages.reduce((sum: number, d: any) => sum + (d.repair_cost || 0), 0);
+          const depositApplied = damageInvoice.deposit_applied || 0;
+          const amountDue = damageInvoice.total_amount;
+
+          const damagePdf = generateDamageInvoicePDF({
+            invoiceNumber: damageInvoice.invoice_number,
+            reservationNumber: reservation.reservation_number,
+            clientName: `${client?.first_name || ""} ${client?.last_name || ""}`.trim(),
+            clientPhone: client?.phone || "N/A",
+            clientEmail: client?.email,
+            vehicleName,
+            licensePlate: vehicle?.license_plate || "N/A",
+            damages: newDamages,
+            totalDamageCost,
+            depositApplied,
+            amountDue,
+            companyName,
+            companyAddress,
+            companyPhone,
+            companyEmail,
+          });
+
+          pdfAttachments.push({
+            filename: `Damage-Invoice-${damageInvoice.invoice_number}.pdf`,
+            content: damagePdf,
+          });
+        }
+      }
+
+      const distanceTraveled = (inspection?.mileage || 0) - (pickupInspection?.mileage || 0);
+      const hasDamages = newDamages && newDamages.length > 0;
+
+      emailSubject = `Vehicle Return Confirmation - ${reservation.reservation_number}`;
+      emailHtml = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vehicle Return Confirmation</title>
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+  <div style="text-align: center; padding: 20px 0; border-bottom: 2px solid #2563eb;">
+    <h1 style="margin: 0; color: #2563eb; font-size: 24px;">Vehicle Return Complete</h1>
+  </div>
+
+  <div style="padding: 20px 0;">
+    <p>Dear ${client?.first_name || "Customer"},</p>
+    <p>Your vehicle has been successfully returned. Please find your return report attached.</p>
+  </div>
+
+  <div style="background: #f8fafc; border-radius: 8px; padding: 20px; margin: 20px 0;">
+    <h2 style="margin: 0 0 15px 0; font-size: 16px; color: #64748b; text-transform: uppercase; letter-spacing: 1px;">Return Summary</h2>
+    <table style="width: 100%;">
+      <tr>
+        <td style="padding: 8px 0; color: #64748b;">Vehicle:</td>
+        <td style="padding: 8px 0; font-weight: bold;">${vehicleName}</td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; color: #64748b;">Return Mileage:</td>
+        <td style="padding: 8px 0;">${(inspection?.mileage || 0).toLocaleString()} km</td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; color: #64748b;">Distance Traveled:</td>
+        <td style="padding: 8px 0;">${distanceTraveled.toLocaleString()} km</td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; color: #64748b;">Fuel Level:</td>
+        <td style="padding: 8px 0; text-transform: capitalize;">${(inspection?.fuel_level || "full").replace("_", " ")}</td>
+      </tr>
+    </table>
+  </div>
+
+  ${hasDamages ? `
+  <div style="background: #fef2f2; border-radius: 8px; padding: 20px; margin: 20px 0; border-left: 4px solid #ef4444;">
+    <h2 style="margin: 0 0 10px 0; font-size: 14px; color: #991b1b;">⚠️ Damage Report</h2>
+    <p style="margin: 0; font-size: 14px; color: #7f1d1d;">
+      ${newDamages.length} new damage(s) were reported during the return inspection. 
+      A separate damage invoice is attached for your review.
+    </p>
+  </div>
+  ` : `
+  <div style="background: #f0fdf4; border-radius: 8px; padding: 20px; margin: 20px 0; border-left: 4px solid #22c55e;">
+    <h2 style="margin: 0 0 10px 0; font-size: 14px; color: #166534;">✓ No Damage</h2>
+    <p style="margin: 0; font-size: 14px; color: #15803d;">
+      The vehicle was returned in good condition with no new damage reported.
+    </p>
+  </div>
+  `}
+
+  <div style="background: #fef3c7; border-radius: 8px; padding: 20px; margin: 20px 0; border-left: 4px solid #f59e0b;">
+    <h2 style="margin: 0 0 10px 0; font-size: 14px; color: #92400e;">📎 Documents Attached</h2>
+    <p style="margin: 0; font-size: 14px; color: #78350f;">
+      Your return report${hasDamages ? " and damage invoice are" : " is"} attached. Please keep for your records.
+    </p>
+  </div>
+
+  <div style="padding: 20px 0; border-top: 1px solid #eee; margin-top: 20px;">
+    <p style="margin: 0; color: #64748b; font-size: 14px;">
+      Thank you for renting with us! We hope to see you again.
+    </p>
+    <p style="margin: 15px 0 0 0; color: #64748b; font-size: 14px;">
+      Best regards,<br>${companyName}
+    </p>
+  </div>
+</body>
+</html>
+      `;
+    }
+
+    // Send email
+    const resendApiKey = Deno.env.get("RESEND_API_KEY");
+    if (!resendApiKey) {
+      console.log("RESEND_API_KEY not configured. Email would be sent to:", targetEmail);
+      return new Response(
+        JSON.stringify({
+          success: true,
+          message: "Email logged (RESEND_API_KEY not configured)",
+          recipientEmail: targetEmail,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
+    }
+
+    const resendModule = await import("https://esm.sh/resend@2.0.0");
+    const Resend = resendModule.Resend;
+    const resend = new Resend(resendApiKey);
+
+    const emailOptions: any = {
+      from: `${emailSenderName} <noreply@gdcarrental.com>`,
+      to: [targetEmail],
+      subject: emailSubject,
+      html: emailHtml,
+      attachments: pdfAttachments,
+    };
+
+    if (emailReplyTo) {
+      emailOptions.replyTo = emailReplyTo;
+    }
+
+    const { error: emailError } = await resend.emails.send(emailOptions);
+
+    if (emailError) {
+      throw new Error(`Failed to send email: ${emailError.message}`);
+    }
+
+    console.log(`${inspectionType} email sent successfully to:`, targetEmail);
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        message: `${inspectionType === "pickup" ? "Pickup" : "Return"} confirmation email sent successfully`,
+        recipientEmail: targetEmail,
+        attachments: pdfAttachments.map(a => a.filename),
+      }),
+      { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+    );
+  } catch (error: any) {
+    console.error("Error in send-inspection-email:", error);
+    return new Response(
+      JSON.stringify({ error: error.message }),
+      { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
+    );
+  }
+});

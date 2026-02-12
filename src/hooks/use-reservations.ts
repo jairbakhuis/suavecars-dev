@@ -1,0 +1,188 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Vehicle } from "./use-vehicles";
+import { Client } from "./use-clients";
+import { PickupLocation } from "./use-locations";
+
+export type ReservationStatus = "pending" | "confirmed" | "active" | "completed" | "cancelled";
+
+export interface Reservation {
+  id: string;
+  reservation_number: string;
+  vehicle_id: string;
+  client_id: string;
+  pickup_location_id: string | null;
+  return_location_id: string | null;
+  start_date: string;
+  end_date: string;
+  actual_return_date: string | null;
+  status: ReservationStatus;
+  daily_rate: number;
+  total_amount: number;
+  deposit_amount: number | null;
+  deposit_received: boolean;
+  deposit_received_at: string | null;
+  notes: string | null;
+  communication_preference: string;
+  created_at: string;
+  updated_at: string;
+  vehicles?: Vehicle;
+  clients?: Client;
+  pickup_location?: PickupLocation;
+  return_location?: PickupLocation;
+}
+
+export function useReservations() {
+  return useQuery({
+    queryKey: ["reservations"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("reservations")
+        .select(`
+          *,
+          vehicles(*, car_models(*)),
+          clients(*),
+          pickup_location:pickup_locations!reservations_pickup_location_id_fkey(*),
+          return_location:pickup_locations!reservations_return_location_id_fkey(*)
+        `)
+        .order("start_date", { ascending: false });
+      
+      if (error) throw error;
+      return data as Reservation[];
+    },
+  });
+}
+
+export function useReservation(id: string) {
+  return useQuery({
+    queryKey: ["reservations", id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("reservations")
+        .select(`
+          *,
+          vehicles(*, car_models(*)),
+          clients(*),
+          pickup_location:pickup_locations!reservations_pickup_location_id_fkey(*),
+          return_location:pickup_locations!reservations_return_location_id_fkey(*)
+        `)
+        .eq("id", id)
+        .single();
+      if (error) throw error;
+      return data as Reservation;
+    },
+    enabled: !!id,
+  });
+}
+
+export function useVehicleReservations(vehicleId: string, startDate?: Date, endDate?: Date) {
+  return useQuery({
+    queryKey: ["reservations", "vehicle", vehicleId, startDate, endDate],
+    queryFn: async () => {
+      let query = supabase
+        .from("reservations")
+        .select("*")
+        .eq("vehicle_id", vehicleId)
+        .neq("status", "cancelled");
+
+      if (startDate) {
+        query = query.gte("end_date", startDate.toISOString());
+      }
+      if (endDate) {
+        query = query.lte("start_date", endDate.toISOString());
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+      return data as Reservation[];
+    },
+    enabled: !!vehicleId,
+  });
+}
+
+function generateReservationNumber(): string {
+  const prefix = "RES";
+  const timestamp = Date.now().toString(36).toUpperCase();
+  const random = Math.random().toString(36).substring(2, 6).toUpperCase();
+  return `${prefix}-${timestamp}-${random}`;
+}
+
+export function useCreateReservation() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (reservation: Omit<Reservation, "id" | "reservation_number" | "created_at" | "updated_at" | "vehicles" | "clients" | "pickup_location" | "return_location">) => {
+      const { data, error } = await supabase
+        .from("reservations")
+        .insert({
+          ...reservation,
+          reservation_number: generateReservationNumber(),
+        })
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["reservations"] });
+      queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+    },
+  });
+}
+
+export function useUpdateReservation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...updates }: Partial<Reservation> & { id: string }) => {
+      const { data, error } = await supabase
+        .from("reservations")
+        .update(updates)
+        .eq("id", id)
+        .select()
+        .single();
+      if (error) throw error;
+
+      // If total_amount or daily_rate changed, sync rental invoice
+      if (updates.total_amount !== undefined || updates.daily_rate !== undefined) {
+        const { data: invoice } = await supabase
+          .from("invoices")
+          .select("id, invoice_type, payment_status")
+          .eq("reservation_id", id)
+          .eq("invoice_type", "rental")
+          .single();
+
+        if (invoice && invoice.payment_status !== "paid") {
+          // Update the rental invoice to match reservation total
+          await supabase
+            .from("invoices")
+            .update({
+              subtotal: data.total_amount,
+              total_amount: data.total_amount,
+            })
+            .eq("id", invoice.id);
+        }
+      }
+
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["reservations"] });
+      queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+    },
+  });
+}
+
+export function useDeleteReservation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("reservations").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["reservations"] });
+      queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+    },
+  });
+}

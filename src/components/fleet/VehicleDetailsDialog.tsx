@@ -1,0 +1,738 @@
+import { Vehicle } from "@/hooks/use-vehicles";
+import { useVehicleDamageReports } from "@/hooks/use-damage-reports";
+import { useVehicleInspections } from "@/hooks/use-vehicle-inspections";
+import { useVehicleInsurance } from "@/hooks/use-vehicle-insurance";
+import { useVehicleRoadTax } from "@/hooks/use-vehicle-road-tax";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
+import { VehicleMaintenanceTab } from "./VehicleMaintenanceTab";
+import { VehicleInsuranceTab } from "./VehicleInsuranceTab";
+import { VehicleRoadTaxTab } from "./VehicleRoadTaxTab";
+import { DamageReportEditDialog, useDamageEditDialog } from "./DamageReportEditDialog";
+import { format } from "date-fns";
+import {
+  Car,
+  Fuel,
+  Calendar,
+  Gauge,
+  AlertTriangle,
+  ClipboardCheck,
+  FileText,
+  Settings,
+  Check,
+  Wrench,
+  Pencil,
+  Trash2,
+  Shield,
+  Receipt,
+} from "lucide-react";
+import vehicleDiagramImage from "@/assets/vehicle-damage-diagram.png";
+
+interface VehicleDetailsDialogProps {
+  vehicle: Vehicle | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function VehicleDetailsDialog({
+  vehicle,
+  open,
+  onOpenChange,
+}: VehicleDetailsDialogProps) {
+  const { data: damageReports = [], isLoading: damageLoading } =
+    useVehicleDamageReports(vehicle?.id || "");
+  const { data: inspections = [], isLoading: inspectionsLoading } =
+    useVehicleInspections();
+  const { data: insuranceRecords = [] } = useVehicleInsurance(vehicle?.id || "");
+  const { data: roadTaxRecords = [] } = useVehicleRoadTax(vehicle?.id || "");
+
+  // Get the latest insurance expiry (records are ordered by end_date desc)
+  const latestInsurance = insuranceRecords[0];
+  const insuranceExpiry = latestInsurance?.end_date || null;
+
+  // Get the latest road tax expiry (records are ordered by period_end desc)
+  const latestRoadTax = roadTaxRecords[0];
+  const registrationExpiry = latestRoadTax?.period_end || null;
+  
+  const {
+    editingDamage,
+    dialogOpen,
+    setDialogOpen,
+    dialogMode,
+    openEdit,
+    openRepair,
+    openDelete,
+    DeleteConfirmDialog,
+  } = useDamageEditDialog();
+
+  if (!vehicle) return null;
+
+  const vehicleInspections = inspections.filter(
+    (i) => i.vehicle_id === vehicle.id
+  );
+  const unrepairedDamages = damageReports.filter((r) => !r.repaired_at);
+  const repairedDamages = damageReports.filter((r) => r.repaired_at);
+
+  const vehicleName = vehicle.car_models
+    ? `${vehicle.car_models.brand} ${vehicle.car_models.model}`
+    : "Unknown Model";
+
+  const fuelLevelLabel = (level: string) => {
+    switch (level) {
+      case "empty":
+        return "Empty";
+      case "quarter":
+        return "1/4";
+      case "half":
+        return "1/2";
+      case "three_quarters":
+        return "3/4";
+      case "full":
+        return "Full";
+      default:
+        return level;
+    }
+  };
+
+  return (
+    <>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-4xl max-h-[90vh]">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Car className="h-5 w-5" />
+            {vehicleName} - {vehicle.license_plate}
+          </DialogTitle>
+        </DialogHeader>
+
+        <Tabs defaultValue="details" className="mt-4">
+          <TabsList className="grid w-full grid-cols-7">
+            <TabsTrigger value="details">
+              <FileText className="mr-2 h-4 w-4" />
+              Details
+            </TabsTrigger>
+            <TabsTrigger value="insurance">
+              <Shield className="mr-2 h-4 w-4" />
+              Insurance
+            </TabsTrigger>
+            <TabsTrigger value="road-tax">
+              <Receipt className="mr-2 h-4 w-4" />
+              Road Tax
+            </TabsTrigger>
+            <TabsTrigger value="maintenance">
+              <Wrench className="mr-2 h-4 w-4" />
+              Maintenance
+            </TabsTrigger>
+            <TabsTrigger value="damage">
+              <AlertTriangle className="mr-2 h-4 w-4" />
+              Damage ({unrepairedDamages.length})
+            </TabsTrigger>
+            <TabsTrigger value="inspections">
+              <ClipboardCheck className="mr-2 h-4 w-4" />
+              Inspections
+            </TabsTrigger>
+            <TabsTrigger value="specs">
+              <Settings className="mr-2 h-4 w-4" />
+              Specs
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Details Tab */}
+          <TabsContent value="details" className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              {/* Vehicle Info */}
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium">
+                    Vehicle Information
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">License Plate</span>
+                    <span className="font-medium">{vehicle.license_plate}</span>
+                  </div>
+                  <Separator />
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Color</span>
+                    <span>{vehicle.color || "-"}</span>
+                  </div>
+                  <Separator />
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">VIN</span>
+                    <span className="font-mono text-sm">
+                      {vehicle.vin || "-"}
+                    </span>
+                  </div>
+                  <Separator />
+                  <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground">Status</span>
+                    <StatusBadge variant={vehicle.status}>
+                      {vehicle.status}
+                    </StatusBadge>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Stats Card */}
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium">
+                    Current Status
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+                    <Gauge className="h-8 w-8 text-primary" />
+                    <div>
+                      <p className="text-2xl font-bold">
+                        {vehicle.mileage?.toLocaleString() || 0}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        Current Mileage (km)
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="p-3 rounded-lg bg-muted/50 text-center">
+                      <p className="text-lg font-semibold text-destructive">
+                        {unrepairedDamages.length}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Active Damages
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-lg bg-muted/50 text-center">
+                      <p className="text-lg font-semibold">
+                        {vehicleInspections.length}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Inspections
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Expiry Dates */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium flex items-center gap-2">
+                  <Calendar className="h-4 w-4" />
+                  Important Dates
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="flex justify-between p-3 rounded-lg border">
+                    <span className="text-muted-foreground">
+                      Insurance Expiry
+                    </span>
+                    <span
+                      className={
+                        insuranceExpiry &&
+                        new Date(insuranceExpiry) < new Date()
+                          ? "text-destructive font-medium"
+                          : ""
+                      }
+                    >
+                      {insuranceExpiry
+                        ? format(new Date(insuranceExpiry), "MMM d, yyyy")
+                        : "Not set"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between p-3 rounded-lg border">
+                    <span className="text-muted-foreground">
+                      Road Tax Expiry
+                    </span>
+                    <span
+                      className={
+                        registrationExpiry &&
+                        new Date(registrationExpiry) < new Date()
+                          ? "text-destructive font-medium"
+                          : ""
+                      }
+                    >
+                      {registrationExpiry
+                        ? format(
+                            new Date(registrationExpiry),
+                            "MMM d, yyyy"
+                          )
+                        : "Not set"}
+                    </span>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Notes */}
+            {vehicle.notes && (
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium">Notes</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">
+                    {vehicle.notes}
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          {/* Insurance Tab */}
+          <TabsContent value="insurance">
+            <VehicleInsuranceTab vehicle={vehicle} />
+          </TabsContent>
+
+          {/* Road Tax Tab */}
+          <TabsContent value="road-tax">
+            <VehicleRoadTaxTab vehicle={vehicle} />
+          </TabsContent>
+
+          {/* Maintenance Tab */}
+          <TabsContent value="maintenance">
+            <VehicleMaintenanceTab vehicle={vehicle} />
+          </TabsContent>
+
+          {/* Damage Reports Tab */}
+          <TabsContent value="damage">
+            <ScrollArea className="h-[60vh] pr-4">
+              <div className="space-y-4">
+                {damageLoading ? (
+                  <div className="flex h-48 items-center justify-center">
+                    <div className="h-8 w-8 animate-spin rounded-full border-4 border-accent border-t-transparent" />
+                  </div>
+                ) : damageReports.length === 0 ? (
+                  <Card>
+                    <CardContent className="flex h-48 items-center justify-center text-muted-foreground">
+                      <div className="text-center">
+                        <Check className="mx-auto h-12 w-12 text-primary mb-2" />
+                        <p>No damage reports for this vehicle</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <>
+                {/* Vehicle Damage Diagram with Markers */}
+                {unrepairedDamages.length > 0 && (
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm font-medium">
+                        Damage Locations
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="relative bg-white rounded-lg">
+                        <img
+                          src={vehicleDiagramImage}
+                          alt="Vehicle damage diagram"
+                          className="w-full h-auto"
+                          draggable={false}
+                        />
+                        {/* Damage Markers overlay */}
+                        {unrepairedDamages
+                          .filter((d) => d.marker_x !== null && d.marker_y !== null)
+                          .map((damage, index) => (
+                            <div
+                              key={damage.id}
+                              className="absolute w-6 h-6 -ml-3 -mt-3 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center text-xs font-bold shadow-md border-2 border-white"
+                              style={{
+                                left: `${damage.marker_x}%`,
+                                top: `${damage.marker_y}%`,
+                              }}
+                              title={`${damage.damage_type.replace("_", " ")} - ${damage.severity}`}
+                            >
+                              {index + 1}
+                            </div>
+                          ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+                {unrepairedDamages.length > 0 && (
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm font-medium text-destructive">
+                        Active Damages ({unrepairedDamages.length})
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-3">
+                        {unrepairedDamages.map((damage) => (
+                          <div
+                            key={damage.id}
+                            className="rounded-lg border border-destructive/50 bg-destructive/5 p-3 space-y-2"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-medium capitalize">
+                                {damage.damage_type.replace("_", " ")}
+                              </span>
+                              <StatusBadge variant={damage.severity}>
+                                {damage.severity}
+                              </StatusBadge>
+                            </div>
+                            {damage.location_on_vehicle && (
+                              <p className="text-xs text-muted-foreground">
+                                📍 {damage.location_on_vehicle}
+                              </p>
+                            )}
+                            <p className="text-sm">{damage.description}</p>
+                            <div className="flex justify-between text-xs text-muted-foreground">
+                              <span>
+                                Reported:{" "}
+                                {format(
+                                  new Date(damage.reported_at),
+                                  "MMM d, yyyy"
+                                )}
+                              </span>
+                              {damage.repair_cost && (
+                                <span className="font-medium">
+                                  Est. Cost: €{damage.repair_cost}
+                                </span>
+                              )}
+                            </div>
+                            {/* Action Buttons */}
+                            <div className="flex gap-2 pt-2 border-t border-destructive/20">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openEdit(damage)}
+                                className="flex-1"
+                              >
+                                <Pencil className="h-3.5 w-3.5 mr-1" />
+                                Edit
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openRepair(damage)}
+                                className="flex-1"
+                              >
+                                <Wrench className="h-3.5 w-3.5 mr-1" />
+                                Repaired
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openDelete(damage)}
+                                className="text-destructive hover:text-destructive"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {repairedDamages.length > 0 && (
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm font-medium text-primary">
+                        Repaired Damages ({repairedDamages.length})
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-3">
+                        {repairedDamages.map((damage) => (
+                          <div
+                            key={damage.id}
+                            className="rounded-lg border p-3 space-y-2 opacity-75"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-medium capitalize">
+                                {damage.damage_type.replace("_", " ")}
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <Check className="h-4 w-4 text-primary" />
+                                <span className="text-xs text-primary">
+                                  Repaired
+                                </span>
+                              </div>
+                            </div>
+                            <p className="text-sm">{damage.description}</p>
+                            <div className="flex justify-between text-xs text-muted-foreground">
+                              <span>
+                                Repaired:{" "}
+                                {damage.repaired_at &&
+                                  format(
+                                    new Date(damage.repaired_at),
+                                    "MMM d, yyyy"
+                                  )}
+                              </span>
+                              {damage.repair_cost && (
+                                <span>Cost: €{damage.repair_cost}</span>
+                              )}
+                            </div>
+                            {/* Action Buttons for repaired damages */}
+                            <div className="flex gap-2 pt-2 border-t">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openEdit(damage)}
+                                className="flex-1"
+                              >
+                                <Pencil className="h-3.5 w-3.5 mr-1" />
+                                Edit
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openDelete(damage)}
+                                className="text-destructive hover:text-destructive"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+              </>
+                )}
+              </div>
+            </ScrollArea>
+          </TabsContent>
+
+          {/* Inspections Tab */}
+          <TabsContent value="inspections" className="space-y-4">
+            {inspectionsLoading ? (
+              <div className="flex h-48 items-center justify-center">
+                <div className="h-8 w-8 animate-spin rounded-full border-4 border-accent border-t-transparent" />
+              </div>
+            ) : vehicleInspections.length === 0 ? (
+              <Card>
+                <CardContent className="flex h-48 items-center justify-center text-muted-foreground">
+                  No inspections recorded for this vehicle
+                </CardContent>
+              </Card>
+            ) : (
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium">
+                    Inspection History ({vehicleInspections.length})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ScrollArea className="h-[300px] pr-4">
+                    <div className="space-y-3">
+                      {vehicleInspections.map((inspection) => (
+                        <div
+                          key={inspection.id}
+                          className="rounded-lg border p-4 space-y-3"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <StatusBadge
+                                variant={
+                                  inspection.inspection_type === "check_out"
+                                    ? "confirmed"
+                                    : "completed"
+                                }
+                              >
+                                {inspection.inspection_type === "check_out"
+                                  ? "Check-Out"
+                                  : "Check-In"}
+                              </StatusBadge>
+                              <span className="text-sm text-muted-foreground">
+                                {format(
+                                  new Date(inspection.inspected_at),
+                                  "MMM d, yyyy HH:mm"
+                                )}
+                              </span>
+                            </div>
+                            {inspection.inspected_by && (
+                              <span className="text-xs text-muted-foreground">
+                                By: {inspection.inspected_by}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-4 text-sm">
+                            <div className="flex items-center gap-2">
+                              <Gauge className="h-4 w-4 text-muted-foreground" />
+                              <span>
+                                Mileage:{" "}
+                                <strong>
+                                  {inspection.mileage.toLocaleString()} km
+                                </strong>
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Fuel className="h-4 w-4 text-muted-foreground" />
+                              <span>
+                                Fuel:{" "}
+                                <strong>
+                                  {fuelLevelLabel(inspection.fuel_level)}
+                                </strong>
+                              </span>
+                            </div>
+                          </div>
+
+                          {(inspection.exterior_condition ||
+                            inspection.interior_condition) && (
+                            <div className="grid grid-cols-2 gap-4 text-sm">
+                              {inspection.exterior_condition && (
+                                <div>
+                                  <span className="text-muted-foreground">
+                                    Exterior:
+                                  </span>{" "}
+                                  {inspection.exterior_condition}
+                                </div>
+                              )}
+                              {inspection.interior_condition && (
+                                <div>
+                                  <span className="text-muted-foreground">
+                                    Interior:
+                                  </span>{" "}
+                                  {inspection.interior_condition}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {inspection.notes && (
+                            <p className="text-sm text-muted-foreground border-t pt-2">
+                              {inspection.notes}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          {/* Specs Tab */}
+          <TabsContent value="specs" className="space-y-4">
+            {vehicle.car_models ? (
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium">
+                    Car Model Specifications
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-3">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Brand</span>
+                        <span className="font-medium">
+                          {vehicle.car_models.brand}
+                        </span>
+                      </div>
+                      <Separator />
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Model</span>
+                        <span>{vehicle.car_models.model}</span>
+                      </div>
+                      <Separator />
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Year</span>
+                        <span>{vehicle.car_models.year || "-"}</span>
+                      </div>
+                      <Separator />
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Category</span>
+                        <span className="capitalize">
+                          {vehicle.car_models.category || "-"}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="space-y-3">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Seats</span>
+                        <span>{vehicle.car_models.seats || "-"}</span>
+                      </div>
+                      <Separator />
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">
+                          Transmission
+                        </span>
+                        <span className="capitalize">
+                          {vehicle.car_models.transmission || "-"}
+                        </span>
+                      </div>
+                      <Separator />
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Fuel Type</span>
+                        <span className="capitalize">
+                          {vehicle.car_models.fuel_type || "-"}
+                        </span>
+                      </div>
+                      <Separator />
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Daily Rate</span>
+                        <span className="font-medium">
+                          ${vehicle.car_models.daily_rate}/day
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {vehicle.car_models.features &&
+                    vehicle.car_models.features.length > 0 && (
+                      <>
+                        <Separator className="my-4" />
+                        <div>
+                          <p className="text-sm text-muted-foreground mb-2">
+                            Features
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {vehicle.car_models.features.map((feature, idx) => (
+                              <span
+                                key={idx}
+                                className="px-2 py-1 rounded-full bg-muted text-xs"
+                              >
+                                {feature}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </>
+                    )}
+                </CardContent>
+              </Card>
+            ) : (
+              <Card>
+                <CardContent className="flex h-48 items-center justify-center text-muted-foreground">
+                  No car model information available
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+        </Tabs>
+      </DialogContent>
+    </Dialog>
+
+    {/* Damage Edit Dialog */}
+    <DamageReportEditDialog
+      damage={editingDamage}
+      open={dialogOpen}
+      onOpenChange={setDialogOpen}
+      mode={dialogMode}
+    />
+
+    {/* Delete Confirmation Dialog */}
+    <DeleteConfirmDialog />
+    </>
+  );
+}

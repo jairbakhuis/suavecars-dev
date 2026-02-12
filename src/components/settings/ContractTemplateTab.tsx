@@ -1,0 +1,257 @@
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
+import { toast } from "sonner";
+import { Save, RotateCcw, Eye } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+
+const AVAILABLE_PLACEHOLDERS = [
+  { key: "{customer_name}", description: "Full name of the customer" },
+  { key: "{customer_phone}", description: "Customer's phone number" },
+  { key: "{customer_email}", description: "Customer's email address" },
+  { key: "{customer_address}", description: "Customer's address" },
+  { key: "{customer_license}", description: "Driver's license number" },
+  { key: "{company_name}", description: "Your company name" },
+  { key: "{company_address}", description: "Your company address" },
+  { key: "{company_phone}", description: "Your company phone" },
+  { key: "{company_email}", description: "Your company email" },
+  { key: "{vehicle_brand}", description: "Vehicle brand (e.g., Toyota)" },
+  { key: "{vehicle_model}", description: "Vehicle model (e.g., Corolla)" },
+  { key: "{vehicle_plate}", description: "Vehicle license plate" },
+  { key: "{vehicle_color}", description: "Vehicle color" },
+  { key: "{pickup_date}", description: "Rental start date" },
+  { key: "{dropoff_date}", description: "Rental end date" },
+  { key: "{pickup_location}", description: "Pickup location name" },
+  { key: "{dropoff_location}", description: "Drop-off location name" },
+  { key: "{rental_days}", description: "Number of rental days" },
+  { key: "{daily_rate}", description: "Daily rental rate" },
+  { key: "{subtotal}", description: "Rental subtotal before tax" },
+  { key: "{tax_amount}", description: "Tax amount" },
+  { key: "{total}", description: "Total amount including tax" },
+  { key: "{deposit_amount}", description: "Security deposit amount" },
+  { key: "{extras_list}", description: "List of selected extras" },
+  { key: "{contract_number}", description: "Contract reference number" },
+  { key: "{reservation_number}", description: "Reservation reference number" },
+  { key: "{current_date}", description: "Today's date" },
+];
+
+const DEFAULT_TEMPLATE = `Contract/Agreement
+
+This agreement is between {customer_name} and {company_name}.
+
+Rental Period
+
+The rental period shall commence on {pickup_date} and end on {dropoff_date}. The Vehicle must be returned by {dropoff_date} on the agreed-upon date.
+
+Rental Fees
+
+The Renter agrees to pay a total of {total} for the rental period. A security deposit of {deposit_amount} is required and will be refunded upon the return of the Vehicle, provided no damage has occurred.
+
+Condition of the Vehicle
+
+The Vehicle ({vehicle_brand} {vehicle_model}, License Plate: {vehicle_plate}) is provided in good working condition. The Renter agrees to return the Vehicle in the same condition, subject to normal wear and tear. Any damages will be the responsibility of the Renter.
+
+Use of the Vehicle
+
+The Vehicle may only be used for lawful purposes and by the Renter or authorized drivers. The Renter must not use the Vehicle for towing, racing, or illegal activities.
+
+Insurance and Liability
+
+The Renter agrees to maintain valid insurance during the rental period. The Renter is responsible for any damage, theft, or loss not covered by insurance.
+
+Fuel Policy
+
+The Vehicle must be returned with the same fuel level as at the start of the rental. A refueling fee will apply if the Vehicle is not returned with the appropriate fuel level.
+
+Return of the Vehicle
+
+The Renter agrees to return the Vehicle on the agreed date and time. Late returns may result in additional charges.
+
+Signatures
+
+Customer: ____________________     Date: {current_date}
+
+For {company_name}: ____________________     Date: {current_date}
+
+Contract Number: {contract_number}`;
+
+export function ContractTemplateTab() {
+  const { data: settings = [], isLoading } = useBusinessSettings();
+  const updateSetting = useUpdateBusinessSetting();
+  
+  const [template, setTemplate] = useState("");
+  const [hasChanges, setHasChanges] = useState(false);
+
+  // Load current template from settings
+  useEffect(() => {
+    const contractSetting = settings.find((s) => s.key === "contract_template");
+    if (contractSetting) {
+      setTemplate(contractSetting.value);
+    } else if (settings.length > 0) {
+      // If no template exists yet, use default
+      setTemplate(DEFAULT_TEMPLATE);
+    }
+  }, [settings]);
+
+  const handleSave = async () => {
+    try {
+      await updateSetting.mutateAsync({
+        key: "contract_template",
+        value: template,
+      });
+      toast.success("Contract template saved successfully");
+      setHasChanges(false);
+    } catch (error) {
+      toast.error("Failed to save contract template");
+    }
+  };
+
+  const handleReset = () => {
+    setTemplate(DEFAULT_TEMPLATE);
+    setHasChanges(true);
+  };
+
+  const insertPlaceholder = (placeholder: string) => {
+    setTemplate((prev) => prev + placeholder);
+    setHasChanges(true);
+  };
+
+  const getPreviewText = () => {
+    // Replace placeholders with sample data for preview
+    const sampleData: Record<string, string> = {
+      "{customer_name}": "John Doe",
+      "{customer_phone}": "+1 555-0123",
+      "{customer_email}": "john.doe@email.com",
+      "{customer_address}": "123 Main Street, City",
+      "{customer_license}": "DL123456789",
+      "{company_name}": "GD Carrental",
+      "{company_address}": "456 Business Ave, Downtown",
+      "{company_phone}": "+1 555-9876",
+      "{company_email}": "info@gdcarrental.com",
+      "{vehicle_brand}": "Toyota",
+      "{vehicle_model}": "Corolla",
+      "{vehicle_plate}": "ABC-1234",
+      "{vehicle_color}": "Silver",
+      "{pickup_date}": "January 15, 2026",
+      "{dropoff_date}": "January 20, 2026",
+      "{pickup_location}": "Airport Terminal",
+      "{dropoff_location}": "Downtown Office",
+      "{rental_days}": "5",
+      "{daily_rate}": "$50.00",
+      "{subtotal}": "$250.00",
+      "{tax_amount}": "$25.00",
+      "{total}": "$275.00",
+      "{deposit_amount}": "$300.00",
+      "{extras_list}": "GPS Navigation, Child Seat",
+      "{contract_number}": "CTR-2026-001234",
+      "{reservation_number}": "RES-2026-005678",
+      "{current_date}": new Date().toLocaleDateString(),
+    };
+
+    let preview = template;
+    Object.entries(sampleData).forEach(([key, value]) => {
+      preview = preview.replace(new RegExp(key.replace(/[{}]/g, "\\$&"), "g"), value);
+    });
+    return preview;
+  };
+
+  if (isLoading) {
+    return <div className="text-center py-8">Loading...</div>;
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Contract Template</CardTitle>
+              <CardDescription>
+                Customize the contract text that will be generated for each reservation.
+                Use placeholders to insert dynamic data.
+              </CardDescription>
+            </div>
+            <div className="flex gap-2">
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    <Eye className="mr-2 h-4 w-4" />
+                    Preview
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle>Contract Preview</DialogTitle>
+                  </DialogHeader>
+                  <div className="whitespace-pre-wrap font-mono text-sm bg-muted p-4 rounded-lg">
+                    {getPreviewText()}
+                  </div>
+                </DialogContent>
+              </Dialog>
+              <Button variant="outline" size="sm" onClick={handleReset}>
+                <RotateCcw className="mr-2 h-4 w-4" />
+                Reset to Default
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleSave}
+                disabled={updateSetting.isPending || !hasChanges}
+              >
+                <Save className="mr-2 h-4 w-4" />
+                {updateSetting.isPending ? "Saving..." : "Save Template"}
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Textarea
+            value={template}
+            onChange={(e) => {
+              setTemplate(e.target.value);
+              setHasChanges(true);
+            }}
+            className="min-h-[500px] font-mono text-sm"
+            placeholder="Enter your contract template here..."
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Available Placeholders</CardTitle>
+          <CardDescription>
+            Click on a placeholder to insert it at the end of the template. These will be
+            replaced with actual data when generating contracts.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {AVAILABLE_PLACEHOLDERS.map((placeholder) => (
+              <button
+                key={placeholder.key}
+                onClick={() => insertPlaceholder(placeholder.key)}
+                className="flex items-start gap-2 p-2 rounded-lg border hover:bg-muted text-left transition-colors"
+              >
+                <Badge variant="secondary" className="font-mono text-xs shrink-0">
+                  {placeholder.key}
+                </Badge>
+                <span className="text-xs text-muted-foreground">
+                  {placeholder.description}
+                </span>
+              </button>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

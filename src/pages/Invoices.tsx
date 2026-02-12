@@ -1,0 +1,873 @@
+import { useState, useEffect, useCallback } from "react";
+import { useTranslation } from "react-i18next";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { PageHeader } from "@/components/ui/page-header";
+import { DataTable } from "@/components/ui/data-table";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { TableFilters, FilterConfig } from "@/components/ui/table-filters";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  useInvoices,
+  useCreateInvoice,
+  useUpdateInvoice,
+  useDeleteInvoice,
+  PaymentStatus,
+  InvoiceType,
+  Invoice,
+  getInvoiceBalance,
+} from "@/hooks/use-invoices";
+import { useReservations, Reservation } from "@/hooks/use-reservations";
+import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
+import { useClients } from "@/hooks/use-clients";
+import { useDamageReports, DamageReport } from "@/hooks/use-damage-reports";
+import { InvoiceTypeSelector } from "@/components/invoices/InvoiceTypeSelector";
+import { DamageInvoiceForm } from "@/components/invoices/DamageInvoiceForm";
+import { InvoiceDetailsDialog } from "@/components/invoices/InvoiceDetailsDialog";
+import { Plus, Trash2, Edit, Receipt, DollarSign, AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Clock } from "lucide-react";
+import { format } from "date-fns";
+import { toast } from "sonner";
+import { useCurrency } from "@/hooks/use-currency";
+
+// Filter configuration for invoices
+const invoiceFilters: FilterConfig[] = [
+  {
+    id: "search",
+    label: "Search",
+    type: "search",
+    placeholder: "Search invoices, clients...",
+    searchFields: [
+      "invoice_number",
+      "clients.first_name",
+      "clients.last_name",
+      "reservations.reservation_number",
+    ],
+  },
+  {
+    id: "payment_status",
+    label: "Status",
+    type: "select",
+    options: [
+      { label: "Pending", value: "pending" },
+      { label: "Paid", value: "paid" },
+      { label: "Partial", value: "partial" },
+      { label: "Overdue", value: "overdue" },
+    ],
+  },
+  {
+    id: "invoice_type",
+    label: "Type",
+    type: "select",
+    options: [
+      { label: "Rental", value: "rental" },
+      { label: "Damage", value: "damage" },
+    ],
+  },
+];
+
+const Invoices = () => {
+  const { t } = useTranslation();
+  const { data: invoices = [], isLoading } = useInvoices();
+  const { data: reservations = [] } = useReservations();
+  const { data: clients = [] } = useClients();
+  const { data: allDamageReports = [] } = useDamageReports();
+  const createInvoice = useCreateInvoice();
+  const updateInvoice = useUpdateInvoice();
+  const deleteInvoice = useDeleteInvoice();
+  const { format: formatCurrency, formatSimple } = useCurrency();
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [wizardStep, setWizardStep] = useState(1);
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
+  const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
+  const [viewReservation, setViewReservation] = useState<Reservation | null>(null);
+  const [reservationDialogOpen, setReservationDialogOpen] = useState(false);
+  const [filteredInvoices, setFilteredInvoices] = useState<Invoice[]>([]);
+
+  // Callback for filtered invoices
+  const handleFilteredInvoicesChange = useCallback((data: Invoice[]) => {
+    setFilteredInvoices(data);
+  }, []);
+
+  const [form, setForm] = useState({
+    reservation_id: "",
+    client_id: "",
+    subtotal: 0,
+    tax_amount: 0,
+    discount_amount: 0,
+    payment_status: "pending" as PaymentStatus,
+    payment_method: "",
+    notes: "",
+    invoice_type: "rental" as InvoiceType,
+    deposit_received: 0,
+    deposit_applied: 0,
+  });
+
+  const [damageFormValues, setDamageFormValues] = useState<{
+    damages: { id: string; repair_cost: number }[];
+    depositReceived: boolean;
+    depositAmount: number;
+    totalDamages: number;
+    depositApplied: number;
+    amountDue: number;
+    refundAmount: number;
+  } | null>(null);
+
+  // Get return damages for selected reservation
+  const getReturnDamagesForReservation = (reservationId: string): DamageReport[] => {
+    if (!reservationId) return [];
+    
+    // Find return inspection for this reservation
+    const reservation = reservations.find(r => r.id === reservationId);
+    if (!reservation || reservation.status !== "completed") return [];
+
+    // Get damages that belong to this reservation
+    const reservationDamages = allDamageReports.filter(
+      d => d.reservation_id === reservationId
+    );
+
+    return reservationDamages;
+  };
+
+  const selectedReservation = reservations.find((r) => r.id === form.reservation_id);
+  const returnDamages = getReturnDamagesForReservation(form.reservation_id);
+  const hasDamages = returnDamages.length > 0;
+  const estimatedDamageCost = returnDamages.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
+  const defaultDepositAmount = selectedReservation?.deposit_amount || 0;
+
+  const calculateTotal = () => {
+    if (form.invoice_type === "damage" && damageFormValues) {
+      return damageFormValues.amountDue;
+    }
+    return form.subtotal + form.tax_amount - form.discount_amount;
+  };
+
+  // Get reservations that don't have an invoice of the same type yet
+  const availableReservations = reservations.filter((r) => {
+    // For editing, always show the current reservation
+    if (editingId) {
+      const currentInvoice = invoices.find(i => i.id === editingId);
+      if (currentInvoice?.reservation_id === r.id) return true;
+    }
+    
+    // For new damage invoices, only show completed reservations with damages
+    if (wizardStep === 2 && form.invoice_type === "damage") {
+      const hasDamageInvoice = invoices.some(
+        (i) => i.reservation_id === r.id && i.invoice_type === "damage"
+      );
+      return r.status === "completed" && !hasDamageInvoice;
+    }
+    
+    // For rental invoices, show reservations without rental invoices
+    const hasRentalInvoice = invoices.some(
+      (i) => i.reservation_id === r.id && i.invoice_type === "rental"
+    );
+    return !hasRentalInvoice;
+  });
+
+  const handleReservationSelect = (resId: string) => {
+    const reservation = reservations.find((r) => r.id === resId);
+    if (reservation) {
+      setForm({
+        ...form,
+        reservation_id: resId,
+        client_id: reservation.client_id,
+        subtotal: form.invoice_type === "rental" ? reservation.total_amount : 0,
+      });
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!form.reservation_id || !form.client_id) {
+      toast.error("Please select a reservation");
+      return;
+    }
+
+    try {
+      if (editingId) {
+        await updateInvoice.mutateAsync({
+          id: editingId,
+          subtotal: form.subtotal,
+          tax_amount: form.tax_amount || null,
+          discount_amount: form.discount_amount || null,
+          total_amount: calculateTotal(),
+          payment_status: form.payment_status,
+          payment_method: form.payment_method || null,
+          paid_at: form.payment_status === "paid" ? new Date().toISOString() : null,
+          notes: form.notes || null,
+        });
+        toast.success("Invoice updated");
+      } else {
+        const isDamageInvoice = form.invoice_type === "damage";
+        
+        await createInvoice.mutateAsync({
+          reservation_id: form.reservation_id,
+          client_id: form.client_id,
+          subtotal: isDamageInvoice && damageFormValues ? damageFormValues.totalDamages : form.subtotal,
+          tax_amount: isDamageInvoice ? 0 : (form.tax_amount || null),
+          discount_amount: isDamageInvoice && damageFormValues ? damageFormValues.depositApplied : (form.discount_amount || null),
+          total_amount: calculateTotal(),
+          amount_paid: 0,
+          payment_status: form.payment_status,
+          due_date: null,
+          paid_at: form.payment_status === "paid" ? new Date().toISOString() : null,
+          payment_method: form.payment_method || null,
+          notes: isDamageInvoice && damageFormValues?.refundAmount 
+            ? `Damage invoice. Refund due to customer: $${damageFormValues.refundAmount.toFixed(2)}` 
+            : (form.notes || null),
+          invoice_type: form.invoice_type,
+          deposit_received: isDamageInvoice && damageFormValues?.depositReceived ? damageFormValues.depositAmount : null,
+          deposit_applied: isDamageInvoice && damageFormValues ? damageFormValues.depositApplied : null,
+        });
+        toast.success("Invoice created");
+      }
+      setDialogOpen(false);
+      resetForm();
+    } catch (error) {
+      toast.error("Failed to save invoice");
+    }
+  };
+
+  const resetForm = () => {
+    setEditingId(null);
+    setWizardStep(1);
+    setDamageFormValues(null);
+    setForm({
+      reservation_id: "",
+      client_id: "",
+      subtotal: 0,
+      tax_amount: 0,
+      discount_amount: 0,
+      payment_status: "pending",
+      payment_method: "",
+      notes: "",
+      invoice_type: "rental",
+      deposit_received: 0,
+      deposit_applied: 0,
+    });
+  };
+
+  const openEdit = (invoice: typeof invoices[0]) => {
+    setEditingId(invoice.id);
+    setWizardStep(2); // Skip type selection when editing
+    setForm({
+      reservation_id: invoice.reservation_id,
+      client_id: invoice.client_id,
+      subtotal: invoice.subtotal,
+      tax_amount: invoice.tax_amount || 0,
+      discount_amount: invoice.discount_amount || 0,
+      payment_status: invoice.payment_status,
+      payment_method: invoice.payment_method || "",
+      notes: invoice.notes || "",
+      invoice_type: invoice.invoice_type,
+      deposit_received: invoice.deposit_received || 0,
+      deposit_applied: invoice.deposit_applied || 0,
+    });
+    setDialogOpen(true);
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm("Delete this invoice?")) return;
+    try {
+      await deleteInvoice.mutateAsync(id);
+      toast.success("Invoice deleted");
+    } catch (error) {
+      toast.error("Failed to delete invoice");
+    }
+  };
+
+  const totalPaid = invoices
+    .filter((i) => i.payment_status === "paid")
+    .reduce((sum, i) => sum + i.total_amount, 0);
+
+  const totalPending = invoices
+    .filter((i) => i.payment_status === "pending" || i.payment_status === "partial")
+    .reduce((sum, i) => sum + i.total_amount, 0);
+
+  const totalOverdue = invoices
+    .filter((i) => i.payment_status === "overdue")
+    .reduce((sum, i) => sum + i.total_amount, 0);
+
+  const handleViewInvoice = (invoice: Invoice) => {
+    setSelectedInvoiceId(invoice.id);
+    setDetailsDialogOpen(true);
+  };
+
+  const columns = [
+    {
+      header: "Invoice #",
+      accessorKey: "invoice_number" as const,
+      cell: (row: Invoice) => (
+        <div className="flex items-center gap-2">
+          <Receipt className="h-4 w-4 text-muted-foreground" />
+          <span className="font-medium">{row.invoice_number}</span>
+        </div>
+      ),
+      sortable: true,
+    },
+    {
+      header: "Type",
+      accessorKey: "invoice_type" as const,
+      cell: (row: Invoice) => (
+        <Badge variant={row.invoice_type === "damage" ? "destructive" : "secondary"}>
+          {row.invoice_type === "damage" && <AlertTriangle className="h-3 w-3 mr-1" />}
+          {row.invoice_type}
+        </Badge>
+      ),
+      sortable: true,
+    },
+    {
+      header: "Reservation",
+      cell: (row: Invoice) => {
+        const reservation = reservations.find(r => r.id === row.reservation_id);
+        return row.reservations?.reservation_number ? (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              if (reservation) {
+                setViewReservation(reservation);
+                setReservationDialogOpen(true);
+              }
+            }}
+            className="font-mono text-sm text-primary hover:underline cursor-pointer"
+          >
+            {row.reservations.reservation_number}
+          </button>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        );
+      },
+      sortable: true,
+      sortFn: (a: Invoice, b: Invoice) => {
+        const aNum = a.reservations?.reservation_number || "";
+        const bNum = b.reservations?.reservation_number || "";
+        return aNum.localeCompare(bNum);
+      },
+    },
+    {
+      header: "Client",
+      cell: (row: Invoice) =>
+        row.clients
+          ? `${row.clients.first_name} ${row.clients.last_name}`
+          : "-",
+      sortable: true,
+      sortFn: (a: Invoice, b: Invoice) => {
+        const aClient = a.clients ? `${a.clients.first_name} ${a.clients.last_name}` : "";
+        const bClient = b.clients ? `${b.clients.first_name} ${b.clients.last_name}` : "";
+        return aClient.localeCompare(bClient);
+      },
+    },
+    {
+      header: "Vehicle",
+      cell: (row: Invoice) =>
+        row.reservations?.vehicles?.car_models
+          ? `${row.reservations.vehicles.car_models.brand} ${row.reservations.vehicles.car_models.model}`
+          : "-",
+      sortable: true,
+      sortFn: (a: Invoice, b: Invoice) => {
+        const aVehicle = a.reservations?.vehicles?.car_models
+          ? `${a.reservations.vehicles.car_models.brand} ${a.reservations.vehicles.car_models.model}`
+          : "";
+        const bVehicle = b.reservations?.vehicles?.car_models
+          ? `${b.reservations.vehicles.car_models.brand} ${b.reservations.vehicles.car_models.model}`
+          : "";
+        return aVehicle.localeCompare(bVehicle);
+      },
+    },
+    {
+      header: "Total",
+      accessorKey: "total_amount" as const,
+      cell: (row: Invoice) => (
+        <span className="font-medium">{formatCurrency(row.total_amount)}</span>
+      ),
+      sortable: true,
+    },
+    {
+      header: "Paid",
+      accessorKey: "amount_paid" as const,
+      cell: (row: Invoice) => (
+        <span className="text-green-600">{formatCurrency(row.amount_paid || 0)}</span>
+      ),
+      sortable: true,
+    },
+    {
+      header: "Balance",
+      cell: (row: Invoice) => {
+        const balance = getInvoiceBalance(row);
+        return balance > 0 ? (
+          <span className="font-medium text-amber-600">{formatCurrency(balance)}</span>
+        ) : (
+          <span className="text-muted-foreground">{formatCurrency(0)}</span>
+        );
+      },
+      sortable: true,
+      sortFn: (a: Invoice, b: Invoice) => getInvoiceBalance(a) - getInvoiceBalance(b),
+    },
+    {
+      header: "Status",
+      accessorKey: "payment_status" as const,
+      cell: (row: Invoice) => (
+        <StatusBadge variant={row.payment_status}>
+          {row.payment_status === "partial" ? "Partially Paid" : row.payment_status}
+        </StatusBadge>
+      ),
+      sortable: true,
+    },
+    {
+      header: "Date",
+      accessorKey: "created_at" as const,
+      cell: (row: Invoice) => (
+        <span className="text-muted-foreground text-sm">
+          {format(new Date(row.created_at), "MMM d, yyyy")}
+        </span>
+      ),
+      sortable: true,
+    },
+    {
+      header: "Actions",
+      cell: (row: Invoice) => (
+        <div className="flex gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleViewInvoice(row);
+            }}
+            title="View Details"
+          >
+            <Eye className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleDelete(row.id);
+            }}
+            title="Delete"
+          >
+            <Trash2 className="h-4 w-4 text-destructive" />
+          </Button>
+        </div>
+      ),
+      sortable: false,
+    },
+  ];
+
+  const renderDialogContent = () => {
+    if (editingId) {
+      // Edit mode - simplified form
+      return (
+        <div className="grid gap-4 py-4">
+          <div className="grid grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <Label>Subtotal</Label>
+              <Input
+                type="number"
+                value={form.subtotal}
+                onChange={(e) =>
+                  setForm({ ...form, subtotal: parseFloat(e.target.value) })
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Tax</Label>
+              <Input
+                type="number"
+                value={form.tax_amount}
+                onChange={(e) =>
+                  setForm({ ...form, tax_amount: parseFloat(e.target.value) })
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Discount</Label>
+              <Input
+                type="number"
+                value={form.discount_amount}
+                onChange={(e) =>
+                  setForm({ ...form, discount_amount: parseFloat(e.target.value) })
+                }
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Payment Status</Label>
+              <Select
+                value={form.payment_status}
+                onValueChange={(value) =>
+                  setForm({ ...form, payment_status: value as PaymentStatus })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="paid">Paid</SelectItem>
+                  <SelectItem value="partial">Partial</SelectItem>
+                  <SelectItem value="overdue">Overdue</SelectItem>
+                  <SelectItem value="refunded">Refunded</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Payment Method</Label>
+              <Select
+                value={form.payment_method}
+                onValueChange={(value) =>
+                  setForm({ ...form, payment_method: value })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cash">Cash</SelectItem>
+                  <SelectItem value="card">Card</SelectItem>
+                  <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label>Notes</Label>
+            <Textarea
+              value={form.notes}
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            />
+          </div>
+          <div className="rounded-lg bg-muted p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted-foreground">Total Amount</span>
+              <span className="text-xl font-bold">
+                ${calculateTotal().toLocaleString()}
+              </span>
+            </div>
+          </div>
+          <Button
+            onClick={handleSubmit}
+            disabled={updateInvoice.isPending}
+          >
+            Update Invoice
+          </Button>
+        </div>
+      );
+    }
+
+    // Create mode - wizard
+    if (wizardStep === 1) {
+      return (
+        <div className="grid gap-4 py-4">
+          <div className="space-y-2">
+            <Label>Reservation *</Label>
+            <Select
+              value={form.reservation_id}
+              onValueChange={handleReservationSelect}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select reservation" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableReservations.map((res) => (
+                  <SelectItem key={res.id} value={res.id}>
+                    {res.reservation_number} -{" "}
+                    {res.clients
+                      ? `${res.clients.first_name} ${res.clients.last_name}`
+                      : "Unknown"}{" "}
+                    (${res.total_amount}) - {res.status}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {form.reservation_id && (
+            <InvoiceTypeSelector
+              value={form.invoice_type}
+              onChange={(type) => setForm({ ...form, invoice_type: type })}
+              hasDamages={hasDamages}
+              damageCount={returnDamages.length}
+              estimatedDamageCost={estimatedDamageCost}
+            />
+          )}
+
+          <div className="flex justify-end gap-2 pt-4">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setDialogOpen(false);
+                resetForm();
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => setWizardStep(2)}
+              disabled={!form.reservation_id}
+            >
+              Continue
+              <ChevronRight className="ml-1 h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      );
+    }
+
+    // Step 2: Invoice details
+    return (
+      <div className="grid gap-4 py-4">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-fit"
+          onClick={() => setWizardStep(1)}
+        >
+          <ChevronLeft className="mr-1 h-4 w-4" />
+          Back
+        </Button>
+
+        {form.invoice_type === "damage" ? (
+          <DamageInvoiceForm
+            damages={returnDamages}
+            depositAmount={defaultDepositAmount}
+            onValuesChange={setDamageFormValues}
+          />
+        ) : (
+          <>
+            <div className="grid grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label>Subtotal</Label>
+                <Input
+                  type="number"
+                  value={form.subtotal}
+                  onChange={(e) =>
+                    setForm({ ...form, subtotal: parseFloat(e.target.value) })
+                  }
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Tax</Label>
+                <Input
+                  type="number"
+                  value={form.tax_amount}
+                  onChange={(e) =>
+                    setForm({ ...form, tax_amount: parseFloat(e.target.value) })
+                  }
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Discount</Label>
+                <Input
+                  type="number"
+                  value={form.discount_amount}
+                  onChange={(e) =>
+                    setForm({ ...form, discount_amount: parseFloat(e.target.value) })
+                  }
+                />
+              </div>
+            </div>
+            <div className="rounded-lg bg-muted p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">Total Amount</span>
+                <span className="text-xl font-bold">
+                  ${calculateTotal().toLocaleString()}
+                </span>
+              </div>
+            </div>
+          </>
+        )}
+
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label>Payment Status</Label>
+            <Select
+              value={form.payment_status}
+              onValueChange={(value) =>
+                setForm({ ...form, payment_status: value as PaymentStatus })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="paid">Paid</SelectItem>
+                <SelectItem value="partial">Partial</SelectItem>
+                <SelectItem value="overdue">Overdue</SelectItem>
+                <SelectItem value="refunded">Refunded</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>Payment Method</Label>
+            <Select
+              value={form.payment_method}
+              onValueChange={(value) =>
+                setForm({ ...form, payment_method: value })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="cash">Cash</SelectItem>
+                <SelectItem value="card">Card</SelectItem>
+                <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                <SelectItem value="other">Other</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        {form.invoice_type === "rental" && (
+          <div className="space-y-2">
+            <Label>Notes</Label>
+            <Textarea
+              value={form.notes}
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            />
+          </div>
+        )}
+
+        <Button
+          onClick={handleSubmit}
+          disabled={createInvoice.isPending}
+          className="w-full"
+        >
+          {form.invoice_type === "damage" ? (
+            <>
+              <AlertTriangle className="mr-2 h-4 w-4" />
+              Create Damage Invoice
+            </>
+          ) : (
+            <>
+              <Receipt className="mr-2 h-4 w-4" />
+              Create Rental Invoice
+            </>
+          )}
+        </Button>
+      </div>
+    );
+  };
+
+  return (
+    <AppLayout>
+      <PageHeader title="Invoices" description="Manage billing and payments">
+        <Dialog
+          open={dialogOpen}
+          onOpenChange={(open) => {
+            setDialogOpen(open);
+            if (!open) resetForm();
+          }}
+        >
+          <DialogTrigger asChild>
+            <Button>
+              <Plus className="mr-2 h-4 w-4" />
+              New Invoice
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>
+                {editingId 
+                  ? "Edit Invoice" 
+                  : wizardStep === 1 
+                    ? "Create New Invoice" 
+                    : form.invoice_type === "damage"
+                      ? "Damage Invoice Details"
+                      : "Rental Invoice Details"
+                }
+              </DialogTitle>
+            </DialogHeader>
+            {renderDialogContent()}
+          </DialogContent>
+        </Dialog>
+      </PageHeader>
+
+      {/* Quick stats */}
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <div className="flex items-center gap-4 rounded-lg border bg-card p-4">
+          <div className="rounded-full bg-green-500/10 p-3">
+            <DollarSign className="h-5 w-5 text-green-600" />
+          </div>
+          <div>
+            <p className="text-sm text-muted-foreground">Paid</p>
+            <p className="text-2xl font-bold text-green-600">${totalPaid.toLocaleString()}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-4 rounded-lg border bg-card p-4">
+          <div className="rounded-full bg-amber-500/10 p-3">
+            <Clock className="h-5 w-5 text-amber-600" />
+          </div>
+          <div>
+            <p className="text-sm text-muted-foreground">Pending</p>
+            <p className="text-2xl font-bold text-amber-600">${totalPending.toLocaleString()}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-4 rounded-lg border bg-card p-4">
+          <div className="rounded-full bg-red-500/10 p-3">
+            <AlertTriangle className="h-5 w-5 text-red-600" />
+          </div>
+          <div>
+            <p className="text-sm text-muted-foreground">Overdue</p>
+            <p className="text-2xl font-bold text-red-600">${totalOverdue.toLocaleString()}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <TableFilters
+          filters={invoiceFilters}
+          data={invoices}
+          onFilteredDataChange={handleFilteredInvoicesChange}
+        />
+        <DataTable
+          columns={columns}
+          data={filteredInvoices}
+          onRowClick={handleViewInvoice}
+          emptyMessage="No invoices match your filters."
+          isLoading={isLoading}
+        />
+      </div>
+
+      {/* Invoice Details Dialog */}
+      <InvoiceDetailsDialog
+        invoiceId={selectedInvoiceId}
+        open={detailsDialogOpen}
+        onOpenChange={setDetailsDialogOpen}
+      />
+
+      {/* Reservation Details Dialog */}
+      <ReservationDetailsDialog
+        reservation={viewReservation}
+        open={reservationDialogOpen}
+        onOpenChange={setReservationDialogOpen}
+      />
+    </AppLayout>
+  );
+};
+
+export default Invoices;
+

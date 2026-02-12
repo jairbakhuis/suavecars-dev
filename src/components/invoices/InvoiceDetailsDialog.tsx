@@ -1,0 +1,752 @@
+import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { StatusBadge } from "@/components/ui/status-badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Invoice,
+  PaymentStatus,
+  useUpdateInvoice,
+  getInvoiceBalance,
+} from "@/hooks/use-invoices";
+import { useUpdateReservation } from "@/hooks/use-reservations";
+import { useSettings } from "@/hooks/use-settings";
+import { useCurrency } from "@/hooks/use-currency";
+import { downloadInvoicePdf, viewInvoicePdf } from "@/lib/invoice-pdf-generator";
+import { supabase } from "@/integrations/supabase/client";
+import { openWhatsAppWithDocument } from "@/lib/whatsapp-utils";
+import {
+  Receipt,
+  DollarSign,
+  User,
+  Car,
+  CreditCard,
+  AlertTriangle,
+  Check,
+  Edit2,
+  X,
+  Wallet,
+  FileText,
+  Download,
+  Mail,
+  Loader2,
+  Eye,
+  MessageCircle,
+} from "lucide-react";
+import { format } from "date-fns";
+import { toast } from "sonner";
+
+interface InvoiceDetailsDialogProps {
+  invoiceId: string | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function InvoiceDetailsDialog({
+  invoiceId,
+  open,
+  onOpenChange,
+}: InvoiceDetailsDialogProps) {
+  // Fetch fresh invoice data
+  const { data: invoice, isLoading: isLoadingInvoice } = useQuery({
+    queryKey: ["invoices", invoiceId],
+    queryFn: async () => {
+      if (!invoiceId) return null;
+      const { data, error } = await supabase
+        .from("invoices")
+        .select(`
+          *,
+          reservations(*, vehicles(*, car_models(*))),
+          clients(*)
+        `)
+        .eq("id", invoiceId)
+        .single();
+      if (error) throw error;
+      return data as Invoice;
+    },
+    enabled: !!invoiceId && open,
+  });
+  const updateInvoice = useUpdateInvoice();
+  const updateReservation = useUpdateReservation();
+  const { getSetting } = useSettings();
+  const { format: formatCurrency, currencyCode, formatSimple } = useCurrency();
+  const [isEditing, setIsEditing] = useState(false);
+  const [isRecordingPayment, setIsRecordingPayment] = useState(false);
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>("pending");
+  const [paymentMethod, setPaymentMethod] = useState("");
+  const [paymentAmount, setPaymentAmount] = useState(0);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [isSendingEmail, setIsSendingEmail] = useState(false);
+
+  // Reset state when invoice changes
+  useEffect(() => {
+    if (invoice) {
+      setPaymentStatus(invoice.payment_status);
+      setPaymentMethod(invoice.payment_method || "");
+      setPaymentAmount(0);
+      setIsRecordingPayment(false);
+    }
+  }, [invoice]);
+
+  // Calculate remaining balance
+  const remainingBalance = invoice ? getInvoiceBalance(invoice) : 0;
+  const amountPaid = invoice?.amount_paid || 0;
+
+  if (!invoiceId) return null;
+
+  if (isLoadingInvoice) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-4xl">
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  if (!invoice) return null;
+
+  const reservation = invoice.reservations;
+  const depositAmount = reservation?.deposit_amount || 0;
+  const depositReceived = reservation?.deposit_received || false;
+
+  const companyInfo = {
+    name: getSetting("company_name") || "Car Rental Company",
+    address: getSetting("company_address") || undefined,
+    phone: getSetting("company_phone") || undefined,
+    email: getSetting("company_email") || undefined,
+  };
+
+  const taxRate = parseFloat(getSetting("tax_rate") || "0");
+
+  const handleOpenChange = (open: boolean) => {
+    if (!open) {
+      setIsEditing(false);
+    }
+    onOpenChange(open);
+  };
+
+  const startEditing = () => {
+    setPaymentStatus(invoice.payment_status);
+    setPaymentMethod(invoice.payment_method || "");
+    setIsEditing(true);
+  };
+
+  const startRecordingPayment = () => {
+    setPaymentAmount(remainingBalance); // Default to remaining balance
+    setPaymentMethod("");
+    setIsRecordingPayment(true);
+  };
+
+  const handleSavePayment = async () => {
+    try {
+      await updateInvoice.mutateAsync({
+        id: invoice.id,
+        payment_status: paymentStatus,
+        payment_method: paymentMethod || null,
+        paid_at: paymentStatus === "paid" ? new Date().toISOString() : null,
+      });
+      toast.success("Invoice updated successfully");
+      setIsEditing(false);
+    } catch (error) {
+      toast.error("Failed to update invoice");
+    }
+  };
+
+  const handleRecordPayment = async (method: string) => {
+    if (!paymentAmount || paymentAmount <= 0) {
+      toast.error("Please enter a valid payment amount");
+      return;
+    }
+
+    try {
+      const newAmountPaid = amountPaid + paymentAmount;
+      const newRemainingBalance = invoice.total_amount - newAmountPaid;
+      
+      // Determine new status based on payment
+      let newStatus: PaymentStatus;
+      if (newRemainingBalance <= 0.01) { // Using small threshold for floating point
+        newStatus = "paid";
+      } else if (newAmountPaid > 0) {
+        newStatus = "partial";
+      } else {
+        newStatus = "pending";
+      }
+
+      await updateInvoice.mutateAsync({
+        id: invoice.id,
+        amount_paid: newAmountPaid,
+        payment_status: newStatus,
+        payment_method: method,
+        paid_at: newStatus === "paid" ? new Date().toISOString() : null,
+      });
+      
+      toast.success(`Payment of ${formatSimple(paymentAmount)} recorded`);
+      setIsRecordingPayment(false);
+      setPaymentAmount(0);
+    } catch (error) {
+      toast.error("Failed to record payment");
+    }
+  };
+
+  const handleQuickPayFull = async (method: string) => {
+    try {
+      await updateInvoice.mutateAsync({
+        id: invoice.id,
+        amount_paid: invoice.total_amount,
+        payment_status: "paid",
+        payment_method: method,
+        paid_at: new Date().toISOString(),
+      });
+      toast.success("Full payment recorded");
+    } catch (error) {
+      toast.error("Failed to record payment");
+    }
+  };
+
+  const handleDepositToggle = async (received: boolean) => {
+    if (!reservation) return;
+    try {
+      await updateReservation.mutateAsync({
+        id: reservation.id,
+        deposit_received: received,
+        deposit_received_at: received ? new Date().toISOString() : null,
+      });
+      toast.success(received ? "Deposit marked as received" : "Deposit marked as not received");
+    } catch (error) {
+      toast.error("Failed to update deposit status");
+    }
+  };
+
+  const handleViewPdf = async () => {
+    setIsGeneratingPdf(true);
+    try {
+      await viewInvoicePdf({
+        invoice,
+        companyInfo,
+        taxRate,
+        currencyCode,
+      });
+    } catch (error) {
+      toast.error("Failed to view PDF");
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    setIsGeneratingPdf(true);
+    try {
+      await downloadInvoicePdf({
+        invoice,
+        companyInfo,
+        taxRate,
+        currencyCode,
+      });
+      toast.success("Invoice downloaded");
+    } catch (error) {
+      toast.error("Failed to download invoice");
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
+
+  const handleSendEmail = async () => {
+    if (!reservation) {
+      toast.error("No reservation linked to this invoice");
+      return;
+    }
+
+    const client = invoice.clients;
+    if (!client?.email) {
+      toast.error("Client has no email address");
+      return;
+    }
+
+    setIsSendingEmail(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("send-reservation-email", {
+        body: {
+          reservationId: reservation.id,
+          recipientEmail: client.email,
+        },
+      });
+
+      if (error) throw error;
+
+      toast.success(`Invoice sent to ${client.email}`);
+    } catch (error: any) {
+      console.error("Failed to send email:", error);
+      toast.error(error.message || "Failed to send email");
+    } finally {
+      setIsSendingEmail(false);
+    }
+  };
+
+  const client = invoice.clients;
+  const vehicle = reservation?.vehicles;
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Receipt className="h-5 w-5" />
+            Invoice {invoice.invoice_number}
+            <Badge variant={invoice.invoice_type === "damage" ? "destructive" : "secondary"}>
+              {invoice.invoice_type === "damage" && <AlertTriangle className="h-3 w-3 mr-1" />}
+              {invoice.invoice_type}
+            </Badge>
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-6">
+            {/* Action Buttons */}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" onClick={handleViewPdf} disabled={isGeneratingPdf}>
+                {isGeneratingPdf ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Eye className="h-4 w-4 mr-2" />
+                )}
+                View PDF
+              </Button>
+              <Button variant="outline" onClick={handleDownloadPdf} disabled={isGeneratingPdf}>
+                <Download className="h-4 w-4 mr-2" />
+                Download
+              </Button>
+              <Button onClick={handleSendEmail} disabled={isSendingEmail || !client?.email}>
+                {isSendingEmail ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Mail className="h-4 w-4 mr-2" />
+                )}
+                Email Invoice
+              </Button>
+              {client?.phone && (
+                <Button
+                  variant="outline"
+                  className="border-green-500 text-green-700 hover:bg-green-50"
+                  onClick={() => {
+                    openWhatsAppWithDocument(
+                      client.phone,
+                      `${client.first_name} ${client.last_name}`,
+                      invoice.invoice_type === "damage" ? "damage_invoice" : "invoice",
+                      reservation?.reservation_number
+                    );
+                    toast.success("WhatsApp opened — please attach the invoice PDF");
+                  }}
+                >
+                  <MessageCircle className="h-4 w-4 mr-2" />
+                  WhatsApp Invoice
+                </Button>
+              )}
+            </div>
+
+            {/* Status & Balance Section */}
+            <Card className={remainingBalance > 0 ? "border-amber-500 bg-amber-50/50" : "border-green-500 bg-green-50/50"}>
+              <CardContent className="pt-4">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-3">
+                      <StatusBadge variant={invoice.payment_status} className="text-base px-4 py-2">
+                        {invoice.payment_status === "partial" ? "Partially Paid" : invoice.payment_status}
+                      </StatusBadge>
+                      {invoice.paid_at && (
+                        <span className="text-sm text-muted-foreground">
+                          Paid on {format(new Date(invoice.paid_at), "MMM d, yyyy")}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-4 text-sm">
+                      <span className="text-muted-foreground">
+                        Paid: <span className="font-medium text-green-600">{formatCurrency(amountPaid)}</span>
+                      </span>
+                      {remainingBalance > 0 && (
+                        <span className="text-muted-foreground">
+                          Remaining: <span className="font-medium text-amber-600">{formatCurrency(remainingBalance)}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {invoice.payment_status !== "paid" && !isEditing && !isRecordingPayment && (
+                    <Button variant="outline" size="sm" onClick={startEditing}>
+                      <Edit2 className="h-4 w-4 mr-2" />
+                      Update Status
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Deposit Section */}
+            {depositAmount > 0 && (
+              <Card className={depositReceived ? "border-green-500 bg-green-50/50" : "border-amber-500 bg-amber-50/50"}>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Wallet className="h-4 w-4" />
+                    Security Deposit
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-2xl font-bold">{formatSimple(depositAmount)}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {depositReceived ? (
+                          <span className="text-green-600 flex items-center gap-1">
+                            <Check className="h-3 w-3" />
+                            Received on {reservation?.deposit_received_at ? format(new Date(reservation.deposit_received_at), "MMM d, yyyy") : ""}
+                          </span>
+                        ) : (
+                          <span className="text-amber-600">Not yet received</span>
+                        )}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        id="deposit-received"
+                        checked={depositReceived}
+                        onCheckedChange={handleDepositToggle}
+                        disabled={updateReservation.isPending}
+                      />
+                      <Label htmlFor="deposit-received" className="font-medium">
+                        Received
+                      </Label>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Record Payment Section */}
+            {(invoice.payment_status === "pending" || invoice.payment_status === "partial") && !isEditing && (
+              <Card className="border-primary/50 bg-primary/5">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <CreditCard className="h-4 w-4" />
+                    Record Payment
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {!isRecordingPayment ? (
+                    <>
+                      {/* Quick Pay Full Buttons */}
+                      <div className="space-y-2">
+                        <p className="text-sm text-muted-foreground">Pay Full Amount ({formatCurrency(remainingBalance)})</p>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            size="sm"
+                            onClick={() => handleQuickPayFull("cash")}
+                            disabled={updateInvoice.isPending}
+                          >
+                            <DollarSign className="h-4 w-4 mr-1" />
+                            Cash
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleQuickPayFull("card")}
+                            disabled={updateInvoice.isPending}
+                          >
+                            <CreditCard className="h-4 w-4 mr-1" />
+                            Card
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleQuickPayFull("bank_transfer")}
+                            disabled={updateInvoice.isPending}
+                          >
+                            Bank Transfer
+                          </Button>
+                        </div>
+                      </div>
+                      <Separator />
+                      {/* Partial Payment Button */}
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={startRecordingPayment}
+                        className="w-full"
+                      >
+                        <Wallet className="h-4 w-4 mr-2" />
+                        Record Partial Payment
+                      </Button>
+                    </>
+                  ) : (
+                    /* Partial Payment Form */
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label>Payment Amount</Label>
+                        <div className="relative">
+                          <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            max={remainingBalance}
+                            value={paymentAmount}
+                            onChange={(e) => setPaymentAmount(parseFloat(e.target.value) || 0)}
+                            className="pl-9"
+                            placeholder="0.00"
+                          />
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Max: {formatCurrency(remainingBalance)}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => handleRecordPayment("cash")}
+                          disabled={updateInvoice.isPending || paymentAmount <= 0}
+                        >
+                          <DollarSign className="h-4 w-4 mr-1" />
+                          Pay Cash
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleRecordPayment("card")}
+                          disabled={updateInvoice.isPending || paymentAmount <= 0}
+                        >
+                          <CreditCard className="h-4 w-4 mr-1" />
+                          Pay Card
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleRecordPayment("bank_transfer")}
+                          disabled={updateInvoice.isPending || paymentAmount <= 0}
+                        >
+                          Bank
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setIsRecordingPayment(false)}
+                        >
+                          <X className="h-4 w-4 mr-1" />
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Edit Payment Form */}
+            {isEditing && (
+              <Card className="border-accent">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Edit2 className="h-4 w-4" />
+                    Update Payment Status
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Payment Status</Label>
+                      <Select
+                        value={paymentStatus}
+                        onValueChange={(v) => setPaymentStatus(v as PaymentStatus)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="pending">Pending</SelectItem>
+                          <SelectItem value="partial">Partially Paid</SelectItem>
+                          <SelectItem value="paid">Paid</SelectItem>
+                          <SelectItem value="overdue">Overdue</SelectItem>
+                          <SelectItem value="refunded">Refunded</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Payment Method</Label>
+                      <Select
+                        value={paymentMethod}
+                        onValueChange={setPaymentMethod}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select method" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="cash">Cash</SelectItem>
+                          <SelectItem value="card">Card</SelectItem>
+                          <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                          <SelectItem value="other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="flex gap-2 justify-end">
+                    <Button variant="outline" size="sm" onClick={() => setIsEditing(false)}>
+                      <X className="h-4 w-4 mr-1" />
+                      Cancel
+                    </Button>
+                    <Button size="sm" onClick={handleSavePayment} disabled={updateInvoice.isPending}>
+                      <Check className="h-4 w-4 mr-1" />
+                      Save Changes
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            <Separator />
+
+            {/* Invoice Details */}
+            <div className="grid grid-cols-2 gap-6">
+              {/* Client Info */}
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <User className="h-4 w-4" />
+                    Client
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-sm">
+                  {client ? (
+                    <div className="space-y-1">
+                      <p className="font-medium">{client.first_name} {client.last_name}</p>
+                      {client.email && <p className="text-muted-foreground">{client.email}</p>}
+                      {client.phone && <p className="text-muted-foreground">{client.phone}</p>}
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground">No client data</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Reservation/Vehicle Info */}
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Car className="h-4 w-4" />
+                    Reservation
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-sm">
+                  {reservation ? (
+                    <div className="space-y-1">
+                      <p className="font-medium">{reservation.reservation_number}</p>
+                      {vehicle?.car_models && (
+                        <p className="text-muted-foreground">
+                          {vehicle.car_models.brand} {vehicle.car_models.model}
+                        </p>
+                      )}
+                      <p className="text-muted-foreground">
+                        {format(new Date(reservation.start_date), "MMM d")} -{" "}
+                        {format(new Date(reservation.end_date), "MMM d, yyyy")}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground">No reservation data</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Amount Breakdown */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <DollarSign className="h-4 w-4" />
+                  Amount Details
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Subtotal</span>
+                    <span>{formatCurrency(invoice.subtotal)}</span>
+                  </div>
+                  {invoice.tax_amount && invoice.tax_amount > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                      <span>{formatCurrency(invoice.tax_amount)}</span>
+                    </div>
+                  )}
+                  {invoice.discount_amount && invoice.discount_amount > 0 && (
+                    <div className="flex justify-between text-green-600">
+                      <span>Discount</span>
+                      <span>-{formatCurrency(invoice.discount_amount)}</span>
+                    </div>
+                  )}
+                  {invoice.invoice_type === "damage" && invoice.deposit_applied && invoice.deposit_applied > 0 && (
+                    <div className="flex justify-between text-green-600">
+                      <span>Deposit Applied</span>
+                      <span>-{formatCurrency(invoice.deposit_applied)}</span>
+                    </div>
+                  )}
+                  <Separator />
+                  <div className="flex justify-between font-semibold text-lg">
+                    <span>Total</span>
+                    <span>{formatCurrency(invoice.total_amount)}</span>
+                  </div>
+                  
+                  {/* Payment Summary */}
+                  <Separator />
+                  <div className="flex justify-between text-green-600">
+                    <span>Amount Paid</span>
+                    <span className="font-medium">{formatCurrency(amountPaid)}</span>
+                  </div>
+                  {remainingBalance > 0 && (
+                    <div className="flex justify-between text-amber-600 font-medium">
+                      <span>Remaining Balance</span>
+                      <span>{formatCurrency(remainingBalance)}</span>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Notes */}
+            {invoice.notes && (
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm">Notes</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">{invoice.notes}</p>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Metadata */}
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Created: {format(new Date(invoice.created_at), "MMM d, yyyy 'at' h:mm a")}</span>
+              {invoice.due_date && (
+                <span>Due: {format(new Date(invoice.due_date), "MMM d, yyyy")}</span>
+              )}
+            </div>
+          </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

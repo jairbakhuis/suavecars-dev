@@ -1,0 +1,206 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Car Rental Management Design System
+   Clean, modern design with warm slate and ocean blue
+*/
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+@layer base {
+  :root {
+    /* Core palette - Clean & warm */
+    --background: 0 0% 99%;
+    --foreground: 220 20% 18%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 220 20% 18%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 20% 18%;
+
+    /* Primary - Warm charcoal */
+    --primary: 220 20% 22%;
+    --primary-foreground: 0 0% 100%;
+
+    /* Secondary - Soft warm gray */
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 220 20% 22%;
+
+    /* Muted */
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 10% 50%;
+
+    /* Accent - Ocean blue */
+    --accent: 210 100% 52%;
+    --accent-foreground: 0 0% 100%;
+
+    /* Status colors */
+    --success: 152 60% 42%;
+    --success-foreground: 0 0% 100%;
+    
+    --warning: 38 92% 56%;
+    --warning-foreground: 220 20% 18%;
+    
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Vehicle status colors */
+    --status-available: 152 60% 42%;
+    --status-rented: 38 92% 56%;
+    --status-maintenance: 0 72% 55%;
+    --status-reserved: 210 100% 52%;
+
+    --border: 220 14% 92%;
+    --input: 220 14% 92%;
+    --ring: 210 100% 52%;
+
+    --radius: 0.75rem;
+
+    /* Sidebar */
+    --sidebar-background: 220 20% 22%;
+    --sidebar-foreground: 220 14% 96%;
+    --sidebar-primary: 210 100% 52%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 20% 28%;
+    --sidebar-accent-foreground: 220 14% 96%;
+    --sidebar-border: 220 20% 30%;
+    --sidebar-ring: 210 100% 52%;
+
+    /* Chart colors */
+    --chart-1: 210 100% 52%;
+    --chart-2: 152 60% 42%;
+    --chart-3: 38 92% 56%;
+    --chart-4: 270 60% 58%;
+    --chart-5: 0 72% 55%;
+  }
+
+  .dark {
+    --background: 220 20% 8%;
+    --foreground: 220 14% 92%;
+
+    --card: 220 20% 12%;
+    --card-foreground: 220 14% 92%;
+
+    --popover: 220 20% 12%;
+    --popover-foreground: 220 14% 92%;
+
+    --primary: 210 100% 52%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 220 20% 18%;
+    --secondary-foreground: 220 14% 92%;
+
+    --muted: 220 20% 18%;
+    --muted-foreground: 220 10% 60%;
+
+    --accent: 210 100% 52%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 63% 40%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 20% 20%;
+    --input: 220 20% 20%;
+    --ring: 210 100% 52%;
+    
+    --sidebar-background: 220 20% 6%;
+    --sidebar-foreground: 220 14% 92%;
+    --sidebar-primary: 210 100% 52%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 20% 12%;
+    --sidebar-accent-foreground: 220 14% 92%;
+    --sidebar-border: 220 20% 16%;
+    --sidebar-ring: 210 100% 52%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+@layer components {
+  /* Status badge variants */
+  .status-available {
+    @apply bg-[hsl(var(--status-available))] text-white;
+  }
+  
+  .status-rented {
+    @apply bg-[hsl(var(--status-rented))] text-white;
+  }
+  
+  .status-maintenance {
+    @apply bg-[hsl(var(--status-maintenance))] text-white;
+  }
+  
+  .status-reserved {
+    @apply bg-[hsl(var(--status-reserved))] text-white;
+  }
+
+  /* Card hover effect */
+  .card-hover {
+    @apply transition-all duration-200 hover:shadow-lg hover:border-[hsl(var(--accent)/0.3)] hover:-translate-y-0.5;
+  }
+
+  /* Solid backgrounds */
+  .gradient-primary {
+    background: hsl(var(--primary));
+  }
+
+  .gradient-accent {
+    background: hsl(var(--accent));
+  }
+
+  /* Stat card */
+  .stat-card {
+    @apply bg-card rounded-xl border p-6 card-hover;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* Animation utilities */
+  .animate-fade-in {
+    animation: fadeIn 0.3s ease-out;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .animate-slide-in {
+    animation: slideIn 0.3s ease-out;
+  }
+
+  @keyframes slideIn {
+    from {
+      opacity: 0;
+      transform: translateX(-10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+}

@@ -1,0 +1,141 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Reservation } from "./use-reservations";
+import { Client } from "./use-clients";
+
+export type PaymentStatus = "pending" | "paid" | "partial" | "overdue" | "refunded";
+export type InvoiceType = "rental" | "damage";
+
+export interface Invoice {
+  id: string;
+  invoice_number: string;
+  reservation_id: string;
+  client_id: string;
+  subtotal: number;
+  tax_amount: number | null;
+  discount_amount: number | null;
+  total_amount: number;
+  amount_paid: number | null;
+  payment_status: PaymentStatus;
+  due_date: string | null;
+  paid_at: string | null;
+  payment_method: string | null;
+  notes: string | null;
+  invoice_type: InvoiceType;
+  deposit_received: number | null;
+  deposit_applied: number | null;
+  created_at: string;
+  updated_at: string;
+  reservations?: Reservation;
+  clients?: Client;
+}
+
+// Helper to calculate remaining balance
+export function getInvoiceBalance(invoice: Invoice): number {
+  return Math.max(0, invoice.total_amount - (invoice.amount_paid || 0));
+}
+
+export function useInvoices() {
+  return useQuery({
+    queryKey: ["invoices"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("invoices")
+        .select(`
+          *,
+          reservations(*, vehicles(*, car_models(*))),
+          clients(*)
+        `)
+        .order("created_at", { ascending: false });
+      
+      if (error) throw error;
+      return data as Invoice[];
+    },
+  });
+}
+
+export function useInvoice(id: string) {
+  return useQuery({
+    queryKey: ["invoices", id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("invoices")
+        .select(`
+          *,
+          reservations(*, vehicles(*, car_models(*))),
+          clients(*)
+        `)
+        .eq("id", id)
+        .single();
+      if (error) throw error;
+      return data as Invoice;
+    },
+    enabled: !!id,
+  });
+}
+
+function generateInvoiceNumber(): string {
+  const prefix = "INV";
+  const year = new Date().getFullYear();
+  const timestamp = Date.now().toString(36).toUpperCase().slice(-4);
+  const random = Math.random().toString(36).substring(2, 5).toUpperCase();
+  return `${prefix}-${year}-${timestamp}${random}`;
+}
+
+export function useCreateInvoice() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (invoice: Omit<Invoice, "id" | "invoice_number" | "created_at" | "updated_at" | "reservations" | "clients">) => {
+      const { data, error } = await supabase
+        .from("invoices")
+        .insert({
+          ...invoice,
+          invoice_number: generateInvoiceNumber(),
+        })
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+    },
+  });
+}
+
+export function useUpdateInvoice() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...updates }: Partial<Invoice> & { id: string }) => {
+      const { data, error } = await supabase
+        .from("invoices")
+        .update(updates)
+        .eq("id", id)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (data) => {
+      // Invalidate both the list and the specific invoice query
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      if (data?.id) {
+        queryClient.invalidateQueries({ queryKey: ["invoices", data.id] });
+      }
+    },
+  });
+}
+
+export function useDeleteInvoice() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("invoices").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+    },
+  });
+}

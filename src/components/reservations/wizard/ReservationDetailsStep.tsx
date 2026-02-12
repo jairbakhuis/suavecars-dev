@@ -1,0 +1,474 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Calendar } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useVehicles } from "@/hooks/use-vehicles";
+import { useClients, useCreateClient } from "@/hooks/use-clients";
+import { useLocations } from "@/hooks/use-locations";
+import { useCarModels } from "@/hooks/use-car-models";
+import { useReservations } from "@/hooks/use-reservations";
+import { useActiveSeasons, getSeasonMultiplier } from "@/hooks/use-settings";
+import { CalendarIcon, UserPlus } from "lucide-react";
+import { format, differenceInDays, addDays } from "date-fns";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { StepProps } from "./types";
+
+export function ReservationDetailsStep({ state, setState }: StepProps) {
+  const { data: vehicles = [] } = useVehicles();
+  const { data: clients = [] } = useClients();
+  const { data: locations = [] } = useLocations();
+  const { data: carModels = [] } = useCarModels();
+  const { data: reservations = [] } = useReservations();
+  const { data: seasons = [] } = useActiveSeasons();
+  const createClient = useCreateClient();
+
+  const [showNewClientForm, setShowNewClientForm] = useState(false);
+  const [newClientForm, setNewClientForm] = useState({
+    first_name: "",
+    last_name: "",
+    phone: "",
+    email: "",
+  });
+
+  // Filter vehicles that are available for the selected date range
+  const getAvailableVehicles = () => {
+    if (!state.start_date || !state.end_date) {
+      return vehicles.filter((v) => v.status !== "maintenance");
+    }
+
+    const startDate = state.start_date;
+    const endDate = state.end_date;
+
+    return vehicles.filter((vehicle) => {
+      if (vehicle.status === "maintenance") return false;
+
+      const hasConflict = reservations.some((reservation) => {
+        if (reservation.status === "cancelled" || reservation.status === "completed") {
+          return false;
+        }
+        if (reservation.vehicle_id !== vehicle.id) return false;
+
+        const reservationStart = new Date(reservation.start_date);
+        const reservationEnd = new Date(reservation.end_date);
+        return startDate <= reservationEnd && reservationStart <= endDate;
+      });
+
+      return !hasConflict;
+    });
+  };
+
+  const availableVehicles = getAvailableVehicles();
+
+  const getVehicleModel = (vehicleId: string) => {
+    const vehicle = vehicles.find((v) => v.id === vehicleId);
+    if (!vehicle) return null;
+    return carModels.find((m) => m.id === vehicle.car_model_id);
+  };
+
+  const getLocationFees = () => {
+    const pickupLocation = locations.find((l) => l.id === state.pickup_location_id);
+    const returnLocation = locations.find((l) => l.id === state.return_location_id);
+    const pickupFee = pickupLocation?.pickup_fee || 0;
+    const dropoffFee = returnLocation?.dropoff_fee || 0;
+    return { pickupFee, dropoffFee, total: pickupFee + dropoffFee };
+  };
+
+  // Calculate rental cost with seasonal pricing (day-by-day)
+  const calculateRentalWithSeasons = () => {
+    if (!state.vehicle_id || !state.start_date || !state.end_date) {
+      return { totalRentalCost: 0, days: 0, breakdown: [] as { date: Date; rate: number; multiplier: number }[] };
+    }
+    const model = getVehicleModel(state.vehicle_id);
+    if (!model) {
+      return { totalRentalCost: 0, days: 0, breakdown: [] as { date: Date; rate: number; multiplier: number }[] };
+    }
+    
+    const baseRate = model.daily_rate;
+    const days = Math.max(1, differenceInDays(state.end_date, state.start_date));
+    let totalRentalCost = 0;
+    const breakdown: { date: Date; rate: number; multiplier: number }[] = [];
+    
+    for (let i = 0; i < days; i++) {
+      const currentDate = addDays(state.start_date, i);
+      const multiplier = getSeasonMultiplier(seasons, currentDate);
+      const dayRate = baseRate * multiplier;
+      totalRentalCost += dayRate;
+      breakdown.push({ date: currentDate, rate: dayRate, multiplier });
+    }
+    
+    return { totalRentalCost, days, breakdown };
+  };
+
+  const calculateTotal = () => {
+    const { totalRentalCost } = calculateRentalWithSeasons();
+    const { total: locationFees } = getLocationFees();
+    return totalRentalCost + locationFees;
+  };
+
+  const getBaseRate = () => {
+    if (!state.vehicle_id) return 0;
+    const model = getVehicleModel(state.vehicle_id);
+    return model?.daily_rate || 0;
+  };
+
+  // Check if seasonal pricing applies
+  const hasSeasonalPricing = () => {
+    const { breakdown } = calculateRentalWithSeasons();
+    return breakdown.some((b) => b.multiplier !== 1);
+  };
+
+  const handleCreateClient = async () => {
+    if (!newClientForm.first_name || !newClientForm.last_name || !newClientForm.phone) {
+      toast.error("Please fill in first name, last name, and phone");
+      return;
+    }
+
+    try {
+      const newClient = await createClient.mutateAsync({
+        first_name: newClientForm.first_name,
+        last_name: newClientForm.last_name,
+        phone: newClientForm.phone,
+        email: newClientForm.email || null,
+        address: null,
+        city: null,
+        country: null,
+        id_type: null,
+        id_number: null,
+        driver_license_number: null,
+        driver_license_expiry: null,
+        date_of_birth: null,
+        notes: null,
+        communication_preference: "email",
+      });
+      toast.success("Client created successfully");
+      setState((prev) => ({ ...prev, client_id: newClient.id }));
+      setShowNewClientForm(false);
+      setNewClientForm({ first_name: "", last_name: "", phone: "", email: "" });
+    } catch (error) {
+      toast.error("Failed to create client");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-4">
+        {/* Client Selection */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label>Client *</Label>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-6 text-xs"
+              onClick={() => setShowNewClientForm(!showNewClientForm)}
+            >
+              <UserPlus className="mr-1 h-3 w-3" />
+              {showNewClientForm ? "Cancel" : "New Client"}
+            </Button>
+          </div>
+          {!showNewClientForm ? (
+            <Select
+              value={state.client_id}
+              onValueChange={(value) => setState((prev) => ({ ...prev, client_id: value }))}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select client" />
+              </SelectTrigger>
+              <SelectContent>
+                {clients.map((client) => (
+                  <SelectItem key={client.id} value={client.id}>
+                    {client.first_name} {client.last_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <div className="space-y-3 rounded-lg border bg-muted/50 p-3">
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  placeholder="First name *"
+                  value={newClientForm.first_name}
+                  onChange={(e) => setNewClientForm({ ...newClientForm, first_name: e.target.value })}
+                />
+                <Input
+                  placeholder="Last name *"
+                  value={newClientForm.last_name}
+                  onChange={(e) => setNewClientForm({ ...newClientForm, last_name: e.target.value })}
+                />
+              </div>
+              <Input
+                placeholder="Phone *"
+                value={newClientForm.phone}
+                onChange={(e) => setNewClientForm({ ...newClientForm, phone: e.target.value })}
+              />
+              <Input
+                placeholder="Email (optional)"
+                type="email"
+                value={newClientForm.email}
+                onChange={(e) => setNewClientForm({ ...newClientForm, email: e.target.value })}
+              />
+              <Button
+                type="button"
+                size="sm"
+                className="w-full"
+                onClick={handleCreateClient}
+                disabled={createClient.isPending}
+              >
+                {createClient.isPending ? "Creating..." : "Create & Select Client"}
+              </Button>
+            </div>
+          )}
+        </div>
+
+        {/* Vehicle Selection */}
+        <div className="space-y-2">
+          <Label>Vehicle *</Label>
+          <Select
+            value={state.vehicle_id}
+            onValueChange={(value) => setState((prev) => ({ ...prev, vehicle_id: value }))}
+            disabled={!state.start_date || !state.end_date}
+          >
+            <SelectTrigger>
+              <SelectValue
+                placeholder={
+                  !state.start_date || !state.end_date
+                    ? "Select dates first"
+                    : availableVehicles.length === 0
+                    ? "No vehicles available"
+                    : "Select vehicle"
+                }
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {availableVehicles.length === 0 ? (
+                <div className="px-2 py-4 text-center text-sm text-muted-foreground">
+                  No vehicles available for the selected dates
+                </div>
+              ) : (
+                availableVehicles.map((vehicle) => {
+                  const model = carModels.find((m) => m.id === vehicle.car_model_id);
+                  return (
+                    <SelectItem key={vehicle.id} value={vehicle.id}>
+                      {model?.brand} {model?.model} - {vehicle.license_plate}
+                    </SelectItem>
+                  );
+                })
+              )}
+            </SelectContent>
+          </Select>
+          {state.start_date && state.end_date && (
+            <p className="text-xs text-muted-foreground">
+              {availableVehicles.length} vehicle{availableVehicles.length !== 1 ? "s" : ""} available
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Date Selection */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label>Pickup Date *</Label>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className={cn(
+                  "w-full justify-start text-left font-normal",
+                  !state.start_date && "text-muted-foreground"
+                )}
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {state.start_date ? format(state.start_date, "PPP") : "Select date"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={state.start_date}
+                onSelect={(date) =>
+                  setState((prev) => ({ ...prev, start_date: date, vehicle_id: "" }))
+                }
+                initialFocus
+                className="pointer-events-auto"
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+        <div className="space-y-2">
+          <Label>Return Date *</Label>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className={cn(
+                  "w-full justify-start text-left font-normal",
+                  !state.end_date && "text-muted-foreground"
+                )}
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {state.end_date ? format(state.end_date, "PPP") : "Select date"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={state.end_date}
+                onSelect={(date) =>
+                  setState((prev) => ({ ...prev, end_date: date, vehicle_id: "" }))
+                }
+                disabled={(date) => (state.start_date ? date < state.start_date : false)}
+                initialFocus
+                className="pointer-events-auto"
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+      </div>
+
+      {/* Location Selection */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label>Pickup Location</Label>
+          <Select
+            value={state.pickup_location_id}
+            onValueChange={(value) => setState((prev) => ({ ...prev, pickup_location_id: value }))}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select location" />
+            </SelectTrigger>
+            <SelectContent>
+              {locations.map((location) => (
+                <SelectItem key={location.id} value={location.id}>
+                  {location.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label>Return Location</Label>
+          <Select
+            value={state.return_location_id}
+            onValueChange={(value) => setState((prev) => ({ ...prev, return_location_id: value }))}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select location" />
+            </SelectTrigger>
+            <SelectContent>
+              {locations.map((location) => (
+                <SelectItem key={location.id} value={location.id}>
+                  {location.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* Communication Preference */}
+      <div className="space-y-2">
+        <Label>Communication Preference</Label>
+        <Select
+          value={state.communication_preference}
+          onValueChange={(value) => setState((prev) => ({ ...prev, communication_preference: value }))}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Select preference" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="email">Email</SelectItem>
+            <SelectItem value="whatsapp">WhatsApp</SelectItem>
+            <SelectItem value="both">Both</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Notes */}
+      <div className="space-y-2">
+        <Label>Notes</Label>
+        <Textarea
+          value={state.notes}
+          onChange={(e) => setState((prev) => ({ ...prev, notes: e.target.value }))}
+          placeholder="Any additional notes..."
+        />
+      </div>
+
+      {/* Price Summary */}
+      {state.vehicle_id && state.start_date && state.end_date && (() => {
+        const { totalRentalCost, days, breakdown } = calculateRentalWithSeasons();
+        const seasonalApplied = hasSeasonalPricing();
+        const baseRate = getBaseRate();
+        
+        return (
+          <div className="rounded-lg bg-muted p-4 space-y-2">
+            {!seasonalApplied ? (
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">
+                  {days} days @ ${baseRate}/day
+                </span>
+                <span>${totalRentalCost.toLocaleString()}</span>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-sm font-medium">
+                  <span>Rental ({days} days with seasonal pricing)</span>
+                  <span>${totalRentalCost.toLocaleString()}</span>
+                </div>
+                <div className="text-xs text-muted-foreground space-y-0.5 pl-2 border-l-2 border-primary/20">
+                  {breakdown.map((day, idx) => (
+                    <div key={idx} className="flex justify-between">
+                      <span>
+                        {format(day.date, "MMM d")} 
+                        {day.multiplier !== 1 && (
+                          <span className="ml-1 text-primary">
+                            ({day.multiplier > 1 ? "+" : ""}{Math.round((day.multiplier - 1) * 100)}%)
+                          </span>
+                        )}
+                      </span>
+                      <span>${day.rate.toLocaleString()}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {getLocationFees().pickupFee > 0 && (
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Pickup fee</span>
+                <span>${getLocationFees().pickupFee.toLocaleString()}</span>
+              </div>
+            )}
+            {getLocationFees().dropoffFee > 0 && (
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Drop-off fee</span>
+                <span>${getLocationFees().dropoffFee.toLocaleString()}</span>
+              </div>
+            )}
+            <div className="flex items-center justify-between border-t pt-2">
+              <span className="font-medium">Subtotal</span>
+              <span className="text-xl font-bold">${calculateTotal().toLocaleString()}</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Add-ons will be calculated in the next step
+            </p>
+          </div>
+        );
+      })()}
+    </div>
+  );
+}

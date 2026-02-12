@@ -1,0 +1,321 @@
+import { useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { WizardSteps } from "./wizard/WizardSteps";
+import { ReservationDetailsStep } from "./wizard/ReservationDetailsStep";
+import { ExtrasSelectionStep } from "./wizard/ExtrasSelectionStep";
+import { ContractPreviewStep } from "./wizard/ContractPreviewStep";
+import { ConfirmationStep } from "./wizard/ConfirmationStep";
+import { WizardState, initialWizardState } from "./wizard/types";
+import { useCreateReservation } from "@/hooks/use-reservations";
+import { useCreateContract } from "@/hooks/use-contracts";
+import { useAddReservationExtra } from "@/hooks/use-rental-extras";
+import { useCreateInvoice } from "@/hooks/use-invoices";
+import { useVehicles } from "@/hooks/use-vehicles";
+import { useCarModels } from "@/hooks/use-car-models";
+import { useLocations } from "@/hooks/use-locations";
+import { useClients } from "@/hooks/use-clients";
+import { useActiveSeasons, getSeasonMultiplier, useBusinessSettings } from "@/hooks/use-settings";
+import { differenceInDays, addDays } from "date-fns";
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
+
+interface ReservationWizardProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+const WIZARD_STEPS = [
+  { label: "Details" },
+  { label: "Add-ons" },
+  { label: "Contract" },
+  { label: "Confirm" },
+];
+
+export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps) {
+  const [state, setState] = useState<WizardState>(initialWizardState);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const createReservation = useCreateReservation();
+  const createContract = useCreateContract();
+  const addReservationExtra = useAddReservationExtra();
+  const createInvoice = useCreateInvoice();
+
+  const { data: vehicles = [] } = useVehicles();
+  const { data: carModels = [] } = useCarModels();
+  const { data: locations = [] } = useLocations();
+  const { data: clients = [] } = useClients();
+  const { data: seasons = [] } = useActiveSeasons();
+  const { data: settings = [] } = useBusinessSettings();
+
+  const handleClose = () => {
+    setState(initialWizardState);
+    onOpenChange(false);
+  };
+
+  const getVehicleModel = (vehicleId: string) => {
+    const vehicle = vehicles.find((v) => v.id === vehicleId);
+    if (!vehicle) return null;
+    return carModels.find((m) => m.id === vehicle.car_model_id);
+  };
+
+  const getLocationFees = () => {
+    const pickupLocation = locations.find((l) => l.id === state.pickup_location_id);
+    const returnLocation = locations.find((l) => l.id === state.return_location_id);
+    return {
+      pickupFee: pickupLocation?.pickup_fee || 0,
+      dropoffFee: returnLocation?.dropoff_fee || 0,
+    };
+  };
+
+  const calculateTotals = () => {
+    const model = getVehicleModel(state.vehicle_id);
+    const baseRate = model?.daily_rate || 0;
+    const rentalDays = state.start_date && state.end_date
+      ? Math.max(1, differenceInDays(state.end_date, state.start_date))
+      : 0;
+    
+    // Calculate rental subtotal with seasonal pricing (day-by-day)
+    let rentalSubtotal = 0;
+    if (state.start_date && state.end_date && rentalDays > 0) {
+      for (let i = 0; i < rentalDays; i++) {
+        const currentDate = addDays(state.start_date, i);
+        const multiplier = getSeasonMultiplier(seasons, currentDate);
+        rentalSubtotal += baseRate * multiplier;
+      }
+    }
+    
+    const { pickupFee, dropoffFee } = getLocationFees();
+    const extrasTotal = state.selectedExtras.reduce((sum, e) => sum + e.total_price, 0);
+    
+    // Get tax rate from settings
+    const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
+    const subtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal;
+    const taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
+    const grandTotal = subtotal + taxAmount;
+
+    return { 
+      dailyRate: baseRate, 
+      rentalDays, 
+      rentalSubtotal, 
+      pickupFee, 
+      dropoffFee, 
+      extrasTotal, 
+      subtotal,
+      taxRate,
+      taxAmount,
+      grandTotal 
+    };
+  };
+
+  const canProceedStep1 = () => {
+    return (
+      state.client_id &&
+      state.vehicle_id &&
+      state.start_date &&
+      state.end_date
+    );
+  };
+
+  const canProceedStep2 = () => {
+    return true; // Extras are optional
+  };
+
+  const canProceedStep3 = () => {
+    return true; // Admin creates, client signs via email
+  };
+
+  const handleNext = () => {
+    if (state.currentStep < 4) {
+      setState((prev) => ({ ...prev, currentStep: (prev.currentStep + 1) as 1 | 2 | 3 | 4 }));
+    }
+  };
+
+  const handleBack = () => {
+    if (state.currentStep > 1) {
+      setState((prev) => ({ ...prev, currentStep: (prev.currentStep - 1) as 1 | 2 | 3 | 4 }));
+    }
+  };
+
+  const handleCreateReservationAndContract = async () => {
+    setIsSubmitting(true);
+    try {
+      const { dailyRate, grandTotal, pickupFee, dropoffFee, subtotal, taxRate, taxAmount } = calculateTotals();
+
+      // Get deposit settings
+      const depositEnabled = settings.find((s) => s.key === "deposit_enabled")?.value === "true";
+      const depositAmountSetting = depositEnabled 
+        ? parseFloat(settings.find((s) => s.key === "deposit_amount")?.value || "0") 
+        : null;
+
+      // 1. Create reservation
+      const reservation = await createReservation.mutateAsync({
+        vehicle_id: state.vehicle_id,
+        client_id: state.client_id,
+        pickup_location_id: state.pickup_location_id || null,
+        return_location_id: state.return_location_id || null,
+        start_date: state.start_date!.toISOString(),
+        end_date: state.end_date!.toISOString(),
+        actual_return_date: null,
+        status: "confirmed",
+        daily_rate: dailyRate,
+        total_amount: grandTotal,
+        deposit_amount: depositAmountSetting,
+        deposit_received: false,
+        deposit_received_at: null,
+        notes: state.notes || null,
+        communication_preference: state.communication_preference || "email",
+      });
+
+      // 2. Add selected extras
+      for (const extra of state.selectedExtras) {
+        await addReservationExtra.mutateAsync({
+          reservation_id: reservation.id,
+          rental_extra_id: extra.extra_id,
+          quantity: extra.quantity,
+          unit_price: extra.unit_price,
+          total_price: extra.total_price,
+        });
+      }
+
+      // 3. Create contract (signature will be collected later)
+      const contract = await createContract.mutateAsync({
+        reservation_id: reservation.id,
+        signed_at: null,
+        signature_url: null,
+        signed_document_url: null,
+        document_locked_at: new Date().toISOString(), // Lock the document immediately
+        pickup_document_url: null,
+        return_document_url: null,
+        terms_accepted: false,
+        insurance_type: null,
+        start_mileage: null,
+        end_mileage: null,
+        fuel_level_start: null,
+        fuel_level_end: null,
+        additional_drivers: null,
+        notes: null,
+      });
+
+      // 4. Create invoice automatically
+      const invoice = await createInvoice.mutateAsync({
+        reservation_id: reservation.id,
+        client_id: state.client_id,
+        subtotal: subtotal,
+        tax_amount: taxAmount,
+        discount_amount: null,
+        total_amount: grandTotal,
+        amount_paid: 0,
+        payment_status: "pending",
+        due_date: null,
+        paid_at: null,
+        payment_method: null,
+        notes: null,
+        invoice_type: "rental",
+        deposit_received: null,
+        deposit_applied: null,
+      });
+
+      // Update state with reservation, contract, and invoice info
+      setState((prev) => ({
+        ...prev,
+        currentStep: 4,
+        reservationId: reservation.id,
+        contractId: contract.id,
+        reservationNumber: reservation.reservation_number,
+        contractNumber: contract.contract_number,
+        invoiceId: invoice.id,
+        invoiceNumber: invoice.invoice_number,
+      }));
+
+      toast.success("Reservation, contract, and invoice created successfully!");
+    } catch (error: any) {
+      console.error("Failed to create reservation:", error);
+      toast.error(error.message || "Failed to create reservation");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const renderStepContent = () => {
+    switch (state.currentStep) {
+      case 1:
+        return <ReservationDetailsStep state={state} setState={setState} />;
+      case 2:
+        return <ExtrasSelectionStep state={state} setState={setState} />;
+      case 3:
+        return <ContractPreviewStep state={state} setState={setState} />;
+      case 4:
+        return <ConfirmationStep state={state} setState={setState} />;
+      default:
+        return null;
+    }
+  };
+
+  const renderFooter = () => {
+    return (
+      <div className="flex justify-between pt-4 border-t">
+        <Button variant="outline" onClick={handleClose}>
+          {state.currentStep === 4 ? "Close" : "Cancel"}
+        </Button>
+        
+        <div className="flex gap-2">
+          {state.currentStep > 1 && state.currentStep < 4 && (
+            <Button variant="outline" onClick={handleBack}>
+              Back
+            </Button>
+          )}
+          
+          {state.currentStep === 1 && (
+            <Button onClick={handleNext} disabled={!canProceedStep1()}>
+              Next: Add-ons
+            </Button>
+          )}
+          
+          {state.currentStep === 2 && (
+            <Button onClick={handleNext} disabled={!canProceedStep2()}>
+              Next: Contract
+            </Button>
+          )}
+          
+          {state.currentStep === 3 && (
+            <Button
+              onClick={handleCreateReservationAndContract}
+              disabled={!canProceedStep3() || isSubmitting}
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                "Create Reservation & Contract"
+              )}
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>New Reservation</DialogTitle>
+        </DialogHeader>
+
+        <WizardSteps currentStep={state.currentStep} steps={WIZARD_STEPS} />
+
+        <div className="min-h-[400px]">{renderStepContent()}</div>
+
+        {renderFooter()}
+      </DialogContent>
+    </Dialog>
+  );
+}
