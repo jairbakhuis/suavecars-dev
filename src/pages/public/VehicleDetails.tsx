@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { useTenant } from "@/contexts/TenantContext";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { PriceSummary } from "@/components/booking/PriceSummary";
 import { AvailabilityCalendar } from "@/components/booking/AvailabilityCalendar";
@@ -27,6 +28,8 @@ export default function VehicleDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { tenantSlug } = useTenant();
+  const basePath = tenantSlug ? `/t/${tenantSlug}` : "";
 
   // Get dates from URL params (passed from vehicles listing)
   const pickupDateParam = searchParams.get("pickup");
@@ -71,7 +74,7 @@ export default function VehicleDetails() {
     params.set("pickupTime", pickupTime);
     params.set("returnTime", returnTime);
     if (locationParam) params.set("location", locationParam);
-    navigate(`/checkout?${params.toString()}`);
+    navigate(`${basePath}/checkout?${params.toString()}`);
   };
 
   if (isLoading) {
@@ -110,7 +113,7 @@ export default function VehicleDetails() {
             The vehicle you're looking for doesn't exist or is no longer available.
           </p>
           <Button 
-            onClick={() => navigate("/vehicles")}
+            onClick={() => navigate(`${basePath}/vehicles`)}
             size="lg"
             className="rounded-full px-8"
             style={{ 
@@ -160,7 +163,7 @@ export default function VehicleDetails() {
         <Button
           variant="secondary"
           size="sm"
-          onClick={() => navigate("/vehicles")}
+          onClick={() => navigate(`${basePath}/vehicles`)}
           className="absolute top-6 left-6 rounded-full backdrop-blur-sm"
           style={{ 
             backgroundColor: `hsl(var(--dynamic-background, var(--background)) / 0.9)`,
