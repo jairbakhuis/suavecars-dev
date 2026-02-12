@@ -4,8 +4,13 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
-// Admin pages
-import Index from "./pages/Index";
+// Platform pages
+import LoginRedirect from "./pages/platform/LoginRedirect";
+import PlatformDashboard from "./pages/platform/PlatformDashboard";
+import TenantManagement from "./pages/platform/TenantManagement";
+import PlatformInvoices from "./pages/platform/PlatformInvoices";
+
+// Admin pages (tenant-scoped, will be updated in Phase 4)
 import Fleet from "./pages/Fleet";
 import Reservations from "./pages/Reservations";
 import Clients from "./pages/Clients";
@@ -18,8 +23,7 @@ import Auth from "./pages/admin/Auth";
 import ResetPassword from "./pages/admin/ResetPassword";
 import SetPassword from "./pages/admin/SetPassword";
 
-// Public pages
-import Home from "./pages/public/Home";
+// Public pages (tenant-scoped, will be updated in Phase 4)
 import Vehicles from "./pages/public/Vehicles";
 import VehicleDetails from "./pages/public/VehicleDetails";
 import Checkout from "./pages/public/Checkout";
@@ -41,22 +45,20 @@ const App = () => (
       <BrowserRouter>
         <ScrollToTop />
         <Routes>
-          {/* Public rental site routes */}
-          <Route path="/" element={<Home />} />
-          <Route path="/vehicles" element={<Vehicles />} />
-          <Route path="/vehicles/:id" element={<VehicleDetails />} />
-          <Route path="/checkout" element={<Checkout />} />
-          <Route path="/confirmation/:id" element={<Confirmation />} />
-          <Route path="/manage-reservation" element={<ManageReservation />} />
-          <Route path="/terms" element={<Terms />} />
+          {/* Root: login page with post-login redirect */}
+          <Route path="/" element={<LoginRedirect />} />
 
-          {/* Admin auth routes */}
+          {/* Auth routes */}
           <Route path="/admin/auth" element={<Auth />} />
           <Route path="/admin/reset-password" element={<ResetPassword />} />
           <Route path="/admin/set-password" element={<SetPassword />} />
 
-          {/* Protected admin routes */}
-          <Route path="/admin" element={<ProtectedRoute><Index /></ProtectedRoute>} />
+          {/* Super Admin platform routes */}
+          <Route path="/admin" element={<ProtectedRoute requireSuperAdmin><PlatformDashboard /></ProtectedRoute>} />
+          <Route path="/admin/tenants" element={<ProtectedRoute requireSuperAdmin><TenantManagement /></ProtectedRoute>} />
+          <Route path="/admin/platform-invoices" element={<ProtectedRoute requireSuperAdmin><PlatformInvoices /></ProtectedRoute>} />
+
+          {/* Tenant admin routes (Phase 4: will be scoped to /t/:slug/admin/) */}
           <Route path="/admin/fleet" element={<ProtectedRoute><Fleet /></ProtectedRoute>} />
           <Route path="/admin/reservations" element={<ProtectedRoute><Reservations /></ProtectedRoute>} />
           <Route path="/admin/clients" element={<ProtectedRoute><Clients /></ProtectedRoute>} />
@@ -64,6 +66,14 @@ const App = () => (
           <Route path="/admin/invoices" element={<ProtectedRoute><Invoices /></ProtectedRoute>} />
           <Route path="/admin/damage-reports" element={<ProtectedRoute><DamageReports /></ProtectedRoute>} />
           <Route path="/admin/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+
+          {/* Public tenant routes (Phase 4: will be scoped to /t/:slug/) */}
+          <Route path="/vehicles" element={<Vehicles />} />
+          <Route path="/vehicles/:id" element={<VehicleDetails />} />
+          <Route path="/checkout" element={<Checkout />} />
+          <Route path="/confirmation/:id" element={<Confirmation />} />
+          <Route path="/manage-reservation" element={<ManageReservation />} />
+          <Route path="/terms" element={<Terms />} />
 
           <Route path="*" element={<NotFound />} />
         </Routes>

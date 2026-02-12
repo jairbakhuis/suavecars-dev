@@ -7,13 +7,15 @@ import { Button } from "@/components/ui/button";
 interface ProtectedRouteProps {
   children: ReactNode;
   requireAdmin?: boolean;
+  requireSuperAdmin?: boolean;
 }
 
 export function ProtectedRoute({ 
   children, 
   requireAdmin = true,
+  requireSuperAdmin = false,
 }: ProtectedRouteProps) {
-  const { user, isAdmin, isLoading, signOut } = useAuth();
+  const { user, isAdmin, isSuperAdmin, isLoading, signOut } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
@@ -30,6 +32,29 @@ export function ProtectedRoute({
   if (!user) {
     // Redirect to login, preserving the intended destination
     return <Navigate to="/admin/auth" state={{ from: location }} replace />;
+  }
+
+  if (requireSuperAdmin && !isSuperAdmin) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
+        <div className="max-w-md w-full text-center space-y-6">
+          <div className="flex justify-center">
+            <div className="rounded-full bg-destructive/10 p-4">
+              <ShieldX className="h-12 w-12 text-destructive" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold">Super Admin Required</h1>
+            <p className="text-muted-foreground">
+              This area is restricted to platform administrators only.
+            </p>
+          </div>
+          <Button onClick={signOut} variant="outline">
+            Sign Out
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   if (requireAdmin && !isAdmin) {
