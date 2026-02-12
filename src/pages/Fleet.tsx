@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { useReservations } from "@/hooks/use-reservations";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
@@ -52,7 +53,8 @@ import { checkMaintenanceStatus } from "@/hooks/use-maintenance";
 import { VehicleReturnInspection } from "@/components/fleet/VehicleReturnInspection";
 import { VehicleDetailsDialog } from "@/components/fleet/VehicleDetailsDialog";
 import { useCurrency } from "@/hooks/use-currency";
-import { Plus, Car, Trash2, Edit, ClipboardCheck, AlertTriangle, Eye, Upload, X, Image, Wrench, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Plus, Car, Trash2, Edit, ClipboardCheck, AlertTriangle, Eye, Upload, X, Image, Wrench, AlertCircle, CheckCircle2, CalendarDays } from "lucide-react";
+import { FleetCalendarView } from "@/components/reservations/FleetCalendarView";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -89,6 +91,7 @@ const Fleet = () => {
 
   const { data: carModels = [], isLoading: modelsLoading } = useCarModels();
   const { data: vehicles = [], isLoading: vehiclesLoading } = useVehicles();
+  const { data: reservations = [] } = useReservations();
   const { data: settings = [] } = useBusinessSettings();
   const { format: formatCurrency } = useCurrency();
   const createCarModel = useCreateCarModel();
@@ -859,6 +862,10 @@ const Fleet = () => {
         <TabsList>
           <TabsTrigger value="models">{t("fleet.carModels")} ({carModels.length})</TabsTrigger>
           <TabsTrigger value="vehicles">{t("fleet.vehicles")} ({vehicles.length})</TabsTrigger>
+          <TabsTrigger value="calendar" className="gap-1.5">
+            <CalendarDays className="h-4 w-4" />
+            {t("calendar.calendarView")}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="models">
@@ -950,8 +957,14 @@ const Fleet = () => {
             isLoading={vehiclesLoading}
           />
         </TabsContent>
+        <TabsContent value="calendar">
+          <FleetCalendarView
+            vehicles={vehicles}
+            reservations={reservations}
+            onVehicleClick={(vehicle) => setSelectedVehicle(vehicle)}
+          />
+        </TabsContent>
       </Tabs>
-
       {/* Vehicle Return Inspection Dialog */}
       {inspectionVehicle && (
         <VehicleReturnInspection

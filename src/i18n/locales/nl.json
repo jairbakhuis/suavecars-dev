@@ -1017,5 +1017,15 @@
     "emailFailed": "E-mail verzenden mislukt",
     "paymentRecorded": "Betaling succesvol geregistreerd",
     "partialPaymentRecorded": "Gedeeltelijke betaling geregistreerd"
+  },
+  "calendar": {
+    "calendarView": "Kalender",
+    "listView": "Lijst",
+    "today": "Vandaag",
+    "week": "Week",
+    "month": "Maand",
+    "maintenance": "Onderhoud",
+    "blocked": "Voertuig is geblokkeerd voor onderhoud",
+    "noVehicles": "Geen voertuigen gevonden"
   }
 }

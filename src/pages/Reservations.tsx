@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { TableFilters, FilterConfig } from "@/components/ui/table-filters";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -34,7 +35,8 @@ import { useCarModels } from "@/hooks/use-car-models";
 import { VehiclePickupReturn, InspectionType } from "@/components/reservations/VehiclePickupReturn";
 import { ReservationWizard } from "@/components/reservations/ReservationWizard";
 import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
-import { Plus, Trash2, Edit, PlayCircle, StopCircle, CheckCircle2, Car, CalendarClock, CalendarCheck, CircleCheckBig } from "lucide-react";
+import { FleetCalendarView } from "@/components/reservations/FleetCalendarView";
+import { Plus, Trash2, Edit, PlayCircle, StopCircle, CheckCircle2, Car, CalendarClock, CalendarCheck, CircleCheckBig, List, CalendarDays } from "lucide-react";
 import { format, startOfWeek, endOfWeek } from "date-fns";
 import { toast } from "sonner";
 import { StatCard } from "@/components/ui/stat-card";
@@ -305,56 +307,79 @@ const Reservations = () => {
         <StatCard title={t("reservations.status.completed")} value={stats.completed} icon={CircleCheckBig} />
       </div>
 
-      {/* Active Reservations */}
-      <div className="space-y-4">
-        <h2 className="text-lg font-semibold">{t("reservations.title")}</h2>
-        
-        <TableFilters
-          filters={reservationFilters}
-          data={activeReservations}
-          onFilteredDataChange={handleFilteredDataChange}
-        />
+      <Tabs defaultValue="list" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="list" className="gap-1.5">
+            <List className="h-4 w-4" />
+            {t("calendar.listView")}
+          </TabsTrigger>
+          <TabsTrigger value="calendar" className="gap-1.5">
+            <CalendarDays className="h-4 w-4" />
+            {t("calendar.calendarView")}
+          </TabsTrigger>
+        </TabsList>
 
-        <DataTable
-          columns={columns}
-          data={filteredActiveReservations}
-          emptyMessage={t("reservations.noReservations")}
-          isLoading={isLoading}
-          onRowClick={(row) => setDetailsReservation(row)}
-        />
-      </div>
+        <TabsContent value="list">
+          {/* Active Reservations */}
+          <div className="space-y-4">
+            <h2 className="text-lg font-semibold">{t("reservations.title")}</h2>
+            
+            <TableFilters
+              filters={reservationFilters}
+              data={activeReservations}
+              onFilteredDataChange={handleFilteredDataChange}
+            />
 
-      {/* Completed Reservations Toggle */}
-      <div className="mt-8 space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 text-muted-foreground" />
-            <h2 className="text-lg font-semibold">
-              {t("dashboard.completedReservations")} ({completedReservations.length})
-            </h2>
-          </div>
-          <div className="flex items-center gap-2">
-            <Label htmlFor="show-completed" className="text-sm text-muted-foreground">
-              {t("dashboard.showCompleted")}
-            </Label>
-            <Switch
-              id="show-completed"
-              checked={showCompleted}
-              onCheckedChange={setShowCompleted}
+            <DataTable
+              columns={columns}
+              data={filteredActiveReservations}
+              emptyMessage={t("reservations.noReservations")}
+              isLoading={isLoading}
+              onRowClick={(row) => setDetailsReservation(row)}
             />
           </div>
-        </div>
 
-        {showCompleted && (
-          <DataTable
-            columns={columns}
-            data={completedReservations}
-            emptyMessage={t("dashboard.noCompleted")}
-            isLoading={isLoading}
-            onRowClick={(row) => setDetailsReservation(row)}
+          {/* Completed Reservations Toggle */}
+          <div className="mt-8 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-5 w-5 text-muted-foreground" />
+                <h2 className="text-lg font-semibold">
+                  {t("dashboard.completedReservations")} ({completedReservations.length})
+                </h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <Label htmlFor="show-completed" className="text-sm text-muted-foreground">
+                  {t("dashboard.showCompleted")}
+                </Label>
+                <Switch
+                  id="show-completed"
+                  checked={showCompleted}
+                  onCheckedChange={setShowCompleted}
+                />
+              </div>
+            </div>
+
+            {showCompleted && (
+              <DataTable
+                columns={columns}
+                data={completedReservations}
+                emptyMessage={t("dashboard.noCompleted")}
+                isLoading={isLoading}
+                onRowClick={(row) => setDetailsReservation(row)}
+              />
+            )}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="calendar">
+          <FleetCalendarView
+            vehicles={vehicles}
+            reservations={reservations}
+            onReservationClick={(res) => setDetailsReservation(res)}
           />
-        )}
-      </div>
+        </TabsContent>
+      </Tabs>
 
       <ReservationDetailsDialog
         reservation={detailsReservation}
