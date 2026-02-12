@@ -118,15 +118,15 @@ export function AdminManagementTab() {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("User authorized successfully. They can now sign in with Google.");
+      toast.success(t("settings.userAuthorized"));
       setNewEmail("");
       queryClient.invalidateQueries({ queryKey: ["authorized-emails"] });
     },
     onError: (error: any) => {
       if (error.message?.includes("duplicate")) {
-        toast.error("This email is already authorized");
+        toast.error(t("settings.emailAlreadyAuthorized"));
       } else {
-        toast.error("Failed to authorize user");
+        toast.error(t("settings.authorizeFailed"));
       }
     },
   });
@@ -163,16 +163,16 @@ export function AdminManagementTab() {
       return data;
     },
     onSuccess: () => {
-      toast.success("Invitation email sent! The user will receive a link to set up their password.");
+      toast.success(t("settings.inviteSent"));
       setNewEmail("");
       queryClient.invalidateQueries({ queryKey: ["authorized-emails"] });
     },
     onError: (error: any) => {
       if (error.message?.includes("duplicate") || error.message?.includes("already been registered")) {
-        toast.error("This email is already registered or authorized");
+        toast.error(t("settings.emailAlreadyRegistered"));
       } else {
         console.error("Invite error:", error);
-        toast.error("Failed to send invitation: " + (error.message || "Unknown error"));
+        toast.error(t("settings.inviteFailed") + ": " + (error.message || "Unknown error"));
       }
     },
   });
@@ -188,11 +188,11 @@ export function AdminManagementTab() {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Authorization removed");
+      toast.success(t("settings.authorizationRemoved"));
       queryClient.invalidateQueries({ queryKey: ["authorized-emails"] });
     },
     onError: () => {
-      toast.error("Failed to remove authorization");
+      toast.error(t("settings.removeAuthorizationFailed"));
     },
   });
 
@@ -207,11 +207,11 @@ export function AdminManagementTab() {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("User access revoked");
+      toast.success(t("settings.accessRevoked"));
       queryClient.invalidateQueries({ queryKey: ["users-with-roles"] });
     },
     onError: () => {
-      toast.error("Failed to revoke access");
+      toast.error(t("settings.revokeAccessFailed"));
     },
   });
 
@@ -222,7 +222,7 @@ export function AdminManagementTab() {
     // Basic email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(newEmail)) {
-      toast.error("Please enter a valid email address");
+      toast.error(t("validation.invalidEmail", "Please enter a valid email address"));
       return;
     }
 
@@ -247,16 +247,16 @@ export function AdminManagementTab() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <UserPlus className="h-5 w-5" />
-            Authorize New User
+            {t("settings.authorizeNewUser")}
           </CardTitle>
           <CardDescription>
-            Add a new user to the admin panel. Choose how they will sign in.
+            {t("settings.authorizeNewUserDesc")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Auth Method Selection */}
           <div className="space-y-3">
-            <Label>Sign-in Method</Label>
+            <Label>{t("settings.signInMethod")}</Label>
             <RadioGroup
               value={authMethod}
               onValueChange={(v) => setAuthMethod(v as AuthMethod)}
@@ -266,10 +266,10 @@ export function AdminManagementTab() {
                 <RadioGroupItem value="google" id="google" className="mt-1" />
                 <div className="flex-1">
                   <Label htmlFor="google" className="font-medium cursor-pointer">
-                    Google Sign-In
+                    {t("settings.googleSignIn")}
                   </Label>
                   <p className="text-sm text-muted-foreground mt-1">
-                    User will sign in with their Google account. No password needed.
+                    {t("settings.googleSignInDesc")}
                   </p>
                 </div>
               </div>
@@ -277,10 +277,10 @@ export function AdminManagementTab() {
                 <RadioGroupItem value="email" id="email" className="mt-1" />
                 <div className="flex-1">
                   <Label htmlFor="email" className="font-medium cursor-pointer">
-                    Email & Password
+                    {t("settings.emailPassword")}
                   </Label>
                   <p className="text-sm text-muted-foreground mt-1">
-                    User receives an email to set up their password.
+                    {t("settings.emailPasswordDesc")}
                   </p>
                 </div>
               </div>
@@ -316,17 +316,17 @@ export function AdminManagementTab() {
               {isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  {authMethod === "email" ? "Sending..." : "Adding..."}
+                  {authMethod === "email" ? t("settings.sending") : t("settings.adding")}
                 </>
               ) : authMethod === "email" ? (
                 <>
                   <Send className="h-4 w-4 mr-2" />
-                  Send Invite
+                  {t("settings.sendInvite")}
                 </>
               ) : (
                 <>
                   <UserPlus className="h-4 w-4 mr-2" />
-                  Authorize
+                  {t("settings.authorize")}
                 </>
               )}
             </Button>
@@ -339,24 +339,23 @@ export function AdminManagementTab() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Mail className="h-5 w-5" />
-            Authorized Emails
+            {t("settings.authorizedEmails")}
           </CardTitle>
           <CardDescription>
-            These emails are pre-authorized to sign in. Once they complete sign-in, 
-            they'll automatically receive access.
+            {t("settings.authorizedEmailsDesc")}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {loadingEmails ? (
-            <p className="text-muted-foreground">Loading...</p>
+            <p className="text-muted-foreground">{t("common.loading")}</p>
           ) : authorizedEmails && authorizedEmails.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Added</TableHead>
-                  <TableHead className="w-20">Actions</TableHead>
+                  <TableHead>{t("common.email", "Email")}</TableHead>
+                  <TableHead>{t("settings.role", "Role")}</TableHead>
+                  <TableHead>{t("settings.added", "Added")}</TableHead>
+                  <TableHead className="w-20">{t("common.actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -384,19 +383,18 @@ export function AdminManagementTab() {
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                           <AlertDialogHeader>
-                            <AlertDialogTitle>Remove Authorization?</AlertDialogTitle>
+                            <AlertDialogTitle>{t("settings.removeAuthorization")}</AlertDialogTitle>
                             <AlertDialogDescription>
-                              This will remove {item.email} from the authorized list. 
-                              If they haven't signed in yet, they won't be able to access the admin panel.
+                              {t("settings.removeAuthorizationDesc", { email: item.email })}
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
                             <AlertDialogAction
                               onClick={() => removeEmailMutation.mutate(item.id)}
                               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                             >
-                              Remove
+                              {t("common.remove")}
                             </AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>
@@ -408,7 +406,7 @@ export function AdminManagementTab() {
             </Table>
           ) : (
             <p className="text-muted-foreground text-center py-8">
-              No authorized emails yet. Add an email above to allow someone to access the admin panel.
+              {t("settings.noAuthorizedEmails")}
             </p>
           )}
         </CardContent>
@@ -419,23 +417,23 @@ export function AdminManagementTab() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Users className="h-5 w-5" />
-            Active Users
+            {t("settings.activeUsers")}
           </CardTitle>
           <CardDescription>
-            Users who have signed in and currently have access to the admin panel.
+            {t("settings.activeUsersDesc")}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {loadingUsers ? (
-            <p className="text-muted-foreground">Loading...</p>
+            <p className="text-muted-foreground">{t("common.loading")}</p>
           ) : usersWithRoles && usersWithRoles.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>User</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Since</TableHead>
-                  <TableHead className="w-20">Actions</TableHead>
+                  <TableHead>{t("settings.user", "User")}</TableHead>
+                  <TableHead>{t("settings.role", "Role")}</TableHead>
+                  <TableHead>{t("settings.since", "Since")}</TableHead>
+                  <TableHead className="w-20">{t("common.actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -466,20 +464,19 @@ export function AdminManagementTab() {
                           </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Revoke Access?</AlertDialogTitle>
+                           <AlertDialogHeader>
+                            <AlertDialogTitle>{t("settings.revokeAccess")}</AlertDialogTitle>
                             <AlertDialogDescription>
-                              This will remove admin access for this user. They will no longer 
-                              be able to access the admin panel.
+                              {t("settings.revokeAccessDesc")}
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
                             <AlertDialogAction
                               onClick={() => removeRoleMutation.mutate(user.user_id)}
                               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                             >
-                              Revoke Access
+                              {t("settings.revokeAccessBtn")}
                             </AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>
@@ -491,7 +488,7 @@ export function AdminManagementTab() {
             </Table>
           ) : (
             <p className="text-muted-foreground text-center py-8">
-              No active users yet.
+              {t("settings.noActiveUsers")}
             </p>
           )}
         </CardContent>

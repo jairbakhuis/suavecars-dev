@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +33,7 @@ import { format } from "date-fns";
 import { Plus, Pencil, Trash2, Loader2, Calendar, TrendingUp, TrendingDown } from "lucide-react";
 
 export function SeasonsTab() {
+  const { t } = useTranslation();
   const { data: seasons = [], isLoading } = useSeasons();
   const createSeason = useCreateSeason();
   const updateSeason = useUpdateSeason();
@@ -47,18 +49,18 @@ export function SeasonsTab() {
 
   const handleSubmit = async () => {
     if (!formData.name.trim() || !formData.start_date || !formData.end_date) {
-      toast.error("Name and dates are required");
+      toast.error(t("settings.nameDatesRequired"));
       return;
     }
 
     const multiplier = parseFloat(formData.rate_multiplier);
     if (isNaN(multiplier) || multiplier <= 0) {
-      toast.error("Rate multiplier must be a positive number");
+      toast.error(t("settings.rateMultiplierInvalid"));
       return;
     }
 
     if (formData.start_date > formData.end_date) {
-      toast.error("Start date must be before end date");
+      toast.error(t("settings.startBeforeEnd"));
       return;
     }
 
@@ -71,7 +73,7 @@ export function SeasonsTab() {
           end_date: formData.end_date,
           rate_multiplier: multiplier,
         });
-        toast.success("Season updated");
+        toast.success(t("settings.seasonUpdated"));
       } else {
         await createSeason.mutateAsync({
           name: formData.name,
@@ -79,13 +81,13 @@ export function SeasonsTab() {
           end_date: formData.end_date,
           rate_multiplier: multiplier,
         });
-        toast.success("Season created");
+        toast.success(t("settings.seasonCreated"));
       }
       setDialogOpen(false);
       setEditingSeason(null);
       setFormData({ name: "", start_date: "", end_date: "", rate_multiplier: "1.0" });
     } catch (error) {
-      toast.error("Failed to save season");
+      toast.error(t("settings.seasonSaveFailed"));
     }
   };
 
@@ -101,12 +103,12 @@ export function SeasonsTab() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this season?")) return;
+    if (!confirm(t("settings.deleteSeason"))) return;
     try {
       await deleteSeason.mutateAsync(id);
-      toast.success("Season deleted");
+      toast.success(t("settings.seasonDeleted"));
     } catch (error) {
-      toast.error("Failed to delete season");
+      toast.error(t("settings.seasonDeleteFailed"));
     }
   };
 
@@ -117,7 +119,7 @@ export function SeasonsTab() {
         is_active: !season.is_active,
       });
     } catch (error) {
-      toast.error("Failed to update season");
+      toast.error(t("settings.seasonUpdateFailed"));
     }
   };
 
@@ -139,7 +141,7 @@ export function SeasonsTab() {
         </Badge>
       );
     }
-    return <Badge variant="outline">No change</Badge>;
+    return <Badge variant="outline">{t("common.noChange")}</Badge>;
   };
 
   return (
@@ -149,11 +151,10 @@ export function SeasonsTab() {
           <div>
             <CardTitle className="flex items-center gap-2">
               <Calendar className="h-5 w-5" />
-              Seasonal Pricing
+              {t("settings.seasonalPricing")}
             </CardTitle>
             <CardDescription>
-              Configure high and low seasons with rate adjustments. Rates are automatically adjusted
-              based on the reservation dates.
+              {t("settings.seasonalPricingDescription")}
             </CardDescription>
           </div>
           <Dialog open={dialogOpen} onOpenChange={(open) => {
@@ -166,25 +167,24 @@ export function SeasonsTab() {
             <DialogTrigger asChild>
               <Button>
                 <Plus className="h-4 w-4 mr-1" />
-                Add Season
+                {t("settings.addSeason")}
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>{editingSeason ? "Edit Season" : "Add Season"}</DialogTitle>
+                <DialogTitle>{editingSeason ? t("settings.editSeason") : t("settings.addSeason")}</DialogTitle>
               </DialogHeader>
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label>Season Name</Label>
+                  <Label>{t("settings.seasonName")}</Label>
                   <Input
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="e.g., Summer High Season, Winter Low Season"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label>Start Date</Label>
+                    <Label>{t("settings.startDate")}</Label>
                     <Input
                       type="date"
                       value={formData.start_date}
@@ -192,7 +192,7 @@ export function SeasonsTab() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>End Date</Label>
+                    <Label>{t("settings.endDate")}</Label>
                     <Input
                       type="date"
                       value={formData.end_date}
@@ -201,7 +201,7 @@ export function SeasonsTab() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label>Rate Multiplier</Label>
+                  <Label>{t("settings.rateMultiplier")}</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -210,24 +210,24 @@ export function SeasonsTab() {
                     onChange={(e) => setFormData({ ...formData, rate_multiplier: e.target.value })}
                   />
                   <p className="text-xs text-muted-foreground">
-                    1.0 = no change, 1.2 = +20% (high season), 0.8 = -20% (low season)
+                    {t("settings.rateMultiplierHint")}
                   </p>
                 </div>
 
                 {formData.rate_multiplier && (
                   <div className="p-3 bg-muted/50 rounded-lg">
-                    <p className="text-sm font-medium mb-1">Example:</p>
+                    <p className="text-sm font-medium mb-1">{t("settings.example")}:</p>
                     <p className="text-sm text-muted-foreground">
-                      Base rate €50/day → {" "}
+                      {t("settings.baseRate")} €50/{t("common.day")} → {" "}
                       <span className="font-medium text-foreground">
-                        €{(50 * parseFloat(formData.rate_multiplier || "1")).toFixed(2)}/day
+                        €{(50 * parseFloat(formData.rate_multiplier || "1")).toFixed(2)}/{t("common.day")}
                       </span>
                     </p>
                   </div>
                 )}
 
                 <Button onClick={handleSubmit} className="w-full">
-                  {editingSeason ? "Update" : "Create"}
+                  {editingSeason ? t("common.update") : t("common.create")}
                 </Button>
               </div>
             </DialogContent>
@@ -242,18 +242,18 @@ export function SeasonsTab() {
         ) : seasons.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <Calendar className="h-12 w-12 mx-auto mb-3 opacity-50" />
-            <p>No seasons configured yet.</p>
-            <p className="text-sm">Add seasons to adjust pricing during peak or off-peak periods.</p>
+            <p>{t("settings.noSeasonsYet")}</p>
+            <p className="text-sm">{t("settings.addSeasonsHint")}</p>
           </div>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Season</TableHead>
-                <TableHead>Period</TableHead>
-                <TableHead>Rate Adjustment</TableHead>
-                <TableHead>Active</TableHead>
-                <TableHead className="w-24">Actions</TableHead>
+                <TableHead>{t("settings.season")}</TableHead>
+                <TableHead>{t("settings.period")}</TableHead>
+                <TableHead>{t("settings.rateAdjustment")}</TableHead>
+                <TableHead>{t("common.active")}</TableHead>
+                <TableHead className="w-24">{t("common.actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
