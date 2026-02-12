@@ -1017,5 +1017,15 @@
     "emailFailed": "Failed to send email",
     "paymentRecorded": "Payment recorded successfully",
     "partialPaymentRecorded": "Partial payment recorded"
+  },
+  "calendar": {
+    "calendarView": "Calendar",
+    "listView": "List",
+    "today": "Today",
+    "week": "Week",
+    "month": "Month",
+    "maintenance": "Maintenance",
+    "blocked": "Vehicle is blocked for maintenance",
+    "noVehicles": "No vehicles found"
   }
 }
