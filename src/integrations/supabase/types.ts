@@ -1633,6 +1633,7 @@ export type Database = {
       }
     }
     Functions: {
+      count_tenant_vehicles: { Args: { _tenant_id: string }; Returns: number }
       get_user_tenant_ids: { Args: { _user_id: string }; Returns: string[] }
       has_role: {
         Args: {

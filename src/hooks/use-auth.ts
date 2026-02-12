@@ -16,6 +16,8 @@ interface AuthState {
   session: Session | null;
   profile: Profile | null;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
+  tenantMemberships: Array<{ tenant_id: string; role: string }>;
   isLoading: boolean;
 }
 
@@ -25,6 +27,8 @@ export function useAuth() {
     session: null,
     profile: null,
     isAdmin: false,
+    isSuperAdmin: false,
+    tenantMemberships: [],
     isLoading: true,
   });
 
@@ -115,11 +119,20 @@ export function useAuth() {
       }
 
       const isAdmin = roles?.some(r => r.role === "admin" || r.role === "super_admin") ?? false;
+      const isSuperAdmin = roles?.some(r => r.role === "super_admin") ?? false;
+
+      // Fetch tenant memberships
+      const { data: memberships } = await supabase
+        .from("tenant_memberships")
+        .select("tenant_id, role")
+        .eq("user_id", userId);
 
       setAuthState(prev => ({
         ...prev,
         profile: profile as Profile | null,
         isAdmin,
+        isSuperAdmin,
+        tenantMemberships: memberships || [],
         isLoading: false,
       }));
     } catch (error) {

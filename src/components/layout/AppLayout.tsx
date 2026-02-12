@@ -71,7 +71,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const getSetting = (key: string, defaultValue: string = "") => 
     settings.find((s) => s.key === key)?.value || defaultValue;
 
-  const businessName = getSetting("business_name", "GD Carrental");
+  const businessName = getSetting("business_name", "Rental Admin");
   const logoUrl = getSetting("website_logo_url");
 
   const handleNavClick = (href: string) => {
