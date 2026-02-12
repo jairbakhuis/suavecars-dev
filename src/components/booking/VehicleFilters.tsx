@@ -5,6 +5,7 @@ import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
 import { useCurrency } from "@/hooks/use-currency";
+import { useTranslation } from "react-i18next";
 
 interface VehicleFiltersProps {
   categories: string[];
@@ -38,6 +39,7 @@ export function VehicleFilters({
   onClearFilters,
 }: VehicleFiltersProps) {
   const { format } = useCurrency();
+  const { t } = useTranslation();
   
   const hasActiveFilters = 
     selectedCategories.length > 0 || 
@@ -74,7 +76,7 @@ export function VehicleFilters({
     <div className="space-y-6">
       {hasActiveFilters && (
         <div className="flex items-center justify-between">
-          <span className="text-sm font-medium">Active Filters</span>
+          <span className="text-sm font-medium">{t("public.vehicles.activeFilters")}</span>
           <Button
             variant="ghost"
             size="sm"
@@ -82,15 +84,14 @@ export function VehicleFilters({
             className="h-auto p-0 text-muted-foreground hover:text-foreground"
           >
             <X className="h-4 w-4 mr-1" />
-            Clear all
+            {t("public.vehicles.clearAll")}
           </Button>
         </div>
       )}
 
-      {/* Category */}
       {categories.length > 0 && (
         <div className="space-y-3">
-          <Label className="text-base">Category</Label>
+          <Label className="text-base">{t("public.vehicles.category")}</Label>
           <div className="space-y-2">
             {categories.map((category) => (
               <div key={category} className="flex items-center space-x-2">
@@ -113,10 +114,9 @@ export function VehicleFilters({
 
       <Separator />
 
-      {/* Transmission */}
       {transmissions.length > 0 && (
         <div className="space-y-3">
-          <Label className="text-base">Transmission</Label>
+          <Label className="text-base">{t("public.vehicles.transmission")}</Label>
           <div className="space-y-2">
             {transmissions.map((transmission) => (
               <div key={transmission} className="flex items-center space-x-2">
@@ -139,10 +139,9 @@ export function VehicleFilters({
 
       <Separator />
 
-      {/* Fuel Type */}
       {fuelTypes.length > 0 && (
         <div className="space-y-3">
-          <Label className="text-base">Fuel Type</Label>
+          <Label className="text-base">{t("public.vehicles.fuelType")}</Label>
           <div className="space-y-2">
             {fuelTypes.map((fuelType) => (
               <div key={fuelType} className="flex items-center space-x-2">
@@ -165,9 +164,8 @@ export function VehicleFilters({
 
       <Separator />
 
-      {/* Price Range */}
       <div className="space-y-3">
-        <Label className="text-base">Price per Day</Label>
+        <Label className="text-base">{t("public.vehicles.pricePerDay")}</Label>
         <div className="px-2">
           <Slider
             value={priceRange}

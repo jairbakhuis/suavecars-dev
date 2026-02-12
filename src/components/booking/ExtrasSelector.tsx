@@ -1,6 +1,7 @@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useCurrency } from "@/hooks/use-currency";
+import { useTranslation } from "react-i18next";
 
 interface Extra {
   id: string;
@@ -24,6 +25,7 @@ export function ExtrasSelector({
   days,
 }: ExtrasSelectorProps) {
   const { format } = useCurrency();
+  const { t } = useTranslation();
 
   const calculateExtraPrice = (extra: Extra) => {
     if (extra.flat_fee && extra.flat_fee > 0) {
@@ -35,7 +37,7 @@ export function ExtrasSelector({
   if (extras.length === 0) {
     return (
       <div className="text-center py-8 text-muted-foreground">
-        No extras available at this time.
+        {t("booking.extras.noExtras")}
       </div>
     );
   }
@@ -47,7 +49,7 @@ export function ExtrasSelector({
         const price = calculateExtraPrice(extra);
         const priceLabel = extra.flat_fee && extra.flat_fee > 0 
           ? format(price) 
-          : `${format(extra.daily_rate)}/day`;
+          : `${format(extra.daily_rate)}/${t("common.day")}`;
 
         return (
           <div
@@ -80,7 +82,7 @@ export function ExtrasSelector({
               <span className="font-semibold">{priceLabel}</span>
               {!extra.flat_fee && days > 1 && (
                 <p className="text-xs text-muted-foreground">
-                  Total: {format(price)}
+                  {t("booking.extras.total")}: {format(price)}
                 </p>
               )}
             </div>

@@ -20,6 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import { usePublicLocations } from "@/hooks/use-public-data";
 import { TimeSelect } from "@/components/booking/TimeSelect";
+import { useTranslation } from "react-i18next";
 
 interface BookingSearchFormProps {
   className?: string;
@@ -27,6 +28,7 @@ interface BookingSearchFormProps {
 }
 
 export function BookingSearchForm({ className, variant = "hero" }: BookingSearchFormProps) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { tenantSlug } = useTenant();
   const basePath = tenantSlug ? `/t/${tenantSlug}` : "";
@@ -61,9 +63,8 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
         "grid gap-4",
         isHero ? "md:grid-cols-3 lg:grid-cols-6" : "md:grid-cols-3 lg:grid-cols-6"
       )}>
-        {/* Pickup Date */}
         <div className="space-y-2">
-          <label className="text-sm font-medium">Pickup Date</label>
+          <label className="text-sm font-medium">{t("booking.searchForm.pickupDate")}</label>
           <Popover>
             <PopoverTrigger asChild>
               <Button
@@ -74,7 +75,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
                 )}
               >
                 <CalendarIcon className="mr-2 h-4 w-4" />
-                {pickupDate ? format(pickupDate, "PPP") : "Select date"}
+                {pickupDate ? format(pickupDate, "PPP") : t("booking.searchForm.selectDate")}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
@@ -90,15 +91,13 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           </Popover>
         </div>
 
-        {/* Pickup Time */}
         <div className="space-y-2">
-          <label className="text-sm font-medium">Pickup Time</label>
-          <TimeSelect value={pickupTime} onChange={setPickupTime} placeholder="Time" />
+          <label className="text-sm font-medium">{t("booking.searchForm.pickupTime")}</label>
+          <TimeSelect value={pickupTime} onChange={setPickupTime} placeholder={t("booking.searchForm.time")} />
         </div>
 
-        {/* Return Date */}
         <div className="space-y-2">
-          <label className="text-sm font-medium">Return Date</label>
+          <label className="text-sm font-medium">{t("booking.searchForm.returnDate")}</label>
           <Popover>
             <PopoverTrigger asChild>
               <Button
@@ -109,7 +108,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
                 )}
               >
                 <CalendarIcon className="mr-2 h-4 w-4" />
-                {returnDate ? format(returnDate, "PPP") : "Select date"}
+                {returnDate ? format(returnDate, "PPP") : t("booking.searchForm.selectDate")}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
@@ -125,24 +124,22 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           </Popover>
         </div>
 
-        {/* Return Time */}
         <div className="space-y-2">
-          <label className="text-sm font-medium">Return Time</label>
-          <TimeSelect value={returnTime} onChange={setReturnTime} placeholder="Time" />
+          <label className="text-sm font-medium">{t("booking.searchForm.returnTime")}</label>
+          <TimeSelect value={returnTime} onChange={setReturnTime} placeholder={t("booking.searchForm.time")} />
         </div>
 
-        {/* Location */}
         <div className="space-y-2">
-          <label className="text-sm font-medium">Pickup Location</label>
+          <label className="text-sm font-medium">{t("booking.searchForm.pickupLocation")}</label>
           <Select value={pickupLocation} onValueChange={setPickupLocation}>
             <SelectTrigger>
               <div className="flex items-center">
                 <MapPin className="mr-2 h-4 w-4 text-muted-foreground" />
-                <SelectValue placeholder="Any location" />
+                <SelectValue placeholder={t("booking.searchForm.anyLocation")} />
               </div>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="any">Any location</SelectItem>
+              <SelectItem value="any">{t("booking.searchForm.anyLocation")}</SelectItem>
               {locations?.map((location) => (
                 <SelectItem key={location.id} value={location.id}>
                   {location.name}
@@ -152,9 +149,8 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           </Select>
         </div>
 
-        {/* Search Button */}
         <div className={cn("space-y-2", isHero && "md:self-end")}>
-          {isHero && <label className="text-sm font-medium invisible">Search</label>}
+          {isHero && <label className="text-sm font-medium invisible">{t("common.search")}</label>}
           <Button 
             onClick={handleSearch} 
             className="w-full hover:opacity-90"
@@ -165,7 +161,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
             }}
           >
             <Search className="mr-2 h-4 w-4" />
-            Search Cars
+            {t("booking.searchForm.searchCars")}
           </Button>
         </div>
       </div>

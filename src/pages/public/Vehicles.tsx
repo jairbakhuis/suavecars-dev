@@ -15,12 +15,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Label } from "@/components/ui/label";
+import { useTranslation } from "react-i18next";
 
 export default function Vehicles() {
+  const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { format: formatPrice } = useCurrency();
   
-  // Get dates from URL params (set from hero search)
   const pickupDateParam = searchParams.get("pickup");
   const returnDateParam = searchParams.get("return");
   const locationParam = searchParams.get("location");
@@ -30,16 +31,13 @@ export default function Vehicles() {
   const pickupDate = pickupDateParam ? new Date(pickupDateParam) : undefined;
   const returnDate = returnDateParam ? new Date(returnDateParam) : undefined;
 
-  // Fetch car models filtered by availability for selected dates
   const { data: carModels, isLoading } = useAvailableCarModels(pickupDate, returnDate);
 
-  // Filter state
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedTransmissions, setSelectedTransmissions] = useState<string[]>([]);
   const [selectedFuelTypes, setSelectedFuelTypes] = useState<string[]>([]);
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 500]);
 
-  // Extract unique filter options
   const filterOptions = useMemo(() => {
     if (!carModels) return { categories: [], transmissions: [], fuelTypes: [], maxPrice: 500 };
 
@@ -65,31 +63,14 @@ export default function Vehicles() {
     };
   }, [carModels]);
 
-  // Filter car models based on selected filters
   const filteredModels = useMemo(() => {
     if (!carModels) return [];
 
     return carModels.filter((model) => {
-      // Category filter
-      if (selectedCategories.length > 0 && model.category && !selectedCategories.includes(model.category)) {
-        return false;
-      }
-
-      // Transmission filter
-      if (selectedTransmissions.length > 0 && model.transmission && !selectedTransmissions.includes(model.transmission)) {
-        return false;
-      }
-
-      // Fuel type filter
-      if (selectedFuelTypes.length > 0 && model.fuel_type && !selectedFuelTypes.includes(model.fuel_type)) {
-        return false;
-      }
-
-      // Price filter
-      if (model.daily_rate < priceRange[0] || model.daily_rate > priceRange[1]) {
-        return false;
-      }
-
+      if (selectedCategories.length > 0 && model.category && !selectedCategories.includes(model.category)) return false;
+      if (selectedTransmissions.length > 0 && model.transmission && !selectedTransmissions.includes(model.transmission)) return false;
+      if (selectedFuelTypes.length > 0 && model.fuel_type && !selectedFuelTypes.includes(model.fuel_type)) return false;
+      if (model.daily_rate < priceRange[0] || model.daily_rate > priceRange[1]) return false;
       return true;
     });
   }, [carModels, selectedCategories, selectedTransmissions, selectedFuelTypes, priceRange]);
@@ -146,13 +127,13 @@ export default function Vehicles() {
               }}
             >
               <Sparkles className="h-3 w-3 mr-1" />
-              {hasDateFilter ? "Available Vehicles" : "Our Fleet"}
+              {hasDateFilter ? t("public.vehicles.availableVehicles") : t("public.vehicles.ourFleet")}
             </Badge>
             <h1 
               className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4"
               style={{ color: `hsl(var(--dynamic-primary-foreground, var(--primary-foreground)))` }}
             >
-              {hasDateFilter ? "Choose Your Perfect Ride" : "Explore Our Fleet"}
+              {hasDateFilter ? t("public.vehicles.chooseYourRide") : t("public.vehicles.exploreFleet")}
             </h1>
             {hasDateFilter ? (
               <div 
@@ -172,7 +153,7 @@ export default function Vehicles() {
                 className="text-lg opacity-90"
                 style={{ color: `hsl(var(--dynamic-primary-foreground, var(--primary-foreground)))` }}
               >
-                Browse our selection of quality rental vehicles
+                {t("public.vehicles.browseSelection")}
               </p>
             )}
           </div>
@@ -185,9 +166,9 @@ export default function Vehicles() {
             <AlertCircle className="h-4 w-4" style={{ color: `hsl(var(--dynamic-accent, var(--accent)))` }} />
             <AlertDescription>
               <Link to="/" className="font-medium underline" style={{ color: `hsl(var(--dynamic-accent, var(--accent)))` }}>
-                Select your pickup and return dates
+                {t("public.vehicles.selectDatesAlert")}
               </Link>{" "}
-              to see which vehicles are available for your trip.
+              {t("public.vehicles.selectDatesAlertSuffix")}
             </AlertDescription>
           </Alert>
         )}
@@ -198,11 +179,10 @@ export default function Vehicles() {
               {filteredModels.length}
             </span>{" "}
             <span className="text-muted-foreground">
-              {filteredModels.length === 1 ? "vehicle" : "vehicles"} {hasDateFilter ? "available" : "in fleet"}
+              {filteredModels.length === 1 ? t("common.vehicle") : t("common.vehicles")} {hasDateFilter ? t("common.available") : t("common.inFleet")}
             </span>
           </p>
 
-          {/* Mobile filter button */}
           <Sheet>
             <SheetTrigger asChild>
               <Button 
@@ -211,7 +191,7 @@ export default function Vehicles() {
                 style={{ borderColor: `hsl(var(--dynamic-accent, var(--accent)))` }}
               >
                 <SlidersHorizontal className="h-4 w-4 mr-2" />
-                Filters
+                {t("public.vehicles.filters")}
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="w-80">
@@ -221,7 +201,6 @@ export default function Vehicles() {
         </div>
 
         <div className="flex gap-8 lg:gap-12">
-          {/* Desktop filters sidebar */}
           <aside className="hidden lg:block w-72 shrink-0">
             <div 
               className="sticky top-24 rounded-2xl border-2 p-6"
@@ -230,12 +209,11 @@ export default function Vehicles() {
                 borderColor: `hsl(var(--dynamic-border, var(--border)))`
               }}
             >
-              <h2 className="font-bold text-lg mb-6">Filters</h2>
+              <h2 className="font-bold text-lg mb-6">{t("public.vehicles.filters")}</h2>
               {FiltersContent}
             </div>
           </aside>
 
-          {/* Car model grid */}
           <div className="flex-1">
             {isLoading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
@@ -313,10 +291,10 @@ function VehicleCard({
   pickupTime?: string;
   returnTime?: string;
 }) {
+  const { t } = useTranslation();
   const { tenantSlug } = useTenant();
   const basePath = tenantSlug ? `/t/${tenantSlug}` : "";
 
-  // Build URL with date params
   const buildUrl = () => {
     const params = new URLSearchParams();
     if (pickupDate) params.set("pickup", pickupDate.toISOString());
@@ -337,7 +315,6 @@ function VehicleCard({
         borderColor: `hsl(var(--dynamic-border, var(--border)))`
       }}
     >
-      {/* Image */}
       <div 
         className="aspect-[16/10] relative overflow-hidden"
         style={{ backgroundColor: `hsl(var(--dynamic-muted, var(--muted)))` }}
@@ -354,7 +331,6 @@ function VehicleCard({
           </div>
         )}
         
-        {/* Category */}
         {carModel.category && (
           <Badge 
             className="absolute top-4 left-4 font-medium"
@@ -368,7 +344,6 @@ function VehicleCard({
         )}
       </div>
 
-      {/* Content */}
       <div className="p-6">
         <div className="flex items-start justify-between gap-4 mb-4">
           <h3 className="text-xl font-bold group-hover:text-[hsl(var(--dynamic-accent,var(--accent)))] transition-colors">
@@ -381,7 +356,7 @@ function VehicleCard({
             >
               {formatPrice(carModel.daily_rate)}
             </div>
-            <div className="text-sm text-muted-foreground">per day</div>
+            <div className="text-sm text-muted-foreground">{t("common.perDay")}</div>
           </div>
         </div>
         
@@ -406,7 +381,6 @@ function VehicleCard({
           )}
         </div>
 
-        {/* CTA */}
         <div 
           className="flex items-center justify-between pt-4 border-t"
           style={{ borderColor: `hsl(var(--dynamic-border, var(--border)))` }}
@@ -415,7 +389,7 @@ function VehicleCard({
             className="font-semibold"
             style={{ color: `hsl(var(--dynamic-accent, var(--accent)))` }}
           >
-            View Details
+            {t("public.viewDetails")}
           </span>
           <div 
             className="h-10 w-10 rounded-full flex items-center justify-center group-hover:translate-x-1 transition-transform"
@@ -456,6 +430,7 @@ function NoVehiclesAvailable({
   onClearFilters: () => void;
   onDatesChange: (pickup: Date, returnDate: Date) => void;
 }) {
+  const { t } = useTranslation();
   const [newPickupDate, setNewPickupDate] = useState<Date | undefined>(pickupDate);
   const [newReturnDate, setNewReturnDate] = useState<Date | undefined>(returnDate);
   const today = startOfDay(new Date());
@@ -474,14 +449,14 @@ function NoVehiclesAvailable({
       <Car className="h-16 w-16 mx-auto mb-4 text-muted-foreground/30" />
       <p className="text-xl font-medium mb-2">
         {hasDateFilter 
-          ? "No vehicles available for your dates"
-          : "No vehicles match your filters"
+          ? t("public.vehicles.noVehiclesForDates")
+          : t("public.vehicles.noVehiclesMatchFilters")
         }
       </p>
       <p className="text-muted-foreground mb-6">
         {hasDateFilter 
-          ? "Try selecting different dates to find available vehicles"
-          : "Try adjusting your search criteria"
+          ? t("public.vehicles.tryDifferentDates")
+          : t("public.vehicles.tryAdjustingCriteria")
         }
       </p>
 
@@ -492,12 +467,12 @@ function NoVehiclesAvailable({
         >
           <h3 className="font-semibold mb-4 flex items-center justify-center gap-2">
             <RefreshCw className="h-4 w-4" />
-            Choose Different Dates
+            {t("public.vehicles.chooseDifferentDates")}
           </h3>
           
           <div className="grid grid-cols-2 gap-4 mb-4">
             <div className="space-y-2">
-              <Label className="text-sm text-muted-foreground">Pickup Date</Label>
+              <Label className="text-sm text-muted-foreground">{t("public.vehicles.pickupDate")}</Label>
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
@@ -505,7 +480,7 @@ function NoVehiclesAvailable({
                     className="w-full justify-start text-left font-normal"
                   >
                     <CalendarIcon className="mr-2 h-4 w-4" />
-                    {newPickupDate ? format(newPickupDate, "MMM d, yyyy") : "Select date"}
+                    {newPickupDate ? format(newPickupDate, "MMM d, yyyy") : t("public.vehicles.selectDate")}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
@@ -514,7 +489,6 @@ function NoVehiclesAvailable({
                     selected={newPickupDate}
                     onSelect={(date) => {
                       setNewPickupDate(date);
-                      // If return date is before new pickup, adjust it
                       if (date && newReturnDate && isBefore(newReturnDate, date)) {
                         setNewReturnDate(addDays(date, 1));
                       }
@@ -527,7 +501,7 @@ function NoVehiclesAvailable({
             </div>
 
             <div className="space-y-2">
-              <Label className="text-sm text-muted-foreground">Return Date</Label>
+              <Label className="text-sm text-muted-foreground">{t("public.vehicles.returnDate")}</Label>
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
@@ -535,7 +509,7 @@ function NoVehiclesAvailable({
                     className="w-full justify-start text-left font-normal"
                   >
                     <CalendarIcon className="mr-2 h-4 w-4" />
-                    {newReturnDate ? format(newReturnDate, "MMM d, yyyy") : "Select date"}
+                    {newReturnDate ? format(newReturnDate, "MMM d, yyyy") : t("public.vehicles.selectDate")}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
@@ -563,13 +537,13 @@ function NoVehiclesAvailable({
               color: `hsl(var(--dynamic-accent-foreground, var(--accent-foreground)))`
             }}
           >
-            Search Available Vehicles
+            {t("public.vehicles.searchAvailable")}
           </Button>
         </div>
       )}
 
       <Button onClick={onClearFilters} variant="outline">
-        Clear All Filters
+        {t("public.vehicles.clearAllFilters")}
       </Button>
     </div>
   );
