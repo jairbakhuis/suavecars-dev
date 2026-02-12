@@ -27,8 +27,10 @@ import {
   Search, Calendar as CalendarIcon, Car, MapPin, AlertTriangle, CheckCircle, XCircle, Loader2, Edit3,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "react-i18next";
 
 export default function ManageReservation() {
+  const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const { format: formatCurrency } = useCurrency();
 
@@ -65,7 +67,7 @@ export default function ManageReservation() {
 
   const handleLookup = async () => {
     if (!reservationNumber.trim() || !email.trim()) {
-      setError("Please enter both reservation number and email");
+      setError(t("public.manage.enterBoth"));
       return;
     }
 
@@ -115,9 +117,8 @@ export default function ManageReservation() {
       if (data.error) {
         setError(data.error);
       } else {
-        setSuccess("Your reservation has been updated! A confirmation email has been sent.");
+        setSuccess(t("public.manage.updatedSuccess"));
         setEditing(false);
-        // Re-fetch
         handleLookup();
       }
     } catch (err: any) {
@@ -141,7 +142,7 @@ export default function ManageReservation() {
       if (data.error) {
         setError(data.error);
       } else {
-        setSuccess("Your reservation has been cancelled. A confirmation email has been sent.");
+        setSuccess(t("public.manage.cancelledSuccess"));
         setReservation(null);
       }
     } catch (err: any) {
@@ -169,9 +170,9 @@ export default function ManageReservation() {
       <div className="container py-12">
         <div className="max-w-2xl mx-auto">
           <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold mb-2">Manage Your Reservation</h1>
+            <h1 className="text-3xl font-bold mb-2">{t("public.manage.title")}</h1>
             <p className="text-muted-foreground">
-              Look up your reservation to modify dates or cancel.
+              {t("public.manage.subtitle")}
             </p>
           </div>
 
@@ -180,20 +181,20 @@ export default function ManageReservation() {
             <Card>
               <CardContent className="p-6 space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="res-number">Reservation Number</Label>
+                  <Label htmlFor="res-number">{t("public.manage.reservationNumber")}</Label>
                   <Input
                     id="res-number"
-                    placeholder="e.g. RES-20250210-XXXX"
+                    placeholder={t("public.manage.reservationNumberPlaceholder")}
                     value={reservationNumber}
                     onChange={(e) => setReservationNumber(e.target.value)}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="res-email">Email Address</Label>
+                  <Label htmlFor="res-email">{t("public.manage.emailAddress")}</Label>
                   <Input
                     id="res-email"
                     type="email"
-                    placeholder="your@email.com"
+                    placeholder={t("public.manage.emailPlaceholder")}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
@@ -212,7 +213,7 @@ export default function ManageReservation() {
                   ) : (
                     <Search className="h-4 w-4 mr-2" />
                   )}
-                  Look Up Reservation
+                  {t("public.manage.lookUp")}
                 </Button>
               </CardContent>
             </Card>
@@ -232,7 +233,7 @@ export default function ManageReservation() {
                     setReservation(null);
                   }}
                 >
-                  Look Up Another Reservation
+                  {t("public.manage.lookUpAnother")}
                 </Button>
               </CardContent>
             </Card>
@@ -246,7 +247,7 @@ export default function ManageReservation() {
                 <div className="flex items-center gap-3 p-4 rounded-lg bg-orange-50 border border-orange-200 text-orange-800 dark:bg-orange-950/30 dark:border-orange-800 dark:text-orange-300">
                   <AlertTriangle className="h-5 w-5 shrink-0" />
                   <p className="text-sm">
-                    Modifications are no longer allowed. The cutoff is {cutoffHours} hours before pickup.
+                    {t("public.manage.modificationNotAllowed", { hours: cutoffHours })}
                   </p>
                 </div>
               )}
@@ -261,7 +262,7 @@ export default function ManageReservation() {
               {/* Reservation number */}
               <Card>
                 <CardContent className="p-6 text-center">
-                  <p className="text-sm text-muted-foreground mb-1">Reservation</p>
+                  <p className="text-sm text-muted-foreground mb-1">{t("public.manage.reservation")}</p>
                   <p className="text-2xl font-mono font-bold tracking-wider">{reservation.reservation_number}</p>
                   <span className={cn(
                     "inline-block mt-2 px-3 py-1 rounded-full text-xs font-medium",
@@ -269,7 +270,7 @@ export default function ManageReservation() {
                     reservation.status === "pending" && "bg-yellow-100 text-yellow-800",
                     reservation.status === "cancelled" && "bg-red-100 text-red-800",
                   )}>
-                    {reservation.status}
+                    {String(t(`reservations.status.${reservation.status}`, reservation.status))}
                   </span>
                 </CardContent>
               </Card>
@@ -296,10 +297,10 @@ export default function ManageReservation() {
               {/* Dates — view or edit */}
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-lg">Rental Period</CardTitle>
+                  <CardTitle className="text-lg">{t("public.manage.rentalPeriod")}</CardTitle>
                   {canModify && !editing && (
                     <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-                      <Edit3 className="h-4 w-4 mr-1" /> Change Dates
+                      <Edit3 className="h-4 w-4 mr-1" /> {t("public.manage.changeDates")}
                     </Button>
                   )}
                 </CardHeader>
@@ -308,30 +309,30 @@ export default function ManageReservation() {
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
-                          <CalendarIcon className="h-4 w-4" /> Pickup
+                          <CalendarIcon className="h-4 w-4" /> {t("public.manage.pickup")}
                         </div>
                         <p className="font-medium">{format(new Date(reservation.start_date), "EEE, MMM d, yyyy")}</p>
                       </div>
                       <div>
                         <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
-                          <CalendarIcon className="h-4 w-4" /> Return
+                          <CalendarIcon className="h-4 w-4" /> {t("public.manage.return")}
                         </div>
                         <p className="font-medium">{format(new Date(reservation.end_date), "EEE, MMM d, yyyy")}</p>
                       </div>
                       <div className="col-span-2 text-sm text-muted-foreground">
-                        {days} day{days !== 1 ? "s" : ""} • {formatCurrency(reservation.daily_rate)}/day
+                        {days} {days !== 1 ? t("common.days") : t("common.day")} • {formatCurrency(reservation.daily_rate)}/{t("common.day")}
                       </div>
                     </div>
                   ) : (
                     <div className="space-y-4">
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                          <Label>New Pickup Date</Label>
+                          <Label>{t("public.manage.newPickupDate")}</Label>
                           <Popover>
                             <PopoverTrigger asChild>
                               <Button variant="outline" className="w-full justify-start text-left font-normal">
                                 <CalendarIcon className="mr-2 h-4 w-4" />
-                                {newStartDate ? format(newStartDate, "MMM d, yyyy") : "Select"}
+                                {newStartDate ? format(newStartDate, "MMM d, yyyy") : t("common.select")}
                               </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
@@ -345,12 +346,12 @@ export default function ManageReservation() {
                           </Popover>
                         </div>
                         <div className="space-y-2">
-                          <Label>New Return Date</Label>
+                          <Label>{t("public.manage.newReturnDate")}</Label>
                           <Popover>
                             <PopoverTrigger asChild>
                               <Button variant="outline" className="w-full justify-start text-left font-normal">
                                 <CalendarIcon className="mr-2 h-4 w-4" />
-                                {newEndDate ? format(newEndDate, "MMM d, yyyy") : "Select"}
+                                {newEndDate ? format(newEndDate, "MMM d, yyyy") : t("common.select")}
                               </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
@@ -368,19 +369,19 @@ export default function ManageReservation() {
                       {newDays > 0 && (
                         <div className="p-3 rounded-lg bg-muted/50 text-sm">
                           <div className="flex justify-between">
-                            <span>{newDays} day{newDays !== 1 ? "s" : ""} × {formatCurrency(reservation.daily_rate)}</span>
+                            <span>{newDays} {newDays !== 1 ? t("common.days") : t("common.day")} × {formatCurrency(reservation.daily_rate)}</span>
                             <span className="font-medium">≈ {formatCurrency(estimatedNewTotal)}</span>
                           </div>
-                          <p className="text-xs text-muted-foreground mt-1">Final total may include extras, fees, and taxes.</p>
+                          <p className="text-xs text-muted-foreground mt-1">{t("public.manage.finalTotalNote")}</p>
                         </div>
                       )}
 
                       <div className="flex gap-2">
                         <Button onClick={handleModifyDates} disabled={saving || !newStartDate || !newEndDate}>
                           {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                          Save Changes
+                          {t("public.manage.saveChanges")}
                         </Button>
-                        <Button variant="outline" onClick={() => setEditing(false)}>Cancel</Button>
+                        <Button variant="outline" onClick={() => setEditing(false)}>{t("common.cancel")}</Button>
                       </div>
                     </div>
                   )}
@@ -392,7 +393,7 @@ export default function ManageReservation() {
                 <Card>
                   <CardContent className="p-6">
                     <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
-                      <MapPin className="h-4 w-4" /> Pickup Location
+                      <MapPin className="h-4 w-4" /> {t("public.manage.pickupLocation")}
                     </div>
                     <p className="font-medium">{reservation.pickup_locations.name}</p>
                     <p className="text-sm text-muted-foreground">{reservation.pickup_locations.address}</p>
@@ -403,7 +404,7 @@ export default function ManageReservation() {
               {/* Total */}
               <Card>
                 <CardContent className="p-6 flex justify-between items-center">
-                  <span className="font-semibold">Total Amount</span>
+                  <span className="font-semibold">{t("public.manage.totalAmount")}</span>
                   <span className="text-xl font-bold">{formatCurrency(reservation.total_amount)}</span>
                 </CardContent>
               </Card>
@@ -413,21 +414,21 @@ export default function ManageReservation() {
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button variant="destructive" className="w-full">
-                      <XCircle className="h-4 w-4 mr-2" /> Cancel Reservation
+                      <XCircle className="h-4 w-4 mr-2" /> {t("public.manage.cancelReservation")}
                     </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader>
-                      <AlertDialogTitle>Cancel Reservation?</AlertDialogTitle>
+                      <AlertDialogTitle>{t("public.manage.cancelConfirmTitle")}</AlertDialogTitle>
                       <AlertDialogDescription>
-                        This will cancel reservation {reservation.reservation_number}. This action cannot be undone.
+                        {t("public.manage.cancelConfirmDesc", { number: reservation.reservation_number })}
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                      <AlertDialogCancel>Keep Reservation</AlertDialogCancel>
+                      <AlertDialogCancel>{t("public.manage.keepReservation")}</AlertDialogCancel>
                       <AlertDialogAction onClick={handleCancel} disabled={cancelling}>
                         {cancelling ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                        Yes, Cancel
+                        {t("public.manage.yesCancel")}
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
@@ -443,7 +444,7 @@ export default function ManageReservation() {
                   setError("");
                 }}
               >
-                Look Up Different Reservation
+                {t("public.manage.lookUpDifferent")}
               </Button>
             </div>
           )}

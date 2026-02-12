@@ -23,18 +23,20 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Car, CalendarIcon, MapPin } from "lucide-react";
 import { Link } from "react-router-dom";
-
-const CHECKOUT_STEPS = [
-  { title: "Add-Ons", description: "Optional extras" },
-  { title: "Your Details", description: "Contact information" },
-  { title: "Review", description: "Confirm booking" },
-];
+import { useTranslation } from "react-i18next";
 
 export default function Checkout() {
+  const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { tenantSlug, tenantId } = useTenant();
   const basePath = tenantSlug ? `/t/${tenantSlug}` : "";
+
+  const CHECKOUT_STEPS = [
+    { title: t("public.checkout.addOns"), description: t("public.checkout.optionalExtras") },
+    { title: t("public.checkout.yourDetails"), description: t("public.checkout.contactInfo") },
+    { title: t("public.checkout.review"), description: t("public.checkout.confirmBooking") },
+  ];
 
   const vehicleId = searchParams.get("vehicleId");
   const pickupDate = searchParams.get("pickup") ? new Date(searchParams.get("pickup")!) : undefined;
@@ -136,7 +138,6 @@ export default function Checkout() {
         if (cryptoObj?.getRandomValues) {
           const bytes = new Uint8Array(16);
           cryptoObj.getRandomValues(bytes);
-          // RFC 4122 v4
           bytes[6] = (bytes[6] & 0x0f) | 0x40;
           bytes[8] = (bytes[8] & 0x3f) | 0x80;
           const hex = Array.from(bytes)
@@ -145,18 +146,15 @@ export default function Checkout() {
           return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
         }
 
-        // Reject unsupported browsers - Math.random() is not cryptographically secure
         throw new Error('Your browser does not support secure random number generation. Please use a modern browser.');
       };
 
-      // 1. Create client (public checkout must NOT require reading client data)
       const {
         data: { session },
       } = await supabase.auth.getSession();
 
       let clientId: string | null = null;
 
-      // If an admin/staff user is signed in, try to reuse an existing client.
       if (session?.user) {
         const { data: clients, error: findClientError } = await supabase
           .from("clients")
@@ -172,7 +170,6 @@ export default function Checkout() {
       }
 
       if (!clientId) {
-        // Important: we generate the UUID client-side so we don't need to SELECT the inserted row.
         clientId = createId();
 
         const { error: clientError } = await supabase.from("clients").insert({
@@ -191,14 +188,12 @@ export default function Checkout() {
         if (clientError) throw clientError;
       }
 
-      // 2. Calculate total amount
       const dailyRate = vehicle.car_model!.daily_rate;
       const rentalTotal = dailyRate * days;
       const extrasTotal = extrasWithPrices.reduce((sum, e) => sum + e.price, 0);
       const pickupFee = selectedLocation?.pickup_fee || 0;
       const totalAmount = rentalTotal + extrasTotal + pickupFee;
 
-      // 3. Create reservation
       const reservationId = createId();
       const reservationNumber = generateReservationNumber();
       const { error: reservationError } = await supabase.from("reservations").insert({
@@ -220,7 +215,6 @@ export default function Checkout() {
 
       if (reservationError) throw reservationError;
 
-      // 4. Create reservation extras
       if (selectedExtras.length > 0 && extras) {
         const extrasToInsert = selectedExtras.map((extraId) => {
           const extra = extras.find((e) => e.id === extraId)!;
@@ -235,11 +229,9 @@ export default function Checkout() {
         });
 
         const { error: extrasError } = await supabase.from("reservation_extras").insert(extrasToInsert);
-
         if (extrasError) throw extrasError;
       }
 
-      // 5. Create contract
       const contractId = createId();
       const contractNumber = generateContractNumber();
       const { error: contractError } = await supabase.from("contracts").insert({
@@ -253,7 +245,6 @@ export default function Checkout() {
 
       if (contractError) throw contractError;
 
-      // 6. Create invoice
       const invoiceId = createId();
       const invoiceNumber = generateInvoiceNumber();
       const { error: invoiceError } = await supabase.from("invoices").insert({
@@ -270,7 +261,6 @@ export default function Checkout() {
 
       if (invoiceError) throw invoiceError;
 
-      // 7. Send confirmation email
       try {
         const { error: emailError } = await supabase.functions.invoke("send-reservation-email", {
           body: {
@@ -284,15 +274,13 @@ export default function Checkout() {
           console.error("Failed to send confirmation email:", emailError);
         }
       } catch (emailError) {
-        // Don't fail the booking if email fails, just log it
         console.error("Failed to send confirmation email:", emailError);
       }
 
-      // 8. Navigate to confirmation
       navigate(`${basePath}/confirmation/${reservationId}`);
     } catch (error: any) {
       console.error("Booking error:", error);
-      toast.error(error?.message || "Failed to create booking. Please try again.");
+      toast.error(error?.message || t("public.checkout.failedToCreate"));
     } finally {
       setIsSubmitting(false);
     }
@@ -303,9 +291,9 @@ export default function Checkout() {
     return (
       <PublicLayout>
         <div className="container py-16 text-center">
-          <h1 className="text-2xl font-bold mb-4">Invalid Booking</h1>
+          <h1 className="text-2xl font-bold mb-4">{t("public.checkout.invalidBooking")}</h1>
           <p className="text-muted-foreground mb-8">
-            Missing required booking information. Please start your search again.
+            {t("public.checkout.invalidBookingDesc")}
           </p>
           <Button 
             onClick={() => navigate(`${basePath}`)}
@@ -314,7 +302,7 @@ export default function Checkout() {
               color: `hsl(var(--dynamic-accent-foreground, var(--primary-foreground)))`
             }}
           >
-            Start New Search
+            {t("public.checkout.startNewSearch")}
           </Button>
         </div>
       </PublicLayout>
@@ -341,9 +329,9 @@ export default function Checkout() {
     return (
       <PublicLayout>
         <div className="container py-16 text-center">
-          <h1 className="text-2xl font-bold mb-4">Vehicle Not Available</h1>
+          <h1 className="text-2xl font-bold mb-4">{t("public.checkout.vehicleNotAvailable")}</h1>
           <p className="text-muted-foreground mb-8">
-            This vehicle is no longer available for your selected dates.
+            {t("public.checkout.vehicleNotAvailableDesc")}
           </p>
           <Button 
             onClick={() => navigate(`${basePath}/vehicles`)}
@@ -352,7 +340,7 @@ export default function Checkout() {
               color: `hsl(var(--dynamic-accent-foreground, var(--primary-foreground)))`
             }}
           >
-            Browse Other Vehicles
+            {t("public.checkout.browseOtherVehicles")}
           </Button>
         </div>
       </PublicLayout>
@@ -374,7 +362,7 @@ export default function Checkout() {
             {currentStep === 1 && (
               <Card>
                 <CardHeader>
-                  <CardTitle>Add-Ons & Extras</CardTitle>
+                  <CardTitle>{t("public.checkout.addOnsExtras")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {extrasLoading ? (
@@ -395,7 +383,7 @@ export default function Checkout() {
                   <div className="flex gap-4 pt-6 border-t mt-6">
                     <Button type="button" variant="outline" onClick={handleBack}>
                       <ArrowLeft className="h-4 w-4 mr-2" />
-                      Back
+                      {t("common.back")}
                     </Button>
                     <Button 
                       onClick={handleContinue} 
@@ -405,7 +393,7 @@ export default function Checkout() {
                         color: `hsl(var(--dynamic-accent-foreground, var(--primary-foreground)))`
                       }}
                     >
-                      Continue
+                      {t("common.continue")}
                       <ArrowRight className="h-4 w-4 ml-2" />
                     </Button>
                   </div>
@@ -417,7 +405,7 @@ export default function Checkout() {
             {currentStep === 2 && (
               <Card>
                 <CardHeader>
-                  <CardTitle>Your Details</CardTitle>
+                  <CardTitle>{t("public.checkout.yourDetails")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <CustomerForm 
@@ -427,7 +415,7 @@ export default function Checkout() {
                     <div className="flex gap-4 pt-6">
                       <Button type="button" variant="outline" onClick={handleBack}>
                         <ArrowLeft className="h-4 w-4 mr-2" />
-                        Back
+                        {t("common.back")}
                       </Button>
                       <Button 
                         type="submit" 
@@ -437,7 +425,7 @@ export default function Checkout() {
                           color: `hsl(var(--dynamic-accent-foreground, var(--primary-foreground)))`
                         }}
                       >
-                        Continue
+                        {t("common.continue")}
                         <ArrowRight className="h-4 w-4 ml-2" />
                       </Button>
                     </div>
@@ -452,7 +440,7 @@ export default function Checkout() {
                 {/* Booking Summary */}
                 <Card>
                   <CardHeader>
-                    <CardTitle>Booking Summary</CardTitle>
+                    <CardTitle>{t("public.checkout.bookingSummary")}</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-6">
                     {/* Vehicle */}
@@ -476,7 +464,7 @@ export default function Checkout() {
                           {vehicle.car_model?.year}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                          License: {vehicle.license_plate}
+                          {t("public.checkout.license")}: {vehicle.license_plate}
                         </p>
                       </div>
                     </div>
@@ -487,7 +475,7 @@ export default function Checkout() {
                       <span>
                         {format(pickupDate, "PP")} at {pickupTime} — {format(returnDate, "PP")} at {returnTime}
                       </span>
-                      <span className="text-muted-foreground">({days} days)</span>
+                      <span className="text-muted-foreground">({days} {t("common.days")})</span>
                     </div>
 
                     {/* Location */}
@@ -501,7 +489,7 @@ export default function Checkout() {
                     {/* Customer Info */}
                     {customerData && (
                       <div className="pt-4 border-t">
-                        <h4 className="font-medium mb-2">Your Information</h4>
+                        <h4 className="font-medium mb-2">{t("public.checkout.yourInformation")}</h4>
                         <div className="text-sm text-muted-foreground space-y-1">
                           <p>{customerData.firstName} {customerData.lastName}</p>
                           <p>{customerData.email}</p>
@@ -514,7 +502,7 @@ export default function Checkout() {
                     {/* Extras */}
                     {extrasWithPrices.length > 0 && (
                       <div className="pt-4 border-t">
-                        <h4 className="font-medium mb-2">Selected Add-Ons</h4>
+                        <h4 className="font-medium mb-2">{t("public.checkout.selectedAddOns")}</h4>
                         <ul className="text-sm text-muted-foreground space-y-1">
                           {extrasWithPrices.map((extra, idx) => (
                             <li key={idx} className="flex justify-between">
@@ -538,11 +526,11 @@ export default function Checkout() {
                         onCheckedChange={(checked) => setTermsAccepted(checked as boolean)}
                       />
                       <Label htmlFor="terms" className="text-sm leading-relaxed">
-                        I agree to the{" "}
+                        {t("public.checkout.termsAgree")}{" "}
                         <Link to="/terms" className="text-primary underline">
-                          Terms and Conditions
+                          {t("public.checkout.termsAndConditions")}
                         </Link>{" "}
-                        and confirm that all information provided is accurate.
+                        {t("public.checkout.termsConfirm")}
                       </Label>
                     </div>
                   </CardContent>
@@ -552,7 +540,7 @@ export default function Checkout() {
                 <div className="flex gap-4">
                   <Button type="button" variant="outline" onClick={handleBack}>
                     <ArrowLeft className="h-4 w-4 mr-2" />
-                    Back
+                    {t("common.back")}
                   </Button>
                   <Button
                     onClick={handleConfirmBooking}
@@ -563,7 +551,7 @@ export default function Checkout() {
                       color: `hsl(var(--dynamic-accent-foreground, var(--primary-foreground)))`
                     }}
                   >
-                    {isSubmitting ? "Processing..." : "Confirm Booking"}
+                    {isSubmitting ? t("common.processing") : t("public.checkout.confirmBookingBtn")}
                   </Button>
                 </div>
               </div>

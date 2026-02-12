@@ -598,6 +598,29 @@
       "unavailable": "Terms and conditions are currently unavailable. Please contact us for more information."
     }
   },
+  "layout": {
+    "vehicles": "Vehicles",
+    "findReservation": "Find Reservation",
+    "terms": "Terms",
+    "callUs": "Call us",
+    "emailUs": "Email us",
+    "quickLinks": "Quick Links",
+    "browseVehicles": "Browse Vehicles",
+    "termsAndConditions": "Terms & Conditions",
+    "contact": "Contact",
+    "hours": "Hours",
+    "monFri": "Mon - Fri",
+    "saturday": "Saturday",
+    "sunday": "Sunday",
+    "allRightsReserved": "All rights reserved.",
+    "footerDescription": "Premium car rental services with a curated selection of vehicles for every journey.",
+    "openMenu": "Open menu",
+    "ourFleet": "Our Fleet",
+    "simpleProcess": "Simple Process",
+    "whyUs": "Why Us",
+    "seats": "seats",
+    "perDayShort": "/day"
+  },
   "booking": {
     "searchForm": {
       "pickupDate": "Pickup Date",

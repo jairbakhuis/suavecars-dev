@@ -14,12 +14,14 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { DynamicTheme } from "@/components/theme/DynamicTheme";
 import { useTenant } from "@/contexts/TenantContext";
+import { useTranslation } from "react-i18next";
 
 interface PublicLayoutProps {
   children: ReactNode;
 }
 
 export function PublicLayout({ children }: PublicLayoutProps) {
+  const { t } = useTranslation();
   const isMobile = useIsMobile();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showLoader, setShowLoader] = useState(true);
@@ -43,7 +45,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
           <div className="relative">
             <div className="h-12 w-12 rounded-full border-4 border-muted border-t-primary animate-spin" />
           </div>
-          <p className="text-sm text-muted-foreground tracking-wide">Loading...</p>
+          <p className="text-sm text-muted-foreground tracking-wide">{t("common.loading")}</p>
         </div>
       </div>
     );
@@ -62,9 +64,9 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   const sundayHours = getSetting("opening_hours_sunday", "10:00 - 16:00");
 
   const navLinks = [
-    { to: `${basePath}/vehicles`, label: "Vehicles" },
-    { to: `${basePath}/manage-reservation`, label: "Find Reservation" },
-    { to: `${basePath}/terms`, label: "Terms" },
+    { to: `${basePath}/vehicles`, label: t("layout.vehicles") },
+    { to: `${basePath}/manage-reservation`, label: t("layout.findReservation") },
+    { to: `${basePath}/terms`, label: t("layout.terms") },
   ];
 
   const LogoComponent = () => (
@@ -150,7 +152,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
                 <DrawerTrigger asChild>
                   <Button variant="ghost" size="icon" className="md:hidden">
                     <Menu className="h-6 w-6" />
-                    <span className="sr-only">Open menu</span>
+                    <span className="sr-only">{t("layout.openMenu")}</span>
                   </Button>
                 </DrawerTrigger>
                 <DrawerContent className="max-h-[85vh]">
@@ -198,7 +200,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
                         </div>
                         <div>
                           <div className="font-medium">{businessPhone}</div>
-                          <div className="text-sm text-muted-foreground">Call us</div>
+                          <div className="text-sm text-muted-foreground">{t("layout.callUs")}</div>
                         </div>
                       </a>
                     )}
@@ -211,7 +213,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
                         </div>
                         <div>
                           <div className="font-medium">{businessEmail}</div>
-                          <div className="text-sm text-muted-foreground">Email us</div>
+                          <div className="text-sm text-muted-foreground">{t("layout.emailUs")}</div>
                         </div>
                       </a>
                     )}
@@ -250,7 +252,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
                 </Link>
                 <p className="text-base leading-relaxed"
                   style={{ color: `hsl(var(--dynamic-primary-foreground, var(--primary-foreground)) / 0.7)` }}>
-                  Premium car rental services with a curated selection of vehicles for every journey.
+                  {t("layout.footerDescription")}
                 </p>
               </div>
 
@@ -258,12 +260,12 @@ export function PublicLayout({ children }: PublicLayoutProps) {
               <div className="space-y-4">
                 <h3 className="font-bold text-lg"
                   style={{ color: `hsl(var(--dynamic-primary-foreground, var(--primary-foreground)))` }}>
-                  Quick Links
+                  {t("layout.quickLinks")}
                 </h3>
                 <ul className="space-y-3">
                   {[
-                    { to: `${basePath}/vehicles`, label: "Browse Vehicles" },
-                    { to: `${basePath}/terms`, label: "Terms & Conditions" },
+                    { to: `${basePath}/vehicles`, label: t("layout.browseVehicles") },
+                    { to: `${basePath}/terms`, label: t("layout.termsAndConditions") },
                   ].map((link) => (
                     <li key={link.to}>
                       <Link to={link.to} className="text-base transition-colors hover:opacity-100 flex items-center gap-2"
@@ -279,7 +281,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
               <div className="space-y-4">
                 <h3 className="font-bold text-lg"
                   style={{ color: `hsl(var(--dynamic-primary-foreground, var(--primary-foreground)))` }}>
-                  Contact
+                  {t("layout.contact")}
                 </h3>
                 <ul className="space-y-3">
                   {businessPhone && (
@@ -313,18 +315,18 @@ export function PublicLayout({ children }: PublicLayoutProps) {
               <div className="space-y-4">
                 <h3 className="font-bold text-lg"
                   style={{ color: `hsl(var(--dynamic-primary-foreground, var(--primary-foreground)))` }}>
-                  Hours
+                  {t("layout.hours")}
                 </h3>
                 <ul className="space-y-2 text-base"
                   style={{ color: `hsl(var(--dynamic-primary-foreground, var(--primary-foreground)) / 0.7)` }}>
                   <li className="flex justify-between max-w-[200px]">
-                    <span>Mon - Fri</span><span className="font-medium">{weekdayHours}</span>
+                    <span>{t("layout.monFri")}</span><span className="font-medium">{weekdayHours}</span>
                   </li>
                   <li className="flex justify-between max-w-[200px]">
-                    <span>Saturday</span><span className="font-medium">{saturdayHours}</span>
+                    <span>{t("layout.saturday")}</span><span className="font-medium">{saturdayHours}</span>
                   </li>
                   <li className="flex justify-between max-w-[200px]">
-                    <span>Sunday</span><span className="font-medium">{sundayHours}</span>
+                    <span>{t("layout.sunday")}</span><span className="font-medium">{sundayHours}</span>
                   </li>
                 </ul>
               </div>
@@ -332,7 +334,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
 
             <div className="mt-12 pt-8 border-t text-center"
               style={{ borderColor: `hsl(var(--dynamic-primary-foreground, var(--primary-foreground)) / 0.15)`, color: `hsl(var(--dynamic-primary-foreground, var(--primary-foreground)) / 0.5)` }}>
-              <p className="text-sm">© {new Date().getFullYear()} {businessName}. All rights reserved.</p>
+              <p className="text-sm">© {new Date().getFullYear()} {businessName}. {t("layout.allRightsReserved")}</p>
             </div>
           </div>
         </footer>
