@@ -581,7 +581,7 @@ serve(async (req) => {
       const customReplyTo = getEmailSetting("email_reply_to", getEmailSetting("business_email", getEmailSetting("company_email")));
 
       const emailOptions: any = {
-        from: `${customSenderName} <${customReplyTo ? `noreply@${customReplyTo.split('@')[1]}` : 'onboarding@resend.dev'}>`,
+        from: `${customSenderName} <noreply@suavecars.com>`,
         to: [targetEmail],
         subject: customEmail.subject,
         html: customEmailHtml,
@@ -867,7 +867,7 @@ serve(async (req) => {
     console.log("Sending email with 2-page PDF attachment...");
     
     const emailOptions: any = {
-      from: `${emailSenderName} <${emailReplyTo ? `noreply@${emailReplyTo.split('@')[1]}` : 'onboarding@resend.dev'}>`,
+      from: `${emailSenderName} <noreply@suavecars.com>`,
       to: [targetEmail],
       subject: `Rental Documents - ${reservation.reservation_number}`,
       html: emailHtml,
