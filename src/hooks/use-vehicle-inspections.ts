@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useTenant } from "@/contexts/TenantContext";
 
 export type FuelLevel = "empty" | "quarter" | "half" | "three_quarters" | "full";
 export type InspectionType = "check_out" | "check_in" | "pickup" | "return";

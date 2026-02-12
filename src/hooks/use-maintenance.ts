@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Vehicle } from "./use-vehicles";
 import { DamageReport } from "./use-damage-reports";
+import { useTenant } from "@/contexts/TenantContext";
 
 export type MaintenanceType = "preventive" | "repair" | "damage_repair";
 
@@ -52,18 +53,16 @@ export function useVehicleMaintenance(vehicleId: string) {
 }
 
 export function useAllMaintenance() {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["vehicle-maintenance"],
+    queryKey: ["vehicle-maintenance", tenantId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("vehicle_maintenance")
-        .select(`
-          *,
-          vehicles(*, car_models(*)),
-          damage_reports(*)
-        `)
+        .select(`*, vehicles(*, car_models(*)), damage_reports(*)`)
         .order("service_date", { ascending: false });
-      
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
       if (error) throw error;
       return data as VehicleMaintenance[];
     },

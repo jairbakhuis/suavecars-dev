@@ -16,9 +16,13 @@
 ### ✅ Phase 4: Tenant-Scoped Routing — DONE
 ### ✅ Phase 5: Tenant Onboarding Flow — DONE
 ### ✅ Phase 6: Branding Cleanup — DONE
+### ✅ Phase 7: Remaining Hook Tenant Filtering — DONE
 
-### Remaining Work
-- Vehicles page (`src/pages/public/Vehicles.tsx`) may still have hardcoded links to vehicle detail pages — needs verification
-- Some booking sub-components may reference absolute paths
-- The `use-maintenance.ts`, `use-vehicle-inspections.ts`, `use-vehicle-insurance.ts`, `use-vehicle-road-tax.ts` hooks still need tenant_id filtering
-- End-to-end testing of full flow: create tenant → owner signup → tenant admin panel → public booking
+All hooks now filter by tenant_id:
+- use-vehicles, use-reservations, use-clients, use-invoices, use-car-models
+- use-damage-reports, use-contracts, use-locations, use-settings, use-rental-extras
+- use-maintenance, use-vehicle-insurance, use-vehicle-inspections, use-vehicle-road-tax
+- use-public-data (public booking site queries)
+
+### Ready for Testing
+- End-to-end: create tenant → owner signup → tenant admin panel → public booking

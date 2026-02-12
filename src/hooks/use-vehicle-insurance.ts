@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Vehicle } from "./use-vehicles";
+import { useTenant } from "@/contexts/TenantContext";
 
 export interface VehicleInsurance {
   id: string;
@@ -35,17 +36,16 @@ export function useVehicleInsurance(vehicleId: string) {
 }
 
 export function useAllVehicleInsurance() {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["vehicle-insurance"],
+    queryKey: ["vehicle-insurance", tenantId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("vehicle_insurance")
-        .select(`
-          *,
-          vehicles(*, car_models(*))
-        `)
+        .select(`*, vehicles(*, car_models(*))`)
         .order("end_date", { ascending: false });
-      
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
       if (error) throw error;
       return data as VehicleInsurance[];
     },
