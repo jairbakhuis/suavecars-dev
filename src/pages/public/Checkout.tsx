@@ -33,7 +33,7 @@ const CHECKOUT_STEPS = [
 export default function Checkout() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { tenantSlug } = useTenant();
+  const { tenantSlug, tenantId } = useTenant();
   const basePath = tenantSlug ? `/t/${tenantSlug}` : "";
 
   const vehicleId = searchParams.get("vehicleId");
@@ -185,6 +185,7 @@ export default function Checkout() {
           city: customerData.city || null,
           notes: customerData.notes || null,
           communication_preference: customerData.communicationPreference || "email",
+          ...(tenantId ? { tenant_id: tenantId } : {}),
         });
 
         if (clientError) throw clientError;
@@ -214,6 +215,7 @@ export default function Checkout() {
         status: "confirmed",
         notes: customerData.notes || null,
         communication_preference: customerData.communicationPreference || "email",
+        ...(tenantId ? { tenant_id: tenantId } : {}),
       });
 
       if (reservationError) throw reservationError;
@@ -246,6 +248,7 @@ export default function Checkout() {
         reservation_id: reservationId,
         terms_accepted: true,
         signed_at: new Date().toISOString(),
+        ...(tenantId ? { tenant_id: tenantId } : {}),
       });
 
       if (contractError) throw contractError;
@@ -262,6 +265,7 @@ export default function Checkout() {
         subtotal: totalAmount,
         total_amount: totalAmount,
         payment_status: "pending",
+        ...(tenantId ? { tenant_id: tenantId } : {}),
       });
 
       if (invoiceError) throw invoiceError;
