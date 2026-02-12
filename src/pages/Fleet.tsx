@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
@@ -55,35 +56,37 @@ import { Plus, Car, Trash2, Edit, ClipboardCheck, AlertTriangle, Eye, Upload, X,
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-// Filter configuration for vehicles
-const vehicleFilters: FilterConfig[] = [
-  {
-    id: "search",
-    label: "Search",
-    type: "search",
-    placeholder: "Search vehicles, plates, models...",
-    searchFields: [
-      "license_plate",
-      "vin",
-      "color",
-      "car_models.brand",
-      "car_models.model",
-    ],
-  },
-  {
-    id: "status",
-    label: "Status",
-    type: "select",
-    options: [
-      { label: "Available", value: "available" },
-      { label: "Rented", value: "rented" },
-      { label: "Reserved", value: "reserved" },
-      { label: "Maintenance", value: "maintenance" },
-    ],
-  },
-];
-
 const Fleet = () => {
+  const { t } = useTranslation();
+
+  // Filter configuration for vehicles
+  const vehicleFilters: FilterConfig[] = [
+    {
+      id: "search",
+      label: t("common.search"),
+      type: "search",
+      placeholder: t("fleet.searchVehicles"),
+      searchFields: [
+        "license_plate",
+        "vin",
+        "color",
+        "car_models.brand",
+        "car_models.model",
+      ],
+    },
+    {
+      id: "status",
+      label: t("common.status"),
+      type: "select",
+      options: [
+        { label: t("fleet.status.available"), value: "available" },
+        { label: t("fleet.status.rented"), value: "rented" },
+        { label: t("fleet.status.reserved"), value: "reserved" },
+        { label: t("fleet.status.maintenance"), value: "maintenance" },
+      ],
+    },
+  ];
+
   const { data: carModels = [], isLoading: modelsLoading } = useCarModels();
   const { data: vehicles = [], isLoading: vehiclesLoading } = useVehicles();
   const { data: settings = [] } = useBusinessSettings();
@@ -160,11 +163,11 @@ const Fleet = () => {
     const file = e.target.files?.[0];
     if (file) {
       if (!file.type.startsWith("image/")) {
-        toast.error("Please select an image file");
+        toast.error(t("settings.invalidFileType"));
         return;
       }
       if (file.size > 5 * 1024 * 1024) {
-        toast.error("Image must be less than 5MB");
+        toast.error(t("settings.fileTooLarge"));
         return;
       }
       setImageFile(file);
@@ -205,7 +208,7 @@ const Fleet = () => {
       return publicUrl;
     } catch (error) {
       console.error("Error uploading image:", error);
-      toast.error("Failed to upload image");
+      toast.error(t("settings.uploadError"));
       return null;
     } finally {
       setUploadingImage(false);
@@ -214,7 +217,7 @@ const Fleet = () => {
 
   const handleCreateModel = async () => {
     if (!modelForm.brand || !modelForm.model || modelForm.daily_rate <= 0) {
-      toast.error("Please fill in brand, model, and daily rate");
+      toast.error(t("messages.saveFailed"));
       return;
     }
 
@@ -231,18 +234,18 @@ const Fleet = () => {
           ...modelForm,
           image_url: imageUrl,
         });
-        toast.success("Car model updated successfully");
+        toast.success(t("messages.updateSuccess"));
       } else {
         await createCarModel.mutateAsync({
           ...modelForm,
           image_url: imageUrl,
         });
-        toast.success("Car model created successfully");
+        toast.success(t("messages.saveSuccess"));
       }
       
       closeModelDialog();
     } catch (error) {
-      toast.error(editingModel ? "Failed to update car model" : "Failed to create car model");
+      toast.error(t("messages.saveFailed"));
     }
   };
 
@@ -292,7 +295,7 @@ const Fleet = () => {
 
   const handleCreateVehicle = async () => {
     if (!vehicleForm.car_model_id || !vehicleForm.license_plate) {
-      toast.error("Please select a car model and enter license plate");
+      toast.error(t("messages.saveFailed"));
       return;
     }
 
@@ -302,7 +305,7 @@ const Fleet = () => {
           id: editingVehicle,
           ...vehicleForm,
         });
-        toast.success("Vehicle updated successfully");
+        toast.success(t("messages.updateSuccess"));
       } else {
         await createVehicle.mutateAsync({
           ...vehicleForm,
@@ -310,7 +313,7 @@ const Fleet = () => {
           registration_expiry: null,
           last_maintenance_km: 0,
         });
-        toast.success("Vehicle created successfully");
+        toast.success(t("messages.saveSuccess"));
       }
       setVehicleDialogOpen(false);
       setEditingVehicle(null);
@@ -324,27 +327,27 @@ const Fleet = () => {
         notes: "",
       });
     } catch (error) {
-      toast.error("Failed to save vehicle");
+      toast.error(t("messages.saveFailed"));
     }
   };
 
   const handleDeleteModel = async (id: string) => {
-    if (!confirm("Delete this car model? All associated vehicles will be deleted.")) return;
+    if (!confirm(t("fleet.deleteModelConfirm"))) return;
     try {
       await deleteCarModel.mutateAsync(id);
-      toast.success("Car model deleted");
+      toast.success(t("messages.deleteSuccess"));
     } catch (error) {
-      toast.error("Failed to delete car model");
+      toast.error(t("messages.deleteFailed"));
     }
   };
 
   const handleDeleteVehicle = async (id: string) => {
-    if (!confirm("Delete this vehicle?")) return;
+    if (!confirm(t("fleet.deleteVehicleConfirm"))) return;
     try {
       await deleteVehicle.mutateAsync(id);
-      toast.success("Vehicle deleted");
+      toast.success(t("messages.deleteSuccess"));
     } catch (error) {
-      toast.error("Failed to delete vehicle");
+      toast.error(t("messages.deleteFailed"));
     }
   };
 
@@ -364,13 +367,13 @@ const Fleet = () => {
 
   const vehicleColumns = [
     {
-      header: "License Plate",
+      header: t("fleet.licensePlate"),
       accessorKey: "license_plate" as const,
       className: "font-medium",
       sortable: true,
     },
     {
-      header: "Model",
+      header: t("fleet.model"),
       cell: (row: typeof vehicles[0]) =>
         row.car_models
           ? `${row.car_models.brand} ${row.car_models.model}`
@@ -383,19 +386,19 @@ const Fleet = () => {
       },
     },
     {
-      header: "Color",
+      header: t("fleet.color"),
       accessorKey: "color" as const,
       sortable: true,
     },
     {
-      header: "Mileage",
+      header: t("fleet.mileage"),
       accessorKey: "mileage" as const,
       cell: (row: typeof vehicles[0]) =>
         row.mileage ? `${row.mileage.toLocaleString()} km` : "-",
       sortable: true,
     },
     {
-      header: "Maintenance",
+      header: t("fleet.maintenance"),
       cell: (row: typeof vehicles[0]) => {
         const status = getVehicleMaintenanceStatus(row);
         
@@ -406,11 +409,11 @@ const Fleet = () => {
                 <TooltipTrigger asChild>
                   <div className="flex items-center gap-1.5 text-destructive">
                     <AlertCircle className="h-4 w-4" />
-                    <span className="text-xs font-medium">Overdue</span>
+                    <span className="text-xs font-medium">{t("common.overdue")}</span>
                   </div>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <p>Maintenance overdue by {Math.abs(status.kmRemaining).toLocaleString()} km</p>
+                  <p>{t("fleet.maintenanceOverdue", { km: Math.abs(status.kmRemaining).toLocaleString() })}</p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -424,11 +427,11 @@ const Fleet = () => {
                 <TooltipTrigger asChild>
                   <div className="flex items-center gap-1.5 text-amber-600">
                     <Wrench className="h-4 w-4" />
-                    <span className="text-xs font-medium">Due Soon</span>
+                    <span className="text-xs font-medium">{t("common.dueSoon")}</span>
                   </div>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <p>Maintenance due in {status.kmRemaining.toLocaleString()} km</p>
+                  <p>{t("fleet.maintenanceDueSoon", { km: status.kmRemaining.toLocaleString() })}</p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -441,11 +444,11 @@ const Fleet = () => {
               <TooltipTrigger asChild>
                 <div className="flex items-center gap-1.5 text-green-600">
                   <CheckCircle2 className="h-4 w-4" />
-                  <span className="text-xs font-medium">OK</span>
+                  <span className="text-xs font-medium">{t("common.ok")}</span>
                 </div>
               </TooltipTrigger>
               <TooltipContent>
-                <p>Next service in {status.kmRemaining.toLocaleString()} km</p>
+                <p>{t("fleet.maintenanceNextService", { km: status.kmRemaining.toLocaleString() })}</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -454,21 +457,21 @@ const Fleet = () => {
       sortable: false,
     },
     {
-      header: "Status",
+      header: t("common.status"),
       accessorKey: "status" as const,
       cell: (row: typeof vehicles[0]) => (
-        <StatusBadge variant={row.status}>{row.status}</StatusBadge>
+        <StatusBadge variant={row.status}>{t(`fleet.status.${row.status}`)}</StatusBadge>
       ),
       sortable: true,
     },
     {
-      header: "Actions",
+      header: t("common.actions"),
       cell: (row: typeof vehicles[0]) => (
         <div className="flex gap-2">
           <Button
             variant="ghost"
             size="icon"
-            title="View Details"
+            title={t("fleet.viewDetails")}
             onClick={(e) => {
               e.stopPropagation();
               setSelectedVehicle(row);
@@ -479,7 +482,7 @@ const Fleet = () => {
           <Button
             variant="ghost"
             size="icon"
-            title="Return Inspection"
+            title={t("fleet.returnInspection")}
             onClick={(e) => {
               e.stopPropagation();
               setInspectionVehicle(row);
@@ -522,7 +525,7 @@ const Fleet = () => {
 
   return (
     <AppLayout>
-      <PageHeader title="Fleet Management" description="Manage your car models and vehicles">
+      <PageHeader title={t("fleet.title")} description={t("fleet.description")}>
         <Dialog open={modelDialogOpen} onOpenChange={(open) => {
           if (!open) closeModelDialog();
           else setModelDialogOpen(true);
@@ -530,17 +533,17 @@ const Fleet = () => {
           <DialogTrigger asChild>
             <Button variant="outline">
               <Plus className="mr-2 h-4 w-4" />
-              Add Model
+              {t("fleet.addCarModel")}
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
-              <DialogTitle>{editingModel ? "Edit Car Model" : "Add New Car Model"}</DialogTitle>
+              <DialogTitle>{editingModel ? t("fleet.editCarModel") : t("fleet.newCarModel")}</DialogTitle>
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Brand *</Label>
+                  <Label>{t("fleet.brand")} *</Label>
                   <Input
                     value={modelForm.brand}
                     onChange={(e) =>
@@ -550,7 +553,7 @@ const Fleet = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Model *</Label>
+                  <Label>{t("fleet.model")} *</Label>
                   <Input
                     value={modelForm.model}
                     onChange={(e) =>
@@ -562,7 +565,7 @@ const Fleet = () => {
               </div>
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-2">
-                  <Label>Year</Label>
+                  <Label>{t("fleet.year")}</Label>
                   <Input
                     type="number"
                     value={modelForm.year}
@@ -572,7 +575,7 @@ const Fleet = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Category</Label>
+                  <Label>{t("fleet.category")}</Label>
                   <Select
                     value={modelForm.category}
                     onValueChange={(value) =>
@@ -580,7 +583,7 @@ const Fleet = () => {
                     }
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="Select category" />
+                      <SelectValue placeholder={t("common.select")} />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="compact">Compact</SelectItem>
@@ -593,7 +596,7 @@ const Fleet = () => {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Seats</Label>
+                  <Label>{t("fleet.seats")}</Label>
                   <Input
                     type="number"
                     value={modelForm.seats}
@@ -605,7 +608,7 @@ const Fleet = () => {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Transmission</Label>
+                  <Label>{t("fleet.transmission")}</Label>
                   <Select
                     value={modelForm.transmission}
                     onValueChange={(value) =>
@@ -616,13 +619,13 @@ const Fleet = () => {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="automatic">Automatic</SelectItem>
-                      <SelectItem value="manual">Manual</SelectItem>
+                      <SelectItem value="automatic">{t("public.vehicleDetails.transmission") === "Transmission" ? "Automatic" : "Automaat"}</SelectItem>
+                      <SelectItem value="manual">{t("public.vehicleDetails.transmission") === "Transmission" ? "Manual" : "Handgeschakeld"}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Fuel Type</Label>
+                  <Label>{t("fleet.fuelType")}</Label>
                   <Select
                     value={modelForm.fuel_type}
                     onValueChange={(value) =>
@@ -633,17 +636,17 @@ const Fleet = () => {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="petrol">Petrol</SelectItem>
-                      <SelectItem value="diesel">Diesel</SelectItem>
-                      <SelectItem value="electric">Electric</SelectItem>
-                      <SelectItem value="hybrid">Hybrid</SelectItem>
+                      <SelectItem value="petrol">{t("fleet.fuelTypes.petrol")}</SelectItem>
+                      <SelectItem value="diesel">{t("fleet.fuelTypes.diesel")}</SelectItem>
+                      <SelectItem value="electric">{t("fleet.fuelTypes.electric")}</SelectItem>
+                      <SelectItem value="hybrid">{t("fleet.fuelTypes.hybrid")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
               <div className="grid grid-cols-4 gap-4">
                 <div className="space-y-2">
-                  <Label>Daily Rate *</Label>
+                  <Label>{t("fleet.dailyRate")} *</Label>
                   <Input
                     type="number"
                     value={modelForm.daily_rate}
@@ -653,7 +656,7 @@ const Fleet = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Weekly Rate</Label>
+                  <Label>{t("fleet.weeklyRate")}</Label>
                   <Input
                     type="number"
                     value={modelForm.weekly_rate}
@@ -663,7 +666,7 @@ const Fleet = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Monthly Rate</Label>
+                  <Label>{t("fleet.monthlyRate")}</Label>
                   <Input
                     type="number"
                     value={modelForm.monthly_rate}
@@ -676,7 +679,7 @@ const Fleet = () => {
               
               {/* Image Upload Section */}
               <div className="space-y-2">
-                <Label>Vehicle Image</Label>
+                <Label>{t("fleet.image")}</Label>
                 <div className="flex items-start gap-4">
                   <input
                     ref={fileInputRef}
@@ -709,18 +712,18 @@ const Fleet = () => {
                       className="w-32 h-24 border-2 border-dashed border-muted-foreground/25 rounded-md flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 transition-colors"
                     >
                       <Image className="h-6 w-6 text-muted-foreground mb-1" />
-                      <span className="text-xs text-muted-foreground">Add image</span>
+                      <span className="text-xs text-muted-foreground">{t("fleet.uploadImage")}</span>
                     </div>
                   )}
                   
                   <div className="flex-1 text-sm text-muted-foreground">
-                    <p>Upload an image of this car model.</p>
-                    <p className="text-xs mt-1">Max size: 5MB. Supported: JPG, PNG, WebP</p>
+                    <p>{t("fleet.uploadImage")}</p>
+                    <p className="text-xs mt-1">Max: 5MB. JPG, PNG, WebP</p>
                   </div>
                 </div>
               </div>
               <Button onClick={handleCreateModel} disabled={createCarModel.isPending || updateCarModel.isPending || uploadingImage}>
-                {uploadingImage ? "Uploading Image..." : (createCarModel.isPending || updateCarModel.isPending) ? "Saving..." : editingModel ? "Update Car Model" : "Create Car Model"}
+                {uploadingImage ? t("common.uploading") : (createCarModel.isPending || updateCarModel.isPending) ? t("common.processing") : editingModel ? t("fleet.editCarModel") : t("fleet.addCarModel")}
               </Button>
             </div>
           </DialogContent>
@@ -744,18 +747,18 @@ const Fleet = () => {
           <DialogTrigger asChild>
             <Button>
               <Plus className="mr-2 h-4 w-4" />
-              Add Vehicle
+              {t("fleet.addVehicle")}
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>
-                {editingVehicle ? "Edit Vehicle" : "Add New Vehicle"}
+                {editingVehicle ? t("common.edit") + " " + t("common.vehicle") : t("fleet.addVehicle")}
               </DialogTitle>
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="space-y-2">
-                <Label>Car Model *</Label>
+                <Label>{t("fleet.selectModel")} *</Label>
                 <Select
                   value={vehicleForm.car_model_id}
                   onValueChange={(value) =>
@@ -763,7 +766,7 @@ const Fleet = () => {
                   }
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select a car model" />
+                    <SelectValue placeholder={t("fleet.selectModel")} />
                   </SelectTrigger>
                   <SelectContent>
                     {carModels.map((model) => (
@@ -776,7 +779,7 @@ const Fleet = () => {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>License Plate *</Label>
+                  <Label>{t("fleet.licensePlate")} *</Label>
                   <Input
                     value={vehicleForm.license_plate}
                     onChange={(e) =>
@@ -786,19 +789,18 @@ const Fleet = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Color</Label>
+                  <Label>{t("fleet.color")}</Label>
                   <Input
                     value={vehicleForm.color}
                     onChange={(e) =>
                       setVehicleForm({ ...vehicleForm, color: e.target.value })
                     }
-                    placeholder="e.g., White"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>VIN</Label>
+                  <Label>{t("fleet.vin")}</Label>
                   <Input
                     value={vehicleForm.vin}
                     onChange={(e) =>
@@ -807,7 +809,7 @@ const Fleet = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Mileage (km)</Label>
+                  <Label>{t("fleet.mileage")} (km)</Label>
                   <Input
                     type="number"
                     value={vehicleForm.mileage}
@@ -818,7 +820,7 @@ const Fleet = () => {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Status</Label>
+                <Label>{t("common.status")}</Label>
                 <Select
                   value={vehicleForm.status}
                   onValueChange={(value) =>
@@ -829,15 +831,15 @@ const Fleet = () => {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="available">Available</SelectItem>
-                    <SelectItem value="rented">Rented</SelectItem>
-                    <SelectItem value="maintenance">Maintenance</SelectItem>
-                    <SelectItem value="reserved">Reserved</SelectItem>
+                    <SelectItem value="available">{t("fleet.status.available")}</SelectItem>
+                    <SelectItem value="rented">{t("fleet.status.rented")}</SelectItem>
+                    <SelectItem value="maintenance">{t("fleet.status.maintenance")}</SelectItem>
+                    <SelectItem value="reserved">{t("fleet.status.reserved")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Notes</Label>
+                <Label>{t("common.notes")}</Label>
                 <Textarea
                   value={vehicleForm.notes}
                   onChange={(e) =>
@@ -846,7 +848,7 @@ const Fleet = () => {
                 />
               </div>
               <Button onClick={handleCreateVehicle} disabled={createVehicle.isPending || updateVehicle.isPending}>
-                {editingVehicle ? "Update Vehicle" : "Add Vehicle"}
+                {editingVehicle ? t("common.update") : t("fleet.addVehicle")}
               </Button>
             </div>
           </DialogContent>
@@ -855,8 +857,8 @@ const Fleet = () => {
 
       <Tabs defaultValue="models" className="space-y-4">
         <TabsList>
-          <TabsTrigger value="models">Car Models ({carModels.length})</TabsTrigger>
-          <TabsTrigger value="vehicles">All Vehicles ({vehicles.length})</TabsTrigger>
+          <TabsTrigger value="models">{t("fleet.carModels")} ({carModels.length})</TabsTrigger>
+          <TabsTrigger value="vehicles">{t("fleet.vehicles")} ({vehicles.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="models">
@@ -867,7 +869,7 @@ const Fleet = () => {
           ) : carModels.length === 0 ? (
             <Card>
               <CardContent className="flex h-48 items-center justify-center text-muted-foreground">
-                No car models yet. Add your first car model to get started.
+                {t("fleet.noVehicles")}
               </CardContent>
             </Card>
           ) : (
@@ -881,7 +883,7 @@ const Fleet = () => {
                           {model.brand} {model.model}
                         </CardTitle>
                         <p className="text-sm text-muted-foreground">
-                          {model.year} • {model.category || "Uncategorized"}
+                          {model.year} • {model.category || "-"}
                         </p>
                       </div>
                       <div className="flex gap-1">
@@ -889,7 +891,7 @@ const Fleet = () => {
                           variant="ghost"
                           size="icon"
                           onClick={() => openEditModel(model)}
-                          title="Edit model"
+                          title={t("fleet.editCarModel")}
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
@@ -897,7 +899,7 @@ const Fleet = () => {
                           variant="ghost"
                           size="icon"
                           onClick={() => handleDeleteModel(model.id)}
-                          title="Delete model"
+                          title={t("common.delete")}
                         >
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
@@ -909,19 +911,19 @@ const Fleet = () => {
                       <div className="flex items-center gap-1">
                         <Car className="h-4 w-4 text-muted-foreground" />
                         <span>
-                          {getVehicleCount(model.id)} vehicles
+                          {getVehicleCount(model.id)} {t("common.vehicles")}
                         </span>
                       </div>
                       <StatusBadge variant="available">
-                        {getAvailableCount(model.id)} available
+                        {getAvailableCount(model.id)} {t("common.available")}
                       </StatusBadge>
                     </div>
                     <div className="mt-4 flex items-baseline gap-1">
                       <span className="text-2xl font-bold">{formatCurrency(model.daily_rate)}</span>
-                      <span className="text-muted-foreground">/day</span>
+                      <span className="text-muted-foreground">/{t("common.day")}</span>
                     </div>
                     <div className="mt-2 flex gap-2 text-xs text-muted-foreground">
-                      <span>{model.seats} seats</span>
+                      <span>{model.seats} {t("fleet.seats")}</span>
                       <span>•</span>
                       <span className="capitalize">{model.transmission}</span>
                       <span>•</span>
@@ -944,7 +946,7 @@ const Fleet = () => {
             columns={vehicleColumns}
             data={filteredVehicles}
             onRowClick={(row) => setSelectedVehicle(row)}
-            emptyMessage="No vehicles match your filters."
+            emptyMessage={t("fleet.noMatchingVehicles")}
             isLoading={vehiclesLoading}
           />
         </TabsContent>

@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
@@ -34,25 +35,26 @@ import { Plus, Trash2, Edit, FileText, Pen, Check } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
-// Filter configuration for contracts
-const contractFilters: FilterConfig[] = [
-  {
-    id: "search",
-    label: "Search",
-    type: "search",
-    placeholder: "Search contracts, clients, vehicles...",
-    searchFields: [
-      "contract_number",
-      "reservations.reservation_number",
-      "reservations.clients.first_name",
-      "reservations.clients.last_name",
-      "reservations.vehicles.car_models.brand",
-      "reservations.vehicles.car_models.model",
-    ],
-  },
-];
-
 const Contracts = () => {
+  const { t } = useTranslation();
+
+  const contractFilters: FilterConfig[] = [
+    {
+      id: "search",
+      label: t("common.search"),
+      type: "search",
+      placeholder: t("contracts.searchContracts"),
+      searchFields: [
+        "contract_number",
+        "reservations.reservation_number",
+        "reservations.clients.first_name",
+        "reservations.clients.last_name",
+        "reservations.vehicles.car_models.brand",
+        "reservations.vehicles.car_models.model",
+      ],
+    },
+  ];
+
   const { data: contracts = [], isLoading } = useContracts();
   const { data: reservations = [] } = useReservations();
   const createContract = useCreateContract();
@@ -64,7 +66,6 @@ const Contracts = () => {
   const [signatureContractId, setSignatureContractId] = useState<string | null>(null);
   const [filteredContracts, setFilteredContracts] = useState<typeof contracts>([]);
 
-  // Callback for filtered contracts
   const handleFilteredContractsChange = useCallback((data: typeof contracts) => {
     setFilteredContracts(data);
   }, []);
@@ -77,7 +78,6 @@ const Contracts = () => {
     notes: "",
   });
 
-  // Get reservations that don't have a contract yet
   const availableReservations = reservations.filter(
     (r) =>
       !contracts.some((c) => c.reservation_id === r.id) ||
@@ -86,7 +86,7 @@ const Contracts = () => {
 
   const handleSubmit = async () => {
     if (!form.reservation_id) {
-      toast.error("Please select a reservation");
+      toast.error(t("messages.saveFailed"));
       return;
     }
 
@@ -99,7 +99,7 @@ const Contracts = () => {
           insurance_type: form.insurance_type || null,
           notes: form.notes || null,
         });
-        toast.success("Contract updated");
+        toast.success(t("messages.updateSuccess"));
       } else {
         await createContract.mutateAsync({
           reservation_id: form.reservation_id,
@@ -118,12 +118,12 @@ const Contracts = () => {
           return_document_url: null,
           notes: form.notes || null,
         });
-        toast.success("Contract created");
+        toast.success(t("messages.saveSuccess"));
       }
       setDialogOpen(false);
       resetForm();
     } catch (error) {
-      toast.error("Failed to save contract");
+      toast.error(t("messages.saveFailed"));
     }
   };
 
@@ -151,12 +151,12 @@ const Contracts = () => {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this contract?")) return;
+    if (!confirm(t("contracts.deleteConfirm"))) return;
     try {
       await deleteContract.mutateAsync(id);
-      toast.success("Contract deleted");
+      toast.success(t("messages.deleteSuccess"));
     } catch (error) {
-      toast.error("Failed to delete contract");
+      toast.error(t("messages.deleteFailed"));
     }
   };
 
@@ -169,16 +169,16 @@ const Contracts = () => {
         signed_at: new Date().toISOString(),
         terms_accepted: true,
       });
-      toast.success("Contract signed successfully");
+      toast.success(t("messages.saveSuccess"));
       setSignatureContractId(null);
     } catch (error) {
-      toast.error("Failed to save signature");
+      toast.error(t("messages.saveFailed"));
     }
   };
 
   const columns = [
     {
-      header: "Contract #",
+      header: t("contracts.contractNumber"),
       accessorKey: "contract_number" as const,
       cell: (row: typeof contracts[0]) => (
         <div className="flex items-center gap-2">
@@ -189,7 +189,7 @@ const Contracts = () => {
       sortable: true,
     },
     {
-      header: "Reservation",
+      header: t("contracts.reservation"),
       cell: (row: typeof contracts[0]) =>
         row.reservations?.reservation_number || "-",
       sortable: true,
@@ -200,7 +200,7 @@ const Contracts = () => {
       },
     },
     {
-      header: "Client",
+      header: t("reservations.client"),
       cell: (row: typeof contracts[0]) =>
         row.reservations?.clients
           ? `${row.reservations.clients.first_name} ${row.reservations.clients.last_name}`
@@ -217,7 +217,7 @@ const Contracts = () => {
       },
     },
     {
-      header: "Vehicle",
+      header: t("common.vehicle"),
       cell: (row: typeof contracts[0]) =>
         row.reservations?.vehicles?.car_models
           ? `${row.reservations.vehicles.car_models.brand} ${row.reservations.vehicles.car_models.model}`
@@ -234,16 +234,16 @@ const Contracts = () => {
       },
     },
     {
-      header: "Insurance",
+      header: t("contracts.insuranceType"),
       accessorKey: "insurance_type" as const,
       cell: (row: typeof contracts[0]) => row.insurance_type || "-",
       sortable: true,
     },
     {
-      header: "Signed",
+      header: t("common.signed"),
       cell: (row: typeof contracts[0]) => (
         <StatusBadge variant={row.signed_at ? "completed" : "pending"}>
-          {row.signed_at ? "Signed" : "Pending"}
+          {row.signed_at ? t("common.signed") : t("common.pending")}
         </StatusBadge>
       ),
       sortable: true,
@@ -254,14 +254,14 @@ const Contracts = () => {
       },
     },
     {
-      header: "Actions",
+      header: t("common.actions"),
       cell: (row: typeof contracts[0]) => (
         <div className="flex gap-2">
           {!row.signed_at && (
             <Button
               variant="ghost"
               size="icon"
-              title="Sign Contract"
+              title={t("contracts.signContract")}
               onClick={(e) => {
                 e.stopPropagation();
                 setSignatureContractId(row.id);
@@ -274,7 +274,7 @@ const Contracts = () => {
             <Button
               variant="ghost"
               size="icon"
-              title="View Signature"
+              title={t("contracts.viewSignature")}
               onClick={(e) => {
                 e.stopPropagation();
                 window.open(row.signature_url, "_blank");
@@ -311,7 +311,7 @@ const Contracts = () => {
 
   return (
     <AppLayout>
-      <PageHeader title="Contracts" description="Manage rental contracts">
+      <PageHeader title={t("contracts.title")} description={t("contracts.description")}>
         <Dialog
           open={dialogOpen}
           onOpenChange={(open) => {
@@ -322,18 +322,18 @@ const Contracts = () => {
           <DialogTrigger asChild>
             <Button>
               <Plus className="mr-2 h-4 w-4" />
-              New Contract
+              {t("contracts.newContract")}
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>
-                {editingId ? "Edit Contract" : "Create New Contract"}
+                {editingId ? t("contracts.editContract") : t("contracts.createContract")}
               </DialogTitle>
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="space-y-2">
-                <Label>Reservation *</Label>
+                <Label>{t("contracts.reservation")} *</Label>
                 <Select
                   value={form.reservation_id}
                   onValueChange={(value) =>
@@ -342,7 +342,7 @@ const Contracts = () => {
                   disabled={!!editingId}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select reservation" />
+                    <SelectValue placeholder={t("contracts.selectReservation")} />
                   </SelectTrigger>
                   <SelectContent>
                     {availableReservations.map((res) => (
@@ -358,7 +358,7 @@ const Contracts = () => {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Start Mileage</Label>
+                  <Label>{t("contracts.startMileage")}</Label>
                   <Input
                     type="number"
                     value={form.start_mileage}
@@ -368,7 +368,7 @@ const Contracts = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Fuel Level (Start)</Label>
+                  <Label>{t("contracts.fuelLevelStart")}</Label>
                   <Select
                     value={form.fuel_level_start}
                     onValueChange={(value) =>
@@ -376,20 +376,20 @@ const Contracts = () => {
                     }
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="Select" />
+                      <SelectValue placeholder={t("common.select")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="full">Full</SelectItem>
-                      <SelectItem value="3/4">3/4</SelectItem>
-                      <SelectItem value="1/2">1/2</SelectItem>
-                      <SelectItem value="1/4">1/4</SelectItem>
-                      <SelectItem value="empty">Empty</SelectItem>
+                      <SelectItem value="full">{t("fuelLevel.full")}</SelectItem>
+                      <SelectItem value="3/4">{t("fuelLevel.threeQuarters")}</SelectItem>
+                      <SelectItem value="1/2">{t("fuelLevel.half")}</SelectItem>
+                      <SelectItem value="1/4">{t("fuelLevel.quarter")}</SelectItem>
+                      <SelectItem value="empty">{t("fuelLevel.empty")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Insurance Type</Label>
+                <Label>{t("contracts.insuranceType")}</Label>
                 <Select
                   value={form.insurance_type}
                   onValueChange={(value) =>
@@ -397,7 +397,7 @@ const Contracts = () => {
                   }
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select insurance" />
+                    <SelectValue placeholder={t("common.select")} />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="basic">Basic</SelectItem>
@@ -408,7 +408,7 @@ const Contracts = () => {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Notes</Label>
+                <Label>{t("common.notes")}</Label>
                 <Textarea
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -418,7 +418,7 @@ const Contracts = () => {
                 onClick={handleSubmit}
                 disabled={createContract.isPending || updateContract.isPending}
               >
-                {editingId ? "Update Contract" : "Create Contract"}
+                {editingId ? t("contracts.editContract") : t("contracts.newContract")}
               </Button>
             </div>
           </DialogContent>
@@ -434,12 +434,11 @@ const Contracts = () => {
         <DataTable
           columns={columns}
           data={filteredContracts}
-          emptyMessage="No contracts match your search."
+          emptyMessage={t("contracts.noMatchingContracts")}
           isLoading={isLoading}
         />
       </div>
 
-      {/* Signature Pad Dialog */}
       {signatureContractId && (
         <SignaturePad
           open={!!signatureContractId}

@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
@@ -24,29 +25,29 @@ import { ClientDetailsDialog } from "@/components/clients/ClientDetailsDialog";
 import { Plus, Trash2, Edit, Phone, Mail } from "lucide-react";
 import { toast } from "sonner";
 
-// Filter configuration for clients
-const clientFilters: FilterConfig[] = [
-  {
-    id: "search",
-    label: "Search",
-    type: "search",
-    placeholder: "Search clients by name, email, phone...",
-    searchFields: [
-      "first_name",
-      "last_name",
-      "email",
-      "phone",
-      "city",
-      "country",
-      "driver_license_number",
-    ],
-  },
-];
-
 const Clients = () => {
+  const { t } = useTranslation();
   const { data: clients = [], isLoading } = useClients();
   const createClient = useCreateClient();
   const deleteClient = useDeleteClient();
+
+  const clientFilters: FilterConfig[] = [
+    {
+      id: "search",
+      label: t("common.search"),
+      type: "search",
+      placeholder: t("clients.searchClients"),
+      searchFields: [
+        "first_name",
+        "last_name",
+        "email",
+        "phone",
+        "city",
+        "country",
+        "driver_license_number",
+      ],
+    },
+  ];
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -54,7 +55,6 @@ const Clients = () => {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [filteredClients, setFilteredClients] = useState<Client[]>([]);
 
-  // Callback for filtered clients
   const handleFilteredClientsChange = useCallback((data: Client[]) => {
     setFilteredClients(data);
   }, []);
@@ -73,7 +73,7 @@ const Clients = () => {
 
   const handleSubmit = async () => {
     if (!form.first_name || !form.last_name || !form.phone) {
-      toast.error("Please fill in name and phone number");
+      toast.error(t("messages.saveFailed"));
       return;
     }
 
@@ -86,11 +86,11 @@ const Clients = () => {
         date_of_birth: null,
         communication_preference: "email",
       });
-      toast.success("Client created");
+      toast.success(t("messages.saveSuccess"));
       setDialogOpen(false);
       resetForm();
     } catch (error) {
-      toast.error("Failed to save client");
+      toast.error(t("messages.saveFailed"));
     }
   };
 
@@ -115,18 +115,18 @@ const Clients = () => {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this client?")) return;
+    if (!confirm(t("clients.deleteConfirm"))) return;
     try {
       await deleteClient.mutateAsync(id);
-      toast.success("Client deleted");
+      toast.success(t("messages.deleteSuccess"));
     } catch (error) {
-      toast.error("Failed to delete client");
+      toast.error(t("messages.deleteFailed"));
     }
   };
 
   const columns = [
     {
-      header: "Name",
+      header: t("common.name"),
       cell: (row: Client) => (
         <div className="font-medium">
           {row.first_name} {row.last_name}
@@ -140,7 +140,7 @@ const Clients = () => {
       },
     },
     {
-      header: "Contact",
+      header: t("common.contact"),
       cell: (row: Client) => (
         <div className="space-y-1">
           <div className="flex items-center gap-1 text-sm">
@@ -159,7 +159,7 @@ const Clients = () => {
       sortFn: (a: Client, b: Client) => (a.phone || "").localeCompare(b.phone || ""),
     },
     {
-      header: "Location",
+      header: t("common.location"),
       cell: (row: Client) =>
         [row.city, row.country].filter(Boolean).join(", ") || "-",
       sortable: true,
@@ -170,13 +170,13 @@ const Clients = () => {
       },
     },
     {
-      header: "License #",
+      header: t("clients.licenseNumber"),
       accessorKey: "driver_license_number" as const,
       cell: (row: Client) => row.driver_license_number || "-",
       sortable: true,
     },
     {
-      header: "Actions",
+      header: t("common.actions"),
       cell: (row: Client) => (
         <div className="flex gap-2">
           <Button
@@ -207,7 +207,7 @@ const Clients = () => {
 
   return (
     <AppLayout>
-      <PageHeader title="Clients" description="Manage your customer database">
+      <PageHeader title={t("clients.title")} description={t("clients.description")}>
         <Dialog
           open={dialogOpen}
           onOpenChange={(open) => {
@@ -218,19 +218,19 @@ const Clients = () => {
           <DialogTrigger asChild>
             <Button>
               <Plus className="mr-2 h-4 w-4" />
-              Add Client
+              {t("clients.addClient")}
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>
-                {editingId ? "Edit Client" : "Add New Client"}
+                {editingId ? t("clients.editClient") : t("clients.newClient")}
               </DialogTitle>
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>First Name *</Label>
+                  <Label>{t("clients.firstName")} *</Label>
                   <Input
                     value={form.first_name}
                     onChange={(e) =>
@@ -239,7 +239,7 @@ const Clients = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Last Name *</Label>
+                  <Label>{t("clients.lastName")} *</Label>
                   <Input
                     value={form.last_name}
                     onChange={(e) =>
@@ -250,14 +250,14 @@ const Clients = () => {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Phone *</Label>
+                  <Label>{t("clients.phone")} *</Label>
                   <Input
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Email</Label>
+                  <Label>{t("clients.email")}</Label>
                   <Input
                     type="email"
                     value={form.email}
@@ -266,7 +266,7 @@ const Clients = () => {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Address</Label>
+                <Label>{t("clients.address")}</Label>
                 <Input
                   value={form.address}
                   onChange={(e) => setForm({ ...form, address: e.target.value })}
@@ -274,14 +274,14 @@ const Clients = () => {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>City</Label>
+                  <Label>{t("clients.city")}</Label>
                   <Input
                     value={form.city}
                     onChange={(e) => setForm({ ...form, city: e.target.value })}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Country</Label>
+                  <Label>{t("clients.country")}</Label>
                   <Input
                     value={form.country}
                     onChange={(e) =>
@@ -291,7 +291,7 @@ const Clients = () => {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Driver License Number</Label>
+                <Label>{t("clients.licenseNumber")}</Label>
                 <Input
                   value={form.driver_license_number}
                   onChange={(e) =>
@@ -300,7 +300,7 @@ const Clients = () => {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Notes</Label>
+                <Label>{t("common.notes")}</Label>
                 <Textarea
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -310,7 +310,7 @@ const Clients = () => {
                 onClick={handleSubmit}
                 disabled={createClient.isPending}
               >
-                Add Client
+                {t("clients.addClient")}
               </Button>
             </div>
           </DialogContent>
@@ -326,7 +326,7 @@ const Clients = () => {
         <DataTable
           columns={columns}
           data={filteredClients}
-          emptyMessage="No clients match your search."
+          emptyMessage={t("clients.noMatchingClients")}
           isLoading={isLoading}
           onRowClick={(row) => openClientDetails(row)}
         />
