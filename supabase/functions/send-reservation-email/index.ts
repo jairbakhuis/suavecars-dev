@@ -524,7 +524,7 @@ serve(async (req) => {
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
   <div style="text-align: center; padding: 20px 0; border-bottom: 2px solid #2563eb;">
-    <h1 style="margin: 0; color: #2563eb; font-size: 24px;">${customSenderName}</h1>
+    <h1 style="margin: 0; color: #2563eb; font-size: 24px;">${senderName}</h1>
   </div>
 
   <div style="padding: 20px 0;">
@@ -577,19 +577,19 @@ serve(async (req) => {
         return emailSettings?.find((s: any) => s.key === key)?.value || defaultValue;
       };
       
-      const customSenderName = getEmailSetting("email_sender_name", getEmailSetting("business_name", getEmailSetting("company_name", "Car Rental")));
-      const customReplyTo = getEmailSetting("email_reply_to", getEmailSetting("business_email", getEmailSetting("company_email")));
+      const senderName = getEmailSetting("email_sender_name", getEmailSetting("business_name", getEmailSetting("company_name", "Car Rental")));
+      const replyToAddr = getEmailSetting("email_reply_to", getEmailSetting("business_email", getEmailSetting("company_email")));
 
       const emailOptions: any = {
-        from: `${customSenderName} <noreply@suavecars.com>`,
+        from: `${senderName} <noreply@suavecars.com>`,
         to: [targetEmail],
         subject: customEmail.subject,
         html: customEmailHtml,
       };
 
       // Add Reply-To if configured
-      if (customReplyTo) {
-        emailOptions.replyTo = customReplyTo;
+      if (replyToAddr) {
+        emailOptions.replyTo = replyToAddr;
       }
 
       const { error: emailError } = await resend.emails.send(emailOptions);
@@ -664,7 +664,7 @@ serve(async (req) => {
       return settings.find((s: any) => s.key === key)?.value || defaultValue;
     };
 
-    const companyName = getSetting("business_name", getSetting("company_name", "Car Rental Company"));
+    const companyName = getSetting("email_sender_name", getSetting("business_name", getSetting("company_name", "Car Rental")));
     const companyAddress = getSetting("business_address", getSetting("company_address"));
     const companyPhone = getSetting("business_phone", getSetting("company_phone"));
     const companyEmail = getSetting("business_email", getSetting("company_email"));
@@ -955,7 +955,7 @@ serve(async (req) => {
 
       try {
         await resend.emails.send({
-          from: `${emailSenderName} <noreply@gdcarrental.com>`,
+          from: `${emailSenderName} <noreply@suavecars.com>`,
           to: [emailReplyTo],
           subject: `New Reservation: ${clientName} — ${reservation.reservation_number}`,
           html: adminHtml,
