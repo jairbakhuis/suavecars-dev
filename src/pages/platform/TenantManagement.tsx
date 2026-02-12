@@ -4,13 +4,25 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { CreateTenantDialog } from "@/components/platform/CreateTenantDialog";
-import { useTenantWithVehicleCount } from "@/hooks/use-tenants";
-import { Plus, Building2, Globe } from "lucide-react";
+import { useTenantWithVehicleCount, useDeleteTenant } from "@/hooks/use-tenants";
+import { Plus, Building2, Globe, Trash2 } from "lucide-react";
 import { format } from "date-fns";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function TenantManagement() {
   const [createOpen, setCreateOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const { data: tenants = [], isLoading } = useTenantWithVehicleCount();
+  const deleteTenant = useDeleteTenant();
 
   const getStatusVariant = (status: string) => {
     switch (status) {
@@ -44,13 +56,14 @@ export default function TenantManagement() {
                 <th className="p-4 font-medium">Vehicles</th>
                 <th className="p-4 font-medium">Status</th>
                 <th className="p-4 font-medium">Created</th>
+                <th className="p-4 font-medium w-16"></th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
-                <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">Loading...</td></tr>
+                <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Loading...</td></tr>
               ) : tenants.length === 0 ? (
-                <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">No tenants yet</td></tr>
+                <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">No tenants yet</td></tr>
               ) : (
                 tenants.map((t) => (
                   <tr key={t.id} className="border-b last:border-0 hover:bg-muted/50">
@@ -79,6 +92,16 @@ export default function TenantManagement() {
                     <td className="p-4 text-sm text-muted-foreground">
                       {format(new Date(t.created_at), "MMM d, yyyy")}
                     </td>
+                    <td className="p-4">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => setDeleteTarget({ id: t.id, name: t.name })}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </td>
                   </tr>
                 ))
               )}
@@ -88,6 +111,31 @@ export default function TenantManagement() {
       </div>
 
       <CreateTenantDialog open={createOpen} onOpenChange={setCreateOpen} />
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Tenant</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete <strong>{deleteTarget?.name}</strong>? This will permanently remove the tenant and all associated data. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (deleteTarget) {
+                  deleteTenant.mutate(deleteTarget.id);
+                  setDeleteTarget(null);
+                }
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PlatformLayout>
   );
 }

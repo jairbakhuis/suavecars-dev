@@ -118,3 +118,25 @@ export function useUpdateTenant() {
     },
   });
 }
+
+export function useDeleteTenant() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from("tenants")
+        .delete()
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tenants"] });
+      queryClient.invalidateQueries({ queryKey: ["tenants-with-vehicles"] });
+      toast.success("Tenant deleted successfully");
+    },
+    onError: (error: Error) => {
+      toast.error(`Failed to delete tenant: ${error.message}`);
+    },
+  });
+}
