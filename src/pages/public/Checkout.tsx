@@ -61,6 +61,7 @@ export default function Checkout() {
   const globalDepositAmount = depositEnabled
     ? parseFloat(settings.find((s) => s.key === "deposit_amount")?.value || "0")
     : 0;
+  const downpaymentEnabled = settings.find((s) => s.key === "downpayment_enabled")?.value === "true";
 
   const days = pickupDate && returnDate ? differenceInDays(returnDate, pickupDate) || 1 : 1;
   const selectedLocation = locations?.find((l) => l.id === locationId);
@@ -207,7 +208,7 @@ export default function Checkout() {
         total_amount: totalAmount,
         deposit_amount: globalDepositAmount,
         pickup_location_id: locationId || null,
-        status: "confirmed",
+        status: "pending",
         notes: customerData.notes || null,
         communication_preference: customerData.communicationPreference || "email",
         ...(tenantId ? { tenant_id: tenantId } : {}),

@@ -162,7 +162,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         start_date: state.start_date!.toISOString(),
         end_date: state.end_date!.toISOString(),
         actual_return_date: null,
-        status: "confirmed",
+        status: settings.find((s) => s.key === "downpayment_enabled")?.value === "true" ? "pending" : "confirmed",
         daily_rate: dailyRate,
         total_amount: grandTotal,
         deposit_amount: depositAmountSetting,
