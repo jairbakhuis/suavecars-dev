@@ -208,7 +208,7 @@ export default function Checkout() {
         total_amount: totalAmount,
         deposit_amount: globalDepositAmount,
         pickup_location_id: locationId || null,
-        status: "pending",
+        status: downpaymentEnabled ? "pending" : "confirmed",
         notes: customerData.notes || null,
         communication_preference: customerData.communicationPreference || "email",
         ...(tenantId ? { tenant_id: tenantId } : {}),
