@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,7 @@ import { Plus, Pencil, Trash2, Loader2, MapPin } from "lucide-react";
 type Location = PickupLocation;
 
 export function LocationsSettingsTab() {
+  const { t } = useTranslation();
   const { data: locations = [], isLoading } = useLocations();
   const createLocation = useCreateLocation();
   const updateLocation = useUpdateLocation();
@@ -53,7 +55,7 @@ export function LocationsSettingsTab() {
 
   const handleSubmit = async () => {
     if (!formData.name.trim() || !formData.address.trim()) {
-      toast.error("Name and address are required");
+      toast.error(t("settings.nameAddressRequired"));
       return;
     }
 
@@ -72,7 +74,7 @@ export function LocationsSettingsTab() {
           pickup_fee: pickupFee,
           dropoff_fee: dropoffFee,
         });
-        toast.success("Location updated");
+        toast.success(t("settings.locationUpdated"));
       } else {
         await createLocation.mutateAsync({
           name: formData.name,
@@ -87,13 +89,13 @@ export function LocationsSettingsTab() {
           pickup_fee: pickupFee,
           dropoff_fee: dropoffFee,
         });
-        toast.success("Location created");
+        toast.success(t("settings.locationCreated"));
       }
       setDialogOpen(false);
       setEditingLocation(null);
       setFormData({ name: "", address: "", city: "", phone: "", email: "", pickup_fee: "", dropoff_fee: "" });
     } catch (error) {
-      toast.error("Failed to save location");
+      toast.error(t("settings.locationSaveFailed"));
     }
   };
 
@@ -112,12 +114,12 @@ export function LocationsSettingsTab() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this location?")) return;
+    if (!confirm(t("settings.deleteLocation"))) return;
     try {
       await deleteLocation.mutateAsync(id);
-      toast.success("Location deleted");
+      toast.success(t("settings.locationDeleted"));
     } catch (error) {
-      toast.error("Failed to delete location");
+      toast.error(t("settings.locationDeleteFailed"));
     }
   };
 
@@ -128,12 +130,12 @@ export function LocationsSettingsTab() {
         is_active: !location.is_active,
       });
     } catch (error) {
-      toast.error("Failed to update location");
+      toast.error(t("settings.locationUpdateFailed"));
     }
   };
 
   const formatFee = (fee: number | null) => {
-    if (!fee || fee === 0) return <Badge variant="secondary">Free</Badge>;
+    if (!fee || fee === 0) return <Badge variant="secondary">{t("common.free")}</Badge>;
     return formatSimple(fee);
   };
 
@@ -144,10 +146,10 @@ export function LocationsSettingsTab() {
           <div>
             <CardTitle className="flex items-center gap-2">
               <MapPin className="h-5 w-5" />
-              Pickup & Drop-off Locations
+              {t("settings.pickupLocations")}
             </CardTitle>
             <CardDescription>
-              Manage locations where vehicles can be picked up and returned. Set fees to 0 for free pickup/drop-off.
+              {t("settings.pickupLocationsDescription")}
             </CardDescription>
           </div>
           <Dialog open={dialogOpen} onOpenChange={(open) => {
@@ -160,86 +162,81 @@ export function LocationsSettingsTab() {
             <DialogTrigger asChild>
               <Button>
                 <Plus className="h-4 w-4 mr-1" />
-                Add Location
+                {t("settings.addLocation")}
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-md">
               <DialogHeader>
-                <DialogTitle>{editingLocation ? "Edit Location" : "Add Location"}</DialogTitle>
+                <DialogTitle>{editingLocation ? t("settings.editLocation") : t("settings.addLocation")}</DialogTitle>
               </DialogHeader>
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label>Location Name *</Label>
+                  <Label>{t("settings.locationName")} *</Label>
                   <Input
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="e.g., Airport Terminal, Downtown Office"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Address *</Label>
+                  <Label>{t("settings.addressRequired")} *</Label>
                   <Input
                     value={formData.address}
                     onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                    placeholder="Full address"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>City</Label>
+                  <Label>{t("settings.city")}</Label>
                   <Input
                     value={formData.city}
                     onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                    placeholder="City name"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label>Phone</Label>
+                    <Label>{t("common.phone", "Phone")}</Label>
                     <Input
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      placeholder="+1234567890"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>Email</Label>
+                    <Label>{t("common.email", "Email")}</Label>
                     <Input
                       type="email"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      placeholder="email@example.com"
                     />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label>Pickup Fee (€)</Label>
+                    <Label>{t("settings.pickupFee")}</Label>
                     <Input
                       type="number"
                       min="0"
                       step="0.01"
                       value={formData.pickup_fee}
                       onChange={(e) => setFormData({ ...formData, pickup_fee: e.target.value })}
-                      placeholder="0 for free"
+                      placeholder={t("settings.freeLabel")}
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>Drop-off Fee (€)</Label>
+                    <Label>{t("settings.dropoffFee")}</Label>
                     <Input
                       type="number"
                       min="0"
                       step="0.01"
                       value={formData.dropoff_fee}
                       onChange={(e) => setFormData({ ...formData, dropoff_fee: e.target.value })}
-                      placeholder="0 for free"
+                      placeholder={t("settings.freeLabel")}
                     />
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Leave fees at 0 for free pickup/drop-off at this location
+                  {t("settings.leaveFeeZeroHint")}
                 </p>
                 <Button onClick={handleSubmit} className="w-full">
-                  {editingLocation ? "Update" : "Create"}
+                  {editingLocation ? t("common.update") : t("common.create")}
                 </Button>
               </div>
             </DialogContent>
@@ -254,19 +251,19 @@ export function LocationsSettingsTab() {
         ) : locations.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <MapPin className="h-12 w-12 mx-auto mb-3 opacity-50" />
-            <p>No locations configured yet.</p>
-            <p className="text-sm">Add pickup and drop-off locations for your rental service.</p>
+            <p>{t("settings.noLocationsYet")}</p>
+            <p className="text-sm">{t("settings.addLocationsHint")}</p>
           </div>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Location</TableHead>
-                <TableHead>Address</TableHead>
-                <TableHead>Pickup Fee</TableHead>
-                <TableHead>Drop-off Fee</TableHead>
-                <TableHead>Active</TableHead>
-                <TableHead className="w-24">Actions</TableHead>
+                <TableHead>{t("settings.locations")}</TableHead>
+                <TableHead>{t("settings.addressRequired")}</TableHead>
+                <TableHead>{t("settings.pickupFee")}</TableHead>
+                <TableHead>{t("settings.dropoffFee")}</TableHead>
+                <TableHead>{t("common.active")}</TableHead>
+                <TableHead className="w-24">{t("common.actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
