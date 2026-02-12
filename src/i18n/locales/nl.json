@@ -140,7 +140,8 @@
     "processPickup": "Ophalen Verwerken",
     "processReturn": "Retour Verwerken",
     "contract": "Contract",
-    "viewDetails": "Details Bekijken"
+    "viewDetails": "Details Bekijken",
+    "confirmationEmailSent": "Bevestigingsmail verstuurd naar klant"
   },
   "fleet": {
     "title": "Wagenpark",
@@ -498,6 +499,15 @@
     "depositEnabled": "Borg ingeschakeld",
     "depositDisabled": "Borg uitgeschakeld",
     "depositAmountInvalid": "Voer een geldig borgbedrag in",
+    "downpayment": "Aanbetaling",
+    "downpaymentDescription": "Vereis een aanbetaling voordat de reservering wordt bevestigd. Klanten ontvangen bankgegevens per e-mail.",
+    "requireDownpayment": "Aanbetaling vereist",
+    "bankAccount": "Bankrekening (IBAN)",
+    "bicSwift": "BIC/SWIFT code",
+    "downpaymentAmount": "Aanbetalingsbedrag",
+    "downpaymentEnabled": "Aanbetaling ingeschakeld",
+    "downpaymentDisabled": "Aanbetaling uitgeschakeld",
+    "downpaymentAmountInvalid": "Voer een geldig aanbetalingsbedrag in",
     "modificationPolicy": "Wijzigingsbeleid Reserveringen",
     "modificationPolicyDescription": "Hoeveel uur voor ophaling een klant de reservering nog kan wijzigen of annuleren.",
     "cutoffHours": "Grenstijd (uren voor ophaling)",

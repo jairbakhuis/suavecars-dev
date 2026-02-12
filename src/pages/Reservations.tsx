@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { supabase } from "@/integrations/supabase/client";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
@@ -139,15 +140,30 @@ const Reservations = () => {
   const handleUpdateReservation = async () => {
     if (!editingReservation) return;
 
+    const previousStatus = editingReservation.status;
+    const newStatus = editForm.status;
+
     try {
       await updateReservation.mutateAsync({
         id: editingReservation.id,
-        status: editForm.status,
+        status: newStatus,
         notes: editForm.notes || null,
       });
       toast.success(t("messages.updateSuccess"));
       setEditDialogOpen(false);
       setEditingReservation(null);
+
+      // Auto-send confirmation email when status changes to confirmed
+      if (previousStatus !== "confirmed" && newStatus === "confirmed") {
+        try {
+          await supabase.functions.invoke("send-reservation-email", {
+            body: { reservationId: editingReservation.id },
+          });
+          toast.success(t("reservations.confirmationEmailSent"));
+        } catch (emailError) {
+          console.error("Failed to send confirmation email:", emailError);
+        }
+      }
     } catch (error) {
       toast.error(t("messages.updateFailed"));
     }

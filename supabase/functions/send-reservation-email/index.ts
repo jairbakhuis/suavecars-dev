@@ -683,6 +683,12 @@ serve(async (req) => {
     const cs = currencySymbols[currencyCode] || currencyCode + " ";
     const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
     
+    // Downpayment settings
+    const downpaymentEnabled = getSetting("downpayment_enabled") === "true";
+    const downpaymentBankAccount = getSetting("downpayment_bank_account");
+    const downpaymentBicSwift = getSetting("downpayment_bic_swift");
+    const downpaymentAmount = parseFloat(getSetting("downpayment_amount", "0"));
+    
     // Email settings for Reply-To functionality
     const emailSenderName = getSetting("email_sender_name", companyName);
     const emailReplyTo = getSetting("email_reply_to", companyEmail);
@@ -842,7 +848,28 @@ serve(async (req) => {
   </div>
   ` : ""}
 
-  <div style="text-align: center; margin: 30px 0;">
+  ${downpaymentEnabled && downpaymentAmount > 0 && reservation.status === "pending" ? `
+  <div style="background: #fef3c7; border-radius: 8px; padding: 20px; margin: 20px 0; border-left: 4px solid #f59e0b;">
+    <h2 style="margin: 0 0 10px 0; font-size: 14px; color: #92400e;">🏦 Downpayment Required</h2>
+    <p style="margin: 0 0 12px 0; font-size: 14px; color: #78350f;">
+      A downpayment of <strong>${fmt(downpaymentAmount)}</strong> is required to confirm your reservation.
+    </p>
+    <table style="width: 100%; font-size: 14px; color: #78350f;">
+      <tr>
+        <td style="padding: 4px 0; font-weight: bold;">Bank Account (IBAN):</td>
+        <td style="padding: 4px 0;">${downpaymentBankAccount}</td>
+      </tr>
+      <tr>
+        <td style="padding: 4px 0; font-weight: bold;">BIC/SWIFT:</td>
+        <td style="padding: 4px 0;">${downpaymentBicSwift}</td>
+      </tr>
+    </table>
+    <p style="margin: 12px 0 0 0; font-size: 13px; color: #92400e; font-style: italic;">
+      After receiving your payment, we will confirm your reservation and send you a confirmation email.
+    </p>
+  </div>
+  ` : ""}
+
     <a href="${manageReservationUrl}"
        style="display: inline-block; background: #2563eb; color: white; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: bold; font-size: 14px;">
       Modify or Cancel Reservation
