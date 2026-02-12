@@ -32,6 +32,10 @@ export function GeneralSettingsTab() {
   const [logoUrl, setLogoUrl] = useState("");
   const [logoUploading, setLogoUploading] = useState(false);
   const [modificationCutoff, setModificationCutoff] = useState("24");
+  const [downpaymentEnabled, setDownpaymentEnabled] = useState(false);
+  const [downpaymentBankAccount, setDownpaymentBankAccount] = useState("");
+  const [downpaymentBicSwift, setDownpaymentBicSwift] = useState("");
+  const [downpaymentAmount, setDownpaymentAmount] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -68,6 +72,23 @@ export function GeneralSettingsTab() {
     const cutoffSetting = settings?.find((s) => s.key === "modification_cutoff_hours");
     if (cutoffSetting) {
       setModificationCutoff(cutoffSetting.value);
+    }
+
+    const dpEnabledSetting = settings?.find((s) => s.key === "downpayment_enabled");
+    if (dpEnabledSetting) {
+      setDownpaymentEnabled(dpEnabledSetting.value === "true");
+    }
+    const dpBankSetting = settings?.find((s) => s.key === "downpayment_bank_account");
+    if (dpBankSetting) {
+      setDownpaymentBankAccount(dpBankSetting.value);
+    }
+    const dpBicSetting = settings?.find((s) => s.key === "downpayment_bic_swift");
+    if (dpBicSetting) {
+      setDownpaymentBicSwift(dpBicSetting.value);
+    }
+    const dpAmountSetting = settings?.find((s) => s.key === "downpayment_amount");
+    if (dpAmountSetting) {
+      setDownpaymentAmount(dpAmountSetting.value);
     }
 
     // Apply saved language from database
@@ -484,6 +505,122 @@ export function GeneralSettingsTab() {
                     ) : (
                       <Save className="h-4 w-4" />
                     )}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Downpayment Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Banknote className="h-5 w-5" />
+            {t("settings.downpayment")}
+          </CardTitle>
+          <CardDescription>
+            {t("settings.downpaymentDescription")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between max-w-sm">
+            <Label htmlFor="downpayment-toggle">{t("settings.requireDownpayment")}</Label>
+            <Switch
+              id="downpayment-toggle"
+              checked={downpaymentEnabled}
+              onCheckedChange={async (enabled) => {
+                setDownpaymentEnabled(enabled);
+                try {
+                  await updateSetting.mutateAsync({ key: "downpayment_enabled", value: enabled.toString() });
+                  toast.success(enabled ? t("settings.downpaymentEnabled") : t("settings.downpaymentDisabled"));
+                } catch (error) {
+                  toast.error(t("settings.saveFailed"));
+                  setDownpaymentEnabled(!enabled);
+                }
+              }}
+            />
+          </div>
+          {downpaymentEnabled && (
+            <div className="grid gap-4 max-w-sm">
+              <div className="space-y-2">
+                <Label htmlFor="downpayment-bank">{t("settings.bankAccount")}</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="downpayment-bank"
+                    value={downpaymentBankAccount}
+                    onChange={(e) => setDownpaymentBankAccount(e.target.value)}
+                    placeholder="NL00 BANK 0000 0000 00"
+                  />
+                  <Button
+                    onClick={async () => {
+                      try {
+                        await updateSetting.mutateAsync({ key: "downpayment_bank_account", value: downpaymentBankAccount });
+                        toast.success(t("settings.saved"));
+                      } catch (error) {
+                        toast.error(t("settings.saveFailed"));
+                      }
+                    }}
+                    disabled={updateSetting.isPending}
+                  >
+                    {updateSetting.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  </Button>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="downpayment-bic">{t("settings.bicSwift")}</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="downpayment-bic"
+                    value={downpaymentBicSwift}
+                    onChange={(e) => setDownpaymentBicSwift(e.target.value)}
+                    placeholder="BANKXX2X"
+                  />
+                  <Button
+                    onClick={async () => {
+                      try {
+                        await updateSetting.mutateAsync({ key: "downpayment_bic_swift", value: downpaymentBicSwift });
+                        toast.success(t("settings.saved"));
+                      } catch (error) {
+                        toast.error(t("settings.saveFailed"));
+                      }
+                    }}
+                    disabled={updateSetting.isPending}
+                  >
+                    {updateSetting.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  </Button>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="downpayment-amount">{t("settings.downpaymentAmount")} ({formatCurrencySimple(0, currency).charAt(0)})</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="downpayment-amount"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={downpaymentAmount}
+                    onChange={(e) => setDownpaymentAmount(e.target.value)}
+                    placeholder="100"
+                  />
+                  <Button
+                    onClick={async () => {
+                      const amount = parseFloat(downpaymentAmount);
+                      if (isNaN(amount) || amount < 0) {
+                        toast.error(t("settings.downpaymentAmountInvalid"));
+                        return;
+                      }
+                      try {
+                        await updateSetting.mutateAsync({ key: "downpayment_amount", value: downpaymentAmount });
+                        toast.success(t("settings.saved"));
+                      } catch (error) {
+                        toast.error(t("settings.saveFailed"));
+                      }
+                    }}
+                    disabled={updateSetting.isPending}
+                  >
+                    {updateSetting.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                   </Button>
                 </div>
               </div>

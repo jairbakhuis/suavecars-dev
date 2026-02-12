@@ -140,7 +140,8 @@
     "processPickup": "Process Pickup",
     "processReturn": "Process Return",
     "contract": "Contract",
-    "viewDetails": "View Details"
+    "viewDetails": "View Details",
+    "confirmationEmailSent": "Confirmation email sent to client"
   },
   "fleet": {
     "title": "Fleet",
@@ -498,6 +499,15 @@
     "depositEnabled": "Deposit enabled",
     "depositDisabled": "Deposit disabled",
     "depositAmountInvalid": "Please enter a valid deposit amount",
+    "downpayment": "Downpayment",
+    "downpaymentDescription": "Require a downpayment before confirming a reservation. Clients will receive bank transfer details via email.",
+    "requireDownpayment": "Require downpayment",
+    "bankAccount": "Bank Account (IBAN)",
+    "bicSwift": "BIC/SWIFT Code",
+    "downpaymentAmount": "Downpayment Amount",
+    "downpaymentEnabled": "Downpayment enabled",
+    "downpaymentDisabled": "Downpayment disabled",
+    "downpaymentAmountInvalid": "Please enter a valid downpayment amount",
     "modificationPolicy": "Reservation Modification Policy",
     "modificationPolicyDescription": "How many hours before pickup a customer can still modify or cancel their reservation.",
     "cutoffHours": "Cutoff (hours before pickup)",
