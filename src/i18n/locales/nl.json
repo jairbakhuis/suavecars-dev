@@ -598,6 +598,29 @@
       "unavailable": "Voorwaarden zijn momenteel niet beschikbaar. Neem contact met ons op voor meer informatie."
     }
   },
+  "layout": {
+    "vehicles": "Voertuigen",
+    "findReservation": "Reservering Zoeken",
+    "terms": "Voorwaarden",
+    "callUs": "Bel ons",
+    "emailUs": "E-mail ons",
+    "quickLinks": "Snelle Links",
+    "browseVehicles": "Voertuigen Bekijken",
+    "termsAndConditions": "Algemene Voorwaarden",
+    "contact": "Contact",
+    "hours": "Openingstijden",
+    "monFri": "Ma - Vr",
+    "saturday": "Zaterdag",
+    "sunday": "Zondag",
+    "allRightsReserved": "Alle rechten voorbehouden.",
+    "footerDescription": "Premium autoverhuurservices met een zorgvuldig samengestelde selectie voertuigen voor elke reis.",
+    "openMenu": "Menu openen",
+    "ourFleet": "Ons Wagenpark",
+    "simpleProcess": "Eenvoudig Proces",
+    "whyUs": "Waarom Wij",
+    "seats": "zitplaatsen",
+    "perDayShort": "/dag"
+  },
   "booking": {
     "searchForm": {
       "pickupDate": "Ophaaldatum",

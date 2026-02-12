@@ -150,7 +150,7 @@ export default function Home() {
                   color: `hsl(var(--dynamic-accent, var(--accent)))`
                 }}
               >
-                Our Fleet
+              {t("layout.ourFleet")}
               </Badge>
               <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold">
                 {t("public.fleetTitle")}
@@ -217,7 +217,7 @@ export default function Home() {
                 color: `hsl(var(--dynamic-accent, var(--accent)))`
               }}
             >
-              Simple Process
+              {t("layout.simpleProcess")}
             </Badge>
             <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4">
               {t("public.howItWorks")}
@@ -261,7 +261,7 @@ export default function Home() {
                 color: `hsl(var(--dynamic-accent, var(--accent)))`
               }}
             >
-              Why Us
+              {t("layout.whyUs")}
             </Badge>
             <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4">
               {t("public.whyChooseUs", { name: businessName })}
@@ -402,7 +402,7 @@ function FeaturedCarCard({
           }}
         >
           {formatPrice(carModel.daily_rate)}
-          <span className="text-sm font-normal opacity-70">/day</span>
+          <span className="text-sm font-normal opacity-70">{t("layout.perDayShort")}</span>
         </div>
       </div>
 
@@ -422,7 +422,7 @@ function FeaturedCarCard({
           {carModel.seats && (
             <span className="flex items-center gap-1">
               <Users className="h-4 w-4" />
-              {carModel.seats} seats
+              {carModel.seats} {t("layout.seats")}
             </span>
           )}
           {carModel.fuel_type && (
