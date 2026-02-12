@@ -81,12 +81,12 @@ export function GeneralSettingsTab() {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      toast.error("Please upload an image file");
+      toast.error(t("settings.invalidFileType"));
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("File must be smaller than 5MB");
+      toast.error(t("settings.fileTooLarge"));
       return;
     }
 
@@ -108,10 +108,10 @@ export function GeneralSettingsTab() {
       const publicUrl = urlData.publicUrl;
       await updateSetting.mutateAsync({ key: "website_logo_url", value: publicUrl });
       setLogoUrl(publicUrl);
-      toast.success("Logo uploaded successfully");
+      toast.success(t("settings.logoUploaded"));
     } catch (error) {
       console.error("Logo upload error:", error);
-      toast.error("Failed to upload logo");
+      toast.error(t("settings.uploadError"));
     } finally {
       setLogoUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -122,16 +122,16 @@ export function GeneralSettingsTab() {
     try {
       await updateSetting.mutateAsync({ key: "website_logo_url", value: "" });
       setLogoUrl("");
-      toast.success("Logo removed");
+      toast.success(t("settings.logoRemoved"));
     } catch (error) {
-      toast.error("Failed to remove logo");
+      toast.error(t("settings.uploadError"));
     }
   };
 
   const handleSaveTaxRate = async () => {
     const rate = parseFloat(taxRate);
     if (isNaN(rate) || rate < 0 || rate > 100) {
-      toast.error("Please enter a valid tax rate between 0 and 100");
+      toast.error(t("settings.taxRateInvalid"));
       return;
     }
 
@@ -147,7 +147,7 @@ export function GeneralSettingsTab() {
     setDepositEnabled(enabled);
     try {
       await updateSetting.mutateAsync({ key: "deposit_enabled", value: enabled.toString() });
-      toast.success(enabled ? "Deposit enabled" : "Deposit disabled");
+      toast.success(enabled ? t("settings.depositEnabled") : t("settings.depositDisabled"));
     } catch (error) {
       toast.error(t("settings.saveFailed"));
       setDepositEnabled(!enabled);
@@ -157,7 +157,7 @@ export function GeneralSettingsTab() {
   const handleSaveDepositAmount = async () => {
     const amount = parseFloat(depositAmount);
     if (isNaN(amount) || amount < 0) {
-      toast.error("Please enter a valid deposit amount");
+      toast.error(t("settings.depositAmountInvalid"));
       return;
     }
 
@@ -196,10 +196,10 @@ export function GeneralSettingsTab() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ImageIcon className="h-5 w-5" />
-            Company Logo
+            {t("settings.companyLogo")}
           </CardTitle>
           <CardDescription>
-            Upload your company logo. It will be displayed on the public website, header, and footer.
+            {t("settings.companyLogoDescription")}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -221,7 +221,7 @@ export function GeneralSettingsTab() {
                     <X className="h-4 w-4" />
                   </Button>
                 </div>
-                <p className="text-sm text-muted-foreground">Click × to remove, or upload a new one to replace it.</p>
+                <p className="text-sm text-muted-foreground">{t("settings.removeLogoHint")}</p>
               </div>
             ) : (
               <div
@@ -229,8 +229,8 @@ export function GeneralSettingsTab() {
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                <p className="text-sm font-medium">Click to upload your logo</p>
-                <p className="text-xs text-muted-foreground mt-1">PNG, JPG, SVG up to 5MB</p>
+                <p className="text-sm font-medium">{t("settings.clickToUploadLogo")}</p>
+                <p className="text-xs text-muted-foreground mt-1">{t("settings.logoFileHint")}</p>
               </div>
             )}
             <input
@@ -252,7 +252,7 @@ export function GeneralSettingsTab() {
                 ) : (
                   <Upload className="h-4 w-4 mr-2" />
                 )}
-                Replace Logo
+                {t("settings.replaceLogo")}
               </Button>
             )}
           </div>
@@ -334,7 +334,7 @@ export function GeneralSettingsTab() {
             {t("settings.taxRate")}
           </CardTitle>
           <CardDescription>
-            Configure the tax rate applied to all invoices and contracts.
+            {t("settings.taxRateDescription")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -365,7 +365,7 @@ export function GeneralSettingsTab() {
 
           {parseFloat(taxRate) > 0 && (
             <div className="p-4 bg-muted/50 rounded-lg">
-              <p className="text-sm font-medium mb-2">Preview:</p>
+              <p className="text-sm font-medium mb-2">{t("settings.preview")}:</p>
               <div className="text-sm space-y-1">
                 <div className="flex justify-between max-w-xs">
                   <span className="text-muted-foreground">{t("common.subtotal")}:</span>
@@ -393,16 +393,16 @@ export function GeneralSettingsTab() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <MessageCircle className="h-5 w-5" />
-            WhatsApp Business Number
+            {t("settings.whatsappNumber")}
           </CardTitle>
           <CardDescription>
-            Configure the WhatsApp number used for outgoing messages (include country code, e.g. +31612345678)
+            {t("settings.whatsappDescription")}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 max-w-sm">
             <div className="space-y-2">
-              <Label htmlFor="whatsapp-number">Phone Number</Label>
+              <Label htmlFor="whatsapp-number">{t("settings.phoneNumber")}</Label>
               <div className="flex gap-2">
                 <Input
                   id="whatsapp-number"
@@ -439,15 +439,15 @@ export function GeneralSettingsTab() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Banknote className="h-5 w-5" />
-            Security Deposit
+            {t("settings.securityDeposit")}
           </CardTitle>
           <CardDescription>
-            Configure the security deposit required at vehicle pickup. This applies globally to all reservations.
+            {t("settings.securityDepositDescription")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between max-w-sm">
-            <Label htmlFor="deposit-toggle">Require deposit</Label>
+            <Label htmlFor="deposit-toggle">{t("settings.requireDeposit")}</Label>
             <Switch
               id="deposit-toggle"
               checked={depositEnabled}
@@ -457,7 +457,7 @@ export function GeneralSettingsTab() {
           {depositEnabled && (
             <div className="grid gap-4 max-w-sm">
               <div className="space-y-2">
-                <Label htmlFor="deposit-amount">Deposit Amount ({formatCurrencySimple(0, currency).charAt(0)})</Label>
+                <Label htmlFor="deposit-amount">{t("settings.depositAmountLabel")} ({formatCurrencySimple(0, currency).charAt(0)})</Label>
                 <div className="flex gap-2">
                   <Input
                     id="deposit-amount"
@@ -487,16 +487,16 @@ export function GeneralSettingsTab() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Clock className="h-5 w-5" />
-            Reservation Modification Policy
+            {t("settings.modificationPolicy")}
           </CardTitle>
           <CardDescription>
-            How many hours before pickup a customer can still modify or cancel their reservation.
+            {t("settings.modificationPolicyDescription")}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 max-w-sm">
             <div className="space-y-2">
-              <Label htmlFor="modification-cutoff">Cutoff (hours before pickup)</Label>
+              <Label htmlFor="modification-cutoff">{t("settings.cutoffHours")}</Label>
               <div className="flex gap-2">
                 <Input
                   id="modification-cutoff"
@@ -511,7 +511,7 @@ export function GeneralSettingsTab() {
                   onClick={async () => {
                     const hours = parseInt(modificationCutoff);
                     if (isNaN(hours) || hours < 0) {
-                      toast.error("Please enter a valid number of hours");
+                      toast.error(t("settings.cutoffInvalid"));
                       return;
                     }
                     try {
@@ -531,7 +531,7 @@ export function GeneralSettingsTab() {
                 </Button>
               </div>
               <p className="text-sm text-muted-foreground">
-                Set to 0 to allow modifications up until pickup time.
+                {t("settings.cutoffZeroHint")}
               </p>
             </div>
           </div>

@@ -22,14 +22,14 @@ interface Feature {
   icon: string;
 }
 
-// Default features when no AI content is generated
-const defaultFeatures: Feature[] = [
-  { title: "Premium Fleet", description: "Access to a wide selection of well-maintained vehicles from economy to luxury.", icon: "Car" },
-  { title: "Full Insurance", description: "Comprehensive coverage options included for your complete peace of mind.", icon: "Shield" },
-  { title: "24/7 Support", description: "Round-the-clock customer assistance whenever you need help.", icon: "Clock" },
-  { title: "Flexible Locations", description: "Multiple pickup and drop-off locations for your convenience.", icon: "MapPin" },
-  { title: "Easy Booking", description: "Simple online booking process with instant confirmation.", icon: "CheckCircle" },
-  { title: "No Hidden Fees", description: "Transparent pricing with all costs clearly displayed upfront.", icon: "Fuel" },
+// Default features - will be translated at render time
+const defaultFeatureKeys = [
+  { titleKey: "settings.defaultFeatures.premiumFleet", descKey: "settings.defaultFeatures.premiumFleetDesc", icon: "Car" },
+  { titleKey: "settings.defaultFeatures.fullInsurance", descKey: "settings.defaultFeatures.fullInsuranceDesc", icon: "Shield" },
+  { titleKey: "settings.defaultFeatures.support247", descKey: "settings.defaultFeatures.support247Desc", icon: "Clock" },
+  { titleKey: "settings.defaultFeatures.flexibleLocations", descKey: "settings.defaultFeatures.flexibleLocationsDesc", icon: "MapPin" },
+  { titleKey: "settings.defaultFeatures.easyBooking", descKey: "settings.defaultFeatures.easyBookingDesc", icon: "CheckCircle" },
+  { titleKey: "settings.defaultFeatures.noHiddenFees", descKey: "settings.defaultFeatures.noHiddenFeesDesc", icon: "Fuel" },
 ];
 
 export default function Home() {
@@ -49,7 +49,9 @@ export default function Home() {
   const aiTagline = getSetting("ai_generated_tagline");
   const aiFeaturesRaw = getSetting("ai_generated_features");
   const aiFeatures: Feature[] = aiFeaturesRaw ? JSON.parse(aiFeaturesRaw) : [];
-  const displayFeatures = aiFeatures.length > 0 ? aiFeatures : defaultFeatures;
+  const displayFeatures: Feature[] = aiFeatures.length > 0 
+    ? aiFeatures 
+    : defaultFeatureKeys.map(f => ({ title: t(f.titleKey), description: t(f.descKey), icon: f.icon }));
 
   // Get first 3 car models for the fleet preview
   const featuredModels = carModels?.slice(0, 3) || [];
