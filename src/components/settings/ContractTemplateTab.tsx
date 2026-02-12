@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -85,6 +86,7 @@ For {company_name}: ____________________     Date: {current_date}
 Contract Number: {contract_number}`;
 
 export function ContractTemplateTab() {
+  const { t } = useTranslation();
   const { data: settings = [], isLoading } = useBusinessSettings();
   const updateSetting = useUpdateBusinessSetting();
   
@@ -108,10 +110,10 @@ export function ContractTemplateTab() {
         key: "contract_template",
         value: template,
       });
-      toast.success("Contract template saved successfully");
+      toast.success(t("settings.contractTemplateSaved"));
       setHasChanges(false);
     } catch (error) {
-      toast.error("Failed to save contract template");
+      toast.error(t("settings.contractTemplateFailed"));
     }
   };
 
@@ -174,10 +176,9 @@ export function ContractTemplateTab() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>Contract Template</CardTitle>
+              <CardTitle>{t("settings.contractTemplate")}</CardTitle>
               <CardDescription>
-                Customize the contract text that will be generated for each reservation.
-                Use placeholders to insert dynamic data.
+                {t("settings.contractTemplateDescription")}
               </CardDescription>
             </div>
             <div className="flex gap-2">
@@ -185,12 +186,12 @@ export function ContractTemplateTab() {
                 <DialogTrigger asChild>
                   <Button variant="outline" size="sm">
                     <Eye className="mr-2 h-4 w-4" />
-                    Preview
+                    {t("settings.preview")}
                   </Button>
                 </DialogTrigger>
                 <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
                   <DialogHeader>
-                    <DialogTitle>Contract Preview</DialogTitle>
+                    <DialogTitle>{t("settings.contractPreview")}</DialogTitle>
                   </DialogHeader>
                   <div className="whitespace-pre-wrap font-mono text-sm bg-muted p-4 rounded-lg">
                     {getPreviewText()}
@@ -199,7 +200,7 @@ export function ContractTemplateTab() {
               </Dialog>
               <Button variant="outline" size="sm" onClick={handleReset}>
                 <RotateCcw className="mr-2 h-4 w-4" />
-                Reset to Default
+                {t("settings.resetToDefault")}
               </Button>
               <Button
                 size="sm"
@@ -207,7 +208,7 @@ export function ContractTemplateTab() {
                 disabled={updateSetting.isPending || !hasChanges}
               >
                 <Save className="mr-2 h-4 w-4" />
-                {updateSetting.isPending ? "Saving..." : "Save Template"}
+                {updateSetting.isPending ? t("settings.saving") : t("settings.saveTemplate")}
               </Button>
             </div>
           </div>
@@ -227,10 +228,9 @@ export function ContractTemplateTab() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Available Placeholders</CardTitle>
+        <CardTitle className="text-base">{t("settings.availablePlaceholders")}</CardTitle>
           <CardDescription>
-            Click on a placeholder to insert it at the end of the template. These will be
-            replaced with actual data when generating contracts.
+            {t("settings.placeholderHint")}
           </CardDescription>
         </CardHeader>
         <CardContent>
