@@ -8,6 +8,7 @@ import { useCurrency } from "@/hooks/use-currency";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useTenant } from "@/contexts/TenantContext";
 
 // Icon mapping for AI-generated features
 const iconMap: Record<string, React.ElementType> = {
@@ -36,12 +37,14 @@ export default function Home() {
   const { data: carModels, isLoading } = usePublicCarModels();
   const { format: formatPrice } = useCurrency();
   const { data: settings = [] } = useBusinessSettings();
+  const { tenantSlug, tenantName } = useTenant();
+
+  const basePath = tenantSlug ? `/t/${tenantSlug}` : "";
 
   const getSetting = (key: string, defaultValue: string = "") => 
     settings.find((s) => s.key === key)?.value || defaultValue;
 
-  // Get settings-driven content
-  const businessName = getSetting("business_name", "GD Carrental");
+  const businessName = tenantName || getSetting("business_name", "Car Rental");
   const heroEyebrow = getSetting("hero_eyebrow", "Premium Car Rental Experience");
   const aiTagline = getSetting("ai_generated_tagline");
   const aiFeaturesRaw = getSetting("ai_generated_features");
@@ -159,7 +162,7 @@ export default function Home() {
               className="self-start md:self-auto group"
               style={{ color: `hsl(var(--dynamic-accent, var(--accent)))` }}
             >
-              <Link to="/vehicles" className="flex items-center gap-2">
+              <Link to={`${basePath}/vehicles`} className="flex items-center gap-2">
                 {t("public.viewAllVehicles")}
                 <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
               </Link>
@@ -187,6 +190,7 @@ export default function Home() {
                   carModel={model} 
                   formatPrice={formatPrice}
                   featured={index === 0}
+                  basePath={basePath}
                 />
               ))}
             </div>
@@ -313,7 +317,7 @@ export default function Home() {
                 color: `hsl(var(--dynamic-primary, var(--primary)))`
               }}
             >
-              <Link to="/vehicles" className="flex items-center gap-2">
+              <Link to={`${basePath}/vehicles`} className="flex items-center gap-2">
                 {t("public.browseVehicles")}
                 <ChevronRight className="h-5 w-5" />
               </Link>
@@ -329,6 +333,7 @@ function FeaturedCarCard({
   carModel, 
   formatPrice,
   featured = false,
+  basePath = "",
 }: { 
   carModel: {
     id: string;
@@ -343,12 +348,13 @@ function FeaturedCarCard({
   };
   formatPrice: (amount: number) => string;
   featured?: boolean;
+  basePath?: string;
 }) {
   const { t } = useTranslation();
   
   return (
     <Link 
-      to={`/vehicles/${carModel.id}`}
+      to={`${basePath}/vehicles/${carModel.id}`}
       className={`group relative rounded-2xl overflow-hidden border transition-all duration-300 hover:shadow-2xl hover:-translate-y-2 ${
         featured ? 'md:row-span-1' : ''
       }`}

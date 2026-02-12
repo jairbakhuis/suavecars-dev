@@ -1,4 +1,5 @@
 import { useParams, Link } from "react-router-dom";
+import { useTenant } from "@/contexts/TenantContext";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { PublicLayout } from "@/components/layout/PublicLayout";
@@ -13,6 +14,8 @@ import { CheckCircle, Calendar, MapPin, Car, Mail, Phone, Printer, MessageCircle
 
 export default function Confirmation() {
   const { id } = useParams<{ id: string }>();
+  const { tenantSlug } = useTenant();
+  const basePath = tenantSlug ? `/t/${tenantSlug}` : "";
   const { format: formatCurrency } = useCurrency();
   const { getSetting } = useSettings();
   const whatsappNumber = getSetting("whatsapp_number");
@@ -258,7 +261,7 @@ export default function Confirmation() {
               Print Confirmation
             </Button>
             <Button asChild>
-              <Link to={`/manage-reservation?ref=${reservation.reservation_number}&email=${encodeURIComponent(client?.email || "")}`}>
+              <Link to={`${basePath}/manage-reservation?ref=${reservation.reservation_number}&email=${encodeURIComponent(client?.email || "")}`}>
                 Modify or Cancel
               </Link>
             </Button>

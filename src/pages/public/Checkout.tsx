@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
+import { useTenant } from "@/contexts/TenantContext";
 import { differenceInDays, format } from "date-fns";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { BookingSteps } from "@/components/booking/BookingSteps";
@@ -32,6 +33,8 @@ const CHECKOUT_STEPS = [
 export default function Checkout() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { tenantSlug } = useTenant();
+  const basePath = tenantSlug ? `/t/${tenantSlug}` : "";
 
   const vehicleId = searchParams.get("vehicleId");
   const pickupDate = searchParams.get("pickup") ? new Date(searchParams.get("pickup")!) : undefined;
@@ -282,7 +285,7 @@ export default function Checkout() {
       }
 
       // 8. Navigate to confirmation
-      navigate(`/confirmation/${reservationId}`);
+      navigate(`${basePath}/confirmation/${reservationId}`);
     } catch (error: any) {
       console.error("Booking error:", error);
       toast.error(error?.message || "Failed to create booking. Please try again.");
@@ -301,7 +304,7 @@ export default function Checkout() {
             Missing required booking information. Please start your search again.
           </p>
           <Button 
-            onClick={() => navigate("/")}
+            onClick={() => navigate(`${basePath}`)}
             style={{ 
               backgroundColor: `hsl(var(--dynamic-accent, var(--primary)))`,
               color: `hsl(var(--dynamic-accent-foreground, var(--primary-foreground)))`
@@ -339,7 +342,7 @@ export default function Checkout() {
             This vehicle is no longer available for your selected dates.
           </p>
           <Button 
-            onClick={() => navigate("/vehicles")}
+            onClick={() => navigate(`${basePath}/vehicles`)}
             style={{ 
               backgroundColor: `hsl(var(--dynamic-accent, var(--primary)))`,
               color: `hsl(var(--dynamic-accent-foreground, var(--primary-foreground)))`
