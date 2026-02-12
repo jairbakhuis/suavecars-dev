@@ -1,28 +1,79 @@
 
-## SaaS Platform Setup Plan
+# Full Translation Coverage Plan
 
-### What's Already Done (database is ready)
-- `tenants` table with slug, custom_domain, subscription_status, owner_user_id
-- `tenant_memberships` table linking users to tenants with roles (owner/admin/staff)
-- `platform_invoices` table for per-tenant billing
-- `user_roles` with super_admin/admin/staff roles
-- `tenant_id` columns on all data tables
-- Auto-role-assignment trigger on signup
-- 0 tenants, 0 admin emails -- clean slate
+## Problem
+Currently only a few pages (Dashboard, Settings, Invoices, Home) use the translation system. The rest of the admin backend and the public-facing website have hardcoded English text.
 
-### ✅ Phase 1: Root Login Page + Super Admin Setup — DONE
-### ✅ Phase 2: Super Admin Platform Pages — DONE
-### ✅ Phase 3: Auth Updates — DONE
-### ✅ Phase 4: Tenant-Scoped Routing — DONE
-### ✅ Phase 5: Tenant Onboarding Flow — DONE
-### ✅ Phase 6: Branding Cleanup — DONE
-### ✅ Phase 7: Remaining Hook Tenant Filtering — DONE
+## Scope
 
-All hooks now filter by tenant_id:
-- use-vehicles, use-reservations, use-clients, use-invoices, use-car-models
-- use-damage-reports, use-contracts, use-locations, use-settings, use-rental-extras
-- use-maintenance, use-vehicle-insurance, use-vehicle-inspections, use-vehicle-road-tax
-- use-public-data (public booking site queries)
+### 1. Public Website Pages (customer-facing)
+These pages have extensive hardcoded English that needs translating:
+- **Vehicles.tsx** - "Available Vehicles", "Our Fleet", "Choose Your Perfect Ride", "Explore Our Fleet", "per day", "View Details", "Filters", "vehicles available", etc.
+- **VehicleDetails.tsx** - "Vehicle Not Found", "Browse All Vehicles", "Seats", "Transmission", "Fuel", "Features & Amenities", "Select Your Dates", "Pickup Time", "Return Time", "Starting from", "/day", "Checking availability...", "Available for your dates!", "Select Dates to Book", "Continue to Checkout", "Free cancellation up to 24h before pickup", "Back", etc.
+- **Checkout.tsx** - "Add-Ons", "Your Details", "Review", "Add-Ons & Extras", "Booking Summary", "Invalid Booking", "Vehicle Not Available", "Continue", "Back", "Confirm Booking", step titles, etc.
+- **Confirmation.tsx** - Booking confirmation messages
+- **ManageReservation.tsx** - Reservation management text
+- **Terms.tsx** - Terms and conditions
+- **BookingSearchForm.tsx** - "Pickup Date", "Return Date", "Location", "Search"
+- **CustomerForm.tsx** - "First Name", "Last Name", form labels and validation messages
+- **ExtrasSelector.tsx** - Extras-related labels
+- **PriceSummary.tsx** - Price breakdown labels
+- **BookingSteps.tsx** - Step labels
 
-### Ready for Testing
-- End-to-end: create tenant → owner signup → tenant admin panel → public booking
+### 2. Admin Backend Pages
+These pages need translation support added:
+- **Reservations.tsx** - Page uses translation keys but many sub-components don't
+- **Fleet.tsx** - Vehicle management text
+- **Clients.tsx** - Client management text
+- **Contracts.tsx** - Contract management text
+- **DamageReports.tsx** - Damage report text
+- Various dialog components (ReservationDetailsDialog, VehicleDetailsDialog, ClientDetailsDialog, etc.)
+
+### 3. Translation Files
+Both `en.json` and `nl.json` need new keys for:
+- `public.vehicles.*` - Vehicle listing page
+- `public.vehicleDetails.*` - Vehicle detail page
+- `public.checkout.*` - Checkout flow
+- `public.confirmation.*` - Confirmation page
+- `public.manage.*` - Manage reservation page
+- `public.terms.*` - Terms page
+- `booking.*` - Booking form components (search form, customer form, extras, price summary)
+
+## Technical Approach
+
+### Step 1: Expand translation JSON files
+Add all missing translation keys to both `en.json` and `nl.json` covering every hardcoded string across the app.
+
+### Step 2: Update public-facing pages
+Add `useTranslation` hook and replace all hardcoded strings with `t()` calls in:
+- `Vehicles.tsx`
+- `VehicleDetails.tsx`
+- `Checkout.tsx`
+- `Confirmation.tsx`
+- `ManageReservation.tsx`
+- `Terms.tsx`
+
+### Step 3: Update shared booking components
+Add translations to:
+- `BookingSearchForm.tsx`
+- `CustomerForm.tsx`
+- `ExtrasSelector.tsx`
+- `PriceSummary.tsx`
+- `BookingSteps.tsx`
+- `VehicleFilters.tsx`
+
+### Step 4: Update admin backend pages
+Add translations to pages/components that are still using hardcoded text:
+- `Fleet.tsx` and fleet sub-components
+- `Clients.tsx` and client sub-components
+- `Contracts.tsx`
+- `DamageReports.tsx`
+- `Reservations.tsx` sub-components
+- Various dialog components
+
+### Step 5: Default features translation
+The `defaultFeatures` array in `Home.tsx` has hardcoded English. These need to use `t()` calls so they translate when the language changes.
+
+## Estimated Changes
+- ~2 large JSON file updates (en.json and nl.json with 150+ new keys each)
+- ~20+ component/page file updates to add `useTranslation` and replace hardcoded strings
