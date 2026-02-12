@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
@@ -38,43 +39,44 @@ import { format, startOfWeek, endOfWeek } from "date-fns";
 import { toast } from "sonner";
 import { StatCard } from "@/components/ui/stat-card";
 
-// Filter configuration for reservations
-const reservationFilters: FilterConfig[] = [
-  {
-    id: "search",
-    label: "Search",
-    type: "search",
-    placeholder: "Search reservations, clients, vehicles...",
-    searchFields: [
-      "reservation_number",
-      "clients.first_name",
-      "clients.last_name",
-      "clients.email",
-      "clients.phone",
-      "vehicles.license_plate",
-      "vehicles.car_models.brand",
-      "vehicles.car_models.model",
-    ],
-  },
-  {
-    id: "status",
-    label: "Status",
-    type: "select",
-    options: [
-      { label: "Pending", value: "pending" },
-      { label: "Confirmed", value: "confirmed" },
-      { label: "Active", value: "active" },
-    ],
-  },
-  {
-    id: "start_date",
-    label: "Pickup Date",
-    type: "daterange",
-    placeholder: "Filter by pickup",
-  },
-];
-
 const Reservations = () => {
+  const { t } = useTranslation();
+
+  const reservationFilters: FilterConfig[] = [
+    {
+      id: "search",
+      label: t("common.search"),
+      type: "search",
+      placeholder: t("reservations.title") + "...",
+      searchFields: [
+        "reservation_number",
+        "clients.first_name",
+        "clients.last_name",
+        "clients.email",
+        "clients.phone",
+        "vehicles.license_plate",
+        "vehicles.car_models.brand",
+        "vehicles.car_models.model",
+      ],
+    },
+    {
+      id: "status",
+      label: t("common.status"),
+      type: "select",
+      options: [
+        { label: t("reservations.status.pending"), value: "pending" },
+        { label: t("reservations.status.confirmed"), value: "confirmed" },
+        { label: t("reservations.status.active"), value: "active" },
+      ],
+    },
+    {
+      id: "start_date",
+      label: t("reservations.pickupDate"),
+      type: "daterange",
+      placeholder: t("reservations.pickup"),
+    },
+  ];
+
   const { data: reservations = [], isLoading } = useReservations();
   const { data: vehicles = [] } = useVehicles();
   const { data: carModels = [] } = useCarModels();
@@ -91,14 +93,11 @@ const Reservations = () => {
   const [showCompleted, setShowCompleted] = useState(false);
   const [filteredActiveReservations, setFilteredActiveReservations] = useState<Reservation[]>([]);
 
-  // Details dialog state
   const [detailsReservation, setDetailsReservation] = useState<Reservation | null>(null);
 
-  // Pickup/Return state
   const [inspectionReservation, setInspectionReservation] = useState<Reservation | null>(null);
   const [inspectionType, setInspectionType] = useState<InspectionType>("pickup");
 
-  // Split reservations into active and completed
   const activeReservations = reservations.filter(
     (r) => r.status !== "completed" && r.status !== "cancelled"
   );
@@ -106,7 +105,6 @@ const Reservations = () => {
     (r) => r.status === "completed" || r.status === "cancelled"
   );
 
-  // Stats
   const stats = useMemo(() => {
     const now = new Date();
     const weekStart = startOfWeek(now, { weekStartsOn: 0 });
@@ -123,7 +121,6 @@ const Reservations = () => {
     return { active, upcoming, confirmed, completed };
   }, [reservations]);
 
-  // Callback for filtered data
   const handleFilteredDataChange = useCallback((data: Reservation[]) => {
     setFilteredActiveReservations(data);
   }, []);
@@ -146,33 +143,33 @@ const Reservations = () => {
         status: editForm.status,
         notes: editForm.notes || null,
       });
-      toast.success("Reservation updated");
+      toast.success(t("messages.updateSuccess"));
       setEditDialogOpen(false);
       setEditingReservation(null);
     } catch (error) {
-      toast.error("Failed to update reservation");
+      toast.error(t("messages.updateFailed"));
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this reservation?")) return;
+    if (!confirm(t("messages.confirmDelete"))) return;
     try {
       await deleteReservation.mutateAsync(id);
-      toast.success("Reservation deleted");
+      toast.success(t("messages.deleteSuccess"));
     } catch (error) {
-      toast.error("Failed to delete reservation");
+      toast.error(t("messages.deleteFailed"));
     }
   };
 
   const columns = [
     {
-      header: "Reservation #",
+      header: t("reservations.reservationNumber"),
       accessorKey: "reservation_number" as const,
       className: "font-medium",
       sortable: true,
     },
     {
-      header: "Client",
+      header: t("reservations.client"),
       cell: (row: Reservation) =>
         row.clients
           ? `${row.clients.first_name} ${row.clients.last_name}`
@@ -185,7 +182,7 @@ const Reservations = () => {
       },
     },
     {
-      header: "Vehicle",
+      header: t("reservations.vehicle"),
       cell: (row: Reservation) =>
         row.vehicles?.car_models
           ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model} (${row.vehicles.license_plate})`
@@ -198,7 +195,7 @@ const Reservations = () => {
       },
     },
     {
-      header: "Pickup",
+      header: t("reservations.pickup"),
       cell: (row: Reservation) =>
         format(new Date(row.start_date), "MMM d, yyyy"),
       sortable: true,
@@ -206,7 +203,7 @@ const Reservations = () => {
         new Date(a.start_date).getTime() - new Date(b.start_date).getTime(),
     },
     {
-      header: "Return",
+      header: t("reservations.return"),
       cell: (row: Reservation) =>
         format(new Date(row.end_date), "MMM d, yyyy"),
       sortable: true,
@@ -214,22 +211,22 @@ const Reservations = () => {
         new Date(a.end_date).getTime() - new Date(b.end_date).getTime(),
     },
     {
-      header: "Total",
+      header: t("common.total"),
       accessorKey: "total_amount" as const,
       cell: (row: Reservation) =>
         `$${row.total_amount.toLocaleString()}`,
       sortable: true,
     },
     {
-      header: "Status",
+      header: t("common.status"),
       accessorKey: "status" as const,
       cell: (row: Reservation) => (
-        <StatusBadge variant={row.status}>{row.status}</StatusBadge>
+        <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge>
       ),
       sortable: true,
     },
     {
-      header: "Actions",
+      header: t("common.actions"),
       cell: (row: Reservation) => {
         const vehicle = vehicles.find((v) => v.id === row.vehicle_id);
         const canCheckOut = row.status === "confirmed" && vehicle;
@@ -241,7 +238,7 @@ const Reservations = () => {
               <Button
                 variant="ghost"
                 size="icon"
-                title="Start Rental (Pickup)"
+                title={t("reservations.processPickup")}
                 onClick={(e) => {
                   e.stopPropagation();
                   setInspectionReservation(row);
@@ -255,7 +252,7 @@ const Reservations = () => {
               <Button
                 variant="ghost"
                 size="icon"
-                title="End Rental (Return)"
+                title={t("reservations.processReturn")}
                 onClick={(e) => {
                   e.stopPropagation();
                   setInspectionReservation(row);
@@ -293,26 +290,25 @@ const Reservations = () => {
 
   return (
     <AppLayout>
-      <PageHeader title="Reservations" description="Manage bookings and rental schedules">
+      <PageHeader title={t("reservations.title")} description={t("reservations.description")}>
         <Button onClick={() => setWizardOpen(true)}>
           <Plus className="mr-2 h-4 w-4" />
-          New Reservation
+          {t("reservations.newReservation")}
         </Button>
       </PageHeader>
 
       {/* Stats Overview */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard title="Active Rentals" value={stats.active} icon={Car} />
-        <StatCard title="Upcoming This Week" value={stats.upcoming} icon={CalendarClock} />
-        <StatCard title="Confirmed" value={stats.confirmed} icon={CalendarCheck} />
-        <StatCard title="Completed" value={stats.completed} icon={CircleCheckBig} />
+        <StatCard title={t("dashboard.activeRentals")} value={stats.active} icon={Car} />
+        <StatCard title={t("dashboard.upcomingReservations")} value={stats.upcoming} icon={CalendarClock} />
+        <StatCard title={t("reservations.status.confirmed")} value={stats.confirmed} icon={CalendarCheck} />
+        <StatCard title={t("reservations.status.completed")} value={stats.completed} icon={CircleCheckBig} />
       </div>
 
       {/* Active Reservations */}
       <div className="space-y-4">
-        <h2 className="text-lg font-semibold">Active Reservations</h2>
+        <h2 className="text-lg font-semibold">{t("reservations.title")}</h2>
         
-        {/* Filters */}
         <TableFilters
           filters={reservationFilters}
           data={activeReservations}
@@ -322,7 +318,7 @@ const Reservations = () => {
         <DataTable
           columns={columns}
           data={filteredActiveReservations}
-          emptyMessage="No active reservations match your filters."
+          emptyMessage={t("reservations.noReservations")}
           isLoading={isLoading}
           onRowClick={(row) => setDetailsReservation(row)}
         />
@@ -334,12 +330,12 @@ const Reservations = () => {
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-muted-foreground" />
             <h2 className="text-lg font-semibold">
-              Completed & Cancelled ({completedReservations.length})
+              {t("dashboard.completedReservations")} ({completedReservations.length})
             </h2>
           </div>
           <div className="flex items-center gap-2">
             <Label htmlFor="show-completed" className="text-sm text-muted-foreground">
-              Show completed
+              {t("dashboard.showCompleted")}
             </Label>
             <Switch
               id="show-completed"
@@ -353,14 +349,13 @@ const Reservations = () => {
           <DataTable
             columns={columns}
             data={completedReservations}
-            emptyMessage="No completed or cancelled reservations yet."
+            emptyMessage={t("dashboard.noCompleted")}
             isLoading={isLoading}
             onRowClick={(row) => setDetailsReservation(row)}
           />
         )}
       </div>
 
-      {/* Reservation Details Dialog */}
       <ReservationDetailsDialog
         reservation={detailsReservation}
         open={!!detailsReservation}
@@ -369,23 +364,21 @@ const Reservations = () => {
         }}
       />
 
-      {/* New Reservation Wizard */}
       <ReservationWizard open={wizardOpen} onOpenChange={setWizardOpen} />
 
-      {/* Edit Reservation Dialog (simple status/notes update) */}
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Reservation</DialogTitle>
+            <DialogTitle>{t("common.edit")} {t("reservations.title")}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             {editingReservation && (
               <div className="text-sm text-muted-foreground">
                 <p>
-                  <strong>Reservation:</strong> {editingReservation.reservation_number}
+                  <strong>{t("reservations.reservationNumber")}:</strong> {editingReservation.reservation_number}
                 </p>
                 <p>
-                  <strong>Client:</strong>{" "}
+                  <strong>{t("reservations.client")}:</strong>{" "}
                   {editingReservation.clients
                     ? `${editingReservation.clients.first_name} ${editingReservation.clients.last_name}`
                     : "Unknown"}
@@ -394,7 +387,7 @@ const Reservations = () => {
             )}
 
             <div className="space-y-2">
-              <Label>Status</Label>
+              <Label>{t("common.status")}</Label>
               <Select
                 value={editForm.status}
                 onValueChange={(value) =>
@@ -405,17 +398,17 @@ const Reservations = () => {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="pending">Pending</SelectItem>
-                  <SelectItem value="confirmed">Confirmed</SelectItem>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="completed">Completed</SelectItem>
-                  <SelectItem value="cancelled">Cancelled</SelectItem>
+                  <SelectItem value="pending">{t("reservations.status.pending")}</SelectItem>
+                  <SelectItem value="confirmed">{t("reservations.status.confirmed")}</SelectItem>
+                  <SelectItem value="active">{t("reservations.status.active")}</SelectItem>
+                  <SelectItem value="completed">{t("reservations.status.completed")}</SelectItem>
+                  <SelectItem value="cancelled">{t("reservations.status.cancelled")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-2">
-              <Label>Notes</Label>
+              <Label>{t("common.notes")}</Label>
               <Textarea
                 value={editForm.notes}
                 onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
@@ -426,13 +419,12 @@ const Reservations = () => {
               onClick={handleUpdateReservation}
               disabled={updateReservation.isPending}
             >
-              {updateReservation.isPending ? "Updating..." : "Update Reservation"}
+              {updateReservation.isPending ? t("common.processing") : t("common.update")}
             </Button>
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* Vehicle Pickup/Return Dialog */}
       {inspectionReservation && (
         <VehiclePickupReturn
           reservation={inspectionReservation}

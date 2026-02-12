@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
@@ -36,35 +37,36 @@ import { Plus, Trash2, Edit, AlertTriangle } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
-// Filter configuration for damage reports
-const damageFilters: FilterConfig[] = [
-  {
-    id: "search",
-    label: "Search",
-    type: "search",
-    placeholder: "Search by vehicle, damage type...",
-    searchFields: [
-      "damage_type",
-      "description",
-      "location_on_vehicle",
-      "vehicles.license_plate",
-      "vehicles.car_models.brand",
-      "vehicles.car_models.model",
-    ],
-  },
-  {
-    id: "severity",
-    label: "Severity",
-    type: "select",
-    options: [
-      { label: "Minor", value: "minor" },
-      { label: "Moderate", value: "moderate" },
-      { label: "Severe", value: "severe" },
-    ],
-  },
-];
-
 const DamageReports = () => {
+  const { t } = useTranslation();
+
+  const damageFilters: FilterConfig[] = [
+    {
+      id: "search",
+      label: t("common.search"),
+      type: "search",
+      placeholder: t("damageReports.searchReports"),
+      searchFields: [
+        "damage_type",
+        "description",
+        "location_on_vehicle",
+        "vehicles.license_plate",
+        "vehicles.car_models.brand",
+        "vehicles.car_models.model",
+      ],
+    },
+    {
+      id: "severity",
+      label: t("damageReports.damageType"),
+      type: "select",
+      options: [
+        { label: t("damageReports.severity.minor"), value: "minor" },
+        { label: t("damageReports.severity.moderate"), value: "moderate" },
+        { label: t("damageReports.severity.severe"), value: "severe" },
+      ],
+    },
+  ];
+
   const { data: reports = [], isLoading } = useDamageReports();
   const { data: vehicles = [] } = useVehicles();
   const { data: reservations = [] } = useReservations();
@@ -77,7 +79,6 @@ const DamageReports = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filteredReports, setFilteredReports] = useState<typeof reports>([]);
 
-  // Callback for filtered reports
   const handleFilteredReportsChange = useCallback((data: typeof reports) => {
     setFilteredReports(data);
   }, []);
@@ -95,7 +96,7 @@ const DamageReports = () => {
 
   const handleSubmit = async () => {
     if (!form.vehicle_id || !form.damage_type || !form.description) {
-      toast.error("Please fill in vehicle, damage type, and description");
+      toast.error(t("messages.saveFailed"));
       return;
     }
 
@@ -110,7 +111,7 @@ const DamageReports = () => {
           repair_cost: form.repair_cost || null,
           notes: form.notes || null,
         });
-        toast.success("Report updated");
+        toast.success(t("messages.updateSuccess"));
       } else {
         await createReport.mutateAsync({
           vehicle_id: form.vehicle_id,
@@ -127,12 +128,12 @@ const DamageReports = () => {
           marker_x: null,
           marker_y: null,
         });
-        toast.success("Report created");
+        toast.success(t("messages.saveSuccess"));
       }
       setDialogOpen(false);
       resetForm();
     } catch (error) {
-      toast.error("Failed to save report");
+      toast.error(t("messages.saveFailed"));
     }
   };
 
@@ -166,18 +167,18 @@ const DamageReports = () => {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this damage report?")) return;
+    if (!confirm(t("damageReports.deleteConfirm"))) return;
     try {
       await deleteReport.mutateAsync(id);
-      toast.success("Report deleted");
+      toast.success(t("messages.deleteSuccess"));
     } catch (error) {
-      toast.error("Failed to delete report");
+      toast.error(t("messages.deleteFailed"));
     }
   };
 
   const columns = [
     {
-      header: "Vehicle",
+      header: t("common.vehicle"),
       cell: (row: typeof reports[0]) =>
         row.vehicles?.car_models
           ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model} (${row.vehicles.license_plate})`
@@ -194,43 +195,44 @@ const DamageReports = () => {
       },
     },
     {
-      header: "Damage Type",
+      header: t("damageReports.damageType"),
       accessorKey: "damage_type" as const,
+      cell: (row: typeof reports[0]) => t(`damageReports.damageTypes.${row.damage_type}`, row.damage_type),
       sortable: true,
     },
     {
-      header: "Severity",
+      header: t("common.status"),
       accessorKey: "severity" as const,
       cell: (row: typeof reports[0]) => (
-        <StatusBadge variant={row.severity}>{row.severity}</StatusBadge>
+        <StatusBadge variant={row.severity}>{t(`damageReports.severity.${row.severity}`)}</StatusBadge>
       ),
       sortable: true,
     },
     {
-      header: "Location",
+      header: t("damageReports.location"),
       accessorKey: "location_on_vehicle" as const,
       cell: (row: typeof reports[0]) => row.location_on_vehicle || "-",
       sortable: true,
     },
     {
-      header: "Repair Cost",
+      header: t("damageReports.repairCost"),
       accessorKey: "repair_cost" as const,
       cell: (row: typeof reports[0]) =>
         row.repair_cost ? formatCurrency(row.repair_cost) : "-",
       sortable: true,
     },
     {
-      header: "Reported",
+      header: t("common.reported"),
       accessorKey: "reported_at" as const,
       cell: (row: typeof reports[0]) =>
         format(new Date(row.reported_at), "MMM d, yyyy"),
       sortable: true,
     },
     {
-      header: "Repaired",
+      header: t("common.repaired"),
       cell: (row: typeof reports[0]) => (
         <StatusBadge variant={row.repaired_at ? "completed" : "pending"}>
-          {row.repaired_at ? "Yes" : "No"}
+          {row.repaired_at ? t("common.yes") : t("common.no")}
         </StatusBadge>
       ),
       sortable: true,
@@ -241,7 +243,7 @@ const DamageReports = () => {
       },
     },
     {
-      header: "Actions",
+      header: t("common.actions"),
       cell: (row: typeof reports[0]) => (
         <div className="flex gap-2">
           <Button
@@ -277,7 +279,7 @@ const DamageReports = () => {
 
   return (
     <AppLayout>
-      <PageHeader title="Damage Reports" description="Track vehicle damage and repairs">
+      <PageHeader title={t("damageReports.title")} description={t("damageReports.description")}>
         <Dialog
           open={dialogOpen}
           onOpenChange={(open) => {
@@ -288,19 +290,19 @@ const DamageReports = () => {
           <DialogTrigger asChild>
             <Button>
               <Plus className="mr-2 h-4 w-4" />
-              New Report
+              {t("damageReports.newReport")}
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>
-                {editingId ? "Edit Damage Report" : "Create Damage Report"}
+                {editingId ? t("damageReports.editReport") : t("damageReports.createReport")}
               </DialogTitle>
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Vehicle *</Label>
+                  <Label>{t("common.vehicle")} *</Label>
                   <Select
                     value={form.vehicle_id}
                     onValueChange={(value) =>
@@ -309,7 +311,7 @@ const DamageReports = () => {
                     disabled={!!editingId}
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="Select vehicle" />
+                      <SelectValue placeholder={t("damageReports.selectVehicle")} />
                     </SelectTrigger>
                     <SelectContent>
                       {vehicles.map((vehicle) => (
@@ -322,7 +324,7 @@ const DamageReports = () => {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Related Reservation (optional)</Label>
+                  <Label>{t("damageReports.relatedReservation")}</Label>
                   <Select
                     value={form.reservation_id || "none"}
                     onValueChange={(value) =>
@@ -330,10 +332,10 @@ const DamageReports = () => {
                     }
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="Select reservation" />
+                      <SelectValue placeholder={t("damageReports.selectReservation")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">None</SelectItem>
+                      <SelectItem value="none">{t("common.none")}</SelectItem>
                       {reservations.map((res) => (
                         <SelectItem key={res.id} value={res.id}>
                           {res.reservation_number}
@@ -345,7 +347,7 @@ const DamageReports = () => {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Damage Type *</Label>
+                  <Label>{t("damageReports.damageType")} *</Label>
                   <Select
                     value={form.damage_type}
                     onValueChange={(value) =>
@@ -353,22 +355,22 @@ const DamageReports = () => {
                     }
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="Select type" />
+                      <SelectValue placeholder={t("damageReports.selectType")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="scratch">Scratch</SelectItem>
-                      <SelectItem value="dent">Dent</SelectItem>
-                      <SelectItem value="crack">Crack</SelectItem>
-                      <SelectItem value="broken_part">Broken Part</SelectItem>
-                      <SelectItem value="mechanical">Mechanical Issue</SelectItem>
-                      <SelectItem value="interior">Interior Damage</SelectItem>
-                      <SelectItem value="tire">Tire Damage</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
+                      <SelectItem value="scratch">{t("damageReports.damageTypes.scratch")}</SelectItem>
+                      <SelectItem value="dent">{t("damageReports.damageTypes.dent")}</SelectItem>
+                      <SelectItem value="crack">{t("damageReports.damageTypes.crack")}</SelectItem>
+                      <SelectItem value="broken_part">{t("damageReports.damageTypes.broken_part")}</SelectItem>
+                      <SelectItem value="mechanical">{t("damageReports.damageTypes.mechanical")}</SelectItem>
+                      <SelectItem value="interior">{t("damageReports.damageTypes.interior")}</SelectItem>
+                      <SelectItem value="tire">{t("damageReports.damageTypes.tire")}</SelectItem>
+                      <SelectItem value="other">{t("damageReports.damageTypes.other")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Severity</Label>
+                  <Label>{t("common.status")}</Label>
                   <Select
                     value={form.severity}
                     onValueChange={(value) =>
@@ -379,26 +381,26 @@ const DamageReports = () => {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="minor">Minor</SelectItem>
-                      <SelectItem value="moderate">Moderate</SelectItem>
-                      <SelectItem value="severe">Severe</SelectItem>
+                      <SelectItem value="minor">{t("damageReports.severity.minor")}</SelectItem>
+                      <SelectItem value="moderate">{t("damageReports.severity.moderate")}</SelectItem>
+                      <SelectItem value="severe">{t("damageReports.severity.severe")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Location on Vehicle</Label>
+                  <Label>{t("damageReports.location")}</Label>
                   <Input
                     value={form.location_on_vehicle}
                     onChange={(e) =>
                       setForm({ ...form, location_on_vehicle: e.target.value })
                     }
-                    placeholder="e.g., Front bumper, Driver door"
+                    placeholder={t("damageReports.locationPlaceholder")}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Estimated Repair Cost</Label>
+                  <Label>{t("damageReports.estimatedRepairCost")}</Label>
                   <Input
                     type="number"
                     value={form.repair_cost}
@@ -409,15 +411,15 @@ const DamageReports = () => {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Description *</Label>
+                <Label>{t("common.description")} *</Label>
                 <Textarea
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  placeholder="Describe the damage in detail..."
+                  placeholder={t("damageReports.descriptionPlaceholder")}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Notes</Label>
+                <Label>{t("common.notes")}</Label>
                 <Textarea
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -427,7 +429,7 @@ const DamageReports = () => {
                 onClick={handleSubmit}
                 disabled={createReport.isPending || updateReport.isPending}
               >
-                {editingId ? "Update Report" : "Create Report"}
+                {editingId ? t("damageReports.editReport") : t("damageReports.createReport")}
               </Button>
             </div>
           </DialogContent>
@@ -441,7 +443,7 @@ const DamageReports = () => {
             <AlertTriangle className="h-5 w-5 text-destructive" />
           </div>
           <div>
-            <p className="text-sm text-muted-foreground">Unrepaired Damages</p>
+            <p className="text-sm text-muted-foreground">{t("damageReports.unrepairedDamages")}</p>
             <p className="text-2xl font-bold">{unrepairedCount}</p>
           </div>
         </div>
@@ -450,7 +452,7 @@ const DamageReports = () => {
             <AlertTriangle className="h-5 w-5 text-warning" />
           </div>
           <div>
-            <p className="text-sm text-muted-foreground">Est. Repair Cost</p>
+            <p className="text-sm text-muted-foreground">{t("damageReports.estRepairCost")}</p>
             <p className="text-2xl font-bold">{formatCurrency(totalRepairCost)}</p>
           </div>
         </div>
@@ -465,7 +467,7 @@ const DamageReports = () => {
         <DataTable
           columns={columns}
           data={filteredReports}
-          emptyMessage="No damage reports match your filters."
+          emptyMessage={t("damageReports.noMatchingReports")}
           isLoading={isLoading}
         />
       </div>

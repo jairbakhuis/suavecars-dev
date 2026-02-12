@@ -188,7 +188,17 @@
     "maintenanceOverdue": "Maintenance overdue by {{km}} km",
     "maintenanceDueSoon": "Maintenance due in {{km}} km",
     "maintenanceNextService": "Next service in {{km}} km",
-    "noMatchingVehicles": "No vehicles match your search."
+    "noMatchingVehicles": "No vehicles match your search.",
+    "fuelTypes": {
+      "petrol": "Petrol",
+      "diesel": "Diesel",
+      "electric": "Electric",
+      "hybrid": "Hybrid"
+    },
+    "transmissions": {
+      "automatic": "Automatic",
+      "manual": "Manual"
+    }
   },
   "clients": {
     "title": "Clients",

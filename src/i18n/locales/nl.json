@@ -188,7 +188,17 @@
     "maintenanceOverdue": "Onderhoud achterstallig met {{km}} km",
     "maintenanceDueSoon": "Onderhoud over {{km}} km",
     "maintenanceNextService": "Volgende service over {{km}} km",
-    "noMatchingVehicles": "Geen voertuigen gevonden voor uw zoekopdracht."
+    "noMatchingVehicles": "Geen voertuigen gevonden voor uw zoekopdracht.",
+    "fuelTypes": {
+      "petrol": "Benzine",
+      "diesel": "Diesel",
+      "electric": "Elektrisch",
+      "hybrid": "Hybride"
+    },
+    "transmissions": {
+      "automatic": "Automaat",
+      "manual": "Handgeschakeld"
+    }
   },
   "clients": {
     "title": "Klanten",
