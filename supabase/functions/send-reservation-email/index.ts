@@ -540,9 +540,16 @@ serve(async (req) => {
   </div>
 
   <div style="padding: 20px 0; border-top: 1px solid #eee; margin-top: 20px;">
+    ${replyToAddr ? `
+    <p style="margin: 0; color: #64748b; font-size: 14px;">
+      If you have any questions, please contact us at:
+      <a href="mailto:${replyToAddr}" style="color: #2563eb; text-decoration: none; font-weight: bold;">${replyToAddr}</a>
+    </p>
+    ` : `
     <p style="margin: 0; color: #64748b; font-size: 14px;">
       If you have any questions, please don't hesitate to contact us.
     </p>
+    `}
   </div>
 </body>
 </html>
@@ -843,9 +850,16 @@ serve(async (req) => {
   </div>
 
   <div style="padding: 20px 0; border-top: 1px solid #eee; margin-top: 20px;">
+    ${emailReplyTo ? `
+    <p style="margin: 0; color: #64748b; font-size: 14px;">
+      If you have any questions about your reservation, please contact us at:
+      <a href="mailto:${emailReplyTo}" style="color: #2563eb; text-decoration: none; font-weight: bold;">${emailReplyTo}</a>
+    </p>
+    ` : `
     <p style="margin: 0; color: #64748b; font-size: 14px;">
       If you have any questions about your reservation, please don't hesitate to contact us.
     </p>
+    `}
     <p style="margin: 15px 0 0 0; color: #64748b; font-size: 14px;">
       Thank you for choosing ${companyName}!
     </p>
