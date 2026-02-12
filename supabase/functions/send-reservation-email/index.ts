@@ -686,6 +686,7 @@ serve(async (req) => {
     // Downpayment settings
     const downpaymentEnabled = getSetting("downpayment_enabled") === "true";
     const downpaymentBankAccount = getSetting("downpayment_bank_account");
+    const downpaymentBankName = getSetting("downpayment_bank_name");
     const downpaymentBicSwift = getSetting("downpayment_bic_swift");
     const downpaymentAmount = parseFloat(getSetting("downpayment_amount", "0"));
     
@@ -855,8 +856,12 @@ serve(async (req) => {
       A downpayment of <strong>${fmt(downpaymentAmount)}</strong> is required to confirm your reservation.
     </p>
     <table style="width: 100%; font-size: 14px; color: #78350f;">
+      ${downpaymentBankName ? `<tr>
+        <td style="padding: 4px 0; font-weight: bold;">Bank Name:</td>
+        <td style="padding: 4px 0;">${downpaymentBankName}</td>
+      </tr>` : ""}
       <tr>
-        <td style="padding: 4px 0; font-weight: bold;">Bank Account (IBAN):</td>
+        <td style="padding: 4px 0; font-weight: bold;">Bank Account:</td>
         <td style="padding: 4px 0;">${downpaymentBankAccount}</td>
       </tr>
       <tr>

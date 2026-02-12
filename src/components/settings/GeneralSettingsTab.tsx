@@ -34,6 +34,7 @@ export function GeneralSettingsTab() {
   const [modificationCutoff, setModificationCutoff] = useState("24");
   const [downpaymentEnabled, setDownpaymentEnabled] = useState(false);
   const [downpaymentBankAccount, setDownpaymentBankAccount] = useState("");
+  const [downpaymentBankName, setDownpaymentBankName] = useState("");
   const [downpaymentBicSwift, setDownpaymentBicSwift] = useState("");
   const [downpaymentAmount, setDownpaymentAmount] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -81,6 +82,10 @@ export function GeneralSettingsTab() {
     const dpBankSetting = settings?.find((s) => s.key === "downpayment_bank_account");
     if (dpBankSetting) {
       setDownpaymentBankAccount(dpBankSetting.value);
+    }
+    const dpBankNameSetting = settings?.find((s) => s.key === "downpayment_bank_name");
+    if (dpBankNameSetting) {
+      setDownpaymentBankName(dpBankNameSetting.value);
     }
     const dpBicSetting = settings?.find((s) => s.key === "downpayment_bic_swift");
     if (dpBicSetting) {
@@ -544,6 +549,30 @@ export function GeneralSettingsTab() {
           </div>
           {downpaymentEnabled && (
             <div className="grid gap-4 max-w-sm">
+              <div className="space-y-2">
+                <Label htmlFor="downpayment-bank-name">{t("settings.bankName")}</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="downpayment-bank-name"
+                    value={downpaymentBankName}
+                    onChange={(e) => setDownpaymentBankName(e.target.value)}
+                    placeholder="e.g. ING Bank"
+                  />
+                  <Button
+                    onClick={async () => {
+                      try {
+                        await updateSetting.mutateAsync({ key: "downpayment_bank_name", value: downpaymentBankName });
+                        toast.success(t("settings.saved"));
+                      } catch (error) {
+                        toast.error(t("settings.saveFailed"));
+                      }
+                    }}
+                    disabled={updateSetting.isPending}
+                  >
+                    {updateSetting.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  </Button>
+                </div>
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="downpayment-bank">{t("settings.bankAccount")}</Label>
                 <div className="flex gap-2">
