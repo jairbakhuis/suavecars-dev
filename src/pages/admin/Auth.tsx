@@ -33,7 +33,7 @@ export default function Auth() {
   const [confirmPassword, setConfirmPassword] = useState("");
 
   // Get the intended destination from location state, or default to /admin
-  const from = (location.state as { from?: { pathname: string } })?.from?.pathname || "/admin";
+  const from = (location.state as { from?: { pathname: string } })?.from?.pathname || "/";
 
   useEffect(() => {
     const message = (location.state as { message?: string } | null)?.message;
@@ -128,7 +128,7 @@ export default function Auth() {
 
     try {
       const { error } = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin + "/admin",
+        redirect_uri: window.location.origin,
       });
 
       if (error) {

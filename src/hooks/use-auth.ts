@@ -164,7 +164,7 @@ export function useAuth() {
       };
     }
 
-    const redirectUrl = `${window.location.origin}/admin`;
+    const redirectUrl = `${window.location.origin}`;
     
     const { data, error } = await supabase.auth.signUp({
       email,
