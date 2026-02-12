@@ -1,72 +1,98 @@
 
+## SaaS Platform Setup Plan
 
-## Reservation Modification Feature
+### What's Already Done (database is ready)
+- `tenants` table with slug, custom_domain, subscription_status, owner_user_id
+- `tenant_memberships` table linking users to tenants with roles (owner/admin/staff)
+- `platform_invoices` table for per-tenant billing
+- `user_roles` with super_admin/admin/staff roles
+- `tenant_id` columns on all data tables
+- Auto-role-assignment trigger on signup
+- 0 tenants, 0 admin emails -- clean slate
 
-This feature allows customers to modify or cancel their reservations within a configurable time window, and gives admins full editing capabilities.
+### What Needs to Be Built
 
-### What will be built
+#### Phase 1: Root Login Page + Super Admin Setup
 
-**1. Cancellation/Modification Policy Setting**
-- Add a new `modification_cutoff_hours` setting (default: 24) in the General Settings tab
-- This controls how many hours before pickup a client can still modify/cancel
+**Replace `/` route** -- Instead of the tenant booking site or marketing page, make `/` a simple login page (reuse the existing Auth component style). After login:
+- Super admins go to `/admin` (platform management)
+- Tenant admins go to their tenant dashboard (based on tenant membership)
 
-**2. Public "Manage My Reservation" Page (`/manage-reservation`)**
-- A lookup form where clients enter their reservation number + email
-- Once verified, they see their reservation details and can:
-  - Change dates (with availability re-check)
-  - Cancel the reservation
-  - See a message if the cutoff has passed ("modifications are no longer allowed")
-- Date changes trigger: vehicle availability validation, total recalculation, invoice sync, and a new confirmation email (to both client and admin)
+**Files changed:**
+- `src/App.tsx` -- Route `/` to new login/redirect page
+- `index.html` -- Remove "GD Carrental" branding, use generic title
+- Remove or repurpose `MarketingHome.tsx` and `Home.tsx`
 
-**3. Edit Link in Confirmation Email**
-- Add a "Modify or Cancel Reservation" button/link in the email sent by the `send-reservation-email` edge function
-- Links to `/manage-reservation?ref=RESERVATION_NUMBER&email=CLIENT_EMAIL`
+#### Phase 2: Super Admin Platform Pages
 
-**4. Admin Reservation Editing (already partially exists)**
-- The admin `ReservationDetailsTab` already supports editing dates, vehicle, status, locations, and extras
-- This will be verified and enhanced if needed to ensure invoice syncing and email notifications work on admin edits too
+**New pages under `/admin/`** (protected, super_admin only):
 
-### Technical Details
+1. **Platform Dashboard** (`/admin`) -- Overview: total tenants, total vehicles across all tenants, platform revenue
+2. **Tenant Management** (`/admin/tenants`) -- List/create/edit tenants, see vehicle count per tenant, subscription status, trial end date
+3. **Platform Invoices** (`/admin/invoices`) -- Generate monthly invoices per tenant based on their vehicle count, view/manage payment status
 
-**Database Changes:**
-- Add `modification_cutoff_hours` to `business_settings` (value: `"24"`, label: `"Modification Cutoff (Hours)"`)
-- Add RLS policy on reservations allowing public UPDATE of `start_date`, `end_date`, `status` (to `cancelled` only) -- actually, we will use an edge function instead to avoid complex RLS
+**New files:**
+- `src/pages/platform/PlatformDashboard.tsx`
+- `src/pages/platform/TenantManagement.tsx`
+- `src/pages/platform/PlatformInvoices.tsx`
+- `src/components/platform/PlatformLayout.tsx` -- Sidebar with platform nav (Dashboard, Tenants, Invoices)
+- `src/components/platform/CreateTenantDialog.tsx` -- Form: name, slug, owner email, custom domain
+- `src/components/platform/GenerateInvoiceDialog.tsx` -- Select tenant, auto-calculate vehicle count x rate
+- `src/hooks/use-tenants.ts` -- CRUD for tenants (super admin)
+- `src/hooks/use-platform-invoices.ts` -- CRUD for platform invoices
 
-**New Edge Function: `manage-reservation`**
-- Accepts: `{ reservation_number, email, action, new_start_date?, new_end_date? }`
-- Validates reservation ownership (number + email match)
-- Checks modification cutoff window
-- For date changes: checks vehicle availability, recalculates total, updates reservation + invoice
-- For cancellation: sets status to `cancelled`
-- Triggers confirmation email on changes
-- Returns updated reservation data
+#### Phase 3: Auth Updates
 
-**New Page: `src/pages/public/ManageReservation.tsx`**
-- Step 1: Lookup form (reservation number + email)
-- Step 2: Show reservation details with modify/cancel options
-- Date picker for new dates, availability check, price recalculation preview
-- Respects the cutoff policy
+- Update `use-auth.ts` to expose `isSuperAdmin` flag
+- Update `ProtectedRoute.tsx` to support `requireSuperAdmin` prop
+- Create a post-login redirect component that sends super admins to `/admin` and tenant users to their tenant's admin panel
 
-**Modified Files:**
-- `src/App.tsx` -- add `/manage-reservation` route
-- `src/components/settings/GeneralSettingsTab.tsx` -- add modification cutoff hours field
-- `supabase/functions/send-reservation-email/index.ts` -- add "Manage Reservation" link in email HTML
-- `src/pages/public/Confirmation.tsx` -- add "Manage Reservation" link
-- `src/hooks/use-reservations.ts` -- no changes needed (admin hooks already exist)
+#### Phase 4: Tenant-Scoped Routing
 
-**New Files:**
-- `supabase/functions/manage-reservation/index.ts` -- edge function for secure reservation modifications
-- `src/pages/public/ManageReservation.tsx` -- public reservation management page
+Tenant admins access their panel via:
+- `/t/:slug/admin/` -- tenant admin dashboard
+- `/t/:slug/` -- tenant's public booking site
+- Or via custom domain (resolved by looking up `custom_domain` in `tenants` table)
 
-**Flow Summary:**
+**New file:**
+- `src/contexts/TenantContext.tsx` -- Provider that resolves tenant from URL slug or custom domain, provides `tenant_id` to all child components
 
-```text
-Client receives email
-  -> Clicks "Manage Reservation"
-  -> Lands on /manage-reservation?ref=RES-XXX&email=xxx
-  -> Sees reservation details
-  -> Can change dates or cancel (if within cutoff)
-  -> Edge function validates, updates DB, sends new email
-  -> Client sees updated confirmation
-```
+**Update all data hooks** to filter by `tenant_id` from context.
 
+#### Phase 5: Tenant Onboarding Flow
+
+When super admin creates a tenant:
+1. Insert into `tenants` table
+2. Add owner email to `authorized_admin_emails` with tenant_id
+3. Owner signs up, trigger auto-assigns role + tenant membership
+4. Owner lands in their tenant admin panel, configures business settings
+
+#### Phase 6: Branding Cleanup
+
+- Remove all "GD Carrental" and "SuaveCars" hardcoded references
+- `AppLayout.tsx` -- Use tenant context for business name/logo (for tenant admins)
+- `PlatformLayout.tsx` -- Generic platform branding (for super admins)
+
+### Database Changes Needed
+
+- Add RLS policies on `tenants` for super_admin INSERT/DELETE
+- Add a database function to count vehicles per tenant (for invoicing)
+- No new tables needed -- everything exists
+
+### Implementation Order
+
+1. Clean branding + make `/` a login page
+2. Add `isSuperAdmin` to auth + update ProtectedRoute
+3. Build PlatformLayout + PlatformDashboard
+4. Build TenantManagement page (list/create tenants)
+5. Build PlatformInvoices page (generate/manage invoices)
+6. Build TenantContext + tenant-scoped routing
+7. Update all data hooks with tenant_id filtering
+8. Wire up tenant admin panel + public booking site under `/t/:slug/`
+
+### Technical Notes
+
+- The `platform_invoices` table already has: tenant_id, vehicle_count, unit_price, subtotal, tax_amount, total_amount, billing_period_start/end, payment_status
+- Pricing tiers from MarketingHome can be reused: $5.60/car (1-10), $5.30 (11-25), $5.00 (26-50), $4.75 (51-100)
+- Custom domain support: TenantContext checks `window.location.hostname` against `tenants.custom_domain` column
+- Existing tenant RLS already allows super_admin to view/update all tenants, but INSERT needs a policy addition
