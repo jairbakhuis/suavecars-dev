@@ -34,15 +34,19 @@ export function useBusinessSetting(key: string) {
 
 export function useUpdateBusinessSetting() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   
   return useMutation({
     mutationFn: async ({ key, value, is_public }: { key: string; value: string; is_public?: boolean }) => {
-      // Try update first, then insert if no row was updated
-      const { data: existing, error: selectError } = await supabase
+      // Build query to find existing setting, scoped to tenant
+      let selectQuery = supabase
         .from("business_settings")
         .select("id")
-        .eq("key", key)
-        .maybeSingle();
+        .eq("key", key);
+      if (tenantId) {
+        selectQuery = selectQuery.eq("tenant_id", tenantId);
+      }
+      const { data: existing, error: selectError } = await selectQuery.maybeSingle();
 
       if (selectError) throw selectError;
 
@@ -58,9 +62,10 @@ export function useUpdateBusinessSetting() {
         if (error) throw error;
         return data;
       } else {
+        const insertPayload = { key, value, is_public: is_public ?? false, updated_at: new Date().toISOString(), ...(tenantId ? { tenant_id: tenantId } : {}) };
         const { data, error } = await supabase
           .from("business_settings")
-          .insert({ key, value, is_public: is_public ?? false, updated_at: new Date().toISOString() })
+          .insert(insertPayload as any)
           .select()
           .single();
         if (error) throw error;
