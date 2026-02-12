@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useTenant } from "@/contexts/TenantContext";
 
 export interface CarModel {
   id: string;
@@ -16,18 +17,19 @@ export interface CarModel {
   deposit_amount: number | null;
   image_url: string | null;
   features: string[] | null;
+  tenant_id: string | null;
   created_at: string;
   updated_at: string;
 }
 
 export function useCarModels() {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["car-models"],
+    queryKey: ["car-models", tenantId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("car_models")
-        .select("*")
-        .order("brand", { ascending: true });
+      let query = supabase.from("car_models").select("*").order("brand", { ascending: true });
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
       if (error) throw error;
       return data as CarModel[];
     },
@@ -38,11 +40,7 @@ export function useCarModel(id: string) {
   return useQuery({
     queryKey: ["car-models", id],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("car_models")
-        .select("*")
-        .eq("id", id)
-        .single();
+      const { data, error } = await supabase.from("car_models").select("*").eq("id", id).single();
       if (error) throw error;
       return data as CarModel;
     },
@@ -52,11 +50,12 @@ export function useCarModel(id: string) {
 
 export function useCreateCarModel() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   return useMutation({
-    mutationFn: async (model: Omit<CarModel, "id" | "created_at" | "updated_at">) => {
+    mutationFn: async (model: Omit<CarModel, "id" | "created_at" | "updated_at" | "tenant_id">) => {
       const { data, error } = await supabase
         .from("car_models")
-        .insert(model)
+        .insert({ ...model, tenant_id: tenantId })
         .select()
         .single();
       if (error) throw error;
@@ -72,12 +71,7 @@ export function useUpdateCarModel() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<CarModel> & { id: string }) => {
-      const { data, error } = await supabase
-        .from("car_models")
-        .update(updates)
-        .eq("id", id)
-        .select()
-        .single();
+      const { data, error } = await supabase.from("car_models").update(updates).eq("id", id).select().single();
       if (error) throw error;
       return data;
     },

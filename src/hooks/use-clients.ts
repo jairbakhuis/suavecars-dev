@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useTenant } from "@/contexts/TenantContext";
 
 export interface Client {
   id: string;
@@ -17,18 +18,19 @@ export interface Client {
   date_of_birth: string | null;
   notes: string | null;
   communication_preference: string;
+  tenant_id: string | null;
   created_at: string;
   updated_at: string;
 }
 
 export function useClients() {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["clients"],
+    queryKey: ["clients", tenantId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("clients")
-        .select("*")
-        .order("last_name", { ascending: true });
+      let query = supabase.from("clients").select("*").order("last_name", { ascending: true });
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
       if (error) throw error;
       return data as Client[];
     },
@@ -39,11 +41,7 @@ export function useClient(id: string) {
   return useQuery({
     queryKey: ["clients", id],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("clients")
-        .select("*")
-        .eq("id", id)
-        .single();
+      const { data, error } = await supabase.from("clients").select("*").eq("id", id).single();
       if (error) throw error;
       return data as Client;
     },
@@ -53,11 +51,12 @@ export function useClient(id: string) {
 
 export function useCreateClient() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   return useMutation({
-    mutationFn: async (client: Omit<Client, "id" | "created_at" | "updated_at">) => {
+    mutationFn: async (client: Omit<Client, "id" | "created_at" | "updated_at" | "tenant_id">) => {
       const { data, error } = await supabase
         .from("clients")
-        .insert(client)
+        .insert({ ...client, tenant_id: tenantId })
         .select()
         .single();
       if (error) throw error;
@@ -73,12 +72,7 @@ export function useUpdateClient() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<Client> & { id: string }) => {
-      const { data, error } = await supabase
-        .from("clients")
-        .update(updates)
-        .eq("id", id)
-        .select()
-        .single();
+      const { data, error } = await supabase.from("clients").update(updates).eq("id", id).select().single();
       if (error) throw error;
       return data;
     },

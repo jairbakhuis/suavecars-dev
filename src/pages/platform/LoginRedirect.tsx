@@ -1,15 +1,15 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
 import Auth from "@/pages/admin/Auth";
+import { Loader2 } from "lucide-react";
+import { useState } from "react";
 
-/**
- * Root page: shows login if not authenticated,
- * redirects super admins to /admin, tenant admins to their tenant panel.
- */
 export default function LoginRedirect() {
   const navigate = useNavigate();
   const { user, isSuperAdmin, isAdmin, tenantMemberships, isLoading } = useAuth();
+  const [resolving, setResolving] = useState(false);
 
   useEffect(() => {
     if (isLoading || !user) return;
@@ -19,20 +19,38 @@ export default function LoginRedirect() {
       return;
     }
 
-    // Tenant admin: redirect to first tenant
+    // Tenant admin: resolve tenant slug and redirect
     if (isAdmin && tenantMemberships.length > 0) {
-      // For now redirect to admin (tenant-scoped routing comes in Phase 4)
-      navigate("/admin", { replace: true });
+      setResolving(true);
+      const tenantId = tenantMemberships[0].tenant_id;
+      supabase
+        .from("tenants")
+        .select("slug")
+        .eq("id", tenantId)
+        .single()
+        .then(({ data }) => {
+          if (data?.slug) {
+            navigate(`/t/${data.slug}/admin`, { replace: true });
+          } else {
+            navigate("/admin", { replace: true });
+          }
+          setResolving(false);
+        });
       return;
     }
 
-    // Authenticated but no role — show access denied via ProtectedRoute
+    // Authenticated but no role
     navigate("/admin", { replace: true });
   }, [user, isSuperAdmin, isAdmin, tenantMemberships, isLoading, navigate]);
 
-  if (isLoading) return null;
-  if (user) return null; // Will redirect via useEffect
+  if (isLoading || resolving) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
-  // Not logged in — show the login form
+  if (user) return null;
   return <Auth />;
 }

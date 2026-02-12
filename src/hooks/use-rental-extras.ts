@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useTenant } from "@/contexts/TenantContext";
 
 export type ExtraCategory = "insurance" | "equipment" | "service" | "fee";
 
@@ -27,15 +28,13 @@ export interface ReservationExtra {
 }
 
 export function useRentalExtras() {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["rental-extras"],
+    queryKey: ["rental-extras", tenantId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("rental_extras")
-        .select("*")
-        .eq("is_active", true)
-        .order("category", { ascending: true });
-      
+      let query = supabase.from("rental_extras").select("*").eq("is_active", true).order("category", { ascending: true });
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
       if (error) throw error;
       return data as RentalExtra[];
     },
@@ -43,14 +42,13 @@ export function useRentalExtras() {
 }
 
 export function useAllRentalExtras() {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["rental-extras", "all"],
+    queryKey: ["rental-extras", "all", tenantId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("rental_extras")
-        .select("*")
-        .order("category", { ascending: true });
-      
+      let query = supabase.from("rental_extras").select("*").order("category", { ascending: true });
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
       if (error) throw error;
       return data as RentalExtra[];
     },

@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useTenant } from "@/contexts/TenantContext";
 
 export interface PickupLocation {
   id: string;
@@ -19,14 +20,13 @@ export interface PickupLocation {
 }
 
 export function useLocations() {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["locations"],
+    queryKey: ["locations", tenantId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("pickup_locations")
-        .select("*")
-        .order("name", { ascending: true });
-      
+      let query = supabase.from("pickup_locations").select("*").order("name", { ascending: true });
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
       if (error) throw error;
       return data as PickupLocation[];
     },

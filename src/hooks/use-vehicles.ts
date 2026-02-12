@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useTenant } from "@/contexts/TenantContext";
 
 export type VehicleStatus = "available" | "rented" | "maintenance" | "reserved";
 
@@ -15,19 +16,23 @@ export interface Vehicle {
   insurance_expiry: string | null;
   registration_expiry: string | null;
   last_maintenance_km: number | null;
+  tenant_id: string | null;
   created_at: string;
   updated_at: string;
   car_models?: any;
 }
 
 export function useVehicles() {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["vehicles"],
+    queryKey: ["vehicles", tenantId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("vehicles")
         .select("*, car_models(*)")
         .order("created_at", { ascending: false });
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
       if (error) throw error;
       return data as Vehicle[];
     },
@@ -51,14 +56,17 @@ export function useVehicle(id: string) {
 }
 
 export function useVehiclesByModel(modelId: string) {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["vehicles", "model", modelId],
+    queryKey: ["vehicles", "model", modelId, tenantId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("vehicles")
         .select("*, car_models(*)")
         .eq("car_model_id", modelId)
         .order("license_plate");
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
       if (error) throw error;
       return data as Vehicle[];
     },
@@ -68,11 +76,12 @@ export function useVehiclesByModel(modelId: string) {
 
 export function useCreateVehicle() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   return useMutation({
-    mutationFn: async (vehicle: Omit<Vehicle, "id" | "created_at" | "updated_at" | "car_models">) => {
+    mutationFn: async (vehicle: Omit<Vehicle, "id" | "created_at" | "updated_at" | "car_models" | "tenant_id">) => {
       const { data, error } = await supabase
         .from("vehicles")
-        .insert(vehicle)
+        .insert({ ...vehicle, tenant_id: tenantId })
         .select()
         .single();
       if (error) throw error;

@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useTenant } from "@/contexts/TenantContext";
 
 // Business Settings
 export interface BusinessSetting {
@@ -13,14 +14,13 @@ export interface BusinessSetting {
 }
 
 export function useBusinessSettings() {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["business-settings"],
+    queryKey: ["business-settings", tenantId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("business_settings")
-        .select("*")
-        .order("key");
-      
+      let query = supabase.from("business_settings").select("*").order("key");
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
       if (error) throw error;
       return data as BusinessSetting[];
     },
