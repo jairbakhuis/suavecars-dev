@@ -1,79 +1,78 @@
 
-# Full Translation Coverage Plan
 
-## Problem
-Currently only a few pages (Dashboard, Settings, Invoices, Home) use the translation system. The rest of the admin backend and the public-facing website have hardcoded English text.
+# Fleet Calendar View - Gantt-style Timeline
 
-## Scope
+## Overview
+Build a Gantt-style calendar component showing all vehicles as rows with colored horizontal bars for reservations and maintenance blocks. This gives an instant visual overview of fleet utilization.
 
-### 1. Public Website Pages (customer-facing)
-These pages have extensive hardcoded English that needs translating:
-- **Vehicles.tsx** - "Available Vehicles", "Our Fleet", "Choose Your Perfect Ride", "Explore Our Fleet", "per day", "View Details", "Filters", "vehicles available", etc.
-- **VehicleDetails.tsx** - "Vehicle Not Found", "Browse All Vehicles", "Seats", "Transmission", "Fuel", "Features & Amenities", "Select Your Dates", "Pickup Time", "Return Time", "Starting from", "/day", "Checking availability...", "Available for your dates!", "Select Dates to Book", "Continue to Checkout", "Free cancellation up to 24h before pickup", "Back", etc.
-- **Checkout.tsx** - "Add-Ons", "Your Details", "Review", "Add-Ons & Extras", "Booking Summary", "Invalid Booking", "Vehicle Not Available", "Continue", "Back", "Confirm Booking", step titles, etc.
-- **Confirmation.tsx** - Booking confirmation messages
-- **ManageReservation.tsx** - Reservation management text
-- **Terms.tsx** - Terms and conditions
-- **BookingSearchForm.tsx** - "Pickup Date", "Return Date", "Location", "Search"
-- **CustomerForm.tsx** - "First Name", "Last Name", form labels and validation messages
-- **ExtrasSelector.tsx** - Extras-related labels
-- **PriceSummary.tsx** - Price breakdown labels
-- **BookingSteps.tsx** - Step labels
+## Where It Will Be Added
 
-### 2. Admin Backend Pages
-These pages need translation support added:
-- **Reservations.tsx** - Page uses translation keys but many sub-components don't
-- **Fleet.tsx** - Vehicle management text
-- **Clients.tsx** - Client management text
-- **Contracts.tsx** - Contract management text
-- **DamageReports.tsx** - Damage report text
-- Various dialog components (ReservationDetailsDialog, VehicleDetailsDialog, ClientDetailsDialog, etc.)
+1. **Reservations Page** - New tab toggle (List | Calendar) above the current table. This is the primary location since it's all about reservation scheduling.
+2. **Fleet Page** - New "Calendar" tab alongside the existing "Models" and "Vehicles" tabs.
 
-### 3. Translation Files
-Both `en.json` and `nl.json` need new keys for:
-- `public.vehicles.*` - Vehicle listing page
-- `public.vehicleDetails.*` - Vehicle detail page
-- `public.checkout.*` - Checkout flow
-- `public.confirmation.*` - Confirmation page
-- `public.manage.*` - Manage reservation page
-- `public.terms.*` - Terms page
-- `booking.*` - Booking form components (search form, customer form, extras, price summary)
+The Dashboard will NOT get the full calendar (too heavy), but could get a small utilization summary in the future.
 
-## Technical Approach
+## Visual Design (matching your reference image)
 
-### Step 1: Expand translation JSON files
-Add all missing translation keys to both `en.json` and `nl.json` covering every hardcoded string across the app.
+- **Left frozen columns**: License Plate | Car Model (sticky while scrolling horizontally)
+- **Top header**: Date columns with day number + weekday abbreviation
+- **Colored bars** spanning reservation periods:
+  - Blue = Confirmed
+  - Green = Active
+  - Yellow/Gold = Pending
+  - Gray = Completed
+  - Red striped/hatched = Maintenance (vehicle status = "maintenance")
+- **Weekend columns**: Slightly shaded background
+- **Today**: Highlighted vertical line/border
+- **Navigation**: Previous/Next week buttons + "Today" jump button + Week/Month toggle
+- **Click a bar**: Opens the ReservationDetailsDialog
+- **Maintenance blocks**: When a vehicle has status "maintenance", it shows as a blocked bar across the entire visible date range (since there's no specific maintenance date range on the vehicle record, it spans the full view to indicate unavailability)
 
-### Step 2: Update public-facing pages
-Add `useTranslation` hook and replace all hardcoded strings with `t()` calls in:
-- `Vehicles.tsx`
-- `VehicleDetails.tsx`
-- `Checkout.tsx`
-- `Confirmation.tsx`
-- `ManageReservation.tsx`
-- `Terms.tsx`
+## Technical Details
 
-### Step 3: Update shared booking components
-Add translations to:
-- `BookingSearchForm.tsx`
-- `CustomerForm.tsx`
-- `ExtrasSelector.tsx`
-- `PriceSummary.tsx`
-- `BookingSteps.tsx`
-- `VehicleFilters.tsx`
+### New Files
 
-### Step 4: Update admin backend pages
-Add translations to pages/components that are still using hardcoded text:
-- `Fleet.tsx` and fleet sub-components
-- `Clients.tsx` and client sub-components
-- `Contracts.tsx`
-- `DamageReports.tsx`
-- `Reservations.tsx` sub-components
-- Various dialog components
+**`src/components/reservations/FleetCalendarView.tsx`**
+- Main component accepting `vehicles`, `reservations`, and `maintenanceVehicleIds` as props
+- Uses CSS Grid for the timeline layout
+- Sticky left panel (vehicle info) + scrollable right panel (date grid)
+- Calculates bar positions based on reservation start/end dates relative to visible date range
+- Handles week/month navigation with `date-fns` (already installed)
+- Renders maintenance vehicles as blocked/hatched bars spanning full visible range
+- Clicking a reservation bar calls `onReservationClick` callback
 
-### Step 5: Default features translation
-The `defaultFeatures` array in `Home.tsx` has hardcoded English. These need to use `t()` calls so they translate when the language changes.
+### Modified Files
 
-## Estimated Changes
-- ~2 large JSON file updates (en.json and nl.json with 150+ new keys each)
-- ~20+ component/page file updates to add `useTranslation` and replace hardcoded strings
+**`src/pages/Reservations.tsx`**
+- Import `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` from UI
+- Import `FleetCalendarView`
+- Wrap the existing content (stats + table + completed toggle) in a "list" tab
+- Add a "calendar" tab rendering `FleetCalendarView` with existing `reservations` and `vehicles` data
+- Pass vehicles with status "maintenance" as blocked
+
+**`src/pages/Fleet.tsx`**
+- Add a third `TabsTrigger` for "Calendar" alongside "Models" and "Vehicles"
+- Add `TabsContent` rendering the same `FleetCalendarView`
+- Import reservations data via `useReservations` hook
+
+**`src/i18n/locales/en.json`** and **`src/i18n/locales/nl.json`**
+- Add keys under a new `calendar` namespace:
+  - `calendar.calendarView` / `Kalenderweergave`
+  - `calendar.listView` / `Lijstweergave`
+  - `calendar.today` / `Vandaag`
+  - `calendar.week` / `Week`
+  - `calendar.month` / `Maand`
+  - `calendar.maintenance` / `Onderhoud`
+  - `calendar.blocked` / `Geblokkeerd`
+  - `calendar.noVehicles` / `Geen voertuigen`
+
+### Maintenance Blocking Logic
+- Vehicles with `status === "maintenance"` will be rendered with a red/orange hatched bar spanning the entire visible date range
+- This clearly communicates the vehicle is unavailable without needing a specific maintenance period
+- The bar will show a wrench icon and the label "Maintenance" / "Onderhoud"
+
+### Interaction
+- Hovering a reservation bar shows a tooltip with: client name, dates, status
+- Clicking a reservation bar opens `ReservationDetailsDialog`
+- Clicking a maintenance bar shows the vehicle details
+
