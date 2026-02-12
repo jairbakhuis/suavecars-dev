@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +45,7 @@ export function CategoriesTab() {
 }
 
 function CarCategoriesCard() {
+  const { t } = useTranslation();
   const { data: categories = [], isLoading } = useCarCategories();
   const createCategory = useCreateCarCategory();
   const updateCategory = useUpdateCarCategory();
@@ -54,7 +56,7 @@ function CarCategoriesCard() {
 
   const handleSubmit = async () => {
     if (!formData.name.trim()) {
-      toast.error("Name is required");
+      toast.error(t("settings.nameRequired"));
       return;
     }
 
@@ -65,20 +67,20 @@ function CarCategoriesCard() {
           name: formData.name,
           description: formData.description || null,
         });
-        toast.success("Category updated");
+        toast.success(t("settings.categoryUpdated"));
       } else {
         await createCategory.mutateAsync({
           name: formData.name,
           description: formData.description || null,
           sort_order: categories.length + 1,
         });
-        toast.success("Category created");
+        toast.success(t("settings.categoryCreated"));
       }
       setDialogOpen(false);
       setEditingCategory(null);
       setFormData({ name: "", description: "" });
     } catch (error) {
-      toast.error("Failed to save category");
+      toast.error(t("settings.categorySaveFailed"));
     }
   };
 
@@ -89,12 +91,12 @@ function CarCategoriesCard() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this category?")) return;
+    if (!confirm(t("settings.deleteCategory"))) return;
     try {
       await deleteCategory.mutateAsync(id);
-      toast.success("Category deleted");
+      toast.success(t("settings.categoryDeleted"));
     } catch (error) {
-      toast.error("Failed to delete category");
+      toast.error(t("settings.categoryDeleteFailed"));
     }
   };
 
@@ -105,7 +107,7 @@ function CarCategoriesCard() {
         is_active: !category.is_active,
       });
     } catch (error) {
-      toast.error("Failed to update category");
+      toast.error(t("settings.categoryUpdateFailed"));
     }
   };
 
@@ -116,9 +118,9 @@ function CarCategoriesCard() {
           <div>
             <CardTitle className="flex items-center gap-2">
               <Car className="h-5 w-5" />
-              Car Categories
+              {t("settings.carCategories")}
             </CardTitle>
-            <CardDescription>Manage vehicle categories for your fleet</CardDescription>
+            <CardDescription>{t("settings.carCategoriesDescription")}</CardDescription>
           </div>
           <Dialog open={dialogOpen} onOpenChange={(open) => {
             setDialogOpen(open);
@@ -130,32 +132,30 @@ function CarCategoriesCard() {
             <DialogTrigger asChild>
               <Button size="sm">
                 <Plus className="h-4 w-4 mr-1" />
-                Add Category
+                {t("settings.addCategory")}
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>{editingCategory ? "Edit Category" : "Add Category"}</DialogTitle>
+                <DialogTitle>{editingCategory ? t("settings.editCategory") : t("settings.addCategory")}</DialogTitle>
               </DialogHeader>
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label>Name</Label>
+                  <Label>{t("common.name")}</Label>
                   <Input
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="e.g., SUV, Sedan, Compact"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Description (optional)</Label>
+                  <Label>{t("common.description", "Description")} ({t("settings.optional", "optional")})</Label>
                   <Input
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    placeholder="Brief description"
                   />
                 </div>
                 <Button onClick={handleSubmit} className="w-full">
-                  {editingCategory ? "Update" : "Create"}
+                  {editingCategory ? t("common.update") : t("common.create")}
                 </Button>
               </div>
             </DialogContent>
@@ -171,10 +171,10 @@ function CarCategoriesCard() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Description</TableHead>
-                <TableHead>Active</TableHead>
-                <TableHead className="w-24">Actions</TableHead>
+                <TableHead>{t("common.name")}</TableHead>
+                <TableHead>{t("common.description", "Description")}</TableHead>
+                <TableHead>{t("common.active")}</TableHead>
+                <TableHead className="w-24">{t("common.actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -216,6 +216,7 @@ function CarCategoriesCard() {
 }
 
 function ExtraCategoriesCard() {
+  const { t } = useTranslation();
   const { data: categories = [], isLoading } = useExtraCategories();
   const createCategory = useCreateExtraCategory();
   const updateCategory = useUpdateExtraCategory();
@@ -226,7 +227,7 @@ function ExtraCategoriesCard() {
 
   const handleSubmit = async () => {
     if (!formData.name.trim()) {
-      toast.error("Name is required");
+      toast.error(t("settings.nameRequired"));
       return;
     }
 
@@ -237,20 +238,20 @@ function ExtraCategoriesCard() {
           name: formData.name,
           description: formData.description || null,
         });
-        toast.success("Category updated");
+        toast.success(t("settings.categoryUpdated"));
       } else {
         await createCategory.mutateAsync({
           name: formData.name,
           description: formData.description || null,
           sort_order: categories.length + 1,
         });
-        toast.success("Category created");
+        toast.success(t("settings.categoryCreated"));
       }
       setDialogOpen(false);
       setEditingCategory(null);
       setFormData({ name: "", description: "" });
     } catch (error) {
-      toast.error("Failed to save category");
+      toast.error(t("settings.categorySaveFailed"));
     }
   };
 
@@ -261,12 +262,12 @@ function ExtraCategoriesCard() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this category?")) return;
+    if (!confirm(t("settings.deleteCategory"))) return;
     try {
       await deleteCategory.mutateAsync(id);
-      toast.success("Category deleted");
+      toast.success(t("settings.categoryDeleted"));
     } catch (error) {
-      toast.error("Failed to delete category");
+      toast.error(t("settings.categoryDeleteFailed"));
     }
   };
 
@@ -277,7 +278,7 @@ function ExtraCategoriesCard() {
         is_active: !category.is_active,
       });
     } catch (error) {
-      toast.error("Failed to update category");
+      toast.error(t("settings.categoryUpdateFailed"));
     }
   };
 
@@ -288,9 +289,9 @@ function ExtraCategoriesCard() {
           <div>
             <CardTitle className="flex items-center gap-2">
               <Package className="h-5 w-5" />
-              Extra/Add-on Categories
+              {t("settings.extraCategories")}
             </CardTitle>
-            <CardDescription>Manage categories for extras and add-ons</CardDescription>
+            <CardDescription>{t("settings.extraCategoriesDescription")}</CardDescription>
           </div>
           <Dialog open={dialogOpen} onOpenChange={(open) => {
             setDialogOpen(open);
@@ -302,32 +303,30 @@ function ExtraCategoriesCard() {
             <DialogTrigger asChild>
               <Button size="sm">
                 <Plus className="h-4 w-4 mr-1" />
-                Add Category
+                {t("settings.addCategory")}
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>{editingCategory ? "Edit Category" : "Add Category"}</DialogTitle>
+                <DialogTitle>{editingCategory ? t("settings.editCategory") : t("settings.addCategory")}</DialogTitle>
               </DialogHeader>
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label>Name</Label>
+                  <Label>{t("common.name")}</Label>
                   <Input
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="e.g., Equipment, Insurance, Service"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Description (optional)</Label>
+                  <Label>{t("common.description", "Description")} ({t("settings.optional", "optional")})</Label>
                   <Input
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    placeholder="Brief description"
                   />
                 </div>
                 <Button onClick={handleSubmit} className="w-full">
-                  {editingCategory ? "Update" : "Create"}
+                  {editingCategory ? t("common.update") : t("common.create")}
                 </Button>
               </div>
             </DialogContent>
@@ -343,10 +342,10 @@ function ExtraCategoriesCard() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Description</TableHead>
-                <TableHead>Active</TableHead>
-                <TableHead className="w-24">Actions</TableHead>
+                <TableHead>{t("common.name")}</TableHead>
+                <TableHead>{t("common.description", "Description")}</TableHead>
+                <TableHead>{t("common.active")}</TableHead>
+                <TableHead className="w-24">{t("common.actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

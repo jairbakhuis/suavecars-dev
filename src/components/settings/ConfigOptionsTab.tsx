@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,19 +32,21 @@ import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Loader2, Fuel, Cog, Shield, IdCard } from "lucide-react";
 
 const OPTION_CATEGORIES = [
-  { key: "fuel_type", label: "Fuel Types", icon: Fuel, description: "Types of fuel for vehicles" },
-  { key: "transmission", label: "Transmission", icon: Cog, description: "Vehicle transmission types" },
-  { key: "insurance_type", label: "Insurance Types", icon: Shield, description: "Available insurance options" },
-  { key: "id_type", label: "ID Document Types", icon: IdCard, description: "Accepted identification documents" },
+  { key: "fuel_type", labelKey: "settings.fuelTypes", icon: Fuel, descriptionKey: "settings.fuelTypesDesc" },
+  { key: "transmission", labelKey: "settings.transmissionTypes", icon: Cog, descriptionKey: "settings.transmissionTypesDesc" },
+  { key: "insurance_type", labelKey: "settings.insuranceTypes", icon: Shield, descriptionKey: "settings.insuranceTypesDesc" },
+  { key: "id_type", labelKey: "settings.idDocumentTypes", icon: IdCard, descriptionKey: "settings.idDocumentTypesDesc" },
 ];
 
 export function ConfigOptionsTab() {
+  const { t } = useTranslation();
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Dropdown Options</CardTitle>
+        <CardTitle>{t("settings.dropdownOptions")}</CardTitle>
         <CardDescription>
-          Manage the options available in dropdown menus throughout the application
+          {t("settings.dropdownOptionsDescription")}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -52,14 +55,14 @@ export function ConfigOptionsTab() {
             {OPTION_CATEGORIES.map((cat) => (
               <TabsTrigger key={cat.key} value={cat.key} className="gap-1">
                 <cat.icon className="h-4 w-4" />
-                {cat.label}
+                {t(cat.labelKey)}
               </TabsTrigger>
             ))}
           </TabsList>
 
           {OPTION_CATEGORIES.map((cat) => (
             <TabsContent key={cat.key} value={cat.key}>
-              <OptionsTable category={cat.key} description={cat.description} />
+              <OptionsTable category={cat.key} descriptionKey={cat.descriptionKey} />
             </TabsContent>
           ))}
         </Tabs>
@@ -68,7 +71,8 @@ export function ConfigOptionsTab() {
   );
 }
 
-function OptionsTable({ category, description }: { category: string; description: string }) {
+function OptionsTable({ category, descriptionKey }: { category: string; descriptionKey: string }) {
+  const { t } = useTranslation();
   const { data: options = [], isLoading } = useConfigOptions(category);
   const createOption = useCreateConfigOption();
   const updateOption = useUpdateConfigOption();
@@ -79,7 +83,7 @@ function OptionsTable({ category, description }: { category: string; description
 
   const handleSubmit = async () => {
     if (!formData.value.trim() || !formData.label.trim()) {
-      toast.error("Value and label are required");
+      toast.error(t("settings.valueLabelRequired"));
       return;
     }
 
@@ -90,7 +94,7 @@ function OptionsTable({ category, description }: { category: string; description
           value: formData.value.toLowerCase().replace(/\s+/g, "_"),
           label: formData.label,
         });
-        toast.success("Option updated");
+        toast.success(t("settings.optionUpdated"));
       } else {
         await createOption.mutateAsync({
           category,
@@ -98,13 +102,13 @@ function OptionsTable({ category, description }: { category: string; description
           label: formData.label,
           sort_order: options.length + 1,
         });
-        toast.success("Option created");
+        toast.success(t("settings.optionCreated"));
       }
       setDialogOpen(false);
       setEditingOption(null);
       setFormData({ value: "", label: "" });
     } catch (error) {
-      toast.error("Failed to save option");
+      toast.error(t("settings.optionSaveFailed"));
     }
   };
 
@@ -115,12 +119,12 @@ function OptionsTable({ category, description }: { category: string; description
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this option?")) return;
+    if (!confirm(t("settings.deleteOption"))) return;
     try {
       await deleteOption.mutateAsync(id);
-      toast.success("Option deleted");
+      toast.success(t("settings.optionDeleted"));
     } catch (error) {
-      toast.error("Failed to delete option");
+      toast.error(t("settings.optionDeleteFailed"));
     }
   };
 
@@ -131,7 +135,7 @@ function OptionsTable({ category, description }: { category: string; description
         is_active: !option.is_active,
       });
     } catch (error) {
-      toast.error("Failed to update option");
+      toast.error(t("settings.optionUpdateFailed"));
     }
   };
 
@@ -146,7 +150,7 @@ function OptionsTable({ category, description }: { category: string; description
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">{description}</p>
+        <p className="text-sm text-muted-foreground">{t(descriptionKey)}</p>
         <Dialog open={dialogOpen} onOpenChange={(open) => {
           setDialogOpen(open);
           if (!open) {
@@ -157,35 +161,33 @@ function OptionsTable({ category, description }: { category: string; description
           <DialogTrigger asChild>
             <Button size="sm">
               <Plus className="h-4 w-4 mr-1" />
-              Add Option
+              {t("settings.addOption")}
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>{editingOption ? "Edit Option" : "Add Option"}</DialogTitle>
+              <DialogTitle>{editingOption ? t("settings.editOption") : t("settings.addOption")}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label>Display Label</Label>
+                <Label>{t("settings.displayLabel")}</Label>
                 <Input
                   value={formData.label}
                   onChange={(e) => setFormData({ ...formData, label: e.target.value })}
-                  placeholder="e.g., Automatic, Diesel, Passport"
                 />
               </div>
               <div className="space-y-2">
-                <Label>Value (system identifier)</Label>
+                <Label>{t("settings.valueIdentifier")}</Label>
                 <Input
                   value={formData.value}
                   onChange={(e) => setFormData({ ...formData, value: e.target.value })}
-                  placeholder="e.g., automatic, diesel, passport"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Will be stored as lowercase with underscores
+                  {t("settings.valueIdentifierHint")}
                 </p>
               </div>
               <Button onClick={handleSubmit} className="w-full">
-                {editingOption ? "Update" : "Create"}
+                {editingOption ? t("common.update") : t("common.create")}
               </Button>
             </div>
           </DialogContent>
@@ -195,17 +197,17 @@ function OptionsTable({ category, description }: { category: string; description
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Label</TableHead>
-            <TableHead>Value</TableHead>
-            <TableHead>Active</TableHead>
-            <TableHead className="w-24">Actions</TableHead>
+            <TableHead>{t("settings.displayLabel")}</TableHead>
+            <TableHead>{t("settings.valueIdentifier")}</TableHead>
+            <TableHead>{t("common.active")}</TableHead>
+            <TableHead className="w-24">{t("common.actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {options.length === 0 ? (
             <TableRow>
               <TableCell colSpan={4} className="text-center text-muted-foreground">
-                No options configured
+                {t("settings.noOptionsConfigured")}
               </TableCell>
             </TableRow>
           ) : (
