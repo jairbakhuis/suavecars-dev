@@ -14,13 +14,13 @@ export default function LoginRedirect() {
   useEffect(() => {
     if (isLoading || !user) return;
 
-    if (isSuperAdmin) {
+    if (isSuperAdmin && tenantMemberships.length === 0) {
       navigate("/admin", { replace: true });
       return;
     }
 
-    // Tenant admin: resolve tenant slug and redirect
-    if (isAdmin && tenantMemberships.length > 0) {
+    // Tenant member (owner/admin/staff) or super admin with tenant: resolve slug and redirect
+    if (tenantMemberships.length > 0) {
       setResolving(true);
       const tenantId = tenantMemberships[0].tenant_id;
       supabase
@@ -31,7 +31,7 @@ export default function LoginRedirect() {
         .then(({ data }) => {
           if (data?.slug) {
             navigate(`/t/${data.slug}/admin`, { replace: true });
-          } else {
+          } else if (isSuperAdmin) {
             navigate("/admin", { replace: true });
           }
           setResolving(false);
@@ -39,8 +39,14 @@ export default function LoginRedirect() {
       return;
     }
 
-    // Authenticated but no role
-    navigate("/admin", { replace: true });
+    // Super admin without tenant memberships
+    if (isSuperAdmin) {
+      navigate("/admin", { replace: true });
+      return;
+    }
+
+    // Authenticated but no role — stay on login page
+    // Don't redirect to /admin which requires super admin
   }, [user, isSuperAdmin, isAdmin, tenantMemberships, isLoading, navigate]);
 
   if (isLoading || resolving) {

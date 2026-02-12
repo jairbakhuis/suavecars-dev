@@ -15,7 +15,7 @@ export function ProtectedRoute({
   requireAdmin = true,
   requireSuperAdmin = false,
 }: ProtectedRouteProps) {
-  const { user, isAdmin, isSuperAdmin, isLoading, signOut } = useAuth();
+  const { user, isAdmin, isSuperAdmin, tenantMemberships, isLoading, signOut } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
@@ -57,7 +57,7 @@ export function ProtectedRoute({
     );
   }
 
-  if (requireAdmin && !isAdmin) {
+  if (requireAdmin && !isAdmin && tenantMemberships.length === 0) {
     // User is logged in but doesn't have admin role
     return (
       <div className="min-h-screen flex items-center justify-center bg-background p-4">
