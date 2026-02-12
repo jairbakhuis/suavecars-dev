@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { useSearchParams, Link } from "react-router-dom";
+import { useTenant } from "@/contexts/TenantContext";
 import { format, addDays, isBefore, startOfDay } from "date-fns";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { VehicleFilters } from "@/components/booking/VehicleFilters";
@@ -312,6 +313,9 @@ function VehicleCard({
   pickupTime?: string;
   returnTime?: string;
 }) {
+  const { tenantSlug } = useTenant();
+  const basePath = tenantSlug ? `/t/${tenantSlug}` : "";
+
   // Build URL with date params
   const buildUrl = () => {
     const params = new URLSearchParams();
@@ -321,7 +325,7 @@ function VehicleCard({
     if (returnTime) params.set("returnTime", returnTime);
     if (locationId) params.set("location", locationId);
     const queryString = params.toString();
-    return `/vehicles/${carModel.id}${queryString ? `?${queryString}` : ''}`;
+    return `${basePath}/vehicles/${carModel.id}${queryString ? `?${queryString}` : ''}`;
   };
 
   return (
