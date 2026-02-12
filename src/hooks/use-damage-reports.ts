@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useTenant } from "@/contexts/TenantContext";
 import { Vehicle } from "./use-vehicles";
 import { Reservation } from "./use-reservations";
 
@@ -27,10 +28,11 @@ export interface DamageReport {
 }
 
 export function useDamageReports() {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["damage-reports"],
+    queryKey: ["damage-reports", tenantId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("damage_reports")
         .select(`
           *,
@@ -38,7 +40,8 @@ export function useDamageReports() {
           reservations(*, clients(*))
         `)
         .order("reported_at", { ascending: false });
-      
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
       if (error) throw error;
       return data as DamageReport[];
     },

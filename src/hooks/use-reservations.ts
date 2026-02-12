@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Vehicle } from "./use-vehicles";
 import { Client } from "./use-clients";
 import { PickupLocation } from "./use-locations";
+import { useTenant } from "@/contexts/TenantContext";
 
 export type ReservationStatus = "pending" | "confirmed" | "active" | "completed" | "cancelled";
 
@@ -24,6 +25,7 @@ export interface Reservation {
   deposit_received_at: string | null;
   notes: string | null;
   communication_preference: string;
+  tenant_id: string | null;
   created_at: string;
   updated_at: string;
   vehicles?: Vehicle;
@@ -33,10 +35,11 @@ export interface Reservation {
 }
 
 export function useReservations() {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["reservations"],
+    queryKey: ["reservations", tenantId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("reservations")
         .select(`
           *,
@@ -46,7 +49,8 @@ export function useReservations() {
           return_location:pickup_locations!reservations_return_location_id_fkey(*)
         `)
         .order("start_date", { ascending: false });
-      
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
       if (error) throw error;
       return data as Reservation[];
     },
@@ -84,14 +88,8 @@ export function useVehicleReservations(vehicleId: string, startDate?: Date, endD
         .select("*")
         .eq("vehicle_id", vehicleId)
         .neq("status", "cancelled");
-
-      if (startDate) {
-        query = query.gte("end_date", startDate.toISOString());
-      }
-      if (endDate) {
-        query = query.lte("start_date", endDate.toISOString());
-      }
-
+      if (startDate) query = query.gte("end_date", startDate.toISOString());
+      if (endDate) query = query.lte("start_date", endDate.toISOString());
       const { data, error } = await query;
       if (error) throw error;
       return data as Reservation[];
@@ -109,14 +107,16 @@ function generateReservationNumber(): string {
 
 export function useCreateReservation() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   
   return useMutation({
-    mutationFn: async (reservation: Omit<Reservation, "id" | "reservation_number" | "created_at" | "updated_at" | "vehicles" | "clients" | "pickup_location" | "return_location">) => {
+    mutationFn: async (reservation: Omit<Reservation, "id" | "reservation_number" | "created_at" | "updated_at" | "vehicles" | "clients" | "pickup_location" | "return_location" | "tenant_id">) => {
       const { data, error } = await supabase
         .from("reservations")
         .insert({
           ...reservation,
           reservation_number: generateReservationNumber(),
+          tenant_id: tenantId,
         })
         .select()
         .single();
@@ -142,7 +142,6 @@ export function useUpdateReservation() {
         .single();
       if (error) throw error;
 
-      // If total_amount or daily_rate changed, sync rental invoice
       if (updates.total_amount !== undefined || updates.daily_rate !== undefined) {
         const { data: invoice } = await supabase
           .from("invoices")
@@ -152,13 +151,9 @@ export function useUpdateReservation() {
           .single();
 
         if (invoice && invoice.payment_status !== "paid") {
-          // Update the rental invoice to match reservation total
           await supabase
             .from("invoices")
-            .update({
-              subtotal: data.total_amount,
-              total_amount: data.total_amount,
-            })
+            .update({ subtotal: data.total_amount, total_amount: data.total_amount })
             .eq("id", invoice.id);
         }
       }

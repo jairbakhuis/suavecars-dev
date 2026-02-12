@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Reservation } from "./use-reservations";
 import { Client } from "./use-clients";
+import { useTenant } from "@/contexts/TenantContext";
 
 export type PaymentStatus = "pending" | "paid" | "partial" | "overdue" | "refunded";
 export type InvoiceType = "rental" | "damage";
@@ -24,30 +25,28 @@ export interface Invoice {
   invoice_type: InvoiceType;
   deposit_received: number | null;
   deposit_applied: number | null;
+  tenant_id: string | null;
   created_at: string;
   updated_at: string;
   reservations?: Reservation;
   clients?: Client;
 }
 
-// Helper to calculate remaining balance
 export function getInvoiceBalance(invoice: Invoice): number {
   return Math.max(0, invoice.total_amount - (invoice.amount_paid || 0));
 }
 
 export function useInvoices() {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["invoices"],
+    queryKey: ["invoices", tenantId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("invoices")
-        .select(`
-          *,
-          reservations(*, vehicles(*, car_models(*))),
-          clients(*)
-        `)
+        .select(`*, reservations(*, vehicles(*, car_models(*))), clients(*)`)
         .order("created_at", { ascending: false });
-      
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
       if (error) throw error;
       return data as Invoice[];
     },
@@ -60,11 +59,7 @@ export function useInvoice(id: string) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("invoices")
-        .select(`
-          *,
-          reservations(*, vehicles(*, car_models(*))),
-          clients(*)
-        `)
+        .select(`*, reservations(*, vehicles(*, car_models(*))), clients(*)`)
         .eq("id", id)
         .single();
       if (error) throw error;
@@ -84,15 +79,13 @@ function generateInvoiceNumber(): string {
 
 export function useCreateInvoice() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   
   return useMutation({
-    mutationFn: async (invoice: Omit<Invoice, "id" | "invoice_number" | "created_at" | "updated_at" | "reservations" | "clients">) => {
+    mutationFn: async (invoice: Omit<Invoice, "id" | "invoice_number" | "created_at" | "updated_at" | "reservations" | "clients" | "tenant_id">) => {
       const { data, error } = await supabase
         .from("invoices")
-        .insert({
-          ...invoice,
-          invoice_number: generateInvoiceNumber(),
-        })
+        .insert({ ...invoice, invoice_number: generateInvoiceNumber(), tenant_id: tenantId })
         .select()
         .single();
       if (error) throw error;
@@ -108,21 +101,13 @@ export function useUpdateInvoice() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<Invoice> & { id: string }) => {
-      const { data, error } = await supabase
-        .from("invoices")
-        .update(updates)
-        .eq("id", id)
-        .select()
-        .single();
+      const { data, error } = await supabase.from("invoices").update(updates).eq("id", id).select().single();
       if (error) throw error;
       return data;
     },
     onSuccess: (data) => {
-      // Invalidate both the list and the specific invoice query
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
-      if (data?.id) {
-        queryClient.invalidateQueries({ queryKey: ["invoices", data.id] });
-      }
+      if (data?.id) queryClient.invalidateQueries({ queryKey: ["invoices", data.id] });
     },
   });
 }

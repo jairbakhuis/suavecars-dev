@@ -10,7 +10,8 @@ import PlatformDashboard from "./pages/platform/PlatformDashboard";
 import TenantManagement from "./pages/platform/TenantManagement";
 import PlatformInvoices from "./pages/platform/PlatformInvoices";
 
-// Admin pages (tenant-scoped, will be updated in Phase 4)
+// Tenant admin pages
+import Dashboard from "./pages/Dashboard";
 import Fleet from "./pages/Fleet";
 import Reservations from "./pages/Reservations";
 import Clients from "./pages/Clients";
@@ -23,7 +24,8 @@ import Auth from "./pages/admin/Auth";
 import ResetPassword from "./pages/admin/ResetPassword";
 import SetPassword from "./pages/admin/SetPassword";
 
-// Public pages (tenant-scoped, will be updated in Phase 4)
+// Public tenant pages
+import Home from "./pages/public/Home";
 import Vehicles from "./pages/public/Vehicles";
 import VehicleDetails from "./pages/public/VehicleDetails";
 import Checkout from "./pages/public/Checkout";
@@ -31,9 +33,10 @@ import Confirmation from "./pages/public/Confirmation";
 import ManageReservation from "./pages/public/ManageReservation";
 import Terms from "./pages/public/Terms";
 
-// Auth
+// Layout & Auth
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 import { ScrollToTop } from "./components/ScrollToTop";
+import TenantRouteWrapper from "./components/tenant/TenantRouteWrapper";
 
 const queryClient = new QueryClient();
 
@@ -58,22 +61,27 @@ const App = () => (
           <Route path="/admin/tenants" element={<ProtectedRoute requireSuperAdmin><TenantManagement /></ProtectedRoute>} />
           <Route path="/admin/platform-invoices" element={<ProtectedRoute requireSuperAdmin><PlatformInvoices /></ProtectedRoute>} />
 
-          {/* Tenant admin routes (Phase 4: will be scoped to /t/:slug/admin/) */}
-          <Route path="/admin/fleet" element={<ProtectedRoute><Fleet /></ProtectedRoute>} />
-          <Route path="/admin/reservations" element={<ProtectedRoute><Reservations /></ProtectedRoute>} />
-          <Route path="/admin/clients" element={<ProtectedRoute><Clients /></ProtectedRoute>} />
-          <Route path="/admin/contracts" element={<ProtectedRoute><Contracts /></ProtectedRoute>} />
-          <Route path="/admin/invoices" element={<ProtectedRoute><Invoices /></ProtectedRoute>} />
-          <Route path="/admin/damage-reports" element={<ProtectedRoute><DamageReports /></ProtectedRoute>} />
-          <Route path="/admin/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+          {/* Tenant-scoped routes */}
+          <Route path="/t/:slug" element={<TenantRouteWrapper />}>
+            {/* Tenant public routes */}
+            <Route index element={<Home />} />
+            <Route path="vehicles" element={<Vehicles />} />
+            <Route path="vehicles/:id" element={<VehicleDetails />} />
+            <Route path="checkout" element={<Checkout />} />
+            <Route path="confirmation/:id" element={<Confirmation />} />
+            <Route path="manage-reservation" element={<ManageReservation />} />
+            <Route path="terms" element={<Terms />} />
 
-          {/* Public tenant routes (Phase 4: will be scoped to /t/:slug/) */}
-          <Route path="/vehicles" element={<Vehicles />} />
-          <Route path="/vehicles/:id" element={<VehicleDetails />} />
-          <Route path="/checkout" element={<Checkout />} />
-          <Route path="/confirmation/:id" element={<Confirmation />} />
-          <Route path="/manage-reservation" element={<ManageReservation />} />
-          <Route path="/terms" element={<Terms />} />
+            {/* Tenant admin routes */}
+            <Route path="admin" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+            <Route path="admin/fleet" element={<ProtectedRoute><Fleet /></ProtectedRoute>} />
+            <Route path="admin/reservations" element={<ProtectedRoute><Reservations /></ProtectedRoute>} />
+            <Route path="admin/clients" element={<ProtectedRoute><Clients /></ProtectedRoute>} />
+            <Route path="admin/contracts" element={<ProtectedRoute><Contracts /></ProtectedRoute>} />
+            <Route path="admin/invoices" element={<ProtectedRoute><Invoices /></ProtectedRoute>} />
+            <Route path="admin/damage-reports" element={<ProtectedRoute><DamageReports /></ProtectedRoute>} />
+            <Route path="admin/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+          </Route>
 
           <Route path="*" element={<NotFound />} />
         </Routes>
