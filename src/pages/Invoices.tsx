@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { TableFilters, FilterConfig } from "@/components/ui/table-filters";
+import { TableFilters, FilterConfig, FilterType } from "@/components/ui/table-filters";
 import { StatCard } from "@/components/ui/stat-card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -48,43 +48,6 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import { useCurrency } from "@/hooks/use-currency";
 
-// Filter configuration for invoices
-const invoiceFilters: FilterConfig[] = [
-  {
-    id: "search",
-    label: "Search",
-    type: "search",
-    placeholder: "Search invoices, clients...",
-    searchFields: [
-      "invoice_number",
-      "clients.first_name",
-      "clients.last_name",
-      "reservations.reservation_number",
-    ],
-  },
-  {
-    id: "payment_status",
-    label: "Status",
-    type: "select",
-    options: [
-      { label: "Pending", value: "pending" },
-      { label: "Paid", value: "paid" },
-      { label: "Partial", value: "partial" },
-      { label: "Overdue", value: "overdue" },
-    ],
-  },
-  {
-    id: "invoice_type",
-    label: "Type",
-    type: "select",
-    options: [
-      { label: "Rental", value: "rental" },
-      { label: "Damage", value: "damage" },
-      { label: "Fuel", value: "fuel" },
-    ],
-  },
-];
-
 const Invoices = () => {
   const { t } = useTranslation();
   const { data: invoices = [], isLoading } = useInvoices();
@@ -95,6 +58,62 @@ const Invoices = () => {
   const updateInvoice = useUpdateInvoice();
   const deleteInvoice = useDeleteInvoice();
   const { format: formatCurrency, formatSimple } = useCurrency();
+
+  // Build dynamic filter config with client options
+  const invoiceFilters: FilterConfig[] = useMemo(() => {
+    // Get unique clients from invoices
+    const uniqueClients = new Map<string, string>();
+    invoices.forEach((inv) => {
+      if (inv.clients && inv.client_id) {
+        uniqueClients.set(inv.client_id, `${inv.clients.first_name} ${inv.clients.last_name}`);
+      }
+    });
+    const clientOptions = Array.from(uniqueClients.entries())
+      .map(([value, label]) => ({ label, value }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+
+    return [
+      {
+        id: "search",
+        label: "Search",
+        type: "search" as FilterType,
+        placeholder: "Search invoices, clients...",
+        searchFields: [
+          "invoice_number",
+          "clients.first_name",
+          "clients.last_name",
+          "reservations.reservation_number",
+        ],
+      },
+      {
+        id: "payment_status",
+        label: "Status",
+        type: "select" as FilterType,
+        options: [
+          { label: "Pending", value: "pending" },
+          { label: "Paid", value: "paid" },
+          { label: "Partial", value: "partial" },
+          { label: "Overdue", value: "overdue" },
+        ],
+      },
+      {
+        id: "invoice_type",
+        label: "Type",
+        type: "select" as FilterType,
+        options: [
+          { label: "Rental", value: "rental" },
+          { label: "Damage", value: "damage" },
+          { label: "Fuel", value: "fuel" },
+        ],
+      },
+      {
+        id: "client_id",
+        label: "Client",
+        type: "select" as FilterType,
+        options: clientOptions,
+      },
+    ];
+  }, [invoices]);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
