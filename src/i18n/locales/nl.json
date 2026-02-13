@@ -1004,9 +1004,12 @@
   },
   "fuelLevel": {
     "empty": "Leeg",
-    "quarter": "1/4",
-    "half": "1/2",
-    "threeQuarters": "3/4",
+    "twoEighths": "2/8",
+    "threeEighths": "3/8",
+    "half": "4/8",
+    "fiveEighths": "5/8",
+    "sixEighths": "6/8",
+    "sevenEighths": "7/8",
     "full": "Vol"
   },
   "validation": {

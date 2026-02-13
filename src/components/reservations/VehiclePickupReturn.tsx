@@ -69,9 +69,12 @@ interface VehiclePickupReturnProps {
 
 const FUEL_LEVELS: { value: FuelLevel; label: string; icon: string }[] = [
   { value: "empty", label: "Empty", icon: "🔴" },
-  { value: "quarter", label: "1/4", icon: "🟠" },
-  { value: "half", label: "1/2", icon: "🟡" },
-  { value: "three_quarters", label: "3/4", icon: "🟢" },
+  { value: "two_eighths", label: "2/8", icon: "🔴" },
+  { value: "three_eighths", label: "3/8", icon: "🟠" },
+  { value: "half", label: "4/8", icon: "🟡" },
+  { value: "five_eighths", label: "5/8", icon: "🟡" },
+  { value: "six_eighths", label: "6/8", icon: "🟢" },
+  { value: "seven_eighths", label: "7/8", icon: "🟢" },
   { value: "full", label: "Full", icon: "🟢" },
 ];
 

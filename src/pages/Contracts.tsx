@@ -380,9 +380,12 @@ const Contracts = () => {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="full">{t("fuelLevel.full")}</SelectItem>
-                      <SelectItem value="3/4">{t("fuelLevel.threeQuarters")}</SelectItem>
-                      <SelectItem value="1/2">{t("fuelLevel.half")}</SelectItem>
-                      <SelectItem value="1/4">{t("fuelLevel.quarter")}</SelectItem>
+                      <SelectItem value="seven_eighths">{t("fuelLevel.sevenEighths")}</SelectItem>
+                      <SelectItem value="six_eighths">{t("fuelLevel.sixEighths")}</SelectItem>
+                      <SelectItem value="five_eighths">{t("fuelLevel.fiveEighths")}</SelectItem>
+                      <SelectItem value="half">{t("fuelLevel.half")}</SelectItem>
+                      <SelectItem value="three_eighths">{t("fuelLevel.threeEighths")}</SelectItem>
+                      <SelectItem value="two_eighths">{t("fuelLevel.twoEighths")}</SelectItem>
                       <SelectItem value="empty">{t("fuelLevel.empty")}</SelectItem>
                     </SelectContent>
                   </Select>

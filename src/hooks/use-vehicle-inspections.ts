@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 
-export type FuelLevel = "empty" | "quarter" | "half" | "three_quarters" | "full";
+export type FuelLevel = "empty" | "two_eighths" | "quarter" | "three_eighths" | "half" | "four_eighths" | "five_eighths" | "three_quarters" | "six_eighths" | "seven_eighths" | "full";
 export type InspectionType = "check_out" | "check_in" | "pickup" | "return";
 
 export interface VehicleInspection {
