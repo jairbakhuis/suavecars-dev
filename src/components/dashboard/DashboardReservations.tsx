@@ -8,8 +8,9 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Calendar, Clock, CheckCircle, ArrowUp, ArrowDown } from "lucide-react";
-import { format, isToday, isFuture, parseISO, startOfDay } from "date-fns";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Calendar as CalendarIcon, Clock, CheckCircle, ArrowUp, ArrowDown } from "lucide-react";
+import { format, isToday, isFuture, parseISO, startOfDay, addDays, addMonths, isBefore } from "date-fns";
 
 interface Reservation {
   id: string;
@@ -41,6 +42,7 @@ export function DashboardReservations({
 }: DashboardReservationsProps) {
   const { t } = useTranslation();
   const [showCompleted, setShowCompleted] = useState(false);
+  const [upcomingFilter, setUpcomingFilter] = useState<string>("all");
   const [selectedReservation, setSelectedReservation] = useState<FullReservation | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -61,7 +63,18 @@ export function DashboardReservations({
     // Exclude today's activity
     if (isToday(startDate) || isToday(endDate)) return false;
     // Include future reservations or active ones
-    return isFuture(startDate) || r.status === "active" || r.status === "confirmed" || r.status === "pending";
+    const isUpcoming = isFuture(startDate) || r.status === "active" || r.status === "confirmed" || r.status === "pending";
+    if (!isUpcoming) return false;
+
+    // Apply time filter
+    if (upcomingFilter === "week") {
+      const weekEnd = addDays(today, 7);
+      return isBefore(startDate, weekEnd);
+    } else if (upcomingFilter === "month") {
+      const monthEnd = addMonths(today, 1);
+      return isBefore(startDate, monthEnd);
+    }
+    return true;
   });
 
   const completedReservations = reservations.filter(
@@ -228,13 +241,31 @@ export function DashboardReservations({
       {/* Upcoming Reservations */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Calendar className="h-5 w-5" />
-            {t("dashboard.upcomingReservations")}
-            {upcomingReservations.length > 0 && (
-              <Badge variant="secondary">{upcomingReservations.length}</Badge>
-            )}
-          </CardTitle>
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <CalendarIcon className="h-5 w-5" />
+              {t("dashboard.upcomingReservations")}
+              {upcomingReservations.length > 0 && (
+                <Badge variant="secondary">{upcomingReservations.length}</Badge>
+              )}
+            </CardTitle>
+            <ToggleGroup
+              type="single"
+              value={upcomingFilter}
+              onValueChange={(val) => val && setUpcomingFilter(val)}
+              size="sm"
+            >
+              <ToggleGroupItem value="week" className="text-xs px-3">
+                {t("dashboard.thisWeek", "This Week")}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="month" className="text-xs px-3">
+                {t("dashboard.thisMonth", "This Month")}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="all" className="text-xs px-3">
+                {t("dashboard.allUpcoming", "All")}
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
         </CardHeader>
         <CardContent>
           <DataTable
