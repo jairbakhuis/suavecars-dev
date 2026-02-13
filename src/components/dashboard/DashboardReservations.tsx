@@ -115,9 +115,28 @@ export function DashboardReservations({
     return "return";
   };
 
+  const clientSortFn = (a: Reservation, b: Reservation) => {
+    const aName = a.clients ? `${a.clients.first_name} ${a.clients.last_name}` : "";
+    const bName = b.clients ? `${b.clients.first_name} ${b.clients.last_name}` : "";
+    return aName.localeCompare(bName);
+  };
+  const vehicleSortFn = (a: Reservation, b: Reservation) => {
+    const aV = a.vehicles?.car_models ? `${a.vehicles.car_models.brand} ${a.vehicles.car_models.model}` : "";
+    const bV = b.vehicles?.car_models ? `${b.vehicles.car_models.brand} ${b.vehicles.car_models.model}` : "";
+    return aV.localeCompare(bV);
+  };
+  const dateSortFn = (a: Reservation, b: Reservation) => parseISO(a.start_date).getTime() - parseISO(b.start_date).getTime();
+  const statusSortFn = (a: Reservation, b: Reservation) => a.status.localeCompare(b.status);
+
   const todaysColumns = [
     {
       header: t("common.status"),
+      sortable: true,
+      sortFn: (a: Reservation, b: Reservation) => {
+        const aType = getActivityType(a);
+        const bType = getActivityType(b);
+        return aType.localeCompare(bType);
+      },
       cell: (row: Reservation) => {
         const activityType = getActivityType(row);
         return (
@@ -131,59 +150,26 @@ export function DashboardReservations({
         );
       },
     },
-    { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const },
-    {
-      header: t("reservations.client"),
-      cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-",
-    },
-    {
-      header: t("reservations.vehicle"),
-      cell: (row: Reservation) => row.vehicles?.car_models ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model} (${row.vehicles.license_plate})` : "-",
-    },
-    {
-      header: t("common.status"),
-      cell: (row: Reservation) => <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge>,
-    },
+    { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const, sortable: true },
+    { header: t("reservations.client"), sortable: true, sortFn: clientSortFn, cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-" },
+    { header: t("reservations.vehicle"), sortable: true, sortFn: vehicleSortFn, cell: (row: Reservation) => row.vehicles?.car_models ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model} (${row.vehicles.license_plate})` : "-" },
+    { header: t("common.status"), sortable: true, sortFn: statusSortFn, cell: (row: Reservation) => <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge> },
   ];
 
   const upcomingColumns = [
-    { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const },
-    {
-      header: t("reservations.client"),
-      cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-",
-    },
-    {
-      header: t("reservations.vehicle"),
-      cell: (row: Reservation) => row.vehicles?.car_models ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model}` : "-",
-    },
-    {
-      header: t("common.date"),
-      cell: (row: Reservation) => `${format(parseISO(row.start_date), "MMM d")} - ${format(parseISO(row.end_date), "MMM d, yyyy")}`,
-    },
-    {
-      header: t("common.status"),
-      cell: (row: Reservation) => <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge>,
-    },
+    { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const, sortable: true },
+    { header: t("reservations.client"), sortable: true, sortFn: clientSortFn, cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-" },
+    { header: t("reservations.vehicle"), sortable: true, sortFn: vehicleSortFn, cell: (row: Reservation) => row.vehicles?.car_models ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model}` : "-" },
+    { header: t("common.date"), sortable: true, sortFn: dateSortFn, cell: (row: Reservation) => `${format(parseISO(row.start_date), "MMM d")} - ${format(parseISO(row.end_date), "MMM d, yyyy")}` },
+    { header: t("common.status"), sortable: true, sortFn: statusSortFn, cell: (row: Reservation) => <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge> },
   ];
 
   const completedColumns = [
-    { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const },
-    {
-      header: t("reservations.client"),
-      cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-",
-    },
-    {
-      header: t("reservations.vehicle"),
-      cell: (row: Reservation) => row.vehicles?.car_models ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model}` : "-",
-    },
-    {
-      header: t("common.date"),
-      cell: (row: Reservation) => `${format(parseISO(row.start_date), "MMM d")} - ${format(parseISO(row.end_date), "MMM d, yyyy")}`,
-    },
-    {
-      header: t("common.status"),
-      cell: () => <StatusBadge variant="completed">{t("reservations.status.completed")}</StatusBadge>,
-    },
+    { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const, sortable: true },
+    { header: t("reservations.client"), sortable: true, sortFn: clientSortFn, cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-" },
+    { header: t("reservations.vehicle"), sortable: true, sortFn: vehicleSortFn, cell: (row: Reservation) => row.vehicles?.car_models ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model}` : "-" },
+    { header: t("common.date"), sortable: true, sortFn: dateSortFn, cell: (row: Reservation) => `${format(parseISO(row.start_date), "MMM d")} - ${format(parseISO(row.end_date), "MMM d, yyyy")}` },
+    { header: t("common.status"), cell: () => <StatusBadge variant="completed">{t("reservations.status.completed")}</StatusBadge> },
   ];
 
   const handleRowClick = (row: Reservation) => {
