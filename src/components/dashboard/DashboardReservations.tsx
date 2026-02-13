@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
 import { Reservation as FullReservation } from "@/hooks/use-reservations";
@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { TableFilters, FilterConfig } from "@/components/ui/table-filters";
 import { Calendar as CalendarIcon, Clock, CheckCircle, ArrowUp, ArrowDown } from "lucide-react";
 import { format, isToday, isFuture, parseISO, startOfDay, addDays, addMonths, isBefore } from "date-fns";
 
@@ -45,41 +46,68 @@ export function DashboardReservations({
   const [upcomingFilter, setUpcomingFilter] = useState<string>("all");
   const [selectedReservation, setSelectedReservation] = useState<FullReservation | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [filteredToday, setFilteredToday] = useState<Reservation[]>([]);
+  const [filteredUpcoming, setFilteredUpcoming] = useState<Reservation[]>([]);
+  const [filteredCompleted, setFilteredCompleted] = useState<Reservation[]>([]);
 
   const today = startOfDay(new Date());
 
-  // Filter reservations
-  const todaysActivity = reservations.filter((r) => {
+  const todaysActivity = useMemo(() => reservations.filter((r) => {
     if (r.status === "cancelled" || r.status === "completed") return false;
     const startDate = startOfDay(parseISO(r.start_date));
     const endDate = startOfDay(parseISO(r.end_date));
     return isToday(startDate) || isToday(endDate);
-  });
+  }), [reservations]);
 
-  const upcomingReservations = reservations.filter((r) => {
+  const upcomingReservations = useMemo(() => reservations.filter((r) => {
     if (r.status === "cancelled" || r.status === "completed") return false;
     const startDate = startOfDay(parseISO(r.start_date));
     const endDate = startOfDay(parseISO(r.end_date));
-    // Exclude today's activity
     if (isToday(startDate) || isToday(endDate)) return false;
-    // Include future reservations or active ones
     const isUpcoming = isFuture(startDate) || r.status === "active" || r.status === "confirmed" || r.status === "pending";
     if (!isUpcoming) return false;
-
-    // Apply time filter
-    if (upcomingFilter === "week") {
-      const weekEnd = addDays(today, 7);
-      return isBefore(startDate, weekEnd);
-    } else if (upcomingFilter === "month") {
-      const monthEnd = addMonths(today, 1);
-      return isBefore(startDate, monthEnd);
-    }
+    if (upcomingFilter === "week") return isBefore(startDate, addDays(today, 7));
+    if (upcomingFilter === "month") return isBefore(startDate, addMonths(today, 1));
     return true;
-  });
+  }), [reservations, upcomingFilter, today]);
 
-  const completedReservations = reservations.filter(
+  const completedReservations = useMemo(() => reservations.filter(
     (r) => r.status === "completed"
-  );
+  ), [reservations]);
+
+  const onFilteredTodayChange = useCallback((data: Reservation[]) => setFilteredToday(data), []);
+  const onFilteredUpcomingChange = useCallback((data: Reservation[]) => setFilteredUpcoming(data), []);
+  const onFilteredCompletedChange = useCallback((data: Reservation[]) => setFilteredCompleted(data), []);
+
+  const searchFilterConfig: FilterConfig[] = useMemo(() => [
+    {
+      id: "search",
+      label: t("common.search", "Search"),
+      type: "search" as const,
+      placeholder: t("dashboard.searchReservations", "Search by name, number, vehicle..."),
+      searchFields: ["reservation_number", "clients.first_name", "clients.last_name", "vehicles.license_plate", "vehicles.car_models.brand", "vehicles.car_models.model"],
+    },
+    {
+      id: "status",
+      label: t("common.status"),
+      type: "select" as const,
+      options: [
+        { label: t("reservations.status.pending"), value: "pending" },
+        { label: t("reservations.status.confirmed"), value: "confirmed" },
+        { label: t("reservations.status.active"), value: "active" },
+      ],
+    },
+  ], [t]);
+
+  const basicSearchFilter: FilterConfig[] = useMemo(() => [
+    {
+      id: "search",
+      label: t("common.search", "Search"),
+      type: "search" as const,
+      placeholder: t("dashboard.searchReservations", "Search by name, number, vehicle..."),
+      searchFields: ["reservation_number", "clients.first_name", "clients.last_name", "vehicles.license_plate", "vehicles.car_models.brand", "vehicles.car_models.model"],
+    },
+  ], [t]);
 
   const getActivityType = (reservation: Reservation): "pickup" | "return" => {
     const startDate = startOfDay(parseISO(reservation.start_date));
@@ -97,119 +125,71 @@ export function DashboardReservations({
             variant={activityType === "pickup" ? "default" : "secondary"}
             className="flex items-center gap-1 w-fit"
           >
-            {activityType === "pickup" ? (
-              <ArrowUp className="h-3 w-3" />
-            ) : (
-              <ArrowDown className="h-3 w-3" />
-            )}
-            {activityType === "pickup"
-              ? t("reservations.pickup")
-              : t("reservations.return")}
+            {activityType === "pickup" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
+            {activityType === "pickup" ? t("reservations.pickup") : t("reservations.return")}
           </Badge>
         );
       },
     },
-    {
-      header: t("reservations.reservationNumber"),
-      accessorKey: "reservation_number" as const,
-    },
+    { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const },
     {
       header: t("reservations.client"),
-      cell: (row: Reservation) =>
-        row.clients
-          ? `${row.clients.first_name} ${row.clients.last_name}`
-          : "-",
+      cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-",
     },
     {
       header: t("reservations.vehicle"),
-      cell: (row: Reservation) =>
-        row.vehicles?.car_models
-          ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model} (${row.vehicles.license_plate})`
-          : "-",
+      cell: (row: Reservation) => row.vehicles?.car_models ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model} (${row.vehicles.license_plate})` : "-",
     },
     {
       header: t("common.status"),
-      cell: (row: Reservation) => (
-        <StatusBadge variant={row.status}>
-          {t(`reservations.status.${row.status}`)}
-        </StatusBadge>
-      ),
+      cell: (row: Reservation) => <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge>,
     },
   ];
 
   const upcomingColumns = [
-    {
-      header: t("reservations.reservationNumber"),
-      accessorKey: "reservation_number" as const,
-    },
+    { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const },
     {
       header: t("reservations.client"),
-      cell: (row: Reservation) =>
-        row.clients
-          ? `${row.clients.first_name} ${row.clients.last_name}`
-          : "-",
+      cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-",
     },
     {
       header: t("reservations.vehicle"),
-      cell: (row: Reservation) =>
-        row.vehicles?.car_models
-          ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model}`
-          : "-",
+      cell: (row: Reservation) => row.vehicles?.car_models ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model}` : "-",
     },
     {
       header: t("common.date"),
-      cell: (row: Reservation) =>
-        `${format(parseISO(row.start_date), "MMM d")} - ${format(
-          parseISO(row.end_date),
-          "MMM d, yyyy"
-        )}`,
+      cell: (row: Reservation) => `${format(parseISO(row.start_date), "MMM d")} - ${format(parseISO(row.end_date), "MMM d, yyyy")}`,
     },
     {
       header: t("common.status"),
-      cell: (row: Reservation) => (
-        <StatusBadge variant={row.status}>
-          {t(`reservations.status.${row.status}`)}
-        </StatusBadge>
-      ),
+      cell: (row: Reservation) => <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge>,
     },
   ];
 
   const completedColumns = [
-    {
-      header: t("reservations.reservationNumber"),
-      accessorKey: "reservation_number" as const,
-    },
+    { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const },
     {
       header: t("reservations.client"),
-      cell: (row: Reservation) =>
-        row.clients
-          ? `${row.clients.first_name} ${row.clients.last_name}`
-          : "-",
+      cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-",
     },
     {
       header: t("reservations.vehicle"),
-      cell: (row: Reservation) =>
-        row.vehicles?.car_models
-          ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model}`
-          : "-",
+      cell: (row: Reservation) => row.vehicles?.car_models ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model}` : "-",
     },
     {
       header: t("common.date"),
-      cell: (row: Reservation) =>
-        `${format(parseISO(row.start_date), "MMM d")} - ${format(
-          parseISO(row.end_date),
-          "MMM d, yyyy"
-        )}`,
+      cell: (row: Reservation) => `${format(parseISO(row.start_date), "MMM d")} - ${format(parseISO(row.end_date), "MMM d, yyyy")}`,
     },
     {
       header: t("common.status"),
-      cell: () => (
-        <StatusBadge variant="completed">
-          {t("reservations.status.completed")}
-        </StatusBadge>
-      ),
+      cell: () => <StatusBadge variant="completed">{t("reservations.status.completed")}</StatusBadge>,
     },
   ];
+
+  const handleRowClick = (row: Reservation) => {
+    setSelectedReservation(row as unknown as FullReservation);
+    setDialogOpen(true);
+  };
 
   return (
     <div className="space-y-6">
@@ -219,19 +199,17 @@ export function DashboardReservations({
           <CardTitle className="flex items-center gap-2 text-lg">
             <Clock className="h-5 w-5" />
             {t("dashboard.todaysActivity")}
-            {todaysActivity.length > 0 && (
-              <Badge variant="secondary">{todaysActivity.length}</Badge>
-            )}
+            {todaysActivity.length > 0 && <Badge variant="secondary">{todaysActivity.length}</Badge>}
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
+          {todaysActivity.length > 0 && (
+            <TableFilters filters={basicSearchFilter} data={todaysActivity} onFilteredDataChange={onFilteredTodayChange} />
+          )}
           <DataTable
             columns={todaysColumns}
-            data={todaysActivity}
-            onRowClick={(row) => {
-              setSelectedReservation(row as unknown as FullReservation);
-              setDialogOpen(true);
-            }}
+            data={todaysActivity.length > 0 ? filteredToday : todaysActivity}
+            onRowClick={handleRowClick}
             emptyMessage={t("dashboard.noActivityToday")}
             isLoading={isLoading}
           />
@@ -245,36 +223,23 @@ export function DashboardReservations({
             <CardTitle className="flex items-center gap-2 text-lg">
               <CalendarIcon className="h-5 w-5" />
               {t("dashboard.upcomingReservations")}
-              {upcomingReservations.length > 0 && (
-                <Badge variant="secondary">{upcomingReservations.length}</Badge>
-              )}
+              {upcomingReservations.length > 0 && <Badge variant="secondary">{upcomingReservations.length}</Badge>}
             </CardTitle>
-            <ToggleGroup
-              type="single"
-              value={upcomingFilter}
-              onValueChange={(val) => val && setUpcomingFilter(val)}
-              size="sm"
-            >
-              <ToggleGroupItem value="week" className="text-xs px-3">
-                {t("dashboard.thisWeek", "This Week")}
-              </ToggleGroupItem>
-              <ToggleGroupItem value="month" className="text-xs px-3">
-                {t("dashboard.thisMonth", "This Month")}
-              </ToggleGroupItem>
-              <ToggleGroupItem value="all" className="text-xs px-3">
-                {t("dashboard.allUpcoming", "All")}
-              </ToggleGroupItem>
+            <ToggleGroup type="single" value={upcomingFilter} onValueChange={(val) => val && setUpcomingFilter(val)} size="sm">
+              <ToggleGroupItem value="week" className="text-xs px-3">{t("dashboard.thisWeek", "This Week")}</ToggleGroupItem>
+              <ToggleGroupItem value="month" className="text-xs px-3">{t("dashboard.thisMonth", "This Month")}</ToggleGroupItem>
+              <ToggleGroupItem value="all" className="text-xs px-3">{t("dashboard.allUpcoming", "All")}</ToggleGroupItem>
             </ToggleGroup>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
+          {upcomingReservations.length > 0 && (
+            <TableFilters filters={searchFilterConfig} data={upcomingReservations} onFilteredDataChange={onFilteredUpcomingChange} />
+          )}
           <DataTable
             columns={upcomingColumns}
-            data={upcomingReservations.slice(0, 10)}
-            onRowClick={(row) => {
-              setSelectedReservation(row as unknown as FullReservation);
-              setDialogOpen(true);
-            }}
+            data={upcomingReservations.length > 0 ? filteredUpcoming : upcomingReservations}
+            onRowClick={handleRowClick}
             emptyMessage={t("dashboard.noUpcoming")}
             isLoading={isLoading}
           />
@@ -284,17 +249,11 @@ export function DashboardReservations({
       {/* Completed Reservations Toggle */}
       <div className="space-y-4">
         <div className="flex items-center gap-3">
-          <Switch
-            id="show-completed"
-            checked={showCompleted}
-            onCheckedChange={setShowCompleted}
-          />
+          <Switch id="show-completed" checked={showCompleted} onCheckedChange={setShowCompleted} />
           <Label htmlFor="show-completed" className="flex items-center gap-2">
             <CheckCircle className="h-4 w-4" />
             {t("dashboard.showCompleted")}
-            {completedReservations.length > 0 && (
-              <Badge variant="outline">{completedReservations.length}</Badge>
-            )}
+            {completedReservations.length > 0 && <Badge variant="outline">{completedReservations.length}</Badge>}
           </Label>
         </div>
 
@@ -306,14 +265,14 @@ export function DashboardReservations({
                 {t("dashboard.completedReservations")}
               </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-3">
+              {completedReservations.length > 0 && (
+                <TableFilters filters={basicSearchFilter} data={completedReservations} onFilteredDataChange={onFilteredCompletedChange} />
+              )}
               <DataTable
                 columns={completedColumns}
-                data={completedReservations.slice(0, 10)}
-                onRowClick={(row) => {
-                  setSelectedReservation(row as unknown as FullReservation);
-                  setDialogOpen(true);
-                }}
+                data={completedReservations.length > 0 ? filteredCompleted : completedReservations}
+                onRowClick={handleRowClick}
                 emptyMessage={t("dashboard.noCompleted")}
                 isLoading={isLoading}
               />
@@ -322,11 +281,7 @@ export function DashboardReservations({
         )}
       </div>
 
-      <ReservationDetailsDialog
-        reservation={selectedReservation}
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-      />
+      <ReservationDetailsDialog reservation={selectedReservation} open={dialogOpen} onOpenChange={setDialogOpen} />
     </div>
   );
 }
