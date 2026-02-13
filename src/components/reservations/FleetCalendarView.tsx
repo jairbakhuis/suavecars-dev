@@ -111,12 +111,11 @@ export function FleetCalendarView({
     const rEnd = new Date(reservation.end_date);
     const visibleStart = dateMax([rStart, startDate]);
     const visibleEnd = dateMin([rEnd, endDate]);
-    const totalDays = days.length;
     const startOffset = differenceInDays(visibleStart, startDate);
     const duration = differenceInDays(visibleEnd, visibleStart) + 1;
-    const left = (startOffset / totalDays) * 100;
-    const width = (duration / totalDays) * 100;
-    return { left: `${left}%`, width: `${width}%` };
+    const left = startOffset * COL_WIDTH;
+    const width = duration * COL_WIDTH;
+    return { left: `${left}px`, width: `${width}px` };
   };
 
   const COL_WIDTH = viewMode === "week" ? 120 : 44;
@@ -243,7 +242,7 @@ export function FleetCalendarView({
                         <div
                           className="absolute top-0 bottom-0 w-0.5 bg-primary z-20 pointer-events-none"
                           style={{
-                            left: `${((differenceInDays(new Date(), startDate)) / days.length) * 100}%`,
+                            left: `${differenceInDays(new Date(), startDate) * COL_WIDTH}px`,
                           }}
                         />
                       )}
