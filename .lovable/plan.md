@@ -1,30 +1,42 @@
 
 
-# Fix: Check-in / Check-out Emails Not Sending
+# Vehicle Swap Without Affecting Invoice
 
-## Root Cause
+## Problem
+When a car breaks down during a rental, the admin needs to swap the vehicle on the reservation. Currently, changing the vehicle automatically recalculates the daily rate and total amount based on the new vehicle's pricing, which also updates the invoice.
 
-The `send-inspection-email` edge function is failing with:
-**"Not authorized to send emails from gdcarrental.com"**
+## Solution
+Add a "Keep current pricing" toggle that appears when the admin changes the vehicle in the reservation edit form. When enabled, the original daily rate and total amount are preserved -- only the vehicle reference changes.
 
-On line 1129 of `supabase/functions/send-inspection-email/index.ts`, the "from" address is hardcoded to `noreply@gdcarrental.com`, which is not a verified sender domain in Resend. The verified domain is `suavecars.com`.
+## How It Works
 
-## Fix
+1. **Detect vehicle change**: When the admin selects a different vehicle in the edit form, show a "Keep current pricing" switch (enabled by default).
+2. **Save logic**: If the toggle is on, use the existing `reservation.daily_rate` instead of the new vehicle's rate, and skip the total recalculation.
+3. **Invoice stays untouched**: Since the `useUpdateReservation` hook only updates the invoice when `total_amount` or `daily_rate` changes, keeping them the same means the invoice is not affected.
 
-**File: `supabase/functions/send-inspection-email/index.ts` (line 1129)**
+## Technical Details
 
-Change:
-```
-from: `${emailSenderName} <noreply@gdcarrental.com>`,
-```
-To:
-```
-from: `${emailSenderName} <noreply@suavecars.com>`,
-```
+**File: `src/components/reservations/details/ReservationDetailsTab.tsx`**
 
-That single line change will fix both pickup and return inspection emails.
+1. Add a `keepPricing` state (default: `true`), shown only when the selected vehicle differs from the original.
 
-## Verification
+2. In the vehicle selector area, add a Switch component below:
+   - Label: "Keep current pricing (vehicle swap)"
+   - Only visible when `editData.vehicle_id !== reservation.vehicle_id`
 
-After the fix, I will re-deploy the edge function and send a test pickup email to `jair@bakhuismc.com` so you can verify it arrives with the correct PDF attachment.
+3. In `handleSave`, change line 140:
+   ```
+   // Before:
+   const dailyRate = selectedVehicle?.car_models?.daily_rate || reservation.daily_rate;
+   
+   // After:
+   const vehicleChanged = editData.vehicle_id !== reservation.vehicle_id;
+   const dailyRate = (vehicleChanged && keepPricing)
+     ? reservation.daily_rate
+     : (selectedVehicle?.car_models?.daily_rate || reservation.daily_rate);
+   ```
+
+4. When `keepPricing` is true and only the vehicle changed (dates unchanged), preserve `reservation.total_amount` as-is.
+
+This is a small, focused change -- one new state variable, one conditional UI element, and a small tweak to the save logic.
 
