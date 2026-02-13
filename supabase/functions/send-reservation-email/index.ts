@@ -21,18 +21,110 @@ interface EmailRequest {
   customEmail?: CustomEmail;
 }
 
-const TERMS_AND_CONDITIONS = [
-  "The Lessee agrees to return the vehicle in the same condition as received, except for normal wear and tear.",
-  "The Lessee is responsible for all fuel costs during the rental period.",
-  "The vehicle must not be used for illegal purposes, racing, or towing.",
-  "The Lessee must possess a valid driver's license at all times while operating the vehicle.",
-  "The Lessee agrees to pay for any traffic violations, parking fines, or toll charges incurred during the rental period.",
-  "The Lessor is not responsible for personal belongings left in the vehicle.",
-  "In case of an accident, the Lessee must immediately notify the Lessor and local authorities.",
-  "The security deposit will be refunded within 7 business days after vehicle return, pending damage inspection.",
-  "Early return of the vehicle does not entitle the Lessee to a refund for unused days.",
-  "The Lessee agrees to the rental charges as specified in this contract.",
-];
+const DEFAULT_TERMS_AND_CONDITIONS = `Contract/Agreement
+
+This agreement is between {customer_name} and {company_name}.
+
+Rental Period
+
+The rental period shall commence on {pickup_date} and end on {dropoff_date}. The Vehicle must be returned by {dropoff_date} on the agreed-upon date.
+
+Rental Fees
+
+The Renter agrees to pay a total of {total} for the rental period. A security deposit of {deposit_amount} is required and will be refunded upon the return of the Vehicle, provided no damage has occurred.
+
+Condition of the Vehicle
+
+The Vehicle ({vehicle_brand} {vehicle_model}, License Plate: {vehicle_plate}) is provided in good working condition. The Renter agrees to return the Vehicle in the same condition, subject to normal wear and tear. Any damages will be the responsibility of the Renter.
+
+Use of the Vehicle
+
+The Vehicle may only be used for lawful purposes and by the Renter or authorized drivers. The Renter must not use the Vehicle for towing, racing, or illegal activities.
+
+Insurance and Liability
+
+The Renter agrees to maintain valid insurance during the rental period. The Renter is responsible for any damage, theft, or loss not covered by insurance.
+
+Fuel Policy
+
+The Vehicle must be returned with the same fuel level as at the start of the rental. A refueling fee will apply if the Vehicle is not returned with the appropriate fuel level.
+
+Return of the Vehicle
+
+The Renter agrees to return the Vehicle on the agreed date and time. Late returns may result in additional charges.
+
+Signatures
+
+Customer: ____________________     Date: {current_date}
+
+For {company_name}: ____________________     Date: {current_date}
+
+Contract Number: {contract_number}`;
+
+function replaceContractPlaceholders(template: string, data: {
+  client: any;
+  carModel: any;
+  vehicle: any;
+  pickupLocation: any;
+  returnLocation: any;
+  startDate: string;
+  endDate: string;
+  dailyRate: number;
+  totalAmount: number;
+  depositAmount: number;
+  contractNumber: string;
+  reservationNumber: string;
+  companyName: string;
+  companyAddress?: string;
+  companyPhone?: string;
+  companyEmail?: string;
+  subtotal: number;
+  taxAmount: number;
+  extras: any[];
+  currencySymbol: string;
+  rentalDays: number;
+}): string {
+  const cs = data.currencySymbol || "$";
+  const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
+  const clientName = `${data.client?.first_name || ""} ${data.client?.last_name || ""}`.trim() || "N/A";
+  const extrasList = data.extras.map((e: any) => e.rental_extras?.name || "Extra").join(", ") || "None";
+
+  const replacements: Record<string, string> = {
+    "{customer_name}": clientName,
+    "{customer_phone}": data.client?.phone || "N/A",
+    "{customer_email}": data.client?.email || "N/A",
+    "{customer_address}": data.client?.address || "N/A",
+    "{customer_license}": data.client?.driver_license_number || "N/A",
+    "{company_name}": data.companyName,
+    "{company_address}": data.companyAddress || "",
+    "{company_phone}": data.companyPhone || "",
+    "{company_email}": data.companyEmail || "",
+    "{vehicle_brand}": data.carModel?.brand || "",
+    "{vehicle_model}": data.carModel?.model || "",
+    "{vehicle_plate}": data.vehicle?.license_plate || "N/A",
+    "{vehicle_color}": data.vehicle?.color || "N/A",
+    "{pickup_date}": formatDate(data.startDate),
+    "{dropoff_date}": formatDate(data.endDate),
+    "{pickup_location}": data.pickupLocation?.name || "Not specified",
+    "{dropoff_location}": data.returnLocation?.name || "Not specified",
+    "{rental_days}": data.rentalDays.toString(),
+    "{daily_rate}": fmt(data.dailyRate),
+    "{subtotal}": fmt(data.subtotal),
+    "{tax_amount}": fmt(data.taxAmount),
+    "{total}": fmt(data.totalAmount),
+    "{deposit_amount}": fmt(data.depositAmount),
+    "{extras_list}": extrasList,
+    "{contract_number}": data.contractNumber,
+    "{reservation_number}": data.reservationNumber,
+    "{current_date}": new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
+  };
+
+  let result = template;
+  for (const [key, value] of Object.entries(replacements)) {
+    result = result.replace(new RegExp(key.replace(/[{}]/g, "\\$&"), "g"), value);
+  }
+  return result;
+}
 
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString("en-US", {
@@ -79,6 +171,7 @@ function generateDocumentPackagePDF(data: {
   downpaymentBankAccount?: string;
   downpaymentBicSwift?: string;
   reservationStatus?: string;
+  contractTemplateText?: string;
 }): string {
   const cs = data.currencySymbol || "$";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
@@ -338,163 +431,51 @@ function generateDocumentPackagePDF(data: {
   doc.text("Thank you for your business!", margin, y);
 
   // =====================
-  // PAGE 2: CONTRACT
+  // PAGE 2: CONTRACT (from settings template)
   // =====================
   doc.addPage();
   y = margin;
 
-  // Header
-  doc.setFontSize(20);
-  doc.setFont("helvetica", "bold");
+  // Use the contract template text (already has placeholders replaced)
+  const contractText = data.contractTemplateText || "";
+  
+  // Split into paragraphs
+  const paragraphs = contractText.split("\n");
+  
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
   doc.setTextColor(51, 51, 51);
-  doc.text("VEHICLE RENTAL AGREEMENT", pageWidth / 2, y, { align: "center" });
-  y += 15;
 
-  // Contract Info
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "normal");
-  doc.text(`Contract Number: ${data.contractNumber}`, margin, y);
-  doc.text(`Date: ${formatDate(new Date().toISOString())}`, pageWidth - margin, y, { align: "right" });
-  y += 8;
-  doc.text(`Reservation: ${data.reservationNumber}`, margin, y);
-  y += 15;
-
-  // Parties Section
-  doc.setFontSize(12);
-  doc.setFont("helvetica", "bold");
-  doc.text("PARTIES", margin, y);
-  y += 8;
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "normal");
-  doc.text(`Lessor: ${data.companyName}`, margin, y);
-  y += 6;
-  doc.text(`Lessee: ${clientName}`, margin, y);
-  y += 6;
-  doc.text(`Phone: ${data.client?.phone || "N/A"} | Email: ${data.client?.email || "N/A"}`, margin, y);
-  if (data.client?.driver_license_number) {
-    y += 6;
-    doc.text(`Driver's License: ${data.client.driver_license_number}`, margin, y);
-  }
-  y += 15;
-
-  // Vehicle Section
-  doc.setFontSize(12);
-  doc.setFont("helvetica", "bold");
-  doc.text("VEHICLE INFORMATION", margin, y);
-  y += 8;
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "normal");
-  doc.text(`Make/Model: ${vehicleName}`, margin, y);
-  y += 6;
-  doc.text(`Year: ${data.carModel?.year || "N/A"} | License Plate: ${data.vehicle?.license_plate || "N/A"}`, margin, y);
-  if (data.vehicle?.color) {
-    y += 6;
-    doc.text(`Color: ${data.vehicle.color}`, margin, y);
-  }
-  y += 15;
-
-  // Rental Period Section
-  doc.setFontSize(12);
-  doc.setFont("helvetica", "bold");
-  doc.text("RENTAL PERIOD", margin, y);
-  y += 8;
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "normal");
-  doc.text(`Pickup: ${formatDate(data.startDate)}`, margin, y);
-  if (data.pickupLocation) {
-    doc.text(`at ${data.pickupLocation.name}`, 100, y);
-  }
-  y += 6;
-  doc.text(`Return: ${formatDate(data.endDate)}`, margin, y);
-  if (data.returnLocation) {
-    doc.text(`at ${data.returnLocation.name}`, 100, y);
-  }
-  y += 15;
-
-  // Rental Charges Section
-  doc.setFontSize(12);
-  doc.setFont("helvetica", "bold");
-  doc.text("RENTAL CHARGES", margin, y);
-  y += 8;
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "normal");
-
-  doc.text(`Daily Rate: ${fmt(data.dailyRate)} x ${days} days`, margin, y);
-  doc.text(fmt(rentalSubtotal), pageWidth - margin, y, { align: "right" });
-  y += 6;
-
-  if (data.extras && data.extras.length > 0) {
-    for (const extra of data.extras) {
-      doc.text(`${extra.rental_extras?.name || "Extra"} (x${extra.quantity})`, margin, y);
-      doc.text(fmt(extra.total_price), pageWidth - margin, y, { align: "right" });
-      y += 6;
-    }
-  }
-
-  if (data.pickupFee > 0) {
-    doc.text("Pickup Fee", margin, y);
-    doc.text(fmt(data.pickupFee), pageWidth - margin, y, { align: "right" });
-    y += 6;
-  }
-  if (data.dropoffFee > 0) {
-    doc.text("Drop-off Fee", margin, y);
-    doc.text(fmt(data.dropoffFee), pageWidth - margin, y, { align: "right" });
-    y += 6;
-  }
-
-  if (data.taxRate > 0 && data.taxAmount > 0) {
-    doc.text(`Tax (${data.taxRate}%)`, margin, y);
-    doc.text(fmt(data.taxAmount), pageWidth - margin, y, { align: "right" });
-    y += 6;
-  }
-
-  // Total
-  y += 4;
-  doc.setDrawColor(0);
-  doc.line(margin, y, pageWidth - margin, y);
-  y += 8;
-  doc.setFont("helvetica", "bold");
-  doc.text("TOTAL", margin, y);
-  doc.text(fmt(data.totalAmount), pageWidth - margin, y, { align: "right" });
-  y += 20;
-
-  // Terms and Conditions
-  doc.setFontSize(12);
-  doc.text("TERMS AND CONDITIONS", margin, y);
-  y += 8;
-  doc.setFontSize(8);
-  doc.setFont("helvetica", "normal");
-
-  for (let i = 0; i < TERMS_AND_CONDITIONS.length; i++) {
-    const term = `${i + 1}. ${TERMS_AND_CONDITIONS[i]}`;
-    const lines = doc.splitTextToSize(term, pageWidth - 40);
-
-    if (y + lines.length * 4 > pageHeight - 40) {
-      doc.addPage();
-      y = margin;
+  for (const paragraph of paragraphs) {
+    const trimmed = paragraph.trim();
+    
+    if (trimmed === "") {
+      y += 4;
+      continue;
     }
 
-    doc.text(lines, margin, y);
-    y += lines.length * 4 + 2;
+    // Detect headings (short lines that look like titles - all uppercase or very short standalone lines)
+    const isHeading = trimmed === trimmed.toUpperCase() && trimmed.length > 2 && trimmed.length < 60 && !trimmed.startsWith("{");
+    const looksLikeTitle = !trimmed.includes(".") && trimmed.length < 50 && paragraphs.indexOf(paragraph) > 0;
+    
+    if (isHeading || looksLikeTitle) {
+      checkPageBreak(14);
+      y += 4;
+      doc.setFontSize(12);
+      doc.setFont("helvetica", "bold");
+      doc.text(trimmed, margin, y);
+      y += 8;
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+    } else {
+      // Regular paragraph text
+      const lines = doc.splitTextToSize(trimmed, contentWidth);
+      const blockHeight = lines.length * 5;
+      checkPageBreak(blockHeight);
+      doc.text(lines, margin, y);
+      y += blockHeight + 2;
+    }
   }
-
-  // Acceptance Note (no signature boxes since customer agreed during checkout)
-  y += 10;
-  if (y > pageHeight - 30) {
-    doc.addPage();
-    y = margin;
-  }
-
-  doc.setDrawColor(200, 200, 200);
-  doc.line(margin, y, pageWidth - margin, y);
-  y += 10;
-
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "italic");
-  doc.setTextColor(100, 100, 100);
-  const acceptanceText = "By completing the online booking, the customer has read, understood, and agreed to all terms and conditions of this rental agreement.";
-  const acceptanceLines = doc.splitTextToSize(acceptanceText, pageWidth - 40);
-  doc.text(acceptanceLines, margin, y);
 
   // Convert to base64
   return doc.output("datauristring").split(",")[1];
@@ -754,6 +735,32 @@ serve(async (req) => {
     const subtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal;
     const taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
 
+    // Get contract template from settings (or use default)
+    const contractTemplate = getSetting("contract_template", DEFAULT_TERMS_AND_CONDITIONS);
+    const contractTemplateText = replaceContractPlaceholders(contractTemplate, {
+      client,
+      carModel,
+      vehicle,
+      pickupLocation,
+      returnLocation,
+      startDate: reservation.start_date,
+      endDate: reservation.end_date,
+      dailyRate: reservation.daily_rate || 0,
+      totalAmount: reservation.total_amount || 0,
+      depositAmount,
+      contractNumber: contract.contract_number,
+      reservationNumber: reservation.reservation_number,
+      companyName,
+      companyAddress,
+      companyPhone,
+      companyEmail,
+      subtotal,
+      taxAmount,
+      extras,
+      currencySymbol: cs,
+      rentalDays: days,
+    });
+
     // Generate 2-page PDF (Invoice + Contract)
     console.log("Generating 2-page PDF document package...");
     const pdfBase64 = generateDocumentPackagePDF({
@@ -789,6 +796,7 @@ serve(async (req) => {
       downpaymentBankAccount,
       downpaymentBicSwift,
       reservationStatus: reservation.status,
+      contractTemplateText,
     });
     console.log("PDF document package generated successfully");
 
