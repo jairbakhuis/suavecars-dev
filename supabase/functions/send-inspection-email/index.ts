@@ -1126,7 +1126,7 @@ serve(async (req) => {
     const resend = new Resend(resendApiKey);
 
     const emailOptions: any = {
-      from: `${emailSenderName} <noreply@gdcarrental.com>`,
+      from: `${emailSenderName} <noreply@suavecars.com>`,
       to: [targetEmail],
       subject: emailSubject,
       html: emailHtml,
