@@ -286,6 +286,8 @@
     "totalPaid": "Totaal Betaald",
     "totalPending": "Totaal Openstaand",
     "totalOverdue": "Totaal Achterstallig",
+    "totalRevenue": "Totale Omzet",
+    "recentInvoices": "Recente Facturen",
     "noInvoices": "Nog geen facturen. Facturen worden automatisch aangemaakt wanneer een ophaling is voltooid."
   },
   "damageReports": {
