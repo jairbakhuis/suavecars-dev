@@ -1660,7 +1660,18 @@ export type Database = {
     Enums: {
       app_role: "admin" | "staff" | "super_admin"
       damage_severity: "minor" | "moderate" | "severe"
-      fuel_level: "empty" | "quarter" | "half" | "three_quarters" | "full"
+      fuel_level:
+        | "empty"
+        | "quarter"
+        | "half"
+        | "three_quarters"
+        | "full"
+        | "two_eighths"
+        | "three_eighths"
+        | "four_eighths"
+        | "five_eighths"
+        | "six_eighths"
+        | "seven_eighths"
       payment_status: "pending" | "paid" | "partial" | "overdue" | "refunded"
       reservation_status:
         | "pending"
@@ -1800,7 +1811,19 @@ export const Constants = {
     Enums: {
       app_role: ["admin", "staff", "super_admin"],
       damage_severity: ["minor", "moderate", "severe"],
-      fuel_level: ["empty", "quarter", "half", "three_quarters", "full"],
+      fuel_level: [
+        "empty",
+        "quarter",
+        "half",
+        "three_quarters",
+        "full",
+        "two_eighths",
+        "three_eighths",
+        "four_eighths",
+        "five_eighths",
+        "six_eighths",
+        "seven_eighths",
+      ],
       payment_status: ["pending", "paid", "partial", "overdue", "refunded"],
       reservation_status: [
         "pending",

@@ -3,6 +3,15 @@ import { format } from "date-fns";
 import vehicleDiagramImage from "@/assets/vehicle-damage-diagram.png";
 import { formatCurrencySimple } from "@/hooks/use-currency";
 
+function formatFuelLevel(level: string): string {
+  const map: Record<string, string> = {
+    empty: "Empty", two_eighths: "2/8", quarter: "2/8", three_eighths: "3/8",
+    half: "4/8", four_eighths: "4/8", five_eighths: "5/8", six_eighths: "6/8",
+    three_quarters: "6/8", seven_eighths: "7/8", full: "Full",
+  };
+  return map[level] || level.replace("_", " ");
+}
+
 export interface ExistingDamageData {
   id: string;
   damage_type: string;
@@ -126,7 +135,7 @@ export async function generatePickupDocumentPdf(data: PickupDocumentData): Promi
   pdf.setFontSize(9);
   pdf.setFont("helvetica", "normal");
   pdf.text(`Mileage: ${data.pickupMileage.toLocaleString()} km`, margin, y);
-  pdf.text(`Fuel Level: ${data.fuelLevel.replace("_", " ")}`, pageWidth / 2, y);
+  pdf.text(`Fuel Level: ${formatFuelLevel(data.fuelLevel)}`, pageWidth / 2, y);
   y += 10;
 
   // Rental Summary

@@ -2,6 +2,15 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { jsPDF } from "https://esm.sh/jspdf@2.5.1";
 
+function formatFuelLevel(level: string): string {
+  const map: Record<string, string> = {
+    empty: "Empty", two_eighths: "2/8", quarter: "2/8", three_eighths: "3/8",
+    half: "4/8", four_eighths: "4/8", five_eighths: "5/8", six_eighths: "6/8",
+    three_quarters: "6/8", seven_eighths: "7/8", full: "Full",
+  };
+  return map[level] || level.replace("_", " ");
+}
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -134,7 +143,7 @@ function generatePickupDocumentPDF(data: {
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
   doc.text(`Mileage: ${data.pickupMileage.toLocaleString()} km`, margin, y);
-  doc.text(`Fuel Level: ${data.fuelLevel.replace("_", " ")}`, pageWidth / 2, y);
+  doc.text(`Fuel Level: ${formatFuelLevel(data.fuelLevel)}`, pageWidth / 2, y);
   y += 10;
 
   // Rental Summary
@@ -445,8 +454,8 @@ function generateReturnDocumentPDF(data: {
 
   // Fuel row
   doc.text("Fuel Level", margin + 3, y);
-  doc.text(data.pickupFuelLevel.replace("_", " "), margin + contentWidth * 0.4, y);
-  doc.text(data.returnFuelLevel.replace("_", " "), margin + contentWidth * 0.7, y);
+  doc.text(formatFuelLevel(data.pickupFuelLevel), margin + contentWidth * 0.4, y);
+  doc.text(formatFuelLevel(data.returnFuelLevel), margin + contentWidth * 0.7, y);
   y += 10;
 
   // Damage Section
@@ -914,7 +923,7 @@ serve(async (req) => {
       </tr>
       <tr>
         <td style="padding: 8px 0; color: #64748b;">Fuel Level:</td>
-        <td style="padding: 8px 0; text-transform: capitalize;">${(inspection?.fuel_level || "full").replace("_", " ")}</td>
+        <td style="padding: 8px 0;">${formatFuelLevel(inspection?.fuel_level || "full")}</td>
       </tr>
       <tr>
         <td style="padding: 8px 0; color: #64748b;">Expected Return:</td>
@@ -1065,7 +1074,7 @@ serve(async (req) => {
       </tr>
       <tr>
         <td style="padding: 8px 0; color: #64748b;">Fuel Level:</td>
-        <td style="padding: 8px 0; text-transform: capitalize;">${(inspection?.fuel_level || "full").replace("_", " ")}</td>
+        <td style="padding: 8px 0;">${formatFuelLevel(inspection?.fuel_level || "full")}</td>
       </tr>
     </table>
   </div>

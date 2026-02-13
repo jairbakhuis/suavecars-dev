@@ -2,6 +2,15 @@ import jsPDF from "jspdf";
 import { format } from "date-fns";
 import vehicleDiagramImage from "@/assets/vehicle-damage-diagram.png";
 
+function formatFuelLevel(level: string): string {
+  const map: Record<string, string> = {
+    empty: "Empty", two_eighths: "2/8", quarter: "2/8", three_eighths: "3/8",
+    half: "4/8", four_eighths: "4/8", five_eighths: "5/8", six_eighths: "6/8",
+    three_quarters: "6/8", seven_eighths: "7/8", full: "Full",
+  };
+  return map[level] || level.replace("_", " ");
+}
+
 export interface ReturnDamageMarker {
   id: number;
   x: number;
@@ -135,8 +144,8 @@ export async function generateReturnDocumentPdf(data: ReturnDocumentData): Promi
 
   // Fuel row
   pdf.text("Fuel Level", margin + 3, y);
-  pdf.text(data.pickupFuelLevel.replace("_", " "), margin + contentWidth * 0.4, y);
-  pdf.text(data.returnFuelLevel.replace("_", " "), margin + contentWidth * 0.7, y);
+  pdf.text(formatFuelLevel(data.pickupFuelLevel), margin + contentWidth * 0.4, y);
+  pdf.text(formatFuelLevel(data.returnFuelLevel), margin + contentWidth * 0.7, y);
   y += 10;
 
   // Damage Diagram Section
@@ -472,8 +481,8 @@ export function generateReturnDocumentHtml(data: ReturnDocumentData): string {
             </tr>
             <tr>
               <td style="padding: 10px; border: 1px solid #ddd;"><strong>Fuel Level</strong></td>
-              <td style="padding: 10px; border: 1px solid #ddd; text-transform: capitalize;">${data.pickupFuelLevel.replace('_', ' ')}</td>
-              <td style="padding: 10px; border: 1px solid #ddd; text-transform: capitalize;">${data.returnFuelLevel.replace('_', ' ')}</td>
+              <td style="padding: 10px; border: 1px solid #ddd;">${formatFuelLevel(data.pickupFuelLevel)}</td>
+              <td style="padding: 10px; border: 1px solid #ddd;">${formatFuelLevel(data.returnFuelLevel)}</td>
             </tr>
           </tbody>
         </table>

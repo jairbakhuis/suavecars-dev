@@ -91,12 +91,22 @@ export function VehicleDetailsDialog({
     switch (level) {
       case "empty":
         return "Empty";
+      case "two_eighths":
+        return "2/8";
       case "quarter":
-        return "1/4";
+        return "2/8";
+      case "three_eighths":
+        return "3/8";
       case "half":
-        return "1/2";
+      case "four_eighths":
+        return "4/8";
+      case "five_eighths":
+        return "5/8";
+      case "six_eighths":
       case "three_quarters":
-        return "3/4";
+        return "6/8";
+      case "seven_eighths":
+        return "7/8";
       case "full":
         return "Full";
       default:
