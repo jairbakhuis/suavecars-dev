@@ -15,7 +15,7 @@ import {
 import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
 import { languages } from "@/i18n/config";
 import { toast } from "sonner";
-import { Loader2, Save, Percent, Banknote, Globe, Coins, MessageCircle, Upload, X, ImageIcon, Clock } from "lucide-react";
+import { Loader2, Save, Percent, Banknote, Globe, Coins, MessageCircle, Upload, X, ImageIcon, Clock, Fuel } from "lucide-react";
 import { SUPPORTED_CURRENCIES, formatCurrencySimple } from "@/hooks/use-currency";
 import { EmailSettingsCard } from "./EmailSettingsCard";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,6 +37,7 @@ export function GeneralSettingsTab() {
   const [downpaymentBankName, setDownpaymentBankName] = useState("");
   const [downpaymentBicSwift, setDownpaymentBicSwift] = useState("");
   const [downpaymentAmount, setDownpaymentAmount] = useState("");
+  const [fuelPricePerEighth, setFuelPricePerEighth] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -94,6 +95,11 @@ export function GeneralSettingsTab() {
     const dpAmountSetting = settings?.find((s) => s.key === "downpayment_amount");
     if (dpAmountSetting) {
       setDownpaymentAmount(dpAmountSetting.value);
+    }
+
+    const fuelPriceSetting = settings?.find((s) => s.key === "fuel_price_per_eighth");
+    if (fuelPriceSetting) {
+      setFuelPricePerEighth(fuelPriceSetting.value);
     }
 
     // Apply saved language from database
@@ -655,6 +661,68 @@ export function GeneralSettingsTab() {
               </div>
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      {/* Fuel Charge Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Fuel className="h-5 w-5" />
+            {t("settings.fuelCharge", "Fuel Charge")}
+          </CardTitle>
+          <CardDescription>
+            {t("settings.fuelChargeDescription", "Set the price per 1/8 tank for fuel difference charges at vehicle return")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 max-w-sm">
+            <div className="space-y-2">
+              <Label htmlFor="fuel-price">{t("settings.fuelPricePerEighth", "Price per 1/8 tank")} ({formatCurrencySimple(0, currency).charAt(0)})</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="fuel-price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={fuelPricePerEighth}
+                  onChange={(e) => setFuelPricePerEighth(e.target.value)}
+                  placeholder="25"
+                />
+                <Button
+                  onClick={async () => {
+                    const price = parseFloat(fuelPricePerEighth);
+                    if (isNaN(price) || price < 0) {
+                      toast.error(t("settings.fuelPriceInvalid", "Please enter a valid fuel price"));
+                      return;
+                    }
+                    try {
+                      await updateSetting.mutateAsync({ key: "fuel_price_per_eighth", value: fuelPricePerEighth });
+                      toast.success(t("settings.saved"));
+                    } catch (error) {
+                      toast.error(t("settings.saveFailed"));
+                    }
+                  }}
+                  disabled={updateSetting.isPending}
+                >
+                  {updateSetting.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                </Button>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {t("settings.fuelChargeHint", "When a vehicle is returned with less fuel than at pickup, this amount is charged for each 1/8 tank difference.")}
+              </p>
+              {parseFloat(fuelPricePerEighth) > 0 && (
+                <div className="p-3 bg-muted/50 rounded-lg text-sm">
+                  <p className="font-medium mb-1">{t("settings.preview")}:</p>
+                  <p className="text-muted-foreground">
+                    {t("settings.fuelChargeExample", "Full → Half (4/8 difference) = {{amount}}", {
+                      amount: formatCurrencySimple(4 * parseFloat(fuelPricePerEighth), currency),
+                    })}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
         </CardContent>
       </Card>
 

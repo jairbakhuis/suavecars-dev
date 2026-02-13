@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { DollarSign, CreditCard, AlertTriangle, Check, Receipt, Minus } from "lucide-react";
+import { DollarSign, CreditCard, AlertTriangle, Check, Receipt, Minus, Fuel } from "lucide-react";
 import { Reservation } from "@/hooks/use-reservations";
 import { Invoice } from "@/hooks/use-invoices";
 import { useCurrency } from "@/hooks/use-currency";
@@ -28,6 +28,11 @@ export interface ReturnPaymentFormData {
   // Damage payment
   collectDamagePayment: boolean;
   damagePaymentAmount: number;
+  // Fuel payment
+  applyDepositToFuel: boolean;
+  depositAppliedToFuel: number;
+  collectFuelPayment: boolean;
+  fuelPaymentAmount: number;
   // Payment details
   paymentMethod: string;
   totalCollected: number;
@@ -39,6 +44,11 @@ interface ReturnPaymentStepProps {
   rentalInvoice: Invoice | null;
   damageMarkers: DamageMarker[];
   depositReceived: number;
+  fuelCharge: number;
+  fuelDifferenceEighths: number;
+  fuelPricePerEighth: number;
+  pickupFuelLabel: string;
+  returnFuelLabel: string;
   form: ReturnPaymentFormData;
   onChange: (form: ReturnPaymentFormData) => void;
 }
@@ -48,6 +58,11 @@ export function ReturnPaymentStep({
   rentalInvoice,
   damageMarkers,
   depositReceived,
+  fuelCharge,
+  fuelDifferenceEighths,
+  fuelPricePerEighth,
+  pickupFuelLabel,
+  returnFuelLabel,
   form,
   onChange,
 }: ReturnPaymentStepProps) {
@@ -64,15 +79,20 @@ export function ReturnPaymentStep({
   const depositApplied = form.applyDepositToDamages ? Math.min(form.depositAppliedAmount, depositReceived) : 0;
   const remainingDamageCost = Math.max(0, totalDamageCost - depositApplied);
   
+  const fuelDepositApplied = form.applyDepositToFuel ? Math.min(form.depositAppliedToFuel, depositReceived) : 0;
+  const remainingFuelCost = Math.max(0, fuelCharge - fuelDepositApplied);
+
   const totalToCollect = 
     (form.collectRemainingRental ? form.remainingRentalAmount : 0) +
-    (form.collectDamagePayment ? form.damagePaymentAmount : 0);
+    (form.collectDamagePayment ? form.damagePaymentAmount : 0) +
+    (form.collectFuelPayment ? form.fuelPaymentAmount : 0);
   
   const updateTotals = (updates: Partial<ReturnPaymentFormData>) => {
     const newForm = { ...form, ...updates };
     const toCollect = 
       (newForm.collectRemainingRental ? newForm.remainingRentalAmount : 0) +
-      (newForm.collectDamagePayment ? newForm.damagePaymentAmount : 0);
+      (newForm.collectDamagePayment ? newForm.damagePaymentAmount : 0) +
+      (newForm.collectFuelPayment ? newForm.fuelPaymentAmount : 0);
     const toRefund = newForm.refundDeposit ? newForm.depositRefundAmount : 0;
     
     onChange({
@@ -84,6 +104,7 @@ export function ReturnPaymentStep({
 
   const hasRemainingRental = remainingRental > 0;
   const hasDamages = damageMarkers.length > 0;
+  const hasFuelCharge = fuelCharge > 0;
   const hasDeposit = depositReceived > 0;
 
   return (
@@ -122,6 +143,12 @@ export function ReturnPaymentStep({
               <div className="flex justify-between font-medium text-destructive">
                 <span>Damage Charges ({damageMarkers.length} items)</span>
                 <span>{formatCurrency(totalDamageCost)}</span>
+              </div>
+            )}
+            {hasFuelCharge && (
+              <div className="flex justify-between font-medium text-amber-600">
+                <span>Fuel Charges ({fuelDifferenceEighths} × 1/8 tank)</span>
+                <span>{formatCurrency(fuelCharge)}</span>
               </div>
             )}
           </div>
@@ -363,6 +390,90 @@ export function ReturnPaymentStep({
         </Card>
       )}
 
+      {/* Fuel Charges */}
+      {hasFuelCharge && (
+        <Card className="border-amber-300 bg-amber-50/50">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-amber-600" />
+              Fuel Charges
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Pickup Fuel Level</span>
+                <span className="capitalize">{pickupFuelLabel}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Return Fuel Level</span>
+                <span className="capitalize">{returnFuelLabel}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Difference</span>
+                <span>{fuelDifferenceEighths} × 1/8 tank</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Price per 1/8</span>
+                <span>{formatCurrency(fuelPricePerEighth)}</span>
+              </div>
+              <Separator />
+              <div className="flex justify-between font-medium">
+                <span>Total Fuel Cost</span>
+                <span>{formatCurrency(fuelCharge)}</span>
+              </div>
+              {form.applyDepositToFuel && form.depositAppliedToFuel > 0 && (
+                <div className="flex justify-between text-green-600">
+                  <span>Deposit Applied</span>
+                  <span>-{formatCurrency(form.depositAppliedToFuel)}</span>
+                </div>
+              )}
+              {remainingFuelCost > 0 && (
+                <div className="flex justify-between font-bold text-amber-600">
+                  <span>Remaining to Collect</span>
+                  <span>{formatCurrency(remainingFuelCost)}</span>
+                </div>
+              )}
+            </div>
+
+            {remainingFuelCost > 0 && (
+              <div className="pt-2 border-t">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      id="collect-fuel"
+                      checked={form.collectFuelPayment}
+                      onCheckedChange={(checked) =>
+                        updateTotals({
+                          collectFuelPayment: checked,
+                          fuelPaymentAmount: checked ? remainingFuelCost : 0,
+                        })
+                      }
+                    />
+                    <Label htmlFor="collect-fuel" className="font-medium">
+                      Collect Fuel Payment Now
+                    </Label>
+                  </div>
+                </div>
+
+                {form.collectFuelPayment && (
+                  <div className="space-y-2 mt-3">
+                    <Label>Amount to Collect</Label>
+                    <Input
+                      type="number"
+                      value={form.fuelPaymentAmount}
+                      onChange={(e) =>
+                        updateTotals({ fuelPaymentAmount: parseFloat(e.target.value) || 0 })
+                      }
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Payment Method */}
       {(totalToCollect > 0 || (form.refundDeposit && form.depositRefundAmount > 0)) && (
         <Card>
@@ -418,6 +529,12 @@ export function ReturnPaymentStep({
               <div className="flex justify-between">
                 <span>Collect: Damage Charges</span>
                 <span className="text-green-600">+{formatCurrency(form.damagePaymentAmount)}</span>
+              </div>
+            )}
+            {form.collectFuelPayment && form.fuelPaymentAmount > 0 && (
+              <div className="flex justify-between">
+                <span>Collect: Fuel Charges</span>
+                <span className="text-green-600">+{formatCurrency(form.fuelPaymentAmount)}</span>
               </div>
             )}
             {form.applyDepositToDamages && form.depositAppliedAmount > 0 && (

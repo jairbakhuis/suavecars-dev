@@ -5,7 +5,7 @@ import { Client } from "./use-clients";
 import { useTenant } from "@/contexts/TenantContext";
 
 export type PaymentStatus = "pending" | "paid" | "partial" | "overdue" | "refunded";
-export type InvoiceType = "rental" | "damage";
+export type InvoiceType = "rental" | "damage" | "fuel";
 
 export interface Invoice {
   id: string;
