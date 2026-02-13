@@ -66,6 +66,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const [isAddingExtra, setIsAddingExtra] = useState(false);
   const [selectedExtraId, setSelectedExtraId] = useState("");
   const [extraQuantity, setExtraQuantity] = useState(1);
+  const [keepPricing, setKeepPricing] = useState(true);
   const [editData, setEditData] = useState({
     start_date: new Date(reservation.start_date),
     end_date: new Date(reservation.end_date),
@@ -135,9 +136,12 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       (editData.end_date.getTime() - editData.start_date.getTime()) / (1000 * 60 * 60 * 24)
     ));
     
-    // Get daily rate from selected vehicle
+    // Get daily rate from selected vehicle (or keep original if swapping vehicle)
     const selectedVehicle = vehicles.find(v => v.id === editData.vehicle_id);
-    const dailyRate = selectedVehicle?.car_models?.daily_rate || reservation.daily_rate;
+    const vehicleChanged = editData.vehicle_id !== reservation.vehicle_id;
+    const dailyRate = (vehicleChanged && keepPricing)
+      ? reservation.daily_rate
+      : (selectedVehicle?.car_models?.daily_rate || reservation.daily_rate);
     
     // Recalculate extras based on new dates
     const newExtrasTotal = reservationExtras.reduce((sum, re) => {
@@ -154,7 +158,12 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     const newPickupFee = newPickupLocation?.pickup_fee || 0;
     const newDropoffFee = newReturnLocation?.dropoff_fee || 0;
     
-    const totalAmount = (dailyRate * editRentalDays) + newPickupFee + newDropoffFee + newExtrasTotal;
+    // If only vehicle changed and keepPricing is on, preserve original total
+    const datesChanged = normalizeDate(editData.start_date) !== normalizeDate(new Date(reservation.start_date))
+      || normalizeDate(editData.end_date) !== normalizeDate(new Date(reservation.end_date));
+    const totalAmount = (vehicleChanged && keepPricing && !datesChanged)
+      ? reservation.total_amount
+      : (dailyRate * editRentalDays) + newPickupFee + newDropoffFee + newExtrasTotal;
 
     try {
       await updateReservation.mutateAsync({
@@ -381,6 +390,18 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
             <p className="text-xs text-muted-foreground">
               {availableVehicles.length} vehicle{availableVehicles.length !== 1 ? "s" : ""} available for selected dates
             </p>
+            {editData.vehicle_id !== reservation.vehicle_id && (
+              <div className="flex items-center gap-2 mt-2 p-2 rounded-md bg-muted/50 border">
+                <Switch
+                  id="keep-pricing"
+                  checked={keepPricing}
+                  onCheckedChange={setKeepPricing}
+                />
+                <Label htmlFor="keep-pricing" className="text-sm cursor-pointer">
+                  Keep current pricing (vehicle swap)
+                </Label>
+              </div>
+            )}
           </div>
 
           {/* Pickup Date */}
