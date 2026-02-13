@@ -552,7 +552,7 @@ export function VehiclePickupReturn({
                         <Fuel className="h-4 w-4" />
                         Fuel Level *
                       </Label>
-                      <div className="flex gap-2">
+                      <div className="grid grid-cols-4 gap-2">
                         {FUEL_LEVELS.map((level) => (
                           <Button
                             key={level.value}
@@ -560,7 +560,7 @@ export function VehiclePickupReturn({
                             variant={form.fuel_level === level.value ? "default" : "outline"}
                             size="sm"
                             onClick={() => setForm({ ...form, fuel_level: level.value })}
-                            className="flex-1"
+                            className="w-full"
                           >
                             <span className="mr-1">{level.icon}</span>
                             {level.label}
