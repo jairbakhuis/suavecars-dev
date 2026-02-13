@@ -327,12 +327,6 @@ const Invoices = () => {
     .reduce((sum, i) => sum + i.total_amount, 0);
   const overdueCount = invoices.filter((i) => i.payment_status === "overdue").length;
 
-  // Recent invoices (last 5)
-  const recentInvoices = useMemo(() => {
-    return [...invoices]
-      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-      .slice(0, 5);
-  }, [invoices]);
 
   const handleViewInvoice = (invoice: Invoice) => {
     setSelectedInvoiceId(invoice.id);
@@ -883,42 +877,6 @@ const Invoices = () => {
         />
       </div>
 
-      {/* Recent Invoices */}
-      {recentInvoices.length > 0 && (
-        <div className="mb-6 rounded-xl border bg-card p-4">
-          <h3 className="mb-3 text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-            {t("invoices.recentInvoices", "Recent Invoices")}
-          </h3>
-          <div className="space-y-2">
-            {recentInvoices.map((inv) => (
-              <button
-                key={inv.id}
-                onClick={() => handleViewInvoice(inv)}
-                className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-muted/50"
-              >
-                <div className="flex items-center gap-3">
-                  <span className={`h-2 w-2 rounded-full ${getStatusDot(inv.payment_status)}`} />
-                  <div>
-                    <span className="text-sm font-medium">{inv.invoice_number}</span>
-                    <span className="ml-2 text-xs text-muted-foreground">
-                      {inv.clients ? `${inv.clients.first_name} ${inv.clients.last_name}` : "-"}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Badge variant="outline" className={`text-xs ${getTypeBadgeClass(inv.invoice_type)}`}>
-                    {inv.invoice_type}
-                  </Badge>
-                  <span className="text-sm font-semibold">{formatCurrency(inv.total_amount)}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {format(new Date(inv.created_at), "MMM d")}
-                  </span>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Tabs + Table */}
       <div className="space-y-4">
