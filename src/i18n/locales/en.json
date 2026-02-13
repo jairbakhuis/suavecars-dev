@@ -261,6 +261,7 @@
     "type": "Type",
     "rental": "Rental",
     "damage": "Damage",
+    "fuel": "Fuel",
     "dueDate": "Due Date",
     "paidAt": "Paid At",
     "paymentMethod": "Payment Method",

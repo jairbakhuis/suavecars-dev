@@ -261,6 +261,7 @@
     "type": "Type",
     "rental": "Verhuur",
     "damage": "Schade",
+    "fuel": "Brandstof",
     "dueDate": "Vervaldatum",
     "paidAt": "Betaald Op",
     "paymentMethod": "Betaalmethode",

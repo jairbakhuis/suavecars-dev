@@ -34,6 +34,7 @@ import { useUpdateReservation, Reservation } from "@/hooks/use-reservations";
 import { useUpdateVehicle, Vehicle } from "@/hooks/use-vehicles";
 import { useContracts, useUpdateContract } from "@/hooks/use-contracts";
 import { useCreateInvoice, useInvoices, useUpdateInvoice } from "@/hooks/use-invoices";
+import { useBusinessSettings } from "@/hooks/use-settings";
 import { supabase } from "@/integrations/supabase/client";
 import { VehicleDamageDiagram, DamageMarker, ExistingDamage } from "./VehicleDamageDiagram";
 import { SignaturePad } from "@/components/contracts/SignaturePad";
@@ -78,6 +79,20 @@ const FUEL_LEVELS: { value: FuelLevel; label: string; icon: string }[] = [
   { value: "full", label: "Full", icon: "🟢" },
 ];
 
+const FUEL_LEVEL_TO_EIGHTHS: Record<string, number> = {
+  empty: 0,
+  two_eighths: 2,
+  quarter: 2,
+  three_eighths: 3,
+  half: 4,
+  four_eighths: 4,
+  five_eighths: 5,
+  six_eighths: 6,
+  three_quarters: 6,
+  seven_eighths: 7,
+  full: 8,
+};
+
 export function VehiclePickupReturn({
   reservation,
   vehicle,
@@ -96,6 +111,7 @@ export function VehiclePickupReturn({
   const updateContract = useUpdateContract();
   const createInvoice = useCreateInvoice();
   const updateInvoice = useUpdateInvoice();
+  const { data: businessSettings = [] } = useBusinessSettings();
 
   // Find the contract for this reservation
   const contract = contracts.find((c) => c.reservation_id === reservation.id);
@@ -118,21 +134,14 @@ export function VehiclePickupReturn({
     : 0;
   const depositReceived = rentalInvoice?.deposit_received || 0;
 
+  // Fuel price setting
+  const fuelPricePerEighth = parseFloat(
+    businessSettings.find((s) => s.key === "fuel_price_per_eighth")?.value || "0"
+  );
+
   // Wizard step state - dynamic based on whether payment step is needed
   const [currentStep, setCurrentStep] = useState(1);
   const [damageMarkers, setDamageMarkers] = useState<DamageMarker[]>([]);
-  
-  // Return needs payment step if: partial payment at pickup OR damages reported OR deposit to handle
-  const needsReturnPaymentStep = isReturn && (
-    remainingRentalBalance > 0 || 
-    damageMarkers.length > 0 || 
-    depositReceived > 0
-  );
-
-  // Pickup has 5 steps, Return has 4 or 5 steps (5 if payment needed)
-  const PICKUP_STEPS = 5;
-  const RETURN_STEPS = needsReturnPaymentStep ? 5 : 4;
-  const TOTAL_STEPS = isReturn ? RETURN_STEPS : PICKUP_STEPS;
 
   // Step 1: Inspection form
   const [form, setForm] = useState({
@@ -143,6 +152,29 @@ export function VehiclePickupReturn({
     notes: "",
     inspected_by: "",
   });
+
+  // Calculate fuel difference (after form state)
+  const pickupFuelLevel = pickupInspection?.fuel_level || "full";
+  const pickupEighths = FUEL_LEVEL_TO_EIGHTHS[pickupFuelLevel] ?? 8;
+  const returnEighths = FUEL_LEVEL_TO_EIGHTHS[form.fuel_level] ?? 8;
+  const fuelDifferenceEighths = Math.max(0, pickupEighths - returnEighths);
+  const fuelCharge = isReturn ? fuelDifferenceEighths * fuelPricePerEighth : 0;
+
+  const pickupFuelLabel = FUEL_LEVELS.find((l) => l.value === pickupFuelLevel)?.label || pickupFuelLevel;
+  const returnFuelLabel = FUEL_LEVELS.find((l) => l.value === form.fuel_level)?.label || form.fuel_level;
+  
+  // Return needs payment step if: partial payment at pickup OR damages reported OR deposit to handle OR fuel charge
+  const needsReturnPaymentStep = isReturn && (
+    remainingRentalBalance > 0 || 
+    damageMarkers.length > 0 || 
+    depositReceived > 0 ||
+    fuelCharge > 0
+  );
+
+  // Pickup has 5 steps, Return has 4 or 5 steps (5 if payment needed)
+  const PICKUP_STEPS = 5;
+  const RETURN_STEPS = needsReturnPaymentStep ? 5 : 4;
+  const TOTAL_STEPS = isReturn ? RETURN_STEPS : PICKUP_STEPS;
 
   // Step 3: Signature
   const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
@@ -168,26 +200,35 @@ export function VehiclePickupReturn({
     remainingRentalAmount: remainingRentalBalance,
     collectDamagePayment: false,
     damagePaymentAmount: 0,
+    applyDepositToFuel: false,
+    depositAppliedToFuel: 0,
+    collectFuelPayment: false,
+    fuelPaymentAmount: 0,
     paymentMethod: "",
     totalCollected: remainingRentalBalance,
     totalRefunded: depositReceived,
   });
 
-  // Update return payment form when damages change
+  // Update return payment form when damages or fuel change
   useEffect(() => {
     if (isReturn) {
       const totalDamageCost = damageMarkers.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
+      const totalCharges = totalDamageCost + fuelCharge;
       setReturnPaymentForm(prev => ({
         ...prev,
         applyDepositToDamages: totalDamageCost > 0 && depositReceived > 0,
         depositAppliedAmount: totalDamageCost > 0 ? Math.min(depositReceived, totalDamageCost) : 0,
-        refundDeposit: totalDamageCost === 0 || depositReceived > totalDamageCost,
-        depositRefundAmount: totalDamageCost === 0 ? depositReceived : Math.max(0, depositReceived - totalDamageCost),
+        applyDepositToFuel: fuelCharge > 0 && depositReceived > totalDamageCost,
+        depositAppliedToFuel: fuelCharge > 0 ? Math.min(Math.max(0, depositReceived - totalDamageCost), fuelCharge) : 0,
+        refundDeposit: totalCharges === 0 || depositReceived > totalCharges,
+        depositRefundAmount: totalCharges === 0 ? depositReceived : Math.max(0, depositReceived - totalCharges),
         collectDamagePayment: totalDamageCost > depositReceived,
         damagePaymentAmount: Math.max(0, totalDamageCost - depositReceived),
+        collectFuelPayment: fuelCharge > 0 && fuelCharge > Math.max(0, depositReceived - totalDamageCost),
+        fuelPaymentAmount: Math.max(0, fuelCharge - Math.max(0, depositReceived - totalDamageCost)),
       }));
     }
-  }, [damageMarkers, isReturn, depositReceived]);
+  }, [damageMarkers, isReturn, depositReceived, fuelCharge]);
 
   const unrepairedDamages = existingDamages.filter((d) => !d.repaired_at);
   const vehicleName = vehicle.car_models
@@ -348,6 +389,31 @@ export function VehiclePickupReturn({
               invoice_type: "damage",
               deposit_received: 0,
               deposit_applied: depositApplied,
+            });
+          }
+
+          // Create fuel invoice if fuel charge applies
+          if (fuelCharge > 0) {
+            const fuelDepositApplied = returnPaymentForm.applyDepositToFuel ? returnPaymentForm.depositAppliedToFuel : 0;
+            const fuelPaymentReceived = returnPaymentForm.collectFuelPayment ? returnPaymentForm.fuelPaymentAmount : 0;
+            const fuelAmountDue = Math.max(0, fuelCharge - fuelDepositApplied);
+            
+            await createInvoice.mutateAsync({
+              reservation_id: reservation.id,
+              client_id: reservation.client_id,
+              subtotal: fuelCharge,
+              tax_amount: 0,
+              discount_amount: 0,
+              total_amount: fuelAmountDue,
+              amount_paid: fuelPaymentReceived,
+              payment_status: fuelPaymentReceived >= fuelAmountDue ? "paid" : fuelPaymentReceived > 0 ? "partial" : "pending",
+              due_date: null,
+              paid_at: fuelPaymentReceived >= fuelAmountDue ? new Date().toISOString() : null,
+              payment_method: returnPaymentForm.paymentMethod || null,
+              notes: `Fuel charge: ${pickupFuelLabel} → ${returnFuelLabel} (${fuelDifferenceEighths} × 1/8 tank).${fuelDepositApplied > 0 ? ` Deposit of ${fuelDepositApplied} applied.` : ""}`,
+              invoice_type: "fuel" as any,
+              deposit_received: 0,
+              deposit_applied: fuelDepositApplied,
             });
           }
         }
@@ -787,6 +853,11 @@ export function VehiclePickupReturn({
                     rentalInvoice={rentalInvoice || null}
                     damageMarkers={damageMarkers}
                     depositReceived={depositReceived}
+                    fuelCharge={fuelCharge}
+                    fuelDifferenceEighths={fuelDifferenceEighths}
+                    fuelPricePerEighth={fuelPricePerEighth}
+                    pickupFuelLabel={pickupFuelLabel}
+                    returnFuelLabel={returnFuelLabel}
                     form={returnPaymentForm}
                     onChange={setReturnPaymentForm}
                   />
