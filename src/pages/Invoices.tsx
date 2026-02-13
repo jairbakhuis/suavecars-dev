@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/page-header";
@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { TableFilters, FilterConfig } from "@/components/ui/table-filters";
+import { StatCard } from "@/components/ui/stat-card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -41,7 +43,7 @@ import { useDamageReports, DamageReport } from "@/hooks/use-damage-reports";
 import { InvoiceTypeSelector } from "@/components/invoices/InvoiceTypeSelector";
 import { DamageInvoiceForm } from "@/components/invoices/DamageInvoiceForm";
 import { InvoiceDetailsDialog } from "@/components/invoices/InvoiceDetailsDialog";
-import { Plus, Trash2, Edit, Receipt, DollarSign, AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Clock } from "lucide-react";
+import { Plus, Trash2, Edit, Receipt, DollarSign, AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Clock, Car, Flame, Fuel, CalendarClock } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { useCurrency } from "@/hooks/use-currency";
@@ -78,6 +80,7 @@ const invoiceFilters: FilterConfig[] = [
     options: [
       { label: "Rental", value: "rental" },
       { label: "Damage", value: "damage" },
+      { label: "Fuel", value: "fuel" },
     ],
   },
 ];
@@ -101,11 +104,18 @@ const Invoices = () => {
   const [viewReservation, setViewReservation] = useState<Reservation | null>(null);
   const [reservationDialogOpen, setReservationDialogOpen] = useState(false);
   const [filteredInvoices, setFilteredInvoices] = useState<Invoice[]>([]);
+  const [activeTab, setActiveTab] = useState("all");
 
   // Callback for filtered invoices
   const handleFilteredInvoicesChange = useCallback((data: Invoice[]) => {
     setFilteredInvoices(data);
   }, []);
+
+  // Pre-filter invoices by active tab
+  const tabFilteredInvoices = useMemo(() => {
+    if (activeTab === "all") return invoices;
+    return invoices.filter((i) => i.invoice_type === activeTab);
+  }, [invoices, activeTab]);
 
   const [form, setForm] = useState({
     reservation_id: "",
@@ -134,17 +144,9 @@ const Invoices = () => {
   // Get return damages for selected reservation
   const getReturnDamagesForReservation = (reservationId: string): DamageReport[] => {
     if (!reservationId) return [];
-    
-    // Find return inspection for this reservation
     const reservation = reservations.find(r => r.id === reservationId);
     if (!reservation || reservation.status !== "completed") return [];
-
-    // Get damages that belong to this reservation
-    const reservationDamages = allDamageReports.filter(
-      d => d.reservation_id === reservationId
-    );
-
-    return reservationDamages;
+    return allDamageReports.filter(d => d.reservation_id === reservationId);
   };
 
   const selectedReservation = reservations.find((r) => r.id === form.reservation_id);
@@ -162,21 +164,16 @@ const Invoices = () => {
 
   // Get reservations that don't have an invoice of the same type yet
   const availableReservations = reservations.filter((r) => {
-    // For editing, always show the current reservation
     if (editingId) {
       const currentInvoice = invoices.find(i => i.id === editingId);
       if (currentInvoice?.reservation_id === r.id) return true;
     }
-    
-    // For new damage invoices, only show completed reservations with damages
     if (wizardStep === 2 && form.invoice_type === "damage") {
       const hasDamageInvoice = invoices.some(
         (i) => i.reservation_id === r.id && i.invoice_type === "damage"
       );
       return r.status === "completed" && !hasDamageInvoice;
     }
-    
-    // For rental invoices, show reservations without rental invoices
     const hasRentalInvoice = invoices.some(
       (i) => i.reservation_id === r.id && i.invoice_type === "rental"
     );
@@ -267,7 +264,7 @@ const Invoices = () => {
 
   const openEdit = (invoice: typeof invoices[0]) => {
     setEditingId(invoice.id);
-    setWizardStep(2); // Skip type selection when editing
+    setWizardStep(2);
     setForm({
       reservation_id: invoice.reservation_id,
       client_id: invoice.client_id,
@@ -294,21 +291,61 @@ const Invoices = () => {
     }
   };
 
+  // Stats calculations
+  const totalRevenue = invoices.reduce((sum, i) => sum + i.total_amount, 0);
   const totalPaid = invoices
     .filter((i) => i.payment_status === "paid")
     .reduce((sum, i) => sum + i.total_amount, 0);
+  const paidCount = invoices.filter((i) => i.payment_status === "paid").length;
 
   const totalPending = invoices
     .filter((i) => i.payment_status === "pending" || i.payment_status === "partial")
     .reduce((sum, i) => sum + i.total_amount, 0);
+  const pendingCount = invoices.filter((i) => i.payment_status === "pending" || i.payment_status === "partial").length;
 
   const totalOverdue = invoices
     .filter((i) => i.payment_status === "overdue")
     .reduce((sum, i) => sum + i.total_amount, 0);
+  const overdueCount = invoices.filter((i) => i.payment_status === "overdue").length;
+
+  // Recent invoices (last 5)
+  const recentInvoices = useMemo(() => {
+    return [...invoices]
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 5);
+  }, [invoices]);
 
   const handleViewInvoice = (invoice: Invoice) => {
     setSelectedInvoiceId(invoice.id);
     setDetailsDialogOpen(true);
+  };
+
+  const getTypeIcon = (type: string) => {
+    switch (type) {
+      case "rental": return <Car className="h-3 w-3" />;
+      case "damage": return <AlertTriangle className="h-3 w-3" />;
+      case "fuel": return <Fuel className="h-3 w-3" />;
+      default: return <Receipt className="h-3 w-3" />;
+    }
+  };
+
+  const getTypeBadgeClass = (type: string) => {
+    switch (type) {
+      case "rental": return "bg-emerald-500/10 text-emerald-700 border-emerald-200 dark:text-emerald-400 dark:border-emerald-800";
+      case "damage": return "bg-red-500/10 text-red-700 border-red-200 dark:text-red-400 dark:border-red-800";
+      case "fuel": return "bg-amber-500/10 text-amber-700 border-amber-200 dark:text-amber-400 dark:border-amber-800";
+      default: return "";
+    }
+  };
+
+  const getStatusDot = (status: string) => {
+    switch (status) {
+      case "paid": return "bg-emerald-500";
+      case "pending": return "bg-amber-500";
+      case "partial": return "bg-blue-500";
+      case "overdue": return "bg-red-500";
+      default: return "bg-muted-foreground";
+    }
   };
 
   const columns = [
@@ -327,9 +364,9 @@ const Invoices = () => {
       header: "Type",
       accessorKey: "invoice_type" as const,
       cell: (row: Invoice) => (
-        <Badge variant={row.invoice_type === "damage" ? "destructive" : "secondary"}>
-          {row.invoice_type === "damage" && <AlertTriangle className="h-3 w-3 mr-1" />}
-          {row.invoice_type}
+        <Badge variant="outline" className={getTypeBadgeClass(row.invoice_type)}>
+          {getTypeIcon(row.invoice_type)}
+          <span className="ml-1 capitalize">{row.invoice_type}</span>
         </Badge>
       ),
       sortable: true,
@@ -376,23 +413,6 @@ const Invoices = () => {
       },
     },
     {
-      header: "Vehicle",
-      cell: (row: Invoice) =>
-        row.reservations?.vehicles?.car_models
-          ? `${row.reservations.vehicles.car_models.brand} ${row.reservations.vehicles.car_models.model}`
-          : "-",
-      sortable: true,
-      sortFn: (a: Invoice, b: Invoice) => {
-        const aVehicle = a.reservations?.vehicles?.car_models
-          ? `${a.reservations.vehicles.car_models.brand} ${a.reservations.vehicles.car_models.model}`
-          : "";
-        const bVehicle = b.reservations?.vehicles?.car_models
-          ? `${b.reservations.vehicles.car_models.brand} ${b.reservations.vehicles.car_models.model}`
-          : "";
-        return aVehicle.localeCompare(bVehicle);
-      },
-    },
-    {
       header: "Total",
       accessorKey: "total_amount" as const,
       cell: (row: Invoice) => (
@@ -404,7 +424,7 @@ const Invoices = () => {
       header: "Paid",
       accessorKey: "amount_paid" as const,
       cell: (row: Invoice) => (
-        <span className="text-green-600">{formatCurrency(row.amount_paid || 0)}</span>
+        <span className="text-emerald-600">{formatCurrency(row.amount_paid || 0)}</span>
       ),
       sortable: true,
     },
@@ -428,6 +448,16 @@ const Invoices = () => {
         <StatusBadge variant={row.payment_status}>
           {row.payment_status === "partial" ? "Partially Paid" : row.payment_status}
         </StatusBadge>
+      ),
+      sortable: true,
+    },
+    {
+      header: "Due Date",
+      accessorKey: "due_date" as const,
+      cell: (row: Invoice) => (
+        <span className="text-muted-foreground text-sm">
+          {row.due_date ? format(new Date(row.due_date), "MMM d, yyyy") : "-"}
+        </span>
       ),
       sortable: true,
     },
@@ -475,7 +505,6 @@ const Invoices = () => {
 
   const renderDialogContent = () => {
     if (editingId) {
-      // Edit mode - simplified form
       return (
         <div className="grid gap-4 py-4">
           <div className="grid grid-cols-3 gap-4">
@@ -562,7 +591,7 @@ const Invoices = () => {
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Total Amount</span>
               <span className="text-xl font-bold">
-                ${calculateTotal().toLocaleString()}
+                {formatCurrency(calculateTotal())}
               </span>
             </div>
           </div>
@@ -576,7 +605,6 @@ const Invoices = () => {
       );
     }
 
-    // Create mode - wizard
     if (wizardStep === 1) {
       return (
         <div className="grid gap-4 py-4">
@@ -596,7 +624,7 @@ const Invoices = () => {
                     {res.clients
                       ? `${res.clients.first_name} ${res.clients.last_name}`
                       : "Unknown"}{" "}
-                    (${res.total_amount}) - {res.status}
+                    ({formatCurrency(res.total_amount)}) - {res.status}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -635,7 +663,6 @@ const Invoices = () => {
       );
     }
 
-    // Step 2: Invoice details
     return (
       <div className="grid gap-4 py-4">
         <Button
@@ -692,7 +719,7 @@ const Invoices = () => {
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Total Amount</span>
                 <span className="text-xl font-bold">
-                  ${calculateTotal().toLocaleString()}
+                  {formatCurrency(calculateTotal())}
                 </span>
               </div>
             </div>
@@ -774,7 +801,7 @@ const Invoices = () => {
 
   return (
     <AppLayout>
-      <PageHeader title="Invoices" description="Manage billing and payments">
+      <PageHeader title={t("invoices.title")} description={t("invoices.description")}>
         <Dialog
           open={dialogOpen}
           onOpenChange={(open) => {
@@ -785,7 +812,7 @@ const Invoices = () => {
           <DialogTrigger asChild>
             <Button>
               <Plus className="mr-2 h-4 w-4" />
-              New Invoice
+              {t("invoices.newInvoice")}
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-lg">
@@ -806,48 +833,95 @@ const Invoices = () => {
         </Dialog>
       </PageHeader>
 
-      {/* Quick stats */}
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <div className="flex items-center gap-4 rounded-lg border bg-card p-4">
-          <div className="rounded-full bg-green-500/10 p-3">
-            <DollarSign className="h-5 w-5 text-green-600" />
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">Paid</p>
-            <p className="text-2xl font-bold text-green-600">${totalPaid.toLocaleString()}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-4 rounded-lg border bg-card p-4">
-          <div className="rounded-full bg-amber-500/10 p-3">
-            <Clock className="h-5 w-5 text-amber-600" />
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">Pending</p>
-            <p className="text-2xl font-bold text-amber-600">${totalPending.toLocaleString()}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-4 rounded-lg border bg-card p-4">
-          <div className="rounded-full bg-red-500/10 p-3">
-            <AlertTriangle className="h-5 w-5 text-red-600" />
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">Overdue</p>
-            <p className="text-2xl font-bold text-red-600">${totalOverdue.toLocaleString()}</p>
-          </div>
-        </div>
+      {/* Enhanced Summary Stats */}
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          title={t("invoices.totalRevenue", "Total Revenue")}
+          value={formatCurrency(totalRevenue)}
+          subtitle={`${invoices.length} ${invoices.length === 1 ? "invoice" : "invoices"}`}
+          icon={DollarSign}
+        />
+        <StatCard
+          title={t("invoices.totalPaid")}
+          value={formatCurrency(totalPaid)}
+          subtitle={`${paidCount} paid`}
+          icon={Receipt}
+          className="[&_.text-accent]:text-emerald-600 [&_.bg-accent\\/10]:bg-emerald-500/10 [&_.bg-accent\\/20]:bg-emerald-500/20"
+        />
+        <StatCard
+          title={t("invoices.totalPending")}
+          value={formatCurrency(totalPending)}
+          subtitle={`${pendingCount} pending`}
+          icon={Clock}
+          className="[&_.text-accent]:text-amber-600 [&_.bg-accent\\/10]:bg-amber-500/10 [&_.bg-accent\\/20]:bg-amber-500/20"
+        />
+        <StatCard
+          title={t("invoices.totalOverdue")}
+          value={formatCurrency(totalOverdue)}
+          subtitle={overdueCount > 0 ? `${overdueCount} overdue` : "None overdue"}
+          icon={AlertTriangle}
+          className="[&_.text-accent]:text-red-600 [&_.bg-accent\\/10]:bg-red-500/10 [&_.bg-accent\\/20]:bg-red-500/20"
+        />
       </div>
 
+      {/* Recent Invoices */}
+      {recentInvoices.length > 0 && (
+        <div className="mb-6 rounded-xl border bg-card p-4">
+          <h3 className="mb-3 text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+            {t("invoices.recentInvoices", "Recent Invoices")}
+          </h3>
+          <div className="space-y-2">
+            {recentInvoices.map((inv) => (
+              <button
+                key={inv.id}
+                onClick={() => handleViewInvoice(inv)}
+                className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-muted/50"
+              >
+                <div className="flex items-center gap-3">
+                  <span className={`h-2 w-2 rounded-full ${getStatusDot(inv.payment_status)}`} />
+                  <div>
+                    <span className="text-sm font-medium">{inv.invoice_number}</span>
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      {inv.clients ? `${inv.clients.first_name} ${inv.clients.last_name}` : "-"}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Badge variant="outline" className={`text-xs ${getTypeBadgeClass(inv.invoice_type)}`}>
+                    {inv.invoice_type}
+                  </Badge>
+                  <span className="text-sm font-semibold">{formatCurrency(inv.total_amount)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {format(new Date(inv.created_at), "MMM d")}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Tabs + Table */}
       <div className="space-y-4">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList>
+            <TabsTrigger value="all">{t("common.all")}</TabsTrigger>
+            <TabsTrigger value="rental">{t("invoices.rental")}</TabsTrigger>
+            <TabsTrigger value="damage">{t("invoices.damage")}</TabsTrigger>
+            <TabsTrigger value="fuel">{t("invoices.fuel")}</TabsTrigger>
+          </TabsList>
+        </Tabs>
+
         <TableFilters
           filters={invoiceFilters}
-          data={invoices}
+          data={tabFilteredInvoices}
           onFilteredDataChange={handleFilteredInvoicesChange}
         />
         <DataTable
           columns={columns}
           data={filteredInvoices}
           onRowClick={handleViewInvoice}
-          emptyMessage="No invoices match your filters."
+          emptyMessage={t("invoices.noInvoices")}
           isLoading={isLoading}
         />
       </div>
@@ -870,4 +944,3 @@ const Invoices = () => {
 };
 
 export default Invoices;
-

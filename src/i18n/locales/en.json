@@ -286,6 +286,8 @@
     "totalPaid": "Total Paid",
     "totalPending": "Total Pending",
     "totalOverdue": "Total Overdue",
+    "totalRevenue": "Total Revenue",
+    "recentInvoices": "Recent Invoices",
     "noInvoices": "No invoices yet. Invoices are created automatically when a pickup is completed."
   },
   "damageReports": {
