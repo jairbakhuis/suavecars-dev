@@ -31,7 +31,7 @@ export default function VehicleDetails() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { tenantSlug } = useTenant();
-  const basePath = tenantSlug ? `/t/${tenantSlug}` : "";
+  const basePath = tenantSlug ? `/${tenantSlug}` : "";
 
   const pickupDateParam = searchParams.get("pickup");
   const returnDateParam = searchParams.get("return");

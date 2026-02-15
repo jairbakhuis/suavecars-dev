@@ -717,7 +717,7 @@ serve(async (req) => {
     const siteUrl = Deno.env.get("SITE_URL") || getSetting("site_url", "https://id-preview--6b175862-eb6c-4965-b9a5-28f28fb3caf9.lovable.app");
     const baseUrl = tenantData?.custom_domain
       ? `https://${tenantData.custom_domain}`
-      : `${siteUrl}/t/${tenantData?.slug || "unknown"}`;
+      : `${siteUrl}/${tenantData?.slug || "unknown"}`;
     const manageReservationUrl = `${baseUrl}/manage-reservation?ref=${reservation.reservation_number}&email=${encodeURIComponent(client?.email || "")}`;
 
     const pickupLocation = reservation.pickup_locations;

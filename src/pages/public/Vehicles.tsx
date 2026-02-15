@@ -293,7 +293,7 @@ function VehicleCard({
 }) {
   const { t } = useTranslation();
   const { tenantSlug } = useTenant();
-  const basePath = tenantSlug ? `/t/${tenantSlug}` : "";
+  const basePath = tenantSlug ? `/${tenantSlug}` : "";
 
   const buildUrl = () => {
     const params = new URLSearchParams();

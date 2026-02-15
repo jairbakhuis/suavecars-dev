@@ -39,7 +39,7 @@ export default function Home() {
   const { data: settings = [] } = useBusinessSettings();
   const { tenantSlug, tenantName } = useTenant();
 
-  const basePath = tenantSlug ? `/t/${tenantSlug}` : "";
+  const basePath = tenantSlug ? `/${tenantSlug}` : "";
 
   const getSetting = (key: string, defaultValue: string = "") => 
     settings.find((s) => s.key === key)?.value || defaultValue;

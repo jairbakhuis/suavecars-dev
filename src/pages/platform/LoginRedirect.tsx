@@ -30,7 +30,7 @@ export default function LoginRedirect() {
         .single()
         .then(({ data }) => {
           if (data?.slug) {
-            navigate(`/t/${data.slug}/admin`, { replace: true });
+            navigate(`/${data.slug}/admin`, { replace: true });
           } else if (isSuperAdmin) {
             navigate("/admin", { replace: true });
           }

@@ -62,7 +62,7 @@ const App = () => (
           <Route path="/admin/platform-invoices" element={<ProtectedRoute requireSuperAdmin><PlatformInvoices /></ProtectedRoute>} />
 
           {/* Tenant-scoped routes */}
-          <Route path="/t/:slug" element={<TenantRouteWrapper />}>
+          <Route path="/:slug" element={<TenantRouteWrapper />}>
             {/* Tenant public routes */}
             <Route index element={<Home />} />
             <Route path="vehicles" element={<Vehicles />} />

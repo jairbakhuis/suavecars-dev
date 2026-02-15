@@ -66,8 +66,8 @@ export function AppLayout({ children }: AppLayoutProps) {
   const logoUrl = getSetting("website_logo_url");
 
   // Build nav items with tenant-scoped paths
-  const basePath = tenantSlug ? `/t/${tenantSlug}/admin` : "/admin";
-  const publicPath = tenantSlug ? `/t/${tenantSlug}` : "/";
+  const basePath = tenantSlug ? `/${tenantSlug}/admin` : "/admin";
+  const publicPath = tenantSlug ? `/${tenantSlug}` : "/";
 
   const navItems: NavItem[] = [
     { titleKey: "nav.dashboard", href: basePath, icon: LayoutDashboard },

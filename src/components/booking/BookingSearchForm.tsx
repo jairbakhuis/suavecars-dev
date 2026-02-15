@@ -31,7 +31,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { tenantSlug } = useTenant();
-  const basePath = tenantSlug ? `/t/${tenantSlug}` : "";
+  const basePath = tenantSlug ? `/${tenantSlug}` : "";
   const { data: locations } = usePublicLocations();
   
   const [pickupDate, setPickupDate] = useState<Date>();
