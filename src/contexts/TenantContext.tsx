@@ -48,7 +48,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, isLoading: true, error: null }));
 
     try {
-      let query = supabase.from("tenants").select("id, name, slug, logo_url, custom_domain");
+      let query = supabase.from("tenants_public").select("id, name, slug, logo_url, custom_domain");
 
       if (slug) {
         // Resolve by URL slug

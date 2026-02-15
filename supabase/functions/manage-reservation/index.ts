@@ -15,6 +15,23 @@ interface ManageRequest {
   new_end_date?: string;
 }
 
+// Simple in-memory rate limiter (per instance)
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+const RATE_LIMIT_MAX = 10; // max requests per window
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+
+function isRateLimited(key: string): boolean {
+  const now = Date.now();
+  const entry = rateLimitMap.get(key);
+  if (!entry || now > entry.resetAt) {
+    rateLimitMap.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return false;
+  }
+  entry.count++;
+  if (entry.count > RATE_LIMIT_MAX) return true;
+  return false;
+}
+
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString("en-US", {
     year: "numeric",
@@ -36,6 +53,23 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({ error: "Reservation number and email are required" }),
         { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
+    }
+
+    // Validate input lengths to prevent abuse
+    if (reservation_number.length > 30 || email.length > 255) {
+      return new Response(
+        JSON.stringify({ error: "Invalid input" }),
+        { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
+    }
+
+    // Rate limit by email (normalized)
+    const rateLimitKey = email.toLowerCase().trim();
+    if (isRateLimited(rateLimitKey)) {
+      return new Response(
+        JSON.stringify({ error: "Too many requests. Please try again later." }),
+        { status: 429, headers: { "Content-Type": "application/json", ...corsHeaders } }
       );
     }
 
@@ -66,9 +100,11 @@ serve(async (req) => {
       );
     }
 
+    // Use a generic "not found" message for both not-found and email mismatch
+    // to prevent reservation number enumeration
     if (!reservation) {
       return new Response(
-        JSON.stringify({ error: "Reservation not found" }),
+        JSON.stringify({ error: "Reservation not found or email does not match" }),
         { status: 404, headers: { "Content-Type": "application/json", ...corsHeaders } }
       );
     }
@@ -76,9 +112,10 @@ serve(async (req) => {
     // Verify email matches client
     const client = reservation.clients;
     if (!client?.email || client.email.toLowerCase() !== email.toLowerCase()) {
+      // Same generic error to prevent enumeration
       return new Response(
-        JSON.stringify({ error: "Email does not match reservation" }),
-        { status: 403, headers: { "Content-Type": "application/json", ...corsHeaders } }
+        JSON.stringify({ error: "Reservation not found or email does not match" }),
+        { status: 404, headers: { "Content-Type": "application/json", ...corsHeaders } }
       );
     }
 
@@ -157,6 +194,13 @@ serve(async (req) => {
 
       const newStart = new Date(new_start_date);
       const newEnd = new Date(new_end_date);
+
+      if (isNaN(newStart.getTime()) || isNaN(newEnd.getTime())) {
+        return new Response(
+          JSON.stringify({ error: "Invalid date format" }),
+          { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } }
+        );
+      }
 
       if (newEnd <= newStart) {
         return new Response(
@@ -269,7 +313,7 @@ serve(async (req) => {
   } catch (error: any) {
     console.error("Error in manage-reservation:", error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "An unexpected error occurred" }),
       { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
     );
   }
