@@ -48,7 +48,7 @@ import {
   Vehicle,
 } from "@/hooks/use-vehicles";
 import { useVehicleDamageReports } from "@/hooks/use-damage-reports";
-import { useBusinessSettings } from "@/hooks/use-settings";
+import { useBusinessSettings, useCarCategories, useActiveConfigOptions } from "@/hooks/use-settings";
 import { checkMaintenanceStatus } from "@/hooks/use-maintenance";
 import { VehicleReturnInspection } from "@/components/fleet/VehicleReturnInspection";
 import { VehicleDetailsDialog } from "@/components/fleet/VehicleDetailsDialog";
@@ -100,6 +100,9 @@ const Fleet = () => {
   const createVehicle = useCreateVehicle();
   const updateVehicle = useUpdateVehicle();
   const deleteVehicle = useDeleteVehicle();
+  const { data: carCategories = [] } = useCarCategories();
+  const { data: fuelTypeOptions = [] } = useActiveConfigOptions("fuel_type");
+  const { data: transmissionOptions = [] } = useActiveConfigOptions("transmission");
 
   // Get maintenance settings
   const intervalSetting = settings.find((s) => s.key === "maintenance_interval_km");
@@ -141,8 +144,8 @@ const Fleet = () => {
     year: new Date().getFullYear(),
     category: "",
     seats: 5,
-    transmission: "automatic",
-    fuel_type: "petrol",
+    transmission: "",
+    fuel_type: "",
     daily_rate: 0,
     weekly_rate: 0,
     monthly_rate: 0,
@@ -219,8 +222,8 @@ const Fleet = () => {
   };
 
   const handleCreateModel = async () => {
-    if (!modelForm.brand || !modelForm.model || modelForm.daily_rate <= 0) {
-      toast.error(t("messages.saveFailed"));
+    if (!modelForm.brand || !modelForm.model || modelForm.daily_rate <= 0 || !modelForm.category || !modelForm.transmission || !modelForm.fuel_type) {
+      toast.error(t("fleet.requiredFieldsMissing", "Please fill in all required fields (brand, model, category, transmission, fuel type, daily rate)"));
       return;
     }
 
@@ -261,8 +264,8 @@ const Fleet = () => {
       year: new Date().getFullYear(),
       category: "",
       seats: 5,
-      transmission: "automatic",
-      fuel_type: "petrol",
+      transmission: "",
+      fuel_type: "",
       daily_rate: 0,
       weekly_rate: 0,
       monthly_rate: 0,
@@ -281,8 +284,8 @@ const Fleet = () => {
       year: model.year || new Date().getFullYear(),
       category: model.category || "",
       seats: model.seats || 5,
-      transmission: model.transmission || "automatic",
-      fuel_type: model.fuel_type || "petrol",
+      transmission: model.transmission || "",
+      fuel_type: model.fuel_type || "",
       daily_rate: model.daily_rate,
       weekly_rate: model.weekly_rate || 0,
       monthly_rate: model.monthly_rate || 0,
@@ -578,7 +581,7 @@ const Fleet = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>{t("fleet.category")}</Label>
+                  <Label>{t("fleet.category")} *</Label>
                   <Select
                     value={modelForm.category}
                     onValueChange={(value) =>
@@ -589,12 +592,14 @@ const Fleet = () => {
                       <SelectValue placeholder={t("common.select")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="compact">Compact</SelectItem>
-                      <SelectItem value="sedan">Sedan</SelectItem>
-                      <SelectItem value="suv">SUV</SelectItem>
-                      <SelectItem value="van">Van</SelectItem>
-                      <SelectItem value="luxury">Luxury</SelectItem>
-                      <SelectItem value="sports">Sports</SelectItem>
+                      {carCategories.filter(c => c.is_active).map((cat) => (
+                        <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
+                      ))}
+                      {carCategories.filter(c => c.is_active).length === 0 && (
+                        <div className="px-2 py-3 text-sm text-muted-foreground text-center">
+                          {t("fleet.noCategoriesConfigured", "No categories configured. Add them in Settings → Categories.")}
+                        </div>
+                      )}
                     </SelectContent>
                   </Select>
                 </div>
@@ -611,7 +616,7 @@ const Fleet = () => {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>{t("fleet.transmission")}</Label>
+                  <Label>{t("fleet.transmission")} *</Label>
                   <Select
                     value={modelForm.transmission}
                     onValueChange={(value) =>
@@ -619,16 +624,22 @@ const Fleet = () => {
                     }
                   >
                     <SelectTrigger>
-                      <SelectValue />
+                      <SelectValue placeholder={t("common.select")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="automatic">{t("public.vehicleDetails.transmission") === "Transmission" ? "Automatic" : "Automaat"}</SelectItem>
-                      <SelectItem value="manual">{t("public.vehicleDetails.transmission") === "Transmission" ? "Manual" : "Handgeschakeld"}</SelectItem>
+                      {transmissionOptions.map((opt) => (
+                        <SelectItem key={opt.id} value={opt.value}>{opt.label}</SelectItem>
+                      ))}
+                      {transmissionOptions.length === 0 && (
+                        <div className="px-2 py-3 text-sm text-muted-foreground text-center">
+                          {t("fleet.noOptionsConfigured", "No options configured. Add them in Settings → Configuration Options.")}
+                        </div>
+                      )}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>{t("fleet.fuelType")}</Label>
+                  <Label>{t("fleet.fuelType")} *</Label>
                   <Select
                     value={modelForm.fuel_type}
                     onValueChange={(value) =>
@@ -636,13 +647,17 @@ const Fleet = () => {
                     }
                   >
                     <SelectTrigger>
-                      <SelectValue />
+                      <SelectValue placeholder={t("common.select")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="petrol">{t("fleet.fuelTypes.petrol")}</SelectItem>
-                      <SelectItem value="diesel">{t("fleet.fuelTypes.diesel")}</SelectItem>
-                      <SelectItem value="electric">{t("fleet.fuelTypes.electric")}</SelectItem>
-                      <SelectItem value="hybrid">{t("fleet.fuelTypes.hybrid")}</SelectItem>
+                      {fuelTypeOptions.map((opt) => (
+                        <SelectItem key={opt.id} value={opt.value}>{opt.label}</SelectItem>
+                      ))}
+                      {fuelTypeOptions.length === 0 && (
+                        <div className="px-2 py-3 text-sm text-muted-foreground text-center">
+                          {t("fleet.noOptionsConfigured", "No options configured. Add them in Settings → Configuration Options.")}
+                        </div>
+                      )}
                     </SelectContent>
                   </Select>
                 </div>
