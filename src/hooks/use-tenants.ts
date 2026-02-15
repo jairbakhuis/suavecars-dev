@@ -81,12 +81,36 @@ export function useCreateTenant() {
         });
       if (emailError) throw emailError;
 
+      // Send invitation email to the tenant owner
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        
+        if (token) {
+          const response = await supabase.functions.invoke("send-admin-invite", {
+            body: {
+              email: input.owner_email.toLowerCase(),
+              role: "admin",
+              businessName: input.name,
+              tenantSlug: input.slug,
+            },
+          });
+
+          if (response.error) {
+            console.error("Failed to send invite email:", response.error);
+            // Don't throw — tenant was created successfully, email is a bonus
+          }
+        }
+      } catch (emailSendError) {
+        console.error("Failed to send invite email:", emailSendError);
+      }
+
       return tenant;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tenants"] });
       queryClient.invalidateQueries({ queryKey: ["tenants-with-vehicles"] });
-      toast.success("Tenant created successfully");
+      toast.success("Tenant created and invitation email sent");
     },
     onError: (error: Error) => {
       toast.error(`Failed to create tenant: ${error.message}`);

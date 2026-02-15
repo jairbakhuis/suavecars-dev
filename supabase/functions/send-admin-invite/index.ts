@@ -62,7 +62,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
     // ===== END AUTH CHECK =====
 
-    const { email, role, businessName, inviterName } = await req.json();
+    const { email, role, businessName, inviterName, tenantSlug } = await req.json();
 
     console.log("Processing invite for:", email, "role:", role, "by admin:", user.email);
 
@@ -73,8 +73,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // Generate invite link using Supabase Admin API directly
-    const origin = req.headers.get("origin") || "https://gdcarrental.lovable.app";
+    // Determine the login URL for this tenant
+    const origin = req.headers.get("origin") || "https://suavecarssaas.lovable.app";
+    const loginUrl = tenantSlug 
+      ? `${origin}/admin/auth`
+      : `${origin}/admin/auth`;
+
+    // Generate invite link using Supabase Admin API
     const inviteResponse = await fetch(`${supabaseUrl}/auth/v1/admin/generate_link`, {
       method: "POST",
       headers: {
@@ -114,8 +119,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     console.log("Generated invite link for:", email);
 
     // Send email via Resend API
-    const inviterText = inviterName ? `${inviterName} has` : "You have been";
-    const businessText = businessName ? `<strong>${businessName}</strong>` : "the admin panel";
+    const businessText = businessName || "SuaveCars Platform";
 
     const emailResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -124,10 +128,43 @@ Deno.serve(async (req: Request): Promise<Response> => {
         "Authorization": `Bearer ${resendApiKey}`,
       },
       body: JSON.stringify({
-        from: `${businessName || "GD Carrental"} <noreply@gdcarrental.com>`,
+        from: `SuaveCars <noreply@suavecars.com>`,
         to: [email],
-        subject: `You're invited to join ${businessName || "the admin panel"}`,
-        html: `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family: Arial, sans-serif; background: #f4f4f5; padding: 40px;"><div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; padding: 40px;"><h1 style="color: #18181b;">You're Invited!</h1><p>${inviterText} invited you to join ${businessText} as a <strong>${role}</strong>.</p><p>Click the button below to set up your password:</p><a href="${inviteLink}" style="display: inline-block; background: #18181b; color: white; padding: 14px 28px; border-radius: 8px; text-decoration: none; margin: 20px 0;">Set Up Your Account</a><p style="color: #71717a; font-size: 14px;">This link expires in 24 hours.</p></div></body></html>`,
+        subject: `You're invited to manage ${businessText}`,
+        html: `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; padding: 40px; margin: 0;">
+  <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; padding: 40px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+    <h1 style="color: #18181b; margin-top: 0;">Welcome to ${businessText}!</h1>
+    <p style="color: #3f3f46; line-height: 1.6;">
+      You've been invited to manage <strong>${businessText}</strong> as a rental platform administrator.
+    </p>
+    
+    <p style="color: #3f3f46; line-height: 1.6;">You can get started in two ways:</p>
+    
+    <div style="margin: 24px 0;">
+      <p style="color: #3f3f46; margin-bottom: 8px;"><strong>Option 1: Sign in with Google</strong></p>
+      <p style="color: #52525b; font-size: 14px; margin-top: 0;">
+        If your invited email is a Google account, simply go to the login page and click "Sign in with Google" — no password needed.
+      </p>
+      <a href="${loginUrl}" style="display: inline-block; background: #4285F4; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 500;">Go to Login Page</a>
+    </div>
+    
+    <div style="border-top: 1px solid #e4e4e7; padding-top: 20px; margin-top: 20px;">
+      <p style="color: #3f3f46; margin-bottom: 8px;"><strong>Option 2: Set up a password</strong></p>
+      <p style="color: #52525b; font-size: 14px; margin-top: 0;">
+        Prefer email & password? Click below to create your account password.
+      </p>
+      <a href="${inviteLink}" style="display: inline-block; background: #18181b; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 500;">Set Up Password</a>
+    </div>
+    
+    <p style="color: #a1a1aa; font-size: 13px; margin-top: 32px;">
+      The password setup link expires in 24 hours. Google sign-in has no expiry.
+    </p>
+  </div>
+</body>
+</html>`,
       }),
     });
 
