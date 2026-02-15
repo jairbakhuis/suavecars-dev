@@ -1462,6 +1462,76 @@ export type Database = {
           },
         ]
       }
+      vehicle_periodic_inspections: {
+        Row: {
+          cost: number
+          created_at: string
+          document_url: string | null
+          expiry_date: string
+          id: string
+          inspection_date: string
+          inspection_station: string | null
+          inspector_name: string | null
+          notes: string | null
+          result: string
+          tenant_id: string | null
+          updated_at: string
+          vehicle_id: string
+        }
+        Insert: {
+          cost?: number
+          created_at?: string
+          document_url?: string | null
+          expiry_date: string
+          id?: string
+          inspection_date: string
+          inspection_station?: string | null
+          inspector_name?: string | null
+          notes?: string | null
+          result?: string
+          tenant_id?: string | null
+          updated_at?: string
+          vehicle_id: string
+        }
+        Update: {
+          cost?: number
+          created_at?: string
+          document_url?: string | null
+          expiry_date?: string
+          id?: string
+          inspection_date?: string
+          inspection_station?: string | null
+          inspector_name?: string | null
+          notes?: string | null
+          result?: string
+          tenant_id?: string | null
+          updated_at?: string
+          vehicle_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vehicle_periodic_inspections_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_periodic_inspections_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_periodic_inspections_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vehicle_road_tax: {
         Row: {
           amount: number
