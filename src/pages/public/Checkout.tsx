@@ -156,12 +156,14 @@ export default function Checkout() {
 
       let clientId: string | null = null;
 
-      if (session?.user) {
-        const { data: clients, error: findClientError } = await supabase
+      // Look up existing client by email within the same tenant
+      {
+        let lookupQuery = supabase
           .from("clients")
           .select("id")
-          .eq("email", customerData.email)
-          .limit(1);
+          .eq("email", customerData.email);
+        if (tenantId) lookupQuery = lookupQuery.eq("tenant_id", tenantId);
+        const { data: clients, error: findClientError } = await lookupQuery.limit(1);
 
         if (findClientError) {
           console.warn("Client lookup failed (will create new client):", findClientError);
