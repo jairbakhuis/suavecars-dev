@@ -86,12 +86,13 @@ export function useVehicleDamageReports(vehicleId: string) {
 
 export function useCreateDamageReport() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   
   return useMutation({
     mutationFn: async (report: Omit<DamageReport, "id" | "created_at" | "updated_at" | "vehicles" | "reservations">) => {
       const { data, error } = await supabase
         .from("damage_reports")
-        .insert(report)
+        .insert({ ...report, tenant_id: tenantId })
         .select()
         .single();
       if (error) throw error;
