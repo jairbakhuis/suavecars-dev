@@ -277,12 +277,16 @@ export interface ConfigOption {
 }
 
 export function useConfigOptions(category?: string) {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["config-options", category],
+    queryKey: ["config-options", category, tenantId],
     queryFn: async () => {
       let query = supabase.from("config_options").select("*").order("sort_order");
       if (category) {
         query = query.eq("category", category);
+      }
+      if (tenantId) {
+        query = query.eq("tenant_id", tenantId);
       }
       const { data, error } = await query;
       if (error) throw error;
@@ -292,16 +296,20 @@ export function useConfigOptions(category?: string) {
 }
 
 export function useActiveConfigOptions(category: string) {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["config-options", category, "active"],
+    queryKey: ["config-options", category, "active", tenantId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("config_options")
         .select("*")
         .eq("category", category)
         .eq("is_active", true)
         .order("sort_order");
-      
+      if (tenantId) {
+        query = query.eq("tenant_id", tenantId);
+      }
+      const { data, error } = await query;
       if (error) throw error;
       return data as ConfigOption[];
     },
