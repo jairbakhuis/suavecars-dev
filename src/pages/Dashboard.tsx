@@ -189,8 +189,10 @@ const Dashboard = () => {
   const activeReservations = reservations.filter((r) => r.status === "active").length;
   const vehiclesInMaintenance = vehicles.filter((v) => v.status === "maintenance");
 
-  // Get vehicles needing maintenance
+  // Get vehicles needing maintenance (only if they have at least one maintenance record)
+  const vehiclesWithMaintenance = new Set(maintenance.map((m) => m.vehicle_id));
   const vehiclesNeedingMaintenance = vehicles.filter((v) => {
+    if (!vehiclesWithMaintenance.has(v.id)) return false;
     const status = checkMaintenanceStatus(
       v.mileage || 0,
       v.last_maintenance_km || 0,
