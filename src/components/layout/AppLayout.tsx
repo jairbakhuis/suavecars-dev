@@ -36,6 +36,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/hooks/use-auth";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { useTenant } from "@/contexts/TenantContext";
+import { TenantSwitcher } from "./TenantSwitcher";
 
 interface NavItem {
   titleKey: string;
@@ -229,6 +230,8 @@ export function AppLayout({ children }: AppLayoutProps) {
                 <p className="text-sm font-medium">{displayName}</p>
                 <p className="text-xs text-muted-foreground">{user?.email}</p>
               </div>
+              <DropdownMenuSeparator />
+              <TenantSwitcher />
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleSignOut} className="text-destructive focus:text-destructive">
                 <LogOut className="mr-2 h-4 w-4" /> {t("settings.signOut")}
