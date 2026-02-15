@@ -57,6 +57,7 @@ export function useAllRentalExtras() {
 
 export function useCreateRentalExtra() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   
   return useMutation({
     mutationFn: async (
@@ -64,7 +65,7 @@ export function useCreateRentalExtra() {
     ) => {
       const { data, error } = await supabase
         .from("rental_extras")
-        .insert(extra)
+        .insert({ ...extra, ...(tenantId ? { tenant_id: tenantId } : {}) } as any)
         .select()
         .single();
       if (error) throw error;

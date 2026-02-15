@@ -51,12 +51,13 @@ export function useLocation(id: string) {
 
 export function useCreateLocation() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   
   return useMutation({
     mutationFn: async (location: Omit<PickupLocation, "id" | "created_at" | "updated_at">) => {
       const { data, error } = await supabase
         .from("pickup_locations")
-        .insert(location)
+        .insert({ ...location, ...(tenantId ? { tenant_id: tenantId } : {}) })
         .select()
         .single();
       if (error) throw error;
