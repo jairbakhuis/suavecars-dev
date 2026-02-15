@@ -57,6 +57,13 @@ export default function LoginRedirect() {
     );
   }
 
-  if (user) return null;
-  return <Auth />;
+  if (!user) return <Auth />;
+
+  // User is authenticated but hasn't been redirected yet — show loader
+  // This handles the race condition where roles are still being fetched
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+    </div>
+  );
 }
