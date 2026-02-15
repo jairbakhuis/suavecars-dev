@@ -49,9 +49,8 @@ const Dashboard = () => {
     // Total maintenance costs
     const maintenanceCosts = maintenance.reduce((sum, m) => sum + (m.cost || 0), 0);
 
-    // Total damage repair costs (repaired damages only)
+    // Total damage repair costs (all damages with a repair cost)
     const damageRepairCosts = damageReports
-      .filter((d) => d.repaired_at !== null)
       .reduce((sum, d) => sum + (d.repair_cost || 0), 0);
 
     // Total insurance premiums
@@ -110,7 +109,6 @@ const Dashboard = () => {
 
     // Add damage repair costs per vehicle
     damageReports
-      .filter((d) => d.repaired_at !== null)
       .forEach((d) => {
         vehicleCosts.set(
           d.vehicle_id,
