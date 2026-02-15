@@ -15,6 +15,8 @@ import { useBusinessSettings } from "@/hooks/use-settings";
 import { DynamicTheme } from "@/components/theme/DynamicTheme";
 import { useTenant } from "@/contexts/TenantContext";
 import { useTranslation } from "react-i18next";
+import { DisplayCurrencyProvider } from "@/contexts/DisplayCurrencyContext";
+import { CurrencySwitcher } from "@/components/public/CurrencySwitcher";
 
 interface PublicLayoutProps {
   children: ReactNode;
@@ -107,8 +109,9 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   );
 
   return (
+    <DisplayCurrencyProvider>
     <DynamicTheme>
-      <div 
+      <div
         className="min-h-screen flex flex-col"
         style={{
           backgroundColor: `hsl(var(--dynamic-background, var(--background)))`,
@@ -139,6 +142,8 @@ export function PublicLayout({ children }: PublicLayoutProps) {
                 </Link>
               ))}
               
+              <CurrencySwitcher />
+
               {businessPhone && (
                 <a 
                   href={`tel:${businessPhone.replace(/\s/g, '')}`}
@@ -198,6 +203,10 @@ export function PublicLayout({ children }: PublicLayoutProps) {
                         <ArrowUpRight className="h-5 w-5 opacity-50" />
                       </Link>
                     ))}
+                    <div className="flex items-center justify-between py-4 px-4">
+                      <span className="text-sm text-muted-foreground">Currency</span>
+                      <CurrencySwitcher />
+                    </div>
                     <div className="border-t my-4" />
                     {businessPhone && (
                       <a href={`tel:${businessPhone.replace(/\s/g, '')}`}
@@ -348,5 +357,6 @@ export function PublicLayout({ children }: PublicLayoutProps) {
         </footer>
       </div>
     </DynamicTheme>
+    </DisplayCurrencyProvider>
   );
 }

@@ -1,4 +1,5 @@
 import { useBusinessSettings } from "@/hooks/use-settings";
+import { useDisplayCurrency } from "@/contexts/DisplayCurrencyContext";
 
 export interface CurrencyConfig {
   code: string;
@@ -51,20 +52,44 @@ export function formatCurrencySimple(amount: number, currencyCode: string = "EUR
 }
 
 /**
- * Hook that provides currency formatting based on business settings
+ * Hook that provides currency formatting based on business settings.
+ * On public pages, if a display currency is selected via the currency switcher,
+ * amounts are converted using the tenant's configured exchange rates.
  */
 export function useCurrency() {
   const { data: settings } = useBusinessSettings();
-  const currencyCode = settings?.find((s) => s.key === "currency")?.value || "EUR";
-  const config = getCurrencyConfig(currencyCode);
+  const baseCurrencyCode = settings?.find((s) => s.key === "currency")?.value || "EUR";
+  
+  // Use display currency context if available (public site)
+  const displayCtx = useDisplayCurrency();
+  const displayCurrencyCode = displayCtx?.displayCurrency || "";
+
+  const effectiveCurrency = displayCurrencyCode || baseCurrencyCode;
+  const config = getCurrencyConfig(effectiveCurrency);
+
+  // Get exchange rate from base currency to display currency
+  const getRate = (): number => {
+    if (effectiveCurrency === baseCurrencyCode) return 1;
+    const rateSetting = settings?.find((s) => s.key === `exchange_rate_${effectiveCurrency}`);
+    if (rateSetting) {
+      const rate = parseFloat(rateSetting.value);
+      if (!isNaN(rate) && rate > 0) return rate;
+    }
+    return 1;
+  };
+
+  const rate = getRate();
 
   return {
-    currencyCode,
+    currencyCode: effectiveCurrency,
+    baseCurrencyCode,
     currencySymbol: config.symbol,
     currencyName: config.name,
     config,
-    format: (amount: number) => formatCurrency(amount, currencyCode),
-    formatSimple: (amount: number) => formatCurrencySimple(amount, currencyCode),
+    format: (amount: number) => formatCurrency(amount * rate, effectiveCurrency),
+    formatSimple: (amount: number) => formatCurrencySimple(amount * rate, effectiveCurrency),
+    /** Format without conversion (always in base currency) */
+    formatBase: (amount: number) => formatCurrency(amount, baseCurrencyCode),
   };
 }
 
