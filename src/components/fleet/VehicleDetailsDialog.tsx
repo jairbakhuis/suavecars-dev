@@ -3,6 +3,7 @@ import { useVehicleDamageReports } from "@/hooks/use-damage-reports";
 import { useVehicleInspections } from "@/hooks/use-vehicle-inspections";
 import { useVehicleInsurance } from "@/hooks/use-vehicle-insurance";
 import { useVehicleRoadTax } from "@/hooks/use-vehicle-road-tax";
+import { useVehiclePeriodicInspections } from "@/hooks/use-vehicle-periodic-inspections";
 import {
   Dialog,
   DialogContent,
@@ -18,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { VehicleMaintenanceTab } from "./VehicleMaintenanceTab";
 import { VehicleInsuranceTab } from "./VehicleInsuranceTab";
 import { VehicleRoadTaxTab } from "./VehicleRoadTaxTab";
+import { VehiclePeriodicInspectionTab } from "./VehiclePeriodicInspectionTab";
 import { DamageReportEditDialog, useDamageEditDialog } from "./DamageReportEditDialog";
 import { format } from "date-fns";
 import {
@@ -55,6 +57,7 @@ export function VehicleDetailsDialog({
     useVehicleInspections();
   const { data: insuranceRecords = [] } = useVehicleInsurance(vehicle?.id || "");
   const { data: roadTaxRecords = [] } = useVehicleRoadTax(vehicle?.id || "");
+  const { data: periodicInspections = [] } = useVehiclePeriodicInspections(vehicle?.id || "");
 
   // Get the latest insurance expiry (records are ordered by end_date desc)
   const latestInsurance = insuranceRecords[0];
@@ -63,6 +66,10 @@ export function VehicleDetailsDialog({
   // Get the latest road tax expiry (records are ordered by period_end desc)
   const latestRoadTax = roadTaxRecords[0];
   const registrationExpiry = latestRoadTax?.period_end || null;
+
+  // Get the latest periodic inspection expiry
+  const latestPeriodicInspection = periodicInspections[0];
+  const inspectionExpiry = latestPeriodicInspection?.expiry_date || null;
   
   const {
     editingDamage,
@@ -126,7 +133,7 @@ export function VehicleDetailsDialog({
         </DialogHeader>
 
         <Tabs defaultValue="details" className="mt-4">
-          <TabsList className="grid w-full grid-cols-7">
+           <TabsList className="grid w-full grid-cols-8">
             <TabsTrigger value="details">
               <FileText className="mr-2 h-4 w-4" />
               Details
@@ -139,6 +146,10 @@ export function VehicleDetailsDialog({
               <Receipt className="mr-2 h-4 w-4" />
               Road Tax
             </TabsTrigger>
+            <TabsTrigger value="car-inspection">
+              <ClipboardCheck className="mr-2 h-4 w-4" />
+              Inspection
+            </TabsTrigger>
             <TabsTrigger value="maintenance">
               <Wrench className="mr-2 h-4 w-4" />
               Maintenance
@@ -149,7 +160,7 @@ export function VehicleDetailsDialog({
             </TabsTrigger>
             <TabsTrigger value="inspections">
               <ClipboardCheck className="mr-2 h-4 w-4" />
-              Inspections
+              Pickup/Return
             </TabsTrigger>
             <TabsTrigger value="specs">
               <Settings className="mr-2 h-4 w-4" />
@@ -244,7 +255,7 @@ export function VehicleDetailsDialog({
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-3 gap-4">
                   <div className="flex justify-between p-3 rounded-lg border">
                     <span className="text-muted-foreground">
                       Insurance Expiry
@@ -282,6 +293,23 @@ export function VehicleDetailsDialog({
                         : "Not set"}
                     </span>
                   </div>
+                  <div className="flex justify-between p-3 rounded-lg border">
+                    <span className="text-muted-foreground">
+                      Inspection Expiry
+                    </span>
+                    <span
+                      className={
+                        inspectionExpiry &&
+                        new Date(inspectionExpiry) < new Date()
+                          ? "text-destructive font-medium"
+                          : ""
+                      }
+                    >
+                      {inspectionExpiry
+                        ? format(new Date(inspectionExpiry), "MMM d, yyyy")
+                        : "Not set"}
+                    </span>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -309,6 +337,11 @@ export function VehicleDetailsDialog({
           {/* Road Tax Tab */}
           <TabsContent value="road-tax">
             <VehicleRoadTaxTab vehicle={vehicle} />
+          </TabsContent>
+
+          {/* Car Inspection Tab */}
+          <TabsContent value="car-inspection">
+            <VehiclePeriodicInspectionTab vehicle={vehicle} />
           </TabsContent>
 
           {/* Maintenance Tab */}
