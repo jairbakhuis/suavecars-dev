@@ -731,7 +731,7 @@ serve(async (req) => {
     const depositEnabled = getSetting("deposit_enabled") === "true";
     const depositAmount = depositEnabled ? parseFloat(getSetting("deposit_amount", "0")) : 0;
     const currencyCode = getSetting("currency", "EUR");
-    const currencySymbols: Record<string, string> = { EUR: "€", USD: "$", XCG: "ƒ" };
+    const currencySymbols: Record<string, string> = { EUR: "€", USD: "$", XCG: "cg" };
     const cs = currencySymbols[currencyCode] || currencyCode + " ";
     const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
     

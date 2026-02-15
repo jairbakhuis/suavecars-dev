@@ -782,14 +782,15 @@ export async function downloadDocumentPackagePdf(
 
 export function generateDocumentPackageHtml(data: DocumentPackageData): string {
   const { invoice, contract, customTemplate } = data;
+  const fmt = (amount: number) => formatCurrencySimple(amount, data.currencyCode || "EUR");
 
   // Generate Invoice HTML
   const lineItemsHtml = invoice.lineItems.map(item => 
     `<tr>
       <td style="padding: 10px; border-bottom: 1px solid #eee;">${item.description}</td>
       <td style="text-align: right; padding: 10px; border-bottom: 1px solid #eee;">${item.quantity}</td>
-      <td style="text-align: right; padding: 10px; border-bottom: 1px solid #eee;">$${item.unitPrice.toFixed(2)}</td>
-      <td style="text-align: right; padding: 10px; border-bottom: 1px solid #eee;">$${item.total.toFixed(2)}</td>
+      <td style="text-align: right; padding: 10px; border-bottom: 1px solid #eee;">${fmt(item.unitPrice)}</td>
+      <td style="text-align: right; padding: 10px; border-bottom: 1px solid #eee;">${fmt(item.total)}</td>
     </tr>`
   ).join("");
 
@@ -839,10 +840,10 @@ export function generateDocumentPackageHtml(data: DocumentPackageData): string {
       </table>
 
       <div style="text-align: right; margin-top: 20px;">
-        <p style="margin: 5px 0;"><strong>Subtotal:</strong> $${invoice.subtotal.toFixed(2)}</p>
-        ${invoice.taxRate > 0 ? `<p style="margin: 5px 0;"><strong>Tax (${invoice.taxRate}%):</strong> $${invoice.taxAmount.toFixed(2)}</p>` : ""}
-        <p style="margin: 10px 0; font-size: 18px; font-weight: bold; border-top: 2px solid #333; padding-top: 10px;"><strong>TOTAL:</strong> $${invoice.total.toFixed(2)}</p>
-        ${invoice.depositAmount ? `<p style="margin: 5px 0; color: #666;">Security Deposit (refundable): $${invoice.depositAmount.toFixed(2)}</p>` : ""}
+        <p style="margin: 5px 0;"><strong>Subtotal:</strong> ${fmt(invoice.subtotal)}</p>
+        ${invoice.taxRate > 0 ? `<p style="margin: 5px 0;"><strong>Tax (${invoice.taxRate}%):</strong> ${fmt(invoice.taxAmount)}</p>` : ""}
+        <p style="margin: 10px 0; font-size: 18px; font-weight: bold; border-top: 2px solid #333; padding-top: 10px;"><strong>TOTAL:</strong> ${fmt(invoice.total)}</p>
+        ${invoice.depositAmount ? `<p style="margin: 5px 0; color: #666;">Security Deposit (refundable): ${fmt(invoice.depositAmount)}</p>` : ""}
       </div>
 
       <div style="margin-top: 30px; padding: 15px; background: #f9f9f9; border-radius: 5px;">

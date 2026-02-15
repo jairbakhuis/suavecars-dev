@@ -75,6 +75,7 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
   const companyEmail = settings.find((s) => s.key === "company_email")?.value;
   const taxRateSetting = settings.find((s) => s.key === "tax_rate")?.value;
   const taxRate = taxRateSetting ? parseFloat(taxRateSetting) : 0;
+  const currencyCode = settings.find((s) => s.key === "currency")?.value || "EUR";
 
   // Find invoice for this reservation
   const invoice = invoices.find((inv) => inv.reservation_id === reservation.id);
@@ -230,6 +231,7 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
       // Include signature if contract is signed
       signatureUrl: contract?.signature_url || undefined,
       signedAt: contract?.signed_at ? new Date(contract.signed_at) : undefined,
+      currencyCode,
     };
   };
 
