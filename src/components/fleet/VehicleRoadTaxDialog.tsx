@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Dialog,
@@ -77,14 +77,27 @@ export function VehicleRoadTaxDialog({
     };
   };
 
-  const [formData, setFormData] = useState({
-    amount: roadTax?.amount?.toString() || "",
-    period_type: roadTax?.period_type || "half_year",
-    payment_date: roadTax?.payment_date || new Date().toISOString().split("T")[0],
-    period_start: roadTax?.period_start || "",
-    period_end: roadTax?.period_end || "",
-    notes: roadTax?.notes || "",
-  });
+  const getInitialFormData = () => {
+    const today = new Date().toISOString().split("T")[0];
+    const period = getDefaultPeriod(roadTax?.payment_date || today, roadTax?.period_type || "half_year");
+    return {
+      amount: roadTax?.amount?.toString() || "",
+      period_type: roadTax?.period_type || "half_year",
+      payment_date: roadTax?.payment_date || today,
+      period_start: roadTax?.period_start || period.start,
+      period_end: roadTax?.period_end || period.end,
+      notes: roadTax?.notes || "",
+    };
+  };
+
+  const [formData, setFormData] = useState(getInitialFormData);
+
+  // Reset form data when dialog opens
+  useEffect(() => {
+    if (open) {
+      setFormData(getInitialFormData());
+    }
+  }, [open, roadTax]);
 
   // Auto-calculate periods when payment date or period type changes
   const handlePaymentDateChange = (newDate: string) => {
