@@ -431,7 +431,7 @@ export function VehiclePickupReturn({
           mileage: form.mileage,
         });
 
-        // 5. Create rental invoice for pickup
+        // 5. Update or create rental invoice for pickup
         const computedPaymentStatus = (() => {
           if (!paymentForm.paymentReceived) return "pending" as const;
           const total = reservation.total_amount || 0;
@@ -443,26 +443,42 @@ export function VehiclePickupReturn({
 
         const amountPaidValue = paymentForm.paymentReceived ? (paymentForm.amountPaid || 0) : 0;
 
-        await createInvoice.mutateAsync({
-          reservation_id: reservation.id,
-          client_id: reservation.client_id,
-          subtotal: reservation.total_amount,
-          tax_amount: 0,
-          discount_amount: 0,
-          total_amount: reservation.total_amount,
-          amount_paid: amountPaidValue,
-          payment_status: computedPaymentStatus,
-          due_date: null,
-          paid_at: computedPaymentStatus === "paid" ? new Date().toISOString() : null,
-          payment_method:
-            computedPaymentStatus === "pending" ? null : paymentForm.paymentMethod || null,
-          notes: paymentForm.depositReceived 
-            ? `Deposit of $${paymentForm.depositAmount.toLocaleString()} received.` 
-            : null,
-          invoice_type: "rental",
-          deposit_received: paymentForm.depositReceived ? paymentForm.depositAmount : 0,
-          deposit_applied: 0,
-        });
+        if (rentalInvoice) {
+          // Update existing invoice instead of creating a duplicate
+          await updateInvoice.mutateAsync({
+            id: rentalInvoice.id,
+            amount_paid: amountPaidValue,
+            payment_status: computedPaymentStatus,
+            paid_at: computedPaymentStatus === "paid" ? new Date().toISOString() : null,
+            payment_method:
+              computedPaymentStatus === "pending" ? null : paymentForm.paymentMethod || null,
+            notes: paymentForm.depositReceived 
+              ? `Deposit of $${paymentForm.depositAmount.toLocaleString()} received.` 
+              : null,
+            deposit_received: paymentForm.depositReceived ? paymentForm.depositAmount : 0,
+          });
+        } else {
+          await createInvoice.mutateAsync({
+            reservation_id: reservation.id,
+            client_id: reservation.client_id,
+            subtotal: reservation.total_amount,
+            tax_amount: 0,
+            discount_amount: 0,
+            total_amount: reservation.total_amount,
+            amount_paid: amountPaidValue,
+            payment_status: computedPaymentStatus,
+            due_date: null,
+            paid_at: computedPaymentStatus === "paid" ? new Date().toISOString() : null,
+            payment_method:
+              computedPaymentStatus === "pending" ? null : paymentForm.paymentMethod || null,
+            notes: paymentForm.depositReceived 
+              ? `Deposit of $${paymentForm.depositAmount.toLocaleString()} received.` 
+              : null,
+            invoice_type: "rental",
+            deposit_received: paymentForm.depositReceived ? paymentForm.depositAmount : 0,
+            deposit_applied: 0,
+          });
+        }
       }
 
       // Send inspection email to client
