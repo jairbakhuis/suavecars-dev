@@ -37,7 +37,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   }, [settings, i18n]);
 
   // Build tenant-scoped base path
-  const basePath = tenantSlug ? `/t/${tenantSlug}` : "";
+  const basePath = tenantSlug ? `/${tenantSlug}` : "";
 
   useEffect(() => {
     if (!isLoading) {

@@ -75,7 +75,7 @@ export default function TenantManagement() {
                         <span className="font-medium">{t.name}</span>
                       </div>
                     </td>
-                    <td className="p-4 text-sm text-muted-foreground">/t/{t.slug}</td>
+                    <td className="p-4 text-sm text-muted-foreground">/{t.slug}</td>
                     <td className="p-4 text-sm">
                       {t.custom_domain ? (
                         <span className="flex items-center gap-1"><Globe className="h-3 w-3" />{t.custom_domain}</span>

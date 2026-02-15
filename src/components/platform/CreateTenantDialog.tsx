@@ -53,7 +53,7 @@ export function CreateTenantDialog({ open, onOpenChange }: CreateTenantDialogPro
           <div className="space-y-2">
             <Label htmlFor="slug">Slug (URL path)</Label>
             <Input id="slug" value={slug} onChange={(e) => setSlug(e.target.value)} required placeholder="my-rental" />
-            <p className="text-xs text-muted-foreground">Used in URL: /t/{slug}/</p>
+            <p className="text-xs text-muted-foreground">Used in URL: /{slug}/</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="ownerEmail">Owner Email</Label>

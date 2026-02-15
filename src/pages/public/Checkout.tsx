@@ -30,7 +30,7 @@ export default function Checkout() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { tenantSlug, tenantId } = useTenant();
-  const basePath = tenantSlug ? `/t/${tenantSlug}` : "";
+  const basePath = tenantSlug ? `/${tenantSlug}` : "";
 
   const CHECKOUT_STEPS = [
     { title: t("public.checkout.addOns"), description: t("public.checkout.optionalExtras") },

@@ -17,7 +17,7 @@ export default function Confirmation() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const { tenantSlug } = useTenant();
-  const basePath = tenantSlug ? `/t/${tenantSlug}` : "";
+  const basePath = tenantSlug ? `/${tenantSlug}` : "";
   const { format: formatCurrency } = useCurrency();
   const { getSetting } = useSettings();
   const whatsappNumber = getSetting("whatsapp_number");
