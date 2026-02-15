@@ -111,6 +111,21 @@ export function useDeleteVehiclePeriodicInspection() {
   });
 }
 
+export function getInspectionExpiryStatus(inspection: VehiclePeriodicInspection | undefined) {
+  if (!inspection) {
+    return { isExpired: false, expiringSoon: false, daysUntilExpiry: null };
+  }
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const expiry = new Date(inspection.expiry_date);
+  expiry.setHours(0, 0, 0, 0);
+  const diffMs = expiry.getTime() - today.getTime();
+  const daysUntilExpiry = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  const isExpired = daysUntilExpiry < 0;
+  const expiringSoon = !isExpired && daysUntilExpiry <= 30;
+  return { isExpired, expiringSoon, daysUntilExpiry };
+}
+
 export async function uploadPeriodicInspectionDocument(file: File, vehicleId: string): Promise<string> {
   const fileExt = file.name.split(".").pop();
   const fileName = `${vehicleId}/${Date.now()}.${fileExt}`;

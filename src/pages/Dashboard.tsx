@@ -15,9 +15,10 @@ import { useAllMaintenance } from "@/hooks/use-maintenance";
 import { useDamageReports } from "@/hooks/use-damage-reports";
 import { useAllVehicleInsurance } from "@/hooks/use-vehicle-insurance";
 import { useAllVehicleRoadTax, getRoadTaxRenewalStatus } from "@/hooks/use-vehicle-road-tax";
+import { useAllVehiclePeriodicInspections, getInspectionExpiryStatus } from "@/hooks/use-vehicle-periodic-inspections";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { checkMaintenanceStatus } from "@/hooks/use-maintenance";
-import { Wrench, AlertTriangle, Receipt } from "lucide-react";
+import { Wrench, AlertTriangle, Receipt, ClipboardCheck } from "lucide-react";
 import { format } from "date-fns";
 
 const Dashboard = () => {
@@ -30,6 +31,7 @@ const Dashboard = () => {
   const { data: damageReports = [] } = useDamageReports();
   const { data: insurances = [] } = useAllVehicleInsurance();
   const { data: roadTaxPayments = [] } = useAllVehicleRoadTax();
+  const { data: periodicInspections = [] } = useAllVehiclePeriodicInspections();
   const { data: settings = [] } = useBusinessSettings();
 
   const intervalSetting = settings.find((s) => s.key === "maintenance_interval_km");
@@ -222,6 +224,24 @@ const Dashboard = () => {
       .filter((item) => item.status.needsRenewal || item.status.renewalDueSoon);
   }, [vehicles, roadTaxPayments]);
 
+  // Get vehicles needing periodic inspection
+  const vehiclesNeedingInspection = useMemo(() => {
+    const latestByVehicle = new Map<string, typeof periodicInspections[0]>();
+    periodicInspections.forEach((pi) => {
+      const existing = latestByVehicle.get(pi.vehicle_id);
+      if (!existing || new Date(pi.expiry_date) > new Date(existing.expiry_date)) {
+        latestByVehicle.set(pi.vehicle_id, pi);
+      }
+    });
+
+    return vehicles
+      .map((v) => {
+        const latestInspection = latestByVehicle.get(v.id);
+        const status = getInspectionExpiryStatus(latestInspection);
+        return { vehicle: v, latestInspection, status };
+      })
+      .filter((item) => item.status.isExpired || item.status.expiringSoon);
+  }, [vehicles, periodicInspections]);
   return (
     <AppLayout>
       <PageHeader
@@ -238,7 +258,7 @@ const Dashboard = () => {
       </div>
 
       {/* Alerts Section */}
-      {(vehiclesNeedingMaintenance.length > 0 || vehiclesInMaintenance.length > 0 || vehiclesNeedingRoadTaxRenewal.length > 0) && (
+      {(vehiclesNeedingMaintenance.length > 0 || vehiclesInMaintenance.length > 0 || vehiclesNeedingRoadTaxRenewal.length > 0 || vehiclesNeedingInspection.length > 0) && (
         <div className="mb-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {/* Road Tax Renewal Alerts */}
           {vehiclesNeedingRoadTaxRenewal.length > 0 && (
@@ -265,6 +285,37 @@ const Dashboard = () => {
                           : item.status.nextPeriodStart 
                             ? format(item.status.nextPeriodStart, "MMM d")
                             : `${item.status.daysUntilRenewal}d`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Periodic Inspection Alerts */}
+          {vehiclesNeedingInspection.length > 0 && (
+            <Card className="border-blue-500">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium flex items-center gap-2 text-blue-600">
+                  <ClipboardCheck className="h-4 w-4" />
+                  Car Inspection ({vehiclesNeedingInspection.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {vehiclesNeedingInspection.slice(0, 5).map((item) => (
+                    <div
+                      key={item.vehicle.id}
+                      className="flex items-center justify-between text-sm p-2 rounded-lg bg-blue-50 dark:bg-blue-950/20"
+                    >
+                      <span className="font-medium">
+                        {item.vehicle.car_models?.brand} {item.vehicle.car_models?.model} - {item.vehicle.license_plate}
+                      </span>
+                      <span className={item.status.isExpired ? "text-destructive font-semibold" : "text-blue-600"}>
+                        {item.status.isExpired
+                          ? "Expired!"
+                          : `${item.status.daysUntilExpiry}d`}
                       </span>
                     </div>
                   ))}
