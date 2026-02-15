@@ -90,14 +90,13 @@ export interface CarCategory {
 }
 
 export function useCarCategories() {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["car-categories"],
+    queryKey: ["car-categories", tenantId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("car_categories")
-        .select("*")
-        .order("sort_order");
-      
+      let query = supabase.from("car_categories").select("*").order("sort_order");
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
       if (error) throw error;
       return data as CarCategory[];
     },
@@ -122,12 +121,13 @@ export function useActiveCarCategories() {
 
 export function useCreateCarCategory() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   
   return useMutation({
     mutationFn: async (category: { name: string; description?: string | null; sort_order?: number }) => {
       const { data, error } = await supabase
         .from("car_categories")
-        .insert(category)
+        .insert({ ...category, ...(tenantId ? { tenant_id: tenantId } : {}) })
         .select()
         .single();
       if (error) throw error;
@@ -183,14 +183,13 @@ export interface ExtraCategory {
 }
 
 export function useExtraCategories() {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["extra-categories"],
+    queryKey: ["extra-categories", tenantId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("extra_categories")
-        .select("*")
-        .order("sort_order");
-      
+      let query = supabase.from("extra_categories").select("*").order("sort_order");
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
       if (error) throw error;
       return data as ExtraCategory[];
     },
@@ -215,12 +214,13 @@ export function useActiveExtraCategories() {
 
 export function useCreateExtraCategory() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   
   return useMutation({
     mutationFn: async (category: { name: string; description?: string | null; sort_order?: number }) => {
       const { data, error } = await supabase
         .from("extra_categories")
-        .insert(category)
+        .insert({ ...category, ...(tenantId ? { tenant_id: tenantId } : {}) })
         .select()
         .single();
       if (error) throw error;
@@ -310,12 +310,13 @@ export function useActiveConfigOptions(category: string) {
 
 export function useCreateConfigOption() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   
   return useMutation({
     mutationFn: async (option: { category: string; value: string; label: string; sort_order?: number }) => {
       const { data, error } = await supabase
         .from("config_options")
-        .insert(option)
+        .insert({ ...option, ...(tenantId ? { tenant_id: tenantId } : {}) })
         .select()
         .single();
       if (error) throw error;
@@ -404,12 +405,13 @@ export function useActiveSeasons() {
 
 export function useCreateSeason() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   
   return useMutation({
     mutationFn: async (season: { name: string; start_date: string; end_date: string; rate_multiplier?: number }) => {
       const { data, error } = await supabase
         .from("seasons")
-        .insert(season)
+        .insert({ ...season, ...(tenantId ? { tenant_id: tenantId } : {}) })
         .select()
         .single();
       if (error) throw error;
