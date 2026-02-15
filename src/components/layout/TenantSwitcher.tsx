@@ -26,7 +26,7 @@ export function TenantSwitcher() {
   const [tenants, setTenants] = useState<TenantInfo[]>([]);
 
   useEffect(() => {
-    if (tenantMemberships.length <= 1 && !isSuperAdmin) return;
+    if (tenantMemberships.length === 0 && !isSuperAdmin) return;
 
     const fetchTenants = async () => {
       const tenantIds = tenantMemberships.map((m) => m.tenant_id);
@@ -44,6 +44,7 @@ export function TenantSwitcher() {
   }, [tenantMemberships, isSuperAdmin]);
 
   // Don't show switcher if user only has one tenant and isn't super admin
+  // Show if super admin (always needs platform option) or if multiple tenants
   if (tenants.length <= 1 && !isSuperAdmin) return null;
 
   const handleSwitch = (slug: string) => {
