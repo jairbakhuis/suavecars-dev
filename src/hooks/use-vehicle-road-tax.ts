@@ -155,8 +155,8 @@ export function getRoadTaxRenewalStatus(
 } {
   if (!roadTax) {
     return {
-      needsRenewal: true,
-      renewalDueSoon: true,
+      needsRenewal: false,
+      renewalDueSoon: false,
       daysUntilRenewal: 0,
       nextPeriodStart: null,
     };
