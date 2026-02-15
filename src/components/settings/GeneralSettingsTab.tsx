@@ -38,6 +38,7 @@ export function GeneralSettingsTab() {
   const [downpaymentBicSwift, setDownpaymentBicSwift] = useState("");
   const [downpaymentAmount, setDownpaymentAmount] = useState("");
   const [fuelPricePerEighth, setFuelPricePerEighth] = useState("");
+  const [exchangeRates, setExchangeRates] = useState<Record<string, string>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -101,6 +102,14 @@ export function GeneralSettingsTab() {
     if (fuelPriceSetting) {
       setFuelPricePerEighth(fuelPriceSetting.value);
     }
+
+    // Load exchange rates
+    const rates: Record<string, string> = {};
+    SUPPORTED_CURRENCIES.forEach((c) => {
+      const rateSetting = settings?.find((s) => s.key === `exchange_rate_${c.code}`);
+      if (rateSetting) rates[c.code] = rateSetting.value;
+    });
+    setExchangeRates(rates);
 
     // Apply saved language from database
     const langSetting = settings?.find((s) => s.key === "website_language");
@@ -344,10 +353,11 @@ export function GeneralSettingsTab() {
             {t("settings.currencyDescription")}
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-6">
           <div className="max-w-sm">
+            <Label>{t("settings.baseCurrency", "Base Currency")}</Label>
             <Select value={currency} onValueChange={handleCurrencyChange}>
-              <SelectTrigger>
+              <SelectTrigger className="mt-1">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -364,6 +374,63 @@ export function GeneralSettingsTab() {
             <p className="text-sm text-muted-foreground mt-2">
               {t("settings.currencyPreview")}: {formatCurrencySimple(100, currency)}
             </p>
+          </div>
+
+          {/* Exchange Rates */}
+          <div className="space-y-3">
+            <Label className="text-base font-medium">{t("settings.exchangeRates", "Exchange Rates")}</Label>
+            <p className="text-sm text-muted-foreground">
+              {t("settings.exchangeRatesDescription", "Set conversion rates from your base currency to other currencies. Customers can switch currencies on your website.")}
+            </p>
+            <div className="grid gap-3 max-w-sm">
+              {SUPPORTED_CURRENCIES.filter((c) => c.code !== currency).map((targetCurr) => (
+                <div key={targetCurr.code} className="space-y-1">
+                  <Label htmlFor={`rate-${targetCurr.code}`} className="text-sm">
+                    1 {currency} = ? {targetCurr.code} ({targetCurr.symbol})
+                  </Label>
+                  <div className="flex gap-2">
+                    <Input
+                      id={`rate-${targetCurr.code}`}
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={exchangeRates[targetCurr.code] || ""}
+                      onChange={(e) =>
+                        setExchangeRates((prev) => ({ ...prev, [targetCurr.code]: e.target.value }))
+                      }
+                      placeholder="0.00"
+                    />
+                    <Button
+                      onClick={async () => {
+                        const val = exchangeRates[targetCurr.code];
+                        if (!val || isNaN(parseFloat(val)) || parseFloat(val) <= 0) {
+                          toast.error(t("settings.invalidRate", "Please enter a valid rate"));
+                          return;
+                        }
+                        try {
+                          await updateSetting.mutateAsync({
+                            key: `exchange_rate_${targetCurr.code}`,
+                            value: val,
+                            is_public: true,
+                          });
+                          toast.success(t("settings.saved"));
+                        } catch {
+                          toast.error(t("settings.saveFailed"));
+                        }
+                      }}
+                      disabled={updateSetting.isPending}
+                      size="icon"
+                    >
+                      {updateSetting.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Save className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </CardContent>
       </Card>
