@@ -172,6 +172,9 @@ function generateDocumentPackagePDF(data: {
   downpaymentBicSwift?: string;
   reservationStatus?: string;
   contractTemplateText?: string;
+  // Payment info
+  paymentStatus?: string;
+  amountPaid?: number;
 }): string {
   const cs = data.currencySymbol || "$";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
@@ -381,6 +384,36 @@ function generateDocumentPackagePDF(data: {
   doc.text("TOTAL:", totalsX, y);
   doc.text(fmt(data.totalAmount), pageWidth - margin - 3, y, { align: "right" });
   y += 10;
+
+  // Payment status
+  if (data.paymentStatus) {
+    const statusLabel = data.paymentStatus === "paid" ? "PAID" : data.paymentStatus === "partial" ? "PARTIALLY PAID" : "PENDING";
+    const paidAmount = data.amountPaid || 0;
+    
+    if (data.paymentStatus === "paid") {
+      doc.setFillColor(220, 252, 231);
+      doc.rect(totalsX - 30, y - 4, contentWidth - totalsX + margin + 30, 12, "F");
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(22, 101, 52);
+      doc.text(`Status: ${statusLabel}`, totalsX - 25, y + 3);
+      y += 14;
+    } else if (data.paymentStatus === "partial") {
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(146, 64, 14);
+      doc.text(`Amount Paid: ${fmt(paidAmount)}`, totalsX - 10, y);
+      y += 6;
+      doc.text(`Balance Due: ${fmt(data.totalAmount - paidAmount)}`, totalsX - 10, y);
+      y += 8;
+    } else {
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(180, 83, 9);
+      doc.text("Status: Payment Pending", totalsX - 10, y);
+      y += 8;
+    }
+  }
 
   // Deposit note
   if (data.depositEnabled && data.depositAmount > 0) {
@@ -797,6 +830,8 @@ serve(async (req) => {
       downpaymentBicSwift,
       reservationStatus: reservation.status,
       contractTemplateText,
+      paymentStatus: invoice?.payment_status || "pending",
+      amountPaid: invoice?.amount_paid || 0,
     });
     console.log("PDF document package generated successfully");
 
@@ -889,6 +924,28 @@ serve(async (req) => {
         <td style="padding: 12px 0; font-size: 18px; font-weight: bold;">TOTAL</td>
         <td style="padding: 12px 0; font-size: 18px; font-weight: bold; text-align: right;">${fmt(reservation.total_amount || 0)}</td>
       </tr>
+      ${invoice?.payment_status === "paid" ? `
+      <tr>
+        <td colspan="2" style="padding: 8px 12px; background: #dcfce7; border-radius: 6px; text-align: center; color: #166534; font-weight: bold;">
+          ✅ PAID IN FULL
+        </td>
+      </tr>
+      ` : invoice?.payment_status === "partial" ? `
+      <tr>
+        <td style="padding: 8px 0; color: #166534;">Amount Paid</td>
+        <td style="padding: 8px 0; text-align: right; color: #166534; font-weight: bold;">${fmt(invoice?.amount_paid || 0)}</td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; color: #b45309; font-weight: bold;">Balance Due</td>
+        <td style="padding: 8px 0; text-align: right; color: #b45309; font-weight: bold;">${fmt((reservation.total_amount || 0) - (invoice?.amount_paid || 0))}</td>
+      </tr>
+      ` : `
+      <tr>
+        <td colspan="2" style="padding: 8px 12px; background: #fef3c7; border-radius: 6px; text-align: center; color: #92400e; font-weight: bold;">
+          ⏳ Payment Pending
+        </td>
+      </tr>
+      `}
     </table>
   </div>
 
