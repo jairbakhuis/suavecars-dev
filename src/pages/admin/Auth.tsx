@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { lovable } from "@/integrations/lovable";
 import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -17,11 +18,22 @@ type AuthMode = "signin" | "signup" | "forgot";
 const emailSchema = z.string().email("Please enter a valid email address");
 const passwordSchema = z.string().min(8, "Password must be at least 8 characters");
 
+function generateSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .substring(0, 50);
+}
+
 export default function Auth() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, isLoading: authLoading, signIn, signUp, resetPassword } = useAuth();
+  const { user, isLoading: authLoading, signIn, resetPassword } = useAuth();
 
   const [mode, setMode] = useState<AuthMode>("signin");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -32,8 +44,19 @@ export default function Auth() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  
+  // Signup-specific fields
+  const [companyName, setCompanyName] = useState("");
+  const [companySlug, setCompanySlug] = useState("");
+  const [slugEdited, setSlugEdited] = useState(false);
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
 
-  // Get the intended destination from location state, or default to /admin
+  // Auto-generate slug from company name
+  const autoSlug = useMemo(() => generateSlug(companyName), [companyName]);
+  const displaySlug = slugEdited ? companySlug : autoSlug;
+
+  // Get the intended destination from location state, or default to /
   const from = (location.state as { from?: { pathname: string } })?.from?.pathname || "/";
 
   useEffect(() => {
@@ -44,7 +67,6 @@ export default function Auth() {
   }, [location.state]);
 
   useEffect(() => {
-    // If already logged in, redirect to intended destination
     if (user && !authLoading) {
       navigate(from, { replace: true });
     }
@@ -54,6 +76,11 @@ export default function Auth() {
     setEmail("");
     setPassword("");
     setConfirmPassword("");
+    setCompanyName("");
+    setCompanySlug("");
+    setSlugEdited(false);
+    setFirstName("");
+    setLastName("");
     setError(null);
     setSuccessMessage(null);
   };
@@ -61,6 +88,75 @@ export default function Auth() {
   const handleModeChange = (newMode: AuthMode) => {
     resetForm();
     setMode(newMode);
+  };
+
+  const handleSlugChange = (value: string) => {
+    setSlugEdited(true);
+    setCompanySlug(generateSlug(value));
+  };
+
+  const handleSignup = async () => {
+    // Validate signup-specific fields
+    if (!companyName.trim() || companyName.trim().length < 2) {
+      setError("Company name must be at least 2 characters");
+      return;
+    }
+    if (!firstName.trim()) {
+      setError("First name is required");
+      return;
+    }
+    if (!lastName.trim()) {
+      setError("Last name is required");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Passwords do not match");
+      return;
+    }
+
+    const finalSlug = slugEdited ? companySlug : autoSlug;
+    if (!finalSlug || finalSlug.length < 2) {
+      setError("Please enter a valid company name to generate a URL");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const response = await supabase.functions.invoke("register-tenant", {
+        body: {
+          companyName: companyName.trim(),
+          slug: finalSlug,
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          email: email.toLowerCase().trim(),
+          password,
+        },
+      });
+
+      if (response.error) {
+        setError(response.error.message || "Registration failed. Please try again.");
+      } else if (response.data?.error) {
+        setError(response.data.error);
+      } else {
+        setSuccessMessage(
+          "Account created! Please check your email to verify your account before signing in."
+        );
+        setMode("signin");
+        setEmail("");
+        setPassword("");
+        setConfirmPassword("");
+        setCompanyName("");
+        setCompanySlug("");
+        setSlugEdited(false);
+        setFirstName("");
+        setLastName("");
+      }
+    } catch (err) {
+      setError("An unexpected error occurred. Please try again.");
+    }
+
+    setIsSubmitting(false);
   };
 
   const handleEmailPasswordSubmit = async (e: React.FormEvent) => {
@@ -88,7 +184,7 @@ export default function Auth() {
       return;
     }
 
-    // Validate password for signin/signup
+    // Validate password
     const passwordResult = passwordSchema.safeParse(password);
     if (!passwordResult.success) {
       setError(passwordResult.error.errors[0].message);
@@ -96,20 +192,7 @@ export default function Auth() {
     }
 
     if (mode === "signup") {
-      if (password !== confirmPassword) {
-        setError("Passwords do not match");
-        return;
-      }
-
-      setIsSubmitting(true);
-      const { error } = await signUp(email, password);
-      setIsSubmitting(false);
-
-      if (error) {
-        setError(error.message);
-      } else {
-        setSuccessMessage("Check your email to confirm your account before signing in.");
-      }
+      await handleSignup();
       return;
     }
 
@@ -152,7 +235,7 @@ export default function Auth() {
 
   const getTitle = () => {
     switch (mode) {
-      case "signup": return "Create Account";
+      case "signup": return "Create Your Account";
       case "forgot": return "Reset Password";
       default: return "Admin Login";
     }
@@ -160,7 +243,7 @@ export default function Auth() {
 
   const getDescription = () => {
     switch (mode) {
-      case "signup": return "Sign up with your pre-authorized email";
+      case "signup": return "Set up your rental company in minutes";
       case "forgot": return "Enter your email to receive a password reset link";
       default: return "Sign in to access the admin panel";
     }
@@ -194,6 +277,75 @@ export default function Auth() {
           )}
 
           <form onSubmit={handleEmailPasswordSubmit} className="space-y-4">
+            {mode === "signup" && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="companyName">Company Name</Label>
+                  <Input
+                    id="companyName"
+                    type="text"
+                    placeholder="My Rental Company"
+                    value={companyName}
+                    onChange={(e) => setCompanyName(e.target.value)}
+                    disabled={isSubmitting}
+                    required
+                    maxLength={100}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="companySlug">Company URL</Label>
+                  <div className="flex items-center gap-1">
+                    <span className="text-sm text-muted-foreground whitespace-nowrap">
+                      suavecarssaas.lovable.app/
+                    </span>
+                    <Input
+                      id="companySlug"
+                      type="text"
+                      placeholder="my-rental-company"
+                      value={displaySlug}
+                      onChange={(e) => handleSlugChange(e.target.value)}
+                      disabled={isSubmitting}
+                      className="flex-1"
+                      maxLength={50}
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    This will be your unique URL for customers and admin access.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="firstName">First Name</Label>
+                    <Input
+                      id="firstName"
+                      type="text"
+                      placeholder="John"
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
+                      disabled={isSubmitting}
+                      required
+                      maxLength={50}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="lastName">Last Name</Label>
+                    <Input
+                      id="lastName"
+                      type="text"
+                      placeholder="Doe"
+                      value={lastName}
+                      onChange={(e) => setLastName(e.target.value)}
+                      disabled={isSubmitting}
+                      required
+                      maxLength={50}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input
@@ -312,7 +464,7 @@ export default function Auth() {
                     d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
                   />
                 </svg>
-                Sign in with Google
+                {mode === "signup" ? "Sign up with Google" : "Sign in with Google"}
               </Button>
 
               <div className="text-center">
@@ -342,10 +494,6 @@ export default function Auth() {
               </div>
             </>
           )}
-
-          <p className="text-center text-xs text-muted-foreground pt-2">
-            Only authorized administrators can access the admin panel.
-          </p>
         </CardContent>
       </Card>
     </div>
