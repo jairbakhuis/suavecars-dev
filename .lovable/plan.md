@@ -1,94 +1,88 @@
 
 
-# Onboarding Guide for New Tenants
+# Mobile Responsiveness Fix
 
 ## Overview
-A step-by-step setup wizard that appears for first-time tenant admins, guiding them through configuring their rental business. It displays as a floating checklist panel in the sidebar area and navigates users directly to the relevant page/tab for each step. Users can skip steps, go back, or dismiss the guide entirely.
+Fix mobile responsiveness issues across the entire admin application, focusing on overlapping elements, cramped grid layouts in dialogs, table overflow, the onboarding guide, and the header/navigation z-index conflicts.
 
-## Onboarding Steps (in order)
+## Issues Identified
 
-| # | Step | Navigates to | What to configure |
-|---|------|-------------|-------------------|
-| 1 | General Settings | Settings > General tab | Business name, currency, tax, logo |
-| 2 | Website | Settings > Website tab | Public site appearance |
-| 3 | Maintenance | Settings > Maintenance tab | Maintenance intervals |
-| 4 | Contract Template | Settings > Contract tab | Rental contract template |
-| 5 | Locations | Settings > Locations tab | Pickup/return locations |
-| 6 | Extras | Settings > Extras tab | Add-ons like GPS, child seat |
-| 7 | Categories | Settings > Categories tab | Vehicle categories |
-| 8 | Config Options | Settings > Options tab | Fuel types, transmissions |
-| 9 | Seasons | Settings > Seasons tab | High/low season pricing |
-| 10 | Add Car Model | Fleet page | Create first car model |
-| 11 | Add Vehicle | Fleet page | Register first vehicle |
-| 12 | First Reservation | Reservations page | Create a booking |
+1. **Vehicle table columns overflow** -- The vehicles table has 7 columns (License Plate, Model, Color, Mileage, Maintenance, Status, Actions) which forces horizontal scrolling on mobile. The actions column with 4 icon buttons gets cut off.
 
-## Technical Approach
+2. **Dialog form grids don't collapse on mobile** -- Fleet page dialogs use `grid-cols-3` and `grid-cols-4` without responsive breakpoints, making form fields tiny on small screens.
 
-### 1. Database Migration
-Add a table to track onboarding state per tenant membership:
+3. **Onboarding guide covers content on mobile** -- The fixed bottom-right panel at `w-80` (320px) takes up the entire mobile screen width, blocking interaction.
 
-```sql
-CREATE TABLE public.onboarding_progress (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id UUID NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
-  user_id UUID NOT NULL,
-  completed_steps TEXT[] DEFAULT '{}',
-  dismissed BOOLEAN DEFAULT FALSE,
-  created_at TIMESTAMPTZ DEFAULT now(),
-  updated_at TIMESTAMPTZ DEFAULT now(),
-  UNIQUE(tenant_id, user_id)
-);
+4. **Reservation details dialog tabs** -- `grid-cols-4` on the TabsList doesn't wrap on mobile, making tab labels unreadable.
 
-ALTER TABLE public.onboarding_progress ENABLE ROW LEVEL SECURITY;
+5. **Invoice form grids** -- `grid-cols-3` without responsive prefix.
 
-CREATE POLICY "Users manage own onboarding"
-  ON public.onboarding_progress
-  FOR ALL
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
-```
+6. **Vehicle inspection tabs** -- `grid-cols-3` TabsList in VehicleReturnInspection.
 
-### 2. New Hook: `use-onboarding.ts`
-- Fetches/creates the onboarding row for current user + tenant
-- Exposes: `completedSteps`, `isDismissed`, `isLoading`, `currentStepIndex`, `markStepComplete(stepId)`, `skipStep(stepId)`, `goToStep(index)`, `dismissGuide()`, `resetGuide()`
-- Auto-detects completion of some steps by checking if data exists (e.g., if car_models has rows, mark "add-car-model" complete)
+7. **Various stat/info grids** -- Some `grid-cols-3` and `grid-cols-4` layouts in VehiclePickupReturn, VehicleInsuranceTab, VehicleRoadTaxTab, etc.
 
-### 3. New Component: `OnboardingGuide.tsx`
-A collapsible floating panel rendered inside `AppLayout`:
-- Shows a progress bar (e.g., "4/12 steps complete")
-- Lists all steps as a checklist with completed/current/upcoming states
-- Current step is highlighted with a "Go to this step" button that navigates to the correct page and tab
-- Each step has a "Skip" button
-- "Back" returns to the previous incomplete step
-- "Dismiss guide" link at the bottom to permanently hide it
-- When all steps are done, shows a congratulations message and auto-hides
+8. **Header sticky z-index** -- The sticky header at `z-30` can conflict with dropdown menus on mobile.
 
-### 4. Navigation Logic
-For settings steps, navigation uses query params to auto-select the tab:
-- Navigate to `/:slug/admin/settings?tab=general`
-- The Settings page reads `?tab=` from the URL and sets it as the active tab via `defaultValue`
+## Changes
 
-For Fleet and Reservations, navigate to the page directly. The guide tooltip can prompt "Click the + button to add your first car model."
+### 1. Fleet.tsx -- Dialog form grids
+- Change `grid-cols-3` (line 588) to `grid-cols-1 sm:grid-cols-3`
+- Change `grid-cols-4` (line 683) to `grid-cols-2 sm:grid-cols-4`
+- Change `grid-cols-2` in vehicle dialog (lines 819, 840) -- these are fine at 2 cols
 
-### 5. Settings Page Update
-Modify `Settings.tsx` to read a `tab` query parameter from the URL so the onboarding guide can deep-link to specific tabs:
+### 2. OnboardingGuide.tsx -- Mobile adaptation
+- Change the floating panel width from `w-80` to `w-[calc(100vw-2rem)] sm:w-80`
+- Adjust max-height for mobile
+- Position: keep `bottom-4 right-4` but ensure it doesn't overflow on small screens
 
-```typescript
-const [searchParams] = useSearchParams();
-const defaultTab = searchParams.get("tab") || "general";
-// Use as controlled value on Tabs component
-```
+### 3. ReservationDetailsDialog.tsx -- Tab grid
+- Change `grid-cols-4` TabsList to `grid-cols-2 sm:grid-cols-4`
 
-### 6. AppLayout Integration
-Render the `OnboardingGuide` component inside AppLayout, positioned as a dismissible banner or collapsible card below the header. It only renders when `!isDismissed && !allStepsComplete`.
+### 4. VehicleReturnInspection.tsx -- Tab grid
+- Change `grid-cols-3` TabsList to responsive
 
-### Files to Create
-- `src/hooks/use-onboarding.ts` -- hook for onboarding state management
-- `src/components/onboarding/OnboardingGuide.tsx` -- the main guide UI component
-- `src/components/onboarding/OnboardingStepItem.tsx` -- individual step row component
+### 5. Invoices.tsx -- Form grids
+- Change `grid-cols-3` (line 523) to `grid-cols-1 sm:grid-cols-3`
 
-### Files to Modify
-- `src/components/layout/AppLayout.tsx` -- render OnboardingGuide in the header area
-- `src/pages/Settings.tsx` -- read `?tab=` query param for deep-linking
-- Database migration for `onboarding_progress` table
+### 6. VehiclePickupReturn.tsx -- Info grids
+- Change `grid-cols-3` (line 579) to `grid-cols-1 sm:grid-cols-3`
+- Change `grid-cols-4` (line 637) to `grid-cols-2 sm:grid-cols-4`
+
+### 7. VehicleInsuranceTab.tsx and VehicleRoadTaxTab.tsx
+- Change `grid-cols-3` to `grid-cols-1 sm:grid-cols-3`
+
+### 8. MaintenanceRecordDialog.tsx
+- Change `grid-cols-3` (line 333) to `grid-cols-1 sm:grid-cols-3`
+
+### 9. DataTable.tsx -- Mobile table improvements
+- Add `whitespace-nowrap` to table cells to prevent awkward text wrapping
+- Reduce cell padding on mobile: change `p-4` to `p-2 sm:p-4`
+- Reduce header height on mobile: `h-10 sm:h-12`
+
+### 10. DialogContent -- Mobile scroll support
+- Add `max-h-[90vh] overflow-y-auto` to ensure large dialogs are scrollable on mobile
+
+### 11. Fleet.tsx -- Hide less important columns on mobile
+- Hide Color, Mileage, and Maintenance columns on mobile using a `hidden sm:table-cell` class
+
+### 12. ExtrasSettingsTab.tsx
+- Change `sm:grid-cols-4` to `grid-cols-2 sm:grid-cols-4`
+
+### 13. BookingSearchForm.tsx
+- Already has responsive breakpoints, looks fine
+
+## Files to Modify
+- `src/pages/Fleet.tsx`
+- `src/pages/Invoices.tsx`
+- `src/components/onboarding/OnboardingGuide.tsx`
+- `src/components/reservations/ReservationDetailsDialog.tsx`
+- `src/components/fleet/VehicleReturnInspection.tsx`
+- `src/components/fleet/MaintenanceRecordDialog.tsx`
+- `src/components/fleet/VehicleInsuranceTab.tsx`
+- `src/components/fleet/VehicleRoadTaxTab.tsx`
+- `src/components/reservations/VehiclePickupReturn.tsx`
+- `src/components/settings/ExtrasSettingsTab.tsx`
+- `src/components/ui/data-table.tsx`
+- `src/components/ui/dialog.tsx`
+- `src/components/ui/table.tsx`
 
