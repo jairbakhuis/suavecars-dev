@@ -1,108 +1,94 @@
 
 
-# Self-Service Tenant Signup Flow
+# Onboarding Guide for New Tenants
 
 ## Overview
-Transform the current invite-only admin signup into a self-service tenant registration system. New customers will be able to sign up, create their rental company (tenant), and get started after email verification.
+A step-by-step setup wizard that appears for first-time tenant admins, guiding them through configuring their rental business. It displays as a floating checklist panel in the sidebar area and navigates users directly to the relevant page/tab for each step. Users can skip steps, go back, or dismiss the guide entirely.
 
-## Current Problem
-- The signup form only collects email + password
-- `signUp()` in `use-auth.ts` checks `authorized_admin_emails` and rejects anyone not pre-listed
-- There is no way for a new customer to self-register a tenant
+## Onboarding Steps (in order)
 
-## What Changes
+| # | Step | Navigates to | What to configure |
+|---|------|-------------|-------------------|
+| 1 | General Settings | Settings > General tab | Business name, currency, tax, logo |
+| 2 | Website | Settings > Website tab | Public site appearance |
+| 3 | Maintenance | Settings > Maintenance tab | Maintenance intervals |
+| 4 | Contract Template | Settings > Contract tab | Rental contract template |
+| 5 | Locations | Settings > Locations tab | Pickup/return locations |
+| 6 | Extras | Settings > Extras tab | Add-ons like GPS, child seat |
+| 7 | Categories | Settings > Categories tab | Vehicle categories |
+| 8 | Config Options | Settings > Options tab | Fuel types, transmissions |
+| 9 | Seasons | Settings > Seasons tab | High/low season pricing |
+| 10 | Add Car Model | Fleet page | Create first car model |
+| 11 | Add Vehicle | Fleet page | Register first vehicle |
+| 12 | First Reservation | Reservations page | Create a booking |
 
-### 1. Redesign the Signup Form (Auth.tsx)
-When the user clicks "Sign up", the form will collect:
-- **Company Name** (used as tenant name)
-- **Company Slug** (auto-generated from company name, editable -- used for the URL like `/my-company/`)
-- **First Name** and **Last Name**
-- **Email Address**
-- **Password** and **Confirm Password**
-- **Or Sign up with Google** (in which case company name + slug are collected in a follow-up step)
+## Technical Approach
 
-### 2. Create a Backend Function for Tenant Registration
-A new edge function `register-tenant` will handle the signup securely:
-- Validates inputs (company name, slug uniqueness, email format)
-- Creates the user via Supabase Auth (with email confirmation required)
-- Creates the tenant record
-- Adds the user to `authorized_admin_emails` with role `admin`
-- Creates a `tenant_membership` record with role `owner`
-- Assigns the `admin` role in `user_roles`
-- All done server-side to prevent manipulation
+### 1. Database Migration
+Add a table to track onboarding state per tenant membership:
 
-### 3. Update the Auth Hook (use-auth.ts)
-- Remove the `authorized_admin_emails` check from the client-side `signUp` function
-- The new `signUp` will call the `register-tenant` edge function instead of directly calling `supabase.auth.signUp`
+```sql
+CREATE TABLE public.onboarding_progress (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL,
+  completed_steps TEXT[] DEFAULT '{}',
+  dismissed BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now(),
+  UNIQUE(tenant_id, user_id)
+);
 
-### 4. Post-Signup Email Verification Flow
-- After signup, user sees: "Check your email to verify your account"
-- User clicks the confirmation link in the email
-- After verification, user can sign in at `/admin/auth`
-- `LoginRedirect` already handles routing authenticated users to their tenant's admin panel
+ALTER TABLE public.onboarding_progress ENABLE ROW LEVEL SECURITY;
 
-### 5. Google OAuth Signup Handling
-- When a user signs in with Google for the first time and has no tenant membership, show a "Complete Registration" step asking for Company Name
-- Create tenant + membership on the fly via the same edge function
-
-## Flow Diagram
-
-```text
-User clicks "Sign Up"
-       |
-       v
-Fills: Company Name, Name, Email, Password
-       |
-       v
-Calls register-tenant edge function
-       |
-       v
-Edge function creates:
-  - Auth user (email unconfirmed)
-  - Tenant record
-  - authorized_admin_emails entry
-  - user_roles (admin)
-  - tenant_membership (owner)
-       |
-       v
-User sees "Check your email"
-       |
-       v
-User clicks verification link
-       |
-       v
-User signs in -> redirected to /:slug/admin
+CREATE POLICY "Users manage own onboarding"
+  ON public.onboarding_progress
+  FOR ALL
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
 ```
 
-## Technical Details
+### 2. New Hook: `use-onboarding.ts`
+- Fetches/creates the onboarding row for current user + tenant
+- Exposes: `completedSteps`, `isDismissed`, `isLoading`, `currentStepIndex`, `markStepComplete(stepId)`, `skipStep(stepId)`, `goToStep(index)`, `dismissGuide()`, `resetGuide()`
+- Auto-detects completion of some steps by checking if data exists (e.g., if car_models has rows, mark "add-car-model" complete)
 
-### New Edge Function: `supabase/functions/register-tenant/index.ts`
-- Accepts: `{ companyName, slug, firstName, lastName, email, password }`
-- Uses service role key to create user via admin API
-- Generates slug from company name (lowercase, hyphens, no special chars)
-- Checks slug uniqueness against `tenants` table
-- Creates all required records in a transaction-like sequence
-- Does NOT auto-confirm the email -- user must verify
+### 3. New Component: `OnboardingGuide.tsx`
+A collapsible floating panel rendered inside `AppLayout`:
+- Shows a progress bar (e.g., "4/12 steps complete")
+- Lists all steps as a checklist with completed/current/upcoming states
+- Current step is highlighted with a "Go to this step" button that navigates to the correct page and tab
+- Each step has a "Skip" button
+- "Back" returns to the previous incomplete step
+- "Dismiss guide" link at the bottom to permanently hide it
+- When all steps are done, shows a congratulations message and auto-hides
 
-### Modified Files
-1. **`src/pages/admin/Auth.tsx`** -- Add company name, first/last name fields to signup mode; add slug preview; call register-tenant function instead of `signUp`
-2. **`src/hooks/use-auth.ts`** -- Remove the `authorized_admin_emails` check from `signUp` (keep `signIn` as-is)
-3. **`src/pages/platform/LoginRedirect.tsx`** -- Add handling for Google OAuth users with no tenant (show company name form)
+### 4. Navigation Logic
+For settings steps, navigation uses query params to auto-select the tab:
+- Navigate to `/:slug/admin/settings?tab=general`
+- The Settings page reads `?tab=` from the URL and sets it as the active tab via `defaultValue`
 
-### New Files
-1. **`supabase/functions/register-tenant/index.ts`** -- Server-side tenant + user creation
+For Fleet and Reservations, navigate to the page directly. The guide tooltip can prompt "Click the + button to add your first car model."
 
-### Config Changes
-- Add `[functions.register-tenant]` with `verify_jwt = false` to config.toml (public endpoint, no auth needed since it creates the user)
+### 5. Settings Page Update
+Modify `Settings.tsx` to read a `tab` query parameter from the URL so the onboarding guide can deep-link to specific tabs:
 
-### Slug Generation Logic
-- Auto-generated from company name: `"My Rental Co"` -> `my-rental-co`
-- Only lowercase letters, numbers, hyphens allowed
-- Checked for uniqueness before creation
-- User can edit before submitting
+```typescript
+const [searchParams] = useSearchParams();
+const defaultTab = searchParams.get("tab") || "general";
+// Use as controlled value on Tabs component
+```
 
-### Security Considerations
-- Rate limiting in the edge function (max 5 registrations per IP per hour)
-- Input validation and sanitization server-side
-- Email must be verified before login works
-- Slug validated against reserved words (admin, api, platform, etc.)
+### 6. AppLayout Integration
+Render the `OnboardingGuide` component inside AppLayout, positioned as a dismissible banner or collapsible card below the header. It only renders when `!isDismissed && !allStepsComplete`.
+
+### Files to Create
+- `src/hooks/use-onboarding.ts` -- hook for onboarding state management
+- `src/components/onboarding/OnboardingGuide.tsx` -- the main guide UI component
+- `src/components/onboarding/OnboardingStepItem.tsx` -- individual step row component
+
+### Files to Modify
+- `src/components/layout/AppLayout.tsx` -- render OnboardingGuide in the header area
+- `src/pages/Settings.tsx` -- read `?tab=` query param for deep-linking
+- Database migration for `onboarding_progress` table
+
