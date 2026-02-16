@@ -6,6 +6,8 @@ import { useCurrency } from "@/hooks/use-currency";
 interface DashboardFinancialSummaryProps {
   totalIncome: number;
   totalCosts: number;
+  paidIncome: number;
+  paidPercentage: number;
   availableVehicles: number;
   totalVehicles: number;
   activeReservations: number;
@@ -17,6 +19,8 @@ interface DashboardFinancialSummaryProps {
 export function DashboardFinancialSummary({
   totalIncome,
   totalCosts,
+  paidIncome,
+  paidPercentage,
   availableVehicles,
   totalVehicles,
   activeReservations,
@@ -29,19 +33,29 @@ export function DashboardFinancialSummary({
 
   const netProfit = totalIncome - totalCosts;
 
+  const incomeSubtitle =
+    totalIncome > 0 && paidIncome < totalIncome
+      ? `${formatCurrency(paidIncome)} ${t("invoices.totalPaid")} (${paidPercentage}%)`
+      : t("invoices.totalPaid");
+
+  const costsSubtitle =
+    totalCosts === 0
+      ? t("dashboard.noCostsRecorded", "No costs recorded")
+      : t("fleet.maintenance");
+
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
       <StatCard
         title={t("dashboard.totalIncome")}
         value={isLoading ? "..." : formatCurrency(totalIncome)}
-        subtitle={t("invoices.totalPaid")}
+        subtitle={incomeSubtitle}
         icon={TrendingUp}
         className="bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-800"
       />
       <StatCard
         title={t("dashboard.totalCosts")}
         value={isLoading ? "..." : formatCurrency(totalCosts)}
-        subtitle={t("fleet.maintenance")}
+        subtitle={costsSubtitle}
         icon={TrendingDown}
         className="bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-800"
       />
