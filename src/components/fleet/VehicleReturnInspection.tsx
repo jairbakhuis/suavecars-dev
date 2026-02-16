@@ -431,14 +431,14 @@ export function VehicleReturnInspection({
                     <Label>Estimated Repair Cost</Label>
                     <Input
                       type="number"
-                      value={currentDamage.repair_cost}
+                      value={currentDamage.repair_cost || ""}
                       onChange={(e) =>
                         setCurrentDamage({
                           ...currentDamage,
                           repair_cost: parseFloat(e.target.value) || 0,
                         })
                       }
-                      placeholder="0"
+                      placeholder="0.00"
                     />
                   </div>
                 </div>

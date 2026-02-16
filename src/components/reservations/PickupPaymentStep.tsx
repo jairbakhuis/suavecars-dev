@@ -72,7 +72,7 @@ export function PickupPaymentStep({
                 <Label>Deposit Amount</Label>
                 <Input
                   type="number"
-                  value={form.depositAmount}
+                  value={form.depositAmount || ""}
                   onChange={(e) =>
                     onChange({ ...form, depositAmount: parseFloat(e.target.value) || 0 })
                   }
@@ -161,10 +161,11 @@ export function PickupPaymentStep({
                 <Label>Amount Paid</Label>
                 <Input
                   type="number"
-                  value={form.amountPaid}
+                  value={form.amountPaid || ""}
                   onChange={(e) =>
                     onChange({ ...form, amountPaid: parseFloat(e.target.value) || 0 })
                   }
+                  placeholder="0.00"
                 />
               </div>
             </div>
