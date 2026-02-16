@@ -133,46 +133,44 @@ export function VehicleDetailsDialog({
         </DialogHeader>
 
         <Tabs defaultValue="details" className="mt-4">
-           <div className="overflow-x-auto -mx-2 px-2">
-            <TabsList className="inline-flex w-auto min-w-full sm:grid sm:w-full sm:grid-cols-8">
-              <TabsTrigger value="details" className="text-xs sm:text-sm">
-                <FileText className="mr-1 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+           <TabsList className="grid w-full grid-cols-4 sm:grid-cols-8 h-auto">
+              <TabsTrigger value="details" className="text-xs sm:text-sm px-1 py-1.5">
+                <FileText className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 Details
               </TabsTrigger>
-              <TabsTrigger value="insurance" className="text-xs sm:text-sm">
-                <Shield className="mr-1 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <TabsTrigger value="insurance" className="text-xs sm:text-sm px-1 py-1.5">
+                <Shield className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 Insurance
               </TabsTrigger>
-              <TabsTrigger value="road-tax" className="text-xs sm:text-sm">
-                <Receipt className="mr-1 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                Road Tax
+              <TabsTrigger value="road-tax" className="text-xs sm:text-sm px-1 py-1.5">
+                <Receipt className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                Tax
               </TabsTrigger>
-              <TabsTrigger value="car-inspection" className="text-xs sm:text-sm">
-                <ClipboardCheck className="mr-1 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                Inspection
+              <TabsTrigger value="car-inspection" className="text-xs sm:text-sm px-1 py-1.5">
+                <ClipboardCheck className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                APK
               </TabsTrigger>
-              <TabsTrigger value="maintenance" className="text-xs sm:text-sm">
-                <Wrench className="mr-1 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <TabsTrigger value="maintenance" className="text-xs sm:text-sm px-1 py-1.5">
+                <Wrench className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 Maint.
               </TabsTrigger>
-              <TabsTrigger value="damage" className="text-xs sm:text-sm">
-                <AlertTriangle className="mr-1 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                Damage ({unrepairedDamages.length})
+              <TabsTrigger value="damage" className="text-xs sm:text-sm px-1 py-1.5">
+                <AlertTriangle className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                Damage
               </TabsTrigger>
-              <TabsTrigger value="inspections" className="text-xs sm:text-sm">
-                <ClipboardCheck className="mr-1 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <TabsTrigger value="inspections" className="text-xs sm:text-sm px-1 py-1.5">
+                <ClipboardCheck className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 P/R
               </TabsTrigger>
-              <TabsTrigger value="specs" className="text-xs sm:text-sm">
-                <Settings className="mr-1 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <TabsTrigger value="specs" className="text-xs sm:text-sm px-1 py-1.5">
+                <Settings className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 Specs
               </TabsTrigger>
             </TabsList>
-          </div>
 
           {/* Details Tab */}
           <TabsContent value="details" className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Vehicle Info */}
               <Card>
                 <CardHeader className="pb-2">
@@ -257,7 +255,7 @@ export function VehicleDetailsDialog({
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="flex justify-between p-3 rounded-lg border">
                     <span className="text-muted-foreground">
                       Insurance Expiry
