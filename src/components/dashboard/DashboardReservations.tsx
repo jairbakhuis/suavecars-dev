@@ -178,7 +178,7 @@ export function DashboardReservations({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" role="region" aria-label={t("dashboard.reservationsOverview", "Reservations overview")}>
       {/* Today's Activity */}
       <Card>
         <CardHeader className="pb-3">
@@ -198,6 +198,7 @@ export function DashboardReservations({
             onRowClick={handleRowClick}
             emptyMessage={t("dashboard.noActivityToday")}
             isLoading={isLoading}
+            aria-label={t("dashboard.todaysActivity")}
           />
         </CardContent>
       </Card>
@@ -228,6 +229,7 @@ export function DashboardReservations({
             onRowClick={handleRowClick}
             emptyMessage={t("dashboard.noUpcoming")}
             isLoading={isLoading}
+            aria-label={t("dashboard.upcomingReservations")}
           />
         </CardContent>
       </Card>

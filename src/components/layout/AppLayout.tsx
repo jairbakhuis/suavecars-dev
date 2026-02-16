@@ -100,6 +100,7 @@ export function AppLayout({ children }: AppLayoutProps) {
       {/* Desktop Sidebar */}
       {!isMobile && (
         <aside
+          aria-label={t("nav.mainNavigation", "Main navigation")}
           className={cn(
             "fixed left-0 top-0 z-50 h-full bg-sidebar transition-all duration-300 ease-in-out",
             sidebarOpen ? "w-64" : "w-20"
@@ -118,12 +119,13 @@ export function AppLayout({ children }: AppLayoutProps) {
                 <span className="text-lg font-bold text-sidebar-foreground">{businessName}</span>
               )}
             </Link>
-            <Button variant="ghost" size="icon" className="text-sidebar-foreground hover:bg-sidebar-accent" onClick={() => setSidebarOpen(!sidebarOpen)}>
+            <Button variant="ghost" size="icon" className="text-sidebar-foreground hover:bg-sidebar-accent" onClick={() => setSidebarOpen(!sidebarOpen)}
+              aria-label={sidebarOpen ? t("nav.collapseSidebar", "Collapse sidebar") : t("nav.expandSidebar", "Expand sidebar")}>
               <ChevronLeft className={cn("h-5 w-5 transition-transform", !sidebarOpen && "rotate-180")} />
             </Button>
           </div>
 
-          <nav className="flex flex-col gap-1 p-3">
+          <nav aria-label={t("nav.adminMenu", "Admin menu")} className="flex flex-col gap-1 p-3">
             {navItems.map((item) => {
               const isActive = location.pathname === item.href;
               const Icon = item.icon;
@@ -138,6 +140,7 @@ export function AppLayout({ children }: AppLayoutProps) {
               }
               return (
                 <Link key={item.href} to={item.href}
+                  aria-current={isActive ? "page" : undefined}
                   className={cn("flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                     isActive ? "bg-sidebar-primary text-sidebar-primary-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground")}>
                   <Icon className="h-5 w-5 shrink-0" />
@@ -170,7 +173,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                 </DrawerClose>
               </div>
             </DrawerHeader>
-            <nav className="flex flex-col gap-1 p-4">
+            <nav aria-label={t("nav.mobileMenu", "Mobile menu")} className="flex flex-col gap-1 p-4">
               {navItems.map((item) => {
                 const isActive = location.pathname === item.href;
                 const Icon = item.icon;
@@ -199,7 +202,7 @@ export function AppLayout({ children }: AppLayoutProps) {
       {/* Main content */}
       <main className={cn("min-h-screen transition-all duration-300", !isMobile && (sidebarOpen ? "lg:pl-64" : "lg:pl-20"))}>
         <header className="sticky top-0 z-30 flex h-14 md:h-16 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-          <Button variant="ghost" size="icon" className={cn(!isMobile && "hidden")} onClick={() => setMobileOpen(true)}>
+          <Button variant="ghost" size="icon" className={cn(!isMobile && "hidden")} onClick={() => setMobileOpen(true)} aria-label={t("nav.openMenu", "Open menu")}>
             <Menu className="h-5 w-5" />
           </Button>
           {isMobile && (
