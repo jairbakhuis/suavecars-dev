@@ -58,13 +58,13 @@ export function AppLayout({ children }: AppLayoutProps) {
   const isMobile = useIsMobile();
   const { user, profile, signOut } = useAuth();
   const { data: settings = [] } = useBusinessSettings();
-  const { tenantSlug, tenantName } = useTenant();
+  const { tenantSlug, tenantName, tenantLogoUrl } = useTenant();
 
   const getSetting = (key: string, defaultValue: string = "") => 
     settings.find((s) => s.key === key)?.value || defaultValue;
 
   const businessName = tenantName || getSetting("business_name", "Rental Admin");
-  const logoUrl = getSetting("website_logo_url");
+  const logoUrl = tenantLogoUrl || getSetting("website_logo_url");
 
   // Build nav items with tenant-scoped paths
   const basePath = tenantSlug ? `/${tenantSlug}/admin` : "/admin";
