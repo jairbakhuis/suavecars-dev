@@ -150,20 +150,6 @@ export function useAuth() {
   };
 
   const signUp = async (email: string, password: string) => {
-    // First check if email is authorized
-    const { data: authorized } = await supabase
-      .from("authorized_admin_emails")
-      .select("email")
-      .eq("email", email.toLowerCase())
-      .single();
-
-    if (!authorized) {
-      return { 
-        data: null, 
-        error: { message: "This email is not authorized for admin access. Please contact an administrator." } 
-      };
-    }
-
     const redirectUrl = `${window.location.origin}`;
     
     const { data, error } = await supabase.auth.signUp({

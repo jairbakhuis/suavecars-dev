@@ -1,1 +1,4 @@
 project_id = "lppyxeoskelndowurxay"
+
+[functions.register-tenant]
+verify_jwt = false
