@@ -210,6 +210,11 @@ export default function Auth() {
     setIsSubmitting(true);
     setError(null);
 
+    // Store signup intent so LoginRedirect knows to show company setup
+    if (mode === "signup") {
+      localStorage.setItem("signup_intent", "true");
+    }
+
     try {
       const { error } = await lovable.auth.signInWithOAuth("google", {
         redirect_uri: window.location.origin,
@@ -217,10 +222,12 @@ export default function Auth() {
 
       if (error) {
         setError(error.message || "Failed to sign in with Google");
+        localStorage.removeItem("signup_intent");
         setIsSubmitting(false);
       }
     } catch (err) {
       setError("An unexpected error occurred. Please try again.");
+      localStorage.removeItem("signup_intent");
       setIsSubmitting(false);
     }
   };
