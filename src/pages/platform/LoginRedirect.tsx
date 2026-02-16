@@ -130,8 +130,9 @@ export default function LoginRedirect() {
       if (response.error || response.data?.error) {
         setSetupError(response.data?.error || response.error?.message || "Setup failed");
       } else {
-        // Reload to pick up new tenant membership
-        window.location.reload();
+        // Navigate directly to the new tenant using the slug
+        const newSlug = response.data?.slug || finalSlug;
+        window.location.href = `/${newSlug}/admin`;
       }
     } catch (err) {
       setSetupError("An unexpected error occurred. Please try again.");
