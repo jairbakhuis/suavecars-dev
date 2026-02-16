@@ -614,7 +614,7 @@ export function VehiclePickupReturn({
                       </Label>
                       <Input
                         type="number"
-                        value={form.mileage}
+                        value={form.mileage || ""}
                         onChange={(e) =>
                           setForm({ ...form, mileage: parseInt(e.target.value) || 0 })
                         }

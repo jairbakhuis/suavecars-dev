@@ -403,10 +403,11 @@ const DamageReports = () => {
                   <Label>{t("damageReports.estimatedRepairCost")}</Label>
                   <Input
                     type="number"
-                    value={form.repair_cost}
+                    value={form.repair_cost || ""}
                     onChange={(e) =>
-                      setForm({ ...form, repair_cost: parseFloat(e.target.value) })
+                      setForm({ ...form, repair_cost: e.target.value ? parseFloat(e.target.value) : 0 })
                     }
+                    placeholder="0.00"
                   />
                 </div>
               </div>

@@ -590,10 +590,11 @@ const Fleet = () => {
                   <Label>{t("fleet.year")}</Label>
                   <Input
                     type="number"
-                    value={modelForm.year}
+                    value={modelForm.year || ""}
                     onChange={(e) =>
-                      setModelForm({ ...modelForm, year: parseInt(e.target.value) })
+                      setModelForm({ ...modelForm, year: e.target.value ? parseInt(e.target.value) : 0 })
                     }
+                    placeholder="e.g., 2024"
                   />
                 </div>
                 <div className="space-y-2">
@@ -623,10 +624,11 @@ const Fleet = () => {
                   <Label>{t("fleet.seats")}</Label>
                   <Input
                     type="number"
-                    value={modelForm.seats}
+                    value={modelForm.seats || ""}
                     onChange={(e) =>
-                      setModelForm({ ...modelForm, seats: parseInt(e.target.value) })
+                      setModelForm({ ...modelForm, seats: e.target.value ? parseInt(e.target.value) : 0 })
                     }
+                    placeholder="e.g., 5"
                   />
                 </div>
               </div>
@@ -683,30 +685,33 @@ const Fleet = () => {
                   <Label>{t("fleet.dailyRate")} *</Label>
                   <Input
                     type="number"
-                    value={modelForm.daily_rate}
+                    value={modelForm.daily_rate || ""}
                     onChange={(e) =>
-                      setModelForm({ ...modelForm, daily_rate: parseFloat(e.target.value) })
+                      setModelForm({ ...modelForm, daily_rate: e.target.value ? parseFloat(e.target.value) : 0 })
                     }
+                    placeholder="0.00"
                   />
                 </div>
                 <div className="space-y-2">
                   <Label>{t("fleet.weeklyRate")}</Label>
                   <Input
                     type="number"
-                    value={modelForm.weekly_rate}
+                    value={modelForm.weekly_rate || ""}
                     onChange={(e) =>
-                      setModelForm({ ...modelForm, weekly_rate: parseFloat(e.target.value) })
+                      setModelForm({ ...modelForm, weekly_rate: e.target.value ? parseFloat(e.target.value) : 0 })
                     }
+                    placeholder="0.00"
                   />
                 </div>
                 <div className="space-y-2">
                   <Label>{t("fleet.monthlyRate")}</Label>
                   <Input
                     type="number"
-                    value={modelForm.monthly_rate}
+                    value={modelForm.monthly_rate || ""}
                     onChange={(e) =>
-                      setModelForm({ ...modelForm, monthly_rate: parseFloat(e.target.value) })
+                      setModelForm({ ...modelForm, monthly_rate: e.target.value ? parseFloat(e.target.value) : 0 })
                     }
+                    placeholder="0.00"
                   />
                 </div>
               </div>
@@ -846,10 +851,11 @@ const Fleet = () => {
                   <Label>{t("fleet.mileage")} (km)</Label>
                   <Input
                     type="number"
-                    value={vehicleForm.mileage}
+                    value={vehicleForm.mileage || ""}
                     onChange={(e) =>
-                      setVehicleForm({ ...vehicleForm, mileage: parseInt(e.target.value) })
+                      setVehicleForm({ ...vehicleForm, mileage: e.target.value ? parseInt(e.target.value) : 0 })
                     }
+                    placeholder="e.g., 15000"
                   />
                 </div>
               </div>
