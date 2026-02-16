@@ -243,8 +243,8 @@ export function AppLayout({ children }: AppLayoutProps) {
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
-        <OnboardingGuide />
         <div className="p-3 md:p-4 lg:p-6">{children}</div>
+        <OnboardingGuide />
       </main>
     </div>
   );
