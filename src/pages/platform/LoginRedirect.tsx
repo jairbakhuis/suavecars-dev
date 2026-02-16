@@ -192,7 +192,7 @@ export default function LoginRedirect() {
                 <Label htmlFor="companySlug">Company URL</Label>
                 <div className="flex items-center gap-1">
                   <span className="text-sm text-muted-foreground whitespace-nowrap">
-                    suavecarssaas.lovable.app/
+                    {window.location.host}/
                   </span>
                   <Input
                     id="companySlug"
