@@ -133,40 +133,42 @@ export function VehicleDetailsDialog({
         </DialogHeader>
 
         <Tabs defaultValue="details" className="mt-4">
-           <TabsList className="grid w-full grid-cols-8">
-            <TabsTrigger value="details">
-              <FileText className="mr-2 h-4 w-4" />
-              Details
-            </TabsTrigger>
-            <TabsTrigger value="insurance">
-              <Shield className="mr-2 h-4 w-4" />
-              Insurance
-            </TabsTrigger>
-            <TabsTrigger value="road-tax">
-              <Receipt className="mr-2 h-4 w-4" />
-              Road Tax
-            </TabsTrigger>
-            <TabsTrigger value="car-inspection">
-              <ClipboardCheck className="mr-2 h-4 w-4" />
-              Inspection
-            </TabsTrigger>
-            <TabsTrigger value="maintenance">
-              <Wrench className="mr-2 h-4 w-4" />
-              Maintenance
-            </TabsTrigger>
-            <TabsTrigger value="damage">
-              <AlertTriangle className="mr-2 h-4 w-4" />
-              Damage ({unrepairedDamages.length})
-            </TabsTrigger>
-            <TabsTrigger value="inspections">
-              <ClipboardCheck className="mr-2 h-4 w-4" />
-              Pickup/Return
-            </TabsTrigger>
-            <TabsTrigger value="specs">
-              <Settings className="mr-2 h-4 w-4" />
-              Specs
-            </TabsTrigger>
-          </TabsList>
+           <div className="overflow-x-auto -mx-2 px-2">
+            <TabsList className="inline-flex w-auto min-w-full sm:grid sm:w-full sm:grid-cols-8">
+              <TabsTrigger value="details" className="text-xs sm:text-sm">
+                <FileText className="mr-1 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                Details
+              </TabsTrigger>
+              <TabsTrigger value="insurance" className="text-xs sm:text-sm">
+                <Shield className="mr-1 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                Insurance
+              </TabsTrigger>
+              <TabsTrigger value="road-tax" className="text-xs sm:text-sm">
+                <Receipt className="mr-1 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                Road Tax
+              </TabsTrigger>
+              <TabsTrigger value="car-inspection" className="text-xs sm:text-sm">
+                <ClipboardCheck className="mr-1 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                Inspection
+              </TabsTrigger>
+              <TabsTrigger value="maintenance" className="text-xs sm:text-sm">
+                <Wrench className="mr-1 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                Maint.
+              </TabsTrigger>
+              <TabsTrigger value="damage" className="text-xs sm:text-sm">
+                <AlertTriangle className="mr-1 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                Damage ({unrepairedDamages.length})
+              </TabsTrigger>
+              <TabsTrigger value="inspections" className="text-xs sm:text-sm">
+                <ClipboardCheck className="mr-1 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                P/R
+              </TabsTrigger>
+              <TabsTrigger value="specs" className="text-xs sm:text-sm">
+                <Settings className="mr-1 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                Specs
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
           {/* Details Tab */}
           <TabsContent value="details" className="space-y-4">
