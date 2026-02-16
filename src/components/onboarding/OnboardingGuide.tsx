@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Rocket, X, PartyPopper } from "lucide-react";
+import { useLocation } from "react-router-dom";
+import { ChevronDown, ChevronUp, Rocket, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useOnboarding } from "@/hooks/use-onboarding";
 import { OnboardingStepItem } from "./OnboardingStepItem";
-import { cn } from "@/lib/utils";
 
 export function OnboardingGuide() {
   const {
@@ -18,6 +18,7 @@ export function OnboardingGuide() {
     goToStep,
   } = useOnboarding();
 
+  const location = useLocation();
   const [isExpanded, setIsExpanded] = useState(true);
 
   if (!isVisible) return null;
@@ -25,6 +26,15 @@ export function OnboardingGuide() {
   const completedCount = completedSteps.length;
   const totalSteps = steps.length;
   const progressPercent = Math.round((completedCount / totalSteps) * 100);
+
+  // Check if user is already on the target page for a given step
+  const isOnTargetPage = (navigateTo: string) => {
+    const currentPath = location.pathname + location.search;
+    // Normalize: the navigateTo is relative to basePath, but we compare full path
+    return currentPath.includes(navigateTo.replace("?", "")) || 
+           currentPath.includes(navigateTo.split("?")[0]) && 
+           (navigateTo.includes("?tab=") ? location.search.includes(navigateTo.split("?tab=")[1]) : true);
+  };
 
   return (
     <div className="border-b bg-card">
@@ -73,10 +83,10 @@ export function OnboardingGuide() {
                 index={i}
                 isCompleted={completedSteps.includes(step.id)}
                 isCurrent={i === currentStepIndex}
-                onGoTo={(s) => {
-                  goToStep(s);
-                }}
+                isOnTargetPage={isOnTargetPage(step.navigateTo)}
+                onGoTo={goToStep}
                 onSkip={skipStep}
+                onMarkDone={markStepComplete}
               />
             ))}
           </div>

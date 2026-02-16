@@ -1,4 +1,4 @@
-import { Check, ChevronRight, SkipForward } from "lucide-react";
+import { Check, ChevronRight, SkipForward, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { OnboardingStep } from "@/hooks/use-onboarding";
@@ -8,8 +8,10 @@ interface OnboardingStepItemProps {
   index: number;
   isCompleted: boolean;
   isCurrent: boolean;
+  isOnTargetPage: boolean;
   onGoTo: (step: OnboardingStep) => void;
   onSkip: (stepId: string) => void;
+  onMarkDone: (stepId: string) => void;
 }
 
 export function OnboardingStepItem({
@@ -17,8 +19,10 @@ export function OnboardingStepItem({
   index,
   isCompleted,
   isCurrent,
+  isOnTargetPage,
   onGoTo,
   onSkip,
+  onMarkDone,
 }: OnboardingStepItemProps) {
   return (
     <div
@@ -28,7 +32,6 @@ export function OnboardingStepItem({
         isCompleted && "opacity-60"
       )}
     >
-      {/* Step number / check */}
       <div
         className={cn(
           "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors",
@@ -42,7 +45,6 @@ export function OnboardingStepItem({
         {isCompleted ? <Check className="h-3.5 w-3.5" /> : index + 1}
       </div>
 
-      {/* Content */}
       <div className="flex-1 min-w-0">
         <p
           className={cn(
@@ -59,8 +61,7 @@ export function OnboardingStepItem({
         )}
       </div>
 
-      {/* Actions */}
-      {isCurrent && (
+      {isCurrent && !isCompleted && (
         <div className="flex items-center gap-1 shrink-0">
           <Button
             variant="ghost"
@@ -71,14 +72,25 @@ export function OnboardingStepItem({
             <SkipForward className="h-3 w-3 mr-1" />
             Skip
           </Button>
-          <Button
-            size="sm"
-            className="h-7 px-2 text-xs"
-            onClick={() => onGoTo(step)}
-          >
-            Go
-            <ChevronRight className="h-3 w-3 ml-0.5" />
-          </Button>
+          {isOnTargetPage ? (
+            <Button
+              size="sm"
+              className="h-7 px-2 text-xs"
+              onClick={() => onMarkDone(step.id)}
+            >
+              <CheckCircle2 className="h-3 w-3 mr-1" />
+              Done
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              className="h-7 px-2 text-xs"
+              onClick={() => onGoTo(step)}
+            >
+              Go
+              <ChevronRight className="h-3 w-3 ml-0.5" />
+            </Button>
+          )}
         </div>
       )}
     </div>
