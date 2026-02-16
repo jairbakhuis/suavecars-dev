@@ -204,3 +204,17 @@
     }
   }
 }
+
+/* Sonner toast styles */
+.toaster.group [data-sonner-toast].toast {
+  @apply bg-background text-foreground border-border shadow-lg;
+}
+.toaster.group [data-sonner-toast] [data-description] {
+  @apply text-muted-foreground;
+}
+.toaster.group [data-sonner-toast] [data-action] {
+  @apply bg-primary text-primary-foreground;
+}
+.toaster.group [data-sonner-toast] [data-cancel] {
+  @apply bg-muted text-muted-foreground;
+}
