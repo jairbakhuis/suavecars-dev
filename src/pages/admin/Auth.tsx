@@ -135,9 +135,9 @@ export default function Auth() {
       });
 
       if (response.error) {
-        setError(response.error.message || "Registration failed. Please try again.");
+        setError(friendlyAuthError(response.error.message || "Registration failed. Please try again."));
       } else if (response.data?.error) {
-        setError(response.data.error);
+        setError(friendlyAuthError(response.data.error));
       } else {
         setSuccessMessage(
           "Account created! Please check your email to verify your account before signing in."
@@ -177,7 +177,7 @@ export default function Auth() {
       setIsSubmitting(false);
 
       if (error) {
-        setError(error.message);
+        setError(friendlyAuthError(error.message));
       } else {
         setSuccessMessage("Check your email for a password reset link.");
       }
@@ -202,8 +202,25 @@ export default function Auth() {
     setIsSubmitting(false);
 
     if (error) {
-      setError(error.message);
+      setError(friendlyAuthError(error.message));
     }
+  };
+
+  const friendlyAuthError = (msg: string): string => {
+    const lower = msg.toLowerCase();
+    if (lower.includes("invalid login credentials") || lower.includes("invalid_credentials"))
+      return "Incorrect email or password. Please try again.";
+    if (lower.includes("email not confirmed"))
+      return "Your email hasn't been verified yet. Please check your inbox for the confirmation link.";
+    if (lower.includes("user not found") || lower.includes("no user found"))
+      return "No account found with this email address.";
+    if (lower.includes("too many requests") || lower.includes("rate limit"))
+      return "Too many login attempts. Please wait a moment and try again.";
+    if (lower.includes("user banned") || lower.includes("user is banned"))
+      return "This account has been locked. Please contact support for assistance.";
+    if (lower.includes("signup disabled") || lower.includes("signups not allowed"))
+      return "New registrations are currently disabled. Please contact support.";
+    return msg;
   };
 
   const handleGoogleSignIn = async () => {
