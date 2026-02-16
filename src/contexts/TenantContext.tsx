@@ -85,10 +85,17 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      const tenantName = data.name;
+      
+      // Update browser tab title with tenant name
+      if (tenantName) {
+        document.title = `${tenantName} — Admin`;
+      }
+
       setState({
         tenantId: data.id,
         tenantSlug: data.slug,
-        tenantName: data.name,
+        tenantName,
         tenantLogoUrl: data.logo_url,
         isLoading: false,
         error: null,
