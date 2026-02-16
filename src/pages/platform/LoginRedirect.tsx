@@ -84,11 +84,8 @@ export default function LoginRedirect() {
       return;
     }
 
-    // Authenticated user with no role and no tenant — likely a Google OAuth first-time user
-    // Show company setup form
-    if (!isAdmin && !isSuperAdmin && tenantMemberships.length === 0) {
-      setShowCompanySetup(true);
-    }
+    // Authenticated user with no role and no tenant — only show setup if they had explicit signup intent
+    // Otherwise just wait (roles might still be loading, or user needs to be redirected manually)
   }, [user, isSuperAdmin, isAdmin, tenantMemberships, isLoading, navigate]);
 
   const handleSlugChange = (value: string) => {
