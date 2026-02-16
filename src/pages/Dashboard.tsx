@@ -1,13 +1,15 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { Button } from "@/components/ui/button";
 import { DashboardFinancialSummary } from "@/components/dashboard/DashboardFinancialSummary";
 import { DashboardRevenueBreakdown } from "@/components/dashboard/DashboardRevenueBreakdown";
 import { DashboardReservations } from "@/components/dashboard/DashboardReservations";
 import { useVehicles } from "@/hooks/use-vehicles";
+import { useUpdateVehicle } from "@/hooks/use-vehicles";
 import { useReservations } from "@/hooks/use-reservations";
 import { useClients } from "@/hooks/use-clients";
 import { useInvoices } from "@/hooks/use-invoices";
@@ -18,12 +20,17 @@ import { useAllVehicleRoadTax, getRoadTaxRenewalStatus } from "@/hooks/use-vehic
 import { useAllVehiclePeriodicInspections, getInspectionExpiryStatus } from "@/hooks/use-vehicle-periodic-inspections";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { checkMaintenanceStatus } from "@/hooks/use-maintenance";
-import { Wrench, AlertTriangle, Receipt, ClipboardCheck } from "lucide-react";
+import { useTenant } from "@/contexts/TenantContext";
+import { Wrench, AlertTriangle, Receipt, ClipboardCheck, ExternalLink, CheckCircle2, Calendar } from "lucide-react";
 import { format } from "date-fns";
+import { toast } from "sonner";
 
 const Dashboard = () => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { tenantSlug } = useTenant();
   const { data: vehicles = [], isLoading: vehiclesLoading } = useVehicles();
+  const updateVehicle = useUpdateVehicle();
   const { data: reservations = [], isLoading: reservationsLoading } = useReservations();
   const { data: clients = [] } = useClients();
   const { data: invoices = [] } = useInvoices();
@@ -33,6 +40,18 @@ const Dashboard = () => {
   const { data: roadTaxPayments = [] } = useAllVehicleRoadTax();
   const { data: periodicInspections = [] } = useAllVehiclePeriodicInspections();
   const { data: settings = [] } = useBusinessSettings();
+
+  const goToVehicle = (vehicleId: string) => {
+    navigate(`/${tenantSlug}/admin/fleet?vehicle=${vehicleId}`);
+  };
+
+  const markAvailable = (vehicleId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    updateVehicle.mutate(
+      { id: vehicleId, status: "available" },
+      { onSuccess: () => toast.success(t("fleet.status.available")) }
+    );
+  };
 
   const intervalSetting = settings.find((s) => s.key === "maintenance_interval_km");
   const reminderSetting = settings.find((s) => s.key === "maintenance_reminder_km");
@@ -274,10 +293,12 @@ const Dashboard = () => {
                   {vehiclesNeedingRoadTaxRenewal.slice(0, 5).map((item) => (
                     <div
                       key={item.vehicle.id}
-                      className="flex items-center justify-between text-sm p-2 rounded-lg bg-orange-50 dark:bg-orange-950/20"
+                      className="flex items-center justify-between text-sm p-2 rounded-lg bg-orange-50 dark:bg-orange-950/20 cursor-pointer hover:bg-orange-100 dark:hover:bg-orange-950/30 transition-colors"
+                      onClick={() => goToVehicle(item.vehicle.id)}
                     >
-                      <span className="font-medium">
+                      <span className="font-medium flex items-center gap-1">
                         {item.vehicle.car_models?.brand} {item.vehicle.car_models?.model} - {item.vehicle.license_plate}
+                        <ExternalLink className="h-3 w-3 opacity-50" />
                       </span>
                       <span className={item.status.needsRenewal ? "text-destructive font-semibold" : "text-orange-600"}>
                         {item.status.needsRenewal 
@@ -307,10 +328,12 @@ const Dashboard = () => {
                   {vehiclesNeedingInspection.slice(0, 5).map((item) => (
                     <div
                       key={item.vehicle.id}
-                      className="flex items-center justify-between text-sm p-2 rounded-lg bg-blue-50 dark:bg-blue-950/20"
+                      className="flex items-center justify-between text-sm p-2 rounded-lg bg-blue-50 dark:bg-blue-950/20 cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-950/30 transition-colors"
+                      onClick={() => goToVehicle(item.vehicle.id)}
                     >
-                      <span className="font-medium">
+                      <span className="font-medium flex items-center gap-1">
                         {item.vehicle.car_models?.brand} {item.vehicle.car_models?.model} - {item.vehicle.license_plate}
+                        <ExternalLink className="h-3 w-3 opacity-50" />
                       </span>
                       <span className={item.status.isExpired ? "text-destructive font-semibold" : "text-blue-600"}>
                         {item.status.isExpired
@@ -345,14 +368,30 @@ const Dashboard = () => {
                     return (
                       <div
                         key={v.id}
-                        className="flex items-center justify-between text-sm p-2 rounded-lg bg-amber-50 dark:bg-amber-950/20"
+                        className="flex items-center justify-between text-sm p-2 rounded-lg bg-amber-50 dark:bg-amber-950/20 cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-950/30 transition-colors"
+                        onClick={() => goToVehicle(v.id)}
                       >
-                        <span className="font-medium">
+                        <span className="font-medium flex items-center gap-1">
                           {v.car_models?.brand} {v.car_models?.model} - {v.license_plate}
+                          <ExternalLink className="h-3 w-3 opacity-50" />
                         </span>
-                        <span className={status.needsMaintenance ? "text-destructive font-semibold" : "text-amber-600"}>
-                          {status.needsMaintenance ? "Overdue!" : `${status.kmRemaining.toLocaleString()} km`}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className={status.needsMaintenance ? "text-destructive font-semibold" : "text-amber-600"}>
+                            {status.needsMaintenance ? "Overdue!" : `${status.kmRemaining.toLocaleString()} km`}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 px-2 text-xs"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              goToVehicle(v.id);
+                            }}
+                          >
+                            <Calendar className="h-3 w-3 mr-1" />
+                            Schedule
+                          </Button>
+                        </div>
                       </div>
                     );
                   })}
@@ -374,14 +413,23 @@ const Dashboard = () => {
                   {vehiclesInMaintenance.slice(0, 5).map((v) => (
                     <div
                       key={v.id}
-                      className="flex items-center justify-between text-sm p-2 rounded-lg bg-muted"
+                      className="flex items-center justify-between text-sm p-2 rounded-lg bg-muted cursor-pointer hover:bg-muted/80 transition-colors"
+                      onClick={() => goToVehicle(v.id)}
                     >
-                      <span className="font-medium">
+                      <span className="font-medium flex items-center gap-1">
                         {v.car_models?.brand} {v.car_models?.model} - {v.license_plate}
+                        <ExternalLink className="h-3 w-3 opacity-50" />
                       </span>
-                      <StatusBadge variant="maintenance">
-                        {t("fleet.status.maintenance")}
-                      </StatusBadge>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-6 px-2 text-xs"
+                        onClick={(e) => markAvailable(v.id, e)}
+                        disabled={updateVehicle.isPending}
+                      >
+                        <CheckCircle2 className="h-3 w-3 mr-1" />
+                        Mark Available
+                      </Button>
                     </div>
                   ))}
                 </div>

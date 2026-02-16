@@ -1,4 +1,5 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useReservations } from "@/hooks/use-reservations";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -131,6 +132,21 @@ const Fleet = () => {
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [filteredVehicles, setFilteredVehicles] = useState<Vehicle[]>([]);
+
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Auto-open vehicle details from URL query param
+  useEffect(() => {
+    const vehicleId = searchParams.get("vehicle");
+    if (vehicleId && vehicles.length > 0 && !selectedVehicle) {
+      const found = vehicles.find((v) => v.id === vehicleId);
+      if (found) {
+        setSelectedVehicle(found);
+        searchParams.delete("vehicle");
+        setSearchParams(searchParams, { replace: true });
+      }
+    }
+  }, [searchParams, vehicles, selectedVehicle]);
 
   // Callback for filtered vehicles
   const handleFilteredVehiclesChange = useCallback((data: Vehicle[]) => {
