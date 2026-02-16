@@ -1,4 +1,5 @@
 import { ReactNode, useState } from "react";
+import { OnboardingGuide } from "@/components/onboarding/OnboardingGuide";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
@@ -242,6 +243,7 @@ export function AppLayout({ children }: AppLayoutProps) {
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
+        <OnboardingGuide />
         <div className="p-3 md:p-4 lg:p-6">{children}</div>
       </main>
     </div>
