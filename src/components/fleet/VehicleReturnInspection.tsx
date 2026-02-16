@@ -188,7 +188,7 @@ export function VehicleReturnInspection({
         </DialogHeader>
 
         <Tabs defaultValue="compare" className="mt-4">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-1 sm:grid-cols-3">
             <TabsTrigger value="compare">Compare Previous</TabsTrigger>
             <TabsTrigger value="new">Add New Damage</TabsTrigger>
             <TabsTrigger value="history">Full History</TabsTrigger>
@@ -196,7 +196,7 @@ export function VehicleReturnInspection({
 
           {/* Compare with Previous Report */}
           <TabsContent value="compare" className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Previous State */}
               <Card>
                 <CardHeader className="pb-2">
@@ -305,7 +305,7 @@ export function VehicleReturnInspection({
             </div>
 
             {/* Reservation selection and notes */}
-            <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Related Reservation</Label>
                 <Select 

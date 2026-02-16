@@ -232,7 +232,7 @@ export function ExtrasSettingsTab() {
         </Dialog>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid gap-4 grid-cols-2 sm:grid-cols-4">
         {Object.entries(CATEGORY_CONFIG).map(([key, config]) => {
           const count = extras.filter((e) => e.category === key && e.is_active).length;
           return (

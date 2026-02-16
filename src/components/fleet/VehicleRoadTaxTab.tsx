@@ -128,7 +128,7 @@ export function VehicleRoadTaxTab({ vehicle }: VehicleRoadTaxTabProps) {
             </Button>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="text-center p-3 rounded-lg bg-muted/50">
                 <p className="text-2xl font-bold">{roadTaxPayments.length}</p>
                 <p className="text-xs text-muted-foreground">Payments</p>

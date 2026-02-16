@@ -410,17 +410,20 @@ const Fleet = () => {
     {
       header: t("fleet.color"),
       accessorKey: "color" as const,
+      className: "hidden sm:table-cell",
       sortable: true,
     },
     {
       header: t("fleet.mileage"),
       accessorKey: "mileage" as const,
+      className: "hidden sm:table-cell",
       cell: (row: typeof vehicles[0]) =>
         row.mileage ? `${row.mileage.toLocaleString()} km` : "-",
       sortable: true,
     },
     {
       header: t("fleet.maintenance"),
+      className: "hidden sm:table-cell",
       cell: (row: typeof vehicles[0]) => {
         const status = getVehicleMaintenanceStatus(row);
         
@@ -585,7 +588,7 @@ const Fleet = () => {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <Label>{t("fleet.year")}</Label>
                   <Input
@@ -680,7 +683,7 @@ const Fleet = () => {
                   </Select>
                 </div>
               </div>
-              <div className="grid grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div className="space-y-2">
                   <Label>{t("fleet.dailyRate")} *</Label>
                   <Input

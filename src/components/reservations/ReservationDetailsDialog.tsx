@@ -56,7 +56,7 @@ export function ReservationDetailsDialog({
         </DialogHeader>
 
         <Tabs defaultValue="details" className="w-full">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
             <TabsTrigger value="details">Details & Pricing</TabsTrigger>
             <TabsTrigger value="client">Client</TabsTrigger>
             <TabsTrigger value="contract">Contract</TabsTrigger>

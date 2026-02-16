@@ -576,7 +576,7 @@ export function VehiclePickupReturn({
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <div className="grid grid-cols-3 gap-4 text-sm">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
                         <div>
                           <span className="text-muted-foreground">Mileage:</span>
                           <span className="ml-2 font-medium">
@@ -604,7 +604,7 @@ export function VehiclePickupReturn({
                 )}
 
                 {/* Inspection Form */}
-                <div className="grid grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   {/* Left Column */}
                   <div className="space-y-4">
                     <div className="space-y-2">
@@ -634,7 +634,7 @@ export function VehiclePickupReturn({
                         <Fuel className="h-4 w-4" />
                         Fuel Level *
                       </Label>
-                      <div className="grid grid-cols-4 gap-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {FUEL_LEVELS.map((level) => (
                           <Button
                             key={level.value}
