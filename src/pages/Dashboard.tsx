@@ -61,9 +61,18 @@ const Dashboard = () => {
   // Calculate financial totals
   const financials = useMemo(() => {
     // Total income from paid invoices
-    const totalIncome = invoices
+    const paidInvoiceIncome = invoices
       .filter((i) => i.payment_status === "paid")
       .reduce((sum, i) => sum + i.total_amount, 0);
+
+    // Total booked revenue from all non-cancelled reservations (includes pending/confirmed/active/completed)
+    const totalBookedRevenue = reservations
+      .filter((r) => r.status !== "cancelled")
+      .reduce((sum, r) => sum + r.total_amount, 0);
+
+    // Use the higher of paid invoices or booked revenue as income indicator
+    const totalIncome = Math.max(paidInvoiceIncome, totalBookedRevenue);
+    const paidPercentage = totalIncome > 0 ? Math.round((paidInvoiceIncome / totalIncome) * 100) : 0;
 
     // Total maintenance costs
     const maintenanceCosts = maintenance.reduce((sum, m) => sum + (m.cost || 0), 0);
@@ -80,8 +89,8 @@ const Dashboard = () => {
 
     const totalCosts = maintenanceCosts + damageRepairCosts + insuranceCosts + roadTaxCosts;
 
-    return { totalIncome, totalCosts };
-  }, [invoices, maintenance, damageReports, insurances, roadTaxPayments]);
+    return { totalIncome, totalCosts, paidInvoiceIncome, totalBookedRevenue, paidPercentage };
+  }, [invoices, reservations, maintenance, damageReports, insurances, roadTaxPayments]);
 
   // Calculate revenue breakdown by car model
   const modelFinancials = useMemo(() => {
@@ -444,6 +453,8 @@ const Dashboard = () => {
         <DashboardFinancialSummary
           totalIncome={financials.totalIncome}
           totalCosts={financials.totalCosts}
+          paidIncome={financials.paidInvoiceIncome}
+          paidPercentage={financials.paidPercentage}
           availableVehicles={availableVehicles}
           totalVehicles={vehicles.length}
           activeReservations={activeReservations}
