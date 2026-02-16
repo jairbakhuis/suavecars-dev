@@ -42,6 +42,9 @@ export default function LoginRedirect() {
   useEffect(() => {
     if (isLoading || !user) return;
 
+    // If company setup form is already showing, don't redirect
+    if (showCompanySetup) return;
+
     // Check if user came from "Sign up with Google" flow
     const signupIntent = localStorage.getItem("signup_intent");
     if (signupIntent) {
