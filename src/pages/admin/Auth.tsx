@@ -8,7 +8,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Car, Loader2, AlertCircle, Mail, ArrowLeft } from "lucide-react";
+import { Loader2, AlertCircle, Mail, ArrowLeft } from "lucide-react";
+import suavecarLogo from "@/assets/suavecars-logo.png";
 import { z } from "zod";
 
 type AuthMode = "signin" | "signup" | "forgot";
@@ -170,9 +171,7 @@ export default function Auth() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center space-y-4">
           <div className="flex justify-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary">
-              <Car className="h-7 w-7 text-primary-foreground" />
-            </div>
+            <img src={suavecarLogo} alt="SuaveCars" className="h-14 w-auto" />
           </div>
           <div className="space-y-2">
             <CardTitle className="text-2xl">{getTitle()}</CardTitle>
