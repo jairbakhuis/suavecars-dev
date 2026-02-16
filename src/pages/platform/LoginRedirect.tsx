@@ -42,6 +42,14 @@ export default function LoginRedirect() {
   useEffect(() => {
     if (isLoading || !user) return;
 
+    // Check if user came from "Sign up with Google" flow
+    const signupIntent = localStorage.getItem("signup_intent");
+    if (signupIntent) {
+      localStorage.removeItem("signup_intent");
+      setShowCompanySetup(true);
+      return;
+    }
+
     if (isSuperAdmin && tenantMemberships.length === 0) {
       navigate("/admin", { replace: true });
       return;
