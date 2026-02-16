@@ -1,49 +1,108 @@
 
 
-# Revamp Invoices Overview
+# Self-Service Tenant Signup Flow
 
-## Current State
-The invoices page has basic stat cards (Paid/Pending/Overdue) with hardcoded `$` formatting, a flat data table, and a create dialog. It works but lacks visual hierarchy and quick insights for admins.
+## Overview
+Transform the current invite-only admin signup into a self-service tenant registration system. New customers will be able to sign up, create their rental company (tenant), and get started after email verification.
 
-## Proposed Changes
+## Current Problem
+- The signup form only collects email + password
+- `signUp()` in `use-auth.ts` checks `authorized_admin_emails` and rejects anyone not pre-listed
+- There is no way for a new customer to self-register a tenant
 
-### 1. Enhanced Summary Cards (4 cards)
-Replace the current 3 simple stat boxes with 4 proper `StatCard` components using the currency formatter:
-- **Total Revenue** -- sum of all invoice totals, with count subtitle
-- **Paid** -- total paid amount (green)
-- **Pending / Partial** -- outstanding amount (amber)
-- **Overdue** -- overdue amount (red), with count of overdue invoices
+## What Changes
 
-### 2. Add "fuel" to invoice type filter
-The filter options currently only list "Rental" and "Damage". Add "Fuel" to match the recently added fuel invoice type.
+### 1. Redesign the Signup Form (Auth.tsx)
+When the user clicks "Sign up", the form will collect:
+- **Company Name** (used as tenant name)
+- **Company Slug** (auto-generated from company name, editable -- used for the URL like `/my-company/`)
+- **First Name** and **Last Name**
+- **Email Address**
+- **Password** and **Confirm Password**
+- **Or Sign up with Google** (in which case company name + slug are collected in a follow-up step)
 
-### 3. Tabbed view by invoice type
-Add tabs above the table: **All**, **Rental**, **Damage**, **Fuel** -- so admins can quickly focus on a specific category without using the dropdown filter. The selected tab pre-filters the data before table filters apply.
+### 2. Create a Backend Function for Tenant Registration
+A new edge function `register-tenant` will handle the signup securely:
+- Validates inputs (company name, slug uniqueness, email format)
+- Creates the user via Supabase Auth (with email confirmation required)
+- Creates the tenant record
+- Adds the user to `authorized_admin_emails` with role `admin`
+- Creates a `tenant_membership` record with role `owner`
+- Assigns the `admin` role in `user_roles`
+- All done server-side to prevent manipulation
 
-### 4. Recent activity section
-Add a small "Recent Invoices" card below the stats showing the last 5 invoices with quick status indicators (colored dots), amount, and client name. Clicking opens the details dialog. This gives admins an at-a-glance view without scrolling to the table.
+### 3. Update the Auth Hook (use-auth.ts)
+- Remove the `authorized_admin_emails` check from the client-side `signUp` function
+- The new `signUp` will call the `register-tenant` edge function instead of directly calling `supabase.auth.signUp`
 
-### 5. Improved table columns
-- Add a **Due Date** column (currently missing from the table but exists in the data)
-- Show the invoice type with a colored icon (green for rental, red for damage, amber for fuel) for quicker scanning
-- Use `formatCurrency` in stat cards instead of hardcoded `$`
+### 4. Post-Signup Email Verification Flow
+- After signup, user sees: "Check your email to verify your account"
+- User clicks the confirmation link in the email
+- After verification, user can sign in at `/admin/auth`
+- `LoginRedirect` already handles routing authenticated users to their tenant's admin panel
+
+### 5. Google OAuth Signup Handling
+- When a user signs in with Google for the first time and has no tenant membership, show a "Complete Registration" step asking for Company Name
+- Create tenant + membership on the fly via the same edge function
+
+## Flow Diagram
+
+```text
+User clicks "Sign Up"
+       |
+       v
+Fills: Company Name, Name, Email, Password
+       |
+       v
+Calls register-tenant edge function
+       |
+       v
+Edge function creates:
+  - Auth user (email unconfirmed)
+  - Tenant record
+  - authorized_admin_emails entry
+  - user_roles (admin)
+  - tenant_membership (owner)
+       |
+       v
+User sees "Check your email"
+       |
+       v
+User clicks verification link
+       |
+       v
+User signs in -> redirected to /:slug/admin
+```
 
 ## Technical Details
 
-### File: `src/pages/Invoices.tsx`
-- Import `StatCard` from `@/components/ui/stat-card`
-- Import `Tabs, TabsList, TabsTrigger` from `@/components/ui/tabs`
-- Import `Fuel` icon from lucide-react
-- Replace the 3 inline stat divs (lines 810-838) with 4 `StatCard` components using `formatCurrency`
-- Add `fuel` to the `invoiceFilters` type options (line 79)
-- Add a `activeTab` state for the type tabs (All/Rental/Damage/Fuel)
-- Pre-filter data through the active tab before passing to `TableFilters`
-- Add a "Recent Invoices" card between stats and table showing the latest 5 invoices
-- Add "Due Date" column to the columns array
-- Update fuel badge color to use `"secondary"` variant with amber styling
+### New Edge Function: `supabase/functions/register-tenant/index.ts`
+- Accepts: `{ companyName, slug, firstName, lastName, email, password }`
+- Uses service role key to create user via admin API
+- Generates slug from company name (lowercase, hyphens, no special chars)
+- Checks slug uniqueness against `tenants` table
+- Creates all required records in a transaction-like sequence
+- Does NOT auto-confirm the email -- user must verify
 
-### File: `src/i18n/locales/en.json` and `nl.json`
-- Add translation keys for new labels: "Total Revenue", "Recent Invoices", "All Types", "Fuel" type label
+### Modified Files
+1. **`src/pages/admin/Auth.tsx`** -- Add company name, first/last name fields to signup mode; add slug preview; call register-tenant function instead of `signUp`
+2. **`src/hooks/use-auth.ts`** -- Remove the `authorized_admin_emails` check from `signUp` (keep `signIn` as-is)
+3. **`src/pages/platform/LoginRedirect.tsx`** -- Add handling for Google OAuth users with no tenant (show company name form)
 
-No database or backend changes needed -- this is purely a UI/UX improvement using existing data.
+### New Files
+1. **`supabase/functions/register-tenant/index.ts`** -- Server-side tenant + user creation
 
+### Config Changes
+- Add `[functions.register-tenant]` with `verify_jwt = false` to config.toml (public endpoint, no auth needed since it creates the user)
+
+### Slug Generation Logic
+- Auto-generated from company name: `"My Rental Co"` -> `my-rental-co`
+- Only lowercase letters, numbers, hyphens allowed
+- Checked for uniqueness before creation
+- User can edit before submitting
+
+### Security Considerations
+- Rate limiting in the edge function (max 5 registrations per IP per hour)
+- Input validation and sanitization server-side
+- Email must be verified before login works
+- Slug validated against reserved words (admin, api, platform, etc.)
