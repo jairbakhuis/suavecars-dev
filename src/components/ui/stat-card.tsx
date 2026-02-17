@@ -31,9 +31,9 @@ export function StatCard({
       <div className="flex items-start justify-between">
         <div className="space-y-1">
           <p className="text-sm font-medium text-muted-foreground">{title}</p>
-          <p className="text-3xl font-bold tracking-tight">{value}</p>
+          <p className="text-2xl xl:text-3xl font-bold tracking-tight truncate">{value}</p>
           {subtitle && (
-            <p className="text-sm text-muted-foreground">{subtitle}</p>
+            <p className="text-xs xl:text-sm text-muted-foreground truncate">{subtitle}</p>
           )}
           {trend && (
             <p
@@ -47,8 +47,8 @@ export function StatCard({
             </p>
           )}
         </div>
-        <div className="rounded-lg bg-accent/10 p-3 transition-colors group-hover:bg-accent/20">
-          <Icon className="h-6 w-6 text-accent" />
+        <div className="rounded-lg bg-accent/10 p-2 xl:p-3 transition-colors group-hover:bg-accent/20 shrink-0">
+          <Icon className="h-5 w-5 xl:h-6 xl:w-6 text-accent" />
         </div>
       </div>
     </div>
