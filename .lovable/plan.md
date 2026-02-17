@@ -2,53 +2,37 @@
 
 ## Summary
 
-Show the driver's license image, expiry date, and date of birth in the client details dialog (both view and edit modes). The data already exists in the database -- it just needs to be surfaced in the UI.
+Add an editable custom domain field per tenant in the platform's Tenant Management page, so you can set or update a tenant's domain directly from the table.
 
 ## What Changes
 
-### 1. Client Details Dialog - View Mode
+### Tenant Management Table - Editable Domain Column
 
-In the existing driver license card section, add:
-- Display the uploaded license image (from `driver_license_image_url`) as a clickable thumbnail that opens full-size
-- Show the license expiry date (`driver_license_expiry`)
-- Show date of birth (`date_of_birth`)
-- Always show the license section (not just when license number exists), so users can see what's missing
+Currently the Domain column shows the domain as read-only text (or a dash). This will be changed so that:
 
-### 2. Client Details Dialog - Edit Mode
+- Clicking the domain cell (or an edit icon next to it) opens an inline edit mode with a text input
+- You can type/paste a domain and save it
+- A small help text shows the DNS instructions (A record to 185.158.133.1) so you can relay this to the tenant
+- The save calls the existing `useUpdateTenant` hook with the new `custom_domain` value
 
-Add editable fields for:
-- Driver license expiry date (date input)
-- Date of birth (date input)
-- Driver license image upload (file input that uploads to the existing `driver-license-images` storage bucket)
+### No database or backend changes needed
 
-### 3. Edit State
-
-Update the `editData` state and `handleStartEdit` to include `driver_license_expiry` and `date_of_birth`.
-
-### 4. Client Interface
-
-The `Client` interface in `use-clients.ts` already includes `driver_license_expiry`, `date_of_birth`, and `driver_license_image_url` -- no changes needed there.
-
-### 5. Reservation Details
-
-In the reservation detail views, the client info already links to the client record. No separate license storage on reservations is needed -- the client card is the single source of truth.
+The `tenants` table already has the `custom_domain` column, and the `useUpdateTenant` hook already supports updating it.
 
 ## Technical Details
 
-### Files to modify
+### File to modify
 
-- `src/components/clients/ClientDetailsDialog.tsx`
-  - Add `driver_license_expiry` and `date_of_birth` to `editData` state
-  - Add date inputs in edit mode for both fields
-  - Add file upload input for license image (uploads to `driver-license-images` bucket)
-  - In view mode, show license image as thumbnail, expiry date, and date of birth
-  - Import `supabase` client for storage upload
+- `src/pages/platform/TenantManagement.tsx`
+  - Import `useUpdateTenant` from `use-tenants`
+  - Add state for tracking which tenant is being edited: `editingDomainId` and `editingDomainValue`
+  - Replace the static domain cell with a clickable/editable version:
+    - When not editing: show domain text with a small edit (Pencil) icon button
+    - When editing: show an Input field with Save/Cancel buttons
+  - On save, call `updateTenant.mutateAsync({ id, custom_domain: value || null })`
+  - Add a small info tooltip or text below the input reminding you of the DNS setup: "Tenant must point an A record to 185.158.133.1"
 
-### Storage
+### No other files need changes
 
-The `driver-license-images` bucket already exists (private bucket). Image upload will use the standard Supabase storage API to upload, then save the public/signed URL to `clients.driver_license_image_url` via `useUpdateClient`.
-
-### No database changes needed
-
-All required columns (`driver_license_image_url`, `driver_license_expiry`, `date_of_birth`) already exist on the `clients` table.
+The `useUpdateTenant` hook and database schema already support this.
 
