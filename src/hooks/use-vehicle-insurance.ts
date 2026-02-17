@@ -54,6 +54,7 @@ export function useAllVehicleInsurance() {
 
 export function useCreateVehicleInsurance() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   
   return useMutation({
     mutationFn: async (
@@ -61,7 +62,7 @@ export function useCreateVehicleInsurance() {
     ) => {
       const { data, error } = await supabase
         .from("vehicle_insurance")
-        .insert(insurance)
+        .insert({ ...insurance, tenant_id: tenantId })
         .select()
         .single();
       if (error) throw error;

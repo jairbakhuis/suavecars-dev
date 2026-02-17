@@ -91,6 +91,7 @@ export function useMaintenanceStats(vehicleId: string) {
 
 export function useCreateMaintenance() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   
   return useMutation({
     mutationFn: async (
@@ -98,7 +99,7 @@ export function useCreateMaintenance() {
     ) => {
       const { data, error } = await supabase
         .from("vehicle_maintenance")
-        .insert(maintenance)
+        .insert({ ...maintenance, tenant_id: tenantId })
         .select()
         .single();
       if (error) throw error;

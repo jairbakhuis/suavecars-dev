@@ -52,6 +52,7 @@ export function useAllVehicleRoadTax() {
 
 export function useCreateVehicleRoadTax() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   
   return useMutation({
     mutationFn: async (
@@ -59,7 +60,7 @@ export function useCreateVehicleRoadTax() {
     ) => {
       const { data, error } = await supabase
         .from("vehicle_road_tax")
-        .insert(roadTax)
+        .insert({ ...roadTax, tenant_id: tenantId })
         .select()
         .single();
       if (error) throw error;
