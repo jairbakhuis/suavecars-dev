@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useTenant } from "@/contexts/TenantContext";
+import { useBasePath } from "@/hooks/use-base-path";
 import { differenceInDays, format } from "date-fns";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { BookingSteps } from "@/components/booking/BookingSteps";
@@ -31,7 +32,7 @@ export default function Checkout() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { tenantSlug, tenantId } = useTenant();
-  const basePath = tenantSlug ? `/${tenantSlug}` : "";
+  const basePath = useBasePath();
 
   const CHECKOUT_STEPS = [
     { title: t("public.checkout.addOns"), description: t("public.checkout.optionalExtras") },

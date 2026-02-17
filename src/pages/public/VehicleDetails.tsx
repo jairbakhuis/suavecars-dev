@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { useTenant } from "@/contexts/TenantContext";
+import { useBasePath } from "@/hooks/use-base-path";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { PriceSummary } from "@/components/booking/PriceSummary";
 import { AvailabilityCalendar } from "@/components/booking/AvailabilityCalendar";
@@ -30,8 +30,7 @@ export default function VehicleDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { tenantSlug } = useTenant();
-  const basePath = tenantSlug ? `/${tenantSlug}` : "";
+  const basePath = useBasePath();
 
   const pickupDateParam = searchParams.get("pickup");
   const returnDateParam = searchParams.get("return");

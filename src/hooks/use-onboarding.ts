@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useTenant } from "@/contexts/TenantContext";
+import { useAdminBasePath } from "@/hooks/use-base-path";
 
 export interface OnboardingStep {
   id: string;
@@ -99,7 +100,7 @@ export function useOnboarding() {
   const [isLoading, setIsLoading] = useState(true);
   const [rowId, setRowId] = useState<string | null>(null);
 
-  const basePath = tenantSlug ? `/${tenantSlug}/admin` : "/admin";
+  const basePath = useAdminBasePath();
 
   useEffect(() => {
     if (!user?.id || !tenantId) {

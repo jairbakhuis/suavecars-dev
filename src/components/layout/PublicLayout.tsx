@@ -17,6 +17,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { useTranslation } from "react-i18next";
 import { DisplayCurrencyProvider } from "@/contexts/DisplayCurrencyContext";
 import { CurrencySwitcher } from "@/components/public/CurrencySwitcher";
+import { useBasePath } from "@/hooks/use-base-path";
 
 interface PublicLayoutProps {
   children: ReactNode;
@@ -38,8 +39,8 @@ export function PublicLayout({ children }: PublicLayoutProps) {
     }
   }, [settings, i18n]);
 
-  // Build tenant-scoped base path
-  const basePath = tenantSlug ? `/${tenantSlug}` : "";
+  // Build tenant-scoped base path (empty on custom domains)
+  const basePath = useBasePath();
 
   useEffect(() => {
     if (!isLoading) {

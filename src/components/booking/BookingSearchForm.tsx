@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTenant } from "@/contexts/TenantContext";
+import { useBasePath } from "@/hooks/use-base-path";
 import { format } from "date-fns";
 import { Calendar as CalendarIcon, MapPin, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,8 +30,7 @@ interface BookingSearchFormProps {
 export function BookingSearchForm({ className, variant = "hero" }: BookingSearchFormProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { tenantSlug } = useTenant();
-  const basePath = tenantSlug ? `/${tenantSlug}` : "";
+  const basePath = useBasePath();
   const { data: locations } = usePublicLocations();
   
   const [pickupDate, setPickupDate] = useState<Date>();
