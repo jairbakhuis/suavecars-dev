@@ -2,10 +2,11 @@ import { useState } from "react";
 import { PlatformLayout } from "@/components/platform/PlatformLayout";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { CreateTenantDialog } from "@/components/platform/CreateTenantDialog";
-import { useTenantWithVehicleCount, useDeleteTenant } from "@/hooks/use-tenants";
-import { Plus, Building2, Globe, Trash2 } from "lucide-react";
+import { useTenantWithVehicleCount, useDeleteTenant, useUpdateTenant } from "@/hooks/use-tenants";
+import { Plus, Building2, Globe, Trash2, Pencil, Check, X } from "lucide-react";
 import { format } from "date-fns";
 import {
   AlertDialog,
@@ -21,8 +22,11 @@ import {
 export default function TenantManagement() {
   const [createOpen, setCreateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [editingDomainId, setEditingDomainId] = useState<string | null>(null);
+  const [editingDomainValue, setEditingDomainValue] = useState("");
   const { data: tenants = [], isLoading } = useTenantWithVehicleCount();
   const deleteTenant = useDeleteTenant();
+  const updateTenant = useUpdateTenant();
 
   const getStatusVariant = (status: string) => {
     switch (status) {
@@ -77,10 +81,64 @@ export default function TenantManagement() {
                     </td>
                     <td className="p-4 text-sm text-muted-foreground">/{t.slug}</td>
                     <td className="p-4 text-sm">
-                      {t.custom_domain ? (
-                        <span className="flex items-center gap-1"><Globe className="h-3 w-3" />{t.custom_domain}</span>
+                      {editingDomainId === t.id ? (
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1">
+                            <Input
+                              value={editingDomainValue}
+                              onChange={(e) => setEditingDomainValue(e.target.value)}
+                              placeholder="example.com"
+                              className="h-8 w-44 text-sm"
+                              autoFocus
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  updateTenant.mutate({ id: t.id, custom_domain: editingDomainValue.trim() || null });
+                                  setEditingDomainId(null);
+                                } else if (e.key === "Escape") {
+                                  setEditingDomainId(null);
+                                }
+                              }}
+                            />
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-green-600"
+                              onClick={() => {
+                                updateTenant.mutate({ id: t.id, custom_domain: editingDomainValue.trim() || null });
+                                setEditingDomainId(null);
+                              }}
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7"
+                              onClick={() => setEditingDomainId(null)}
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground">A record → 185.158.133.1</p>
+                        </div>
                       ) : (
-                        <span className="text-muted-foreground">—</span>
+                        <span
+                          className="flex items-center gap-1 cursor-pointer group"
+                          onClick={() => {
+                            setEditingDomainId(t.id);
+                            setEditingDomainValue(t.custom_domain || "");
+                          }}
+                        >
+                          {t.custom_domain ? (
+                            <>
+                              <Globe className="h-3 w-3" />
+                              {t.custom_domain}
+                            </>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                          <Pencil className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </span>
                       )}
                     </td>
                     <td className="p-4 text-sm font-medium">{t.vehicle_count}</td>
