@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 
 // Platform pages
@@ -37,13 +37,13 @@ import Terms from "./pages/public/Terms";
 // Layout & Auth
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 import { ScrollToTop } from "./components/ScrollToTop";
-import TenantRouteWrapper from "./components/tenant/TenantRouteWrapper";
+import TenantRouteWrapper, { CustomDomainTenantWrapper } from "./components/tenant/TenantRouteWrapper";
 import { CustomDomainDetector, useCustomDomain } from "./components/routing/CustomDomainDetector";
 
 const queryClient = new QueryClient();
 
 function AppRoutes() {
-  const { isCustomDomain, tenantSlug, isLoading } = useCustomDomain();
+  const { isCustomDomain, isLoading } = useCustomDomain();
 
   if (isLoading) {
     return (
@@ -54,26 +54,11 @@ function AppRoutes() {
   }
 
   // Custom domain: serve tenant public site directly at root paths
-  if (isCustomDomain && tenantSlug) {
+  if (isCustomDomain) {
     return (
       <Routes>
-        {/* All root paths redirect into the tenant slug context */}
-        <Route path="/" element={<Navigate to={`/${tenantSlug}`} replace />} />
-        <Route path="/vehicles" element={<Navigate to={`/${tenantSlug}/vehicles`} replace />} />
-        <Route path="/vehicles/:id" element={<NavigateWithParams to={`/${tenantSlug}/vehicles`} />} />
-        <Route path="/checkout" element={<Navigate to={`/${tenantSlug}/checkout`} replace />} />
-        <Route path="/confirmation/:id" element={<NavigateWithParams to={`/${tenantSlug}/confirmation`} />} />
-        <Route path="/manage-reservation" element={<Navigate to={`/${tenantSlug}/manage-reservation`} replace />} />
-        <Route path="/terms" element={<Navigate to={`/${tenantSlug}/terms`} replace />} />
-
-        {/* Admin routes on custom domain */}
-        <Route path="/admin/auth" element={<Auth />} />
-        <Route path="/admin/reset-password" element={<ResetPassword />} />
-        <Route path="/admin/set-password" element={<SetPassword />} />
-        <Route path="/admin" element={<Navigate to={`/${tenantSlug}/admin`} replace />} />
-
-        {/* Tenant-scoped routes (still needed for rendering) */}
-        <Route path="/:slug" element={<TenantRouteWrapper />}>
+        {/* Tenant public routes served at root — no slug in URL */}
+        <Route path="/" element={<CustomDomainTenantWrapper />}>
           <Route index element={<Home />} />
           <Route path="vehicles" element={<Vehicles />} />
           <Route path="vehicles/:id" element={<VehicleDetails />} />
@@ -82,7 +67,11 @@ function AppRoutes() {
           <Route path="manage-reservation" element={<ManageReservation />} />
           <Route path="terms" element={<Terms />} />
 
+          {/* Admin routes on custom domain */}
           <Route path="admin" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="admin/auth" element={<Auth />} />
+          <Route path="admin/reset-password" element={<ResetPassword />} />
+          <Route path="admin/set-password" element={<SetPassword />} />
           <Route path="admin/fleet" element={<ProtectedRoute><Fleet /></ProtectedRoute>} />
           <Route path="admin/reservations" element={<ProtectedRoute><Reservations /></ProtectedRoute>} />
           <Route path="admin/clients" element={<ProtectedRoute><Clients /></ProtectedRoute>} />
@@ -132,13 +121,6 @@ function AppRoutes() {
       <Route path="*" element={<NotFound />} />
     </Routes>
   );
-}
-
-/** Helper to navigate with path params preserved */
-function NavigateWithParams({ to }: { to: string }) {
-  const path = window.location.pathname;
-  const lastSegment = path.split("/").pop();
-  return <Navigate to={`${to}/${lastSegment}`} replace />;
 }
 
 const App = () => (

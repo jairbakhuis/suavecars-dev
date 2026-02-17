@@ -57,7 +57,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         // Resolve by custom domain
         const hostname = window.location.hostname;
         // Skip domain resolution for localhost and preview domains
-        if (hostname === "localhost" || hostname.includes("lovable.app")) {
+        if (hostname === "localhost" || hostname.includes("lovable.app") || hostname.includes("lovableproject.com")) {
           setState({
             tenantId: null,
             tenantSlug: null,
