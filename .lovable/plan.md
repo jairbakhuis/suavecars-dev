@@ -1,88 +1,78 @@
 
 
-# Mobile Responsiveness Fix
+## Summary
 
-## Overview
-Fix mobile responsiveness issues across the entire admin application, focusing on overlapping elements, cramped grid layouts in dialogs, table overflow, the onboarding guide, and the header/navigation z-index conflicts.
+When a location like "Hotel" or "Airport" is created, the address may not be known upfront -- the customer needs to provide it. This plan makes the location address optional and adds a flag that prompts customers for additional details (like hotel name or specific address) during booking.
 
-## Issues Identified
+## What Changes
 
-1. **Vehicle table columns overflow** -- The vehicles table has 7 columns (License Plate, Model, Color, Mileage, Maintenance, Status, Actions) which forces horizontal scrolling on mobile. The actions column with 4 icon buttons gets cut off.
+### 1. Database Changes
 
-2. **Dialog form grids don't collapse on mobile** -- Fleet page dialogs use `grid-cols-3` and `grid-cols-4` without responsive breakpoints, making form fields tiny on small screens.
+**pickup_locations table**
+- Make the `address` column optional (allow NULL)
+- Add a new `requires_customer_address` boolean column (default: false) -- when true, the booking form will show an extra text field asking the customer to provide their address/hotel name
 
-3. **Onboarding guide covers content on mobile** -- The fixed bottom-right panel at `w-80` (320px) takes up the entire mobile screen width, blocking interaction.
+**reservations table**
+- Add a `pickup_location_details` text column (nullable) to store the customer-provided address, hotel name, or any specifics for the chosen location
 
-4. **Reservation details dialog tabs** -- `grid-cols-4` on the TabsList doesn't wrap on mobile, making tab labels unreadable.
+### 2. Settings -- Location Management
 
-5. **Invoice form grids** -- `grid-cols-3` without responsive prefix.
+In the location creation/edit dialog (`LocationsSettingsTab.tsx`):
+- Make the address field no longer required (remove the asterisk, allow empty)
+- Add a toggle/checkbox: "Ask customer for address details" -- this maps to `requires_customer_address`
+- When enabled, show a small hint explaining that customers will see an additional text field during booking
 
-6. **Vehicle inspection tabs** -- `grid-cols-3` TabsList in VehicleReturnInspection.
+### 3. Public Booking Flow (Checkout)
 
-7. **Various stat/info grids** -- Some `grid-cols-3` and `grid-cols-4` layouts in VehiclePickupReturn, VehicleInsuranceTab, VehicleRoadTaxTab, etc.
+In the checkout page (`Checkout.tsx`):
+- After the customer selects a pickup location, if that location has `requires_customer_address = true`, show an additional text input field labeled something like "Enter your hotel name or address"
+- Save the entered value to `reservations.pickup_location_details` when creating the reservation
 
-8. **Header sticky z-index** -- The sticky header at `z-30` can conflict with dropdown menus on mobile.
+### 4. Admin Reservation Wizard
 
-## Changes
+In the admin reservation creation wizard (`ReservationDetailsStep.tsx`):
+- Same behavior: when a location with `requires_customer_address` is selected as pickup or return location, show an additional text input for details
+- Save to `reservations.pickup_location_details`
 
-### 1. Fleet.tsx -- Dialog form grids
-- Change `grid-cols-3` (line 588) to `grid-cols-1 sm:grid-cols-3`
-- Change `grid-cols-4` (line 683) to `grid-cols-2 sm:grid-cols-4`
-- Change `grid-cols-2` in vehicle dialog (lines 819, 840) -- these are fine at 2 cols
+### 5. Booking Search Form
 
-### 2. OnboardingGuide.tsx -- Mobile adaptation
-- Change the floating panel width from `w-80` to `w-[calc(100vw-2rem)] sm:w-80`
-- Adjust max-height for mobile
-- Position: keep `bottom-4 right-4` but ensure it doesn't overflow on small screens
+In the search form (`BookingSearchForm.tsx`):
+- If the selected location requires customer address, show the additional field right there so it flows through to checkout
 
-### 3. ReservationDetailsDialog.tsx -- Tab grid
-- Change `grid-cols-4` TabsList to `grid-cols-2 sm:grid-cols-4`
+### 6. Wizard State Types
 
-### 4. VehicleReturnInspection.tsx -- Tab grid
-- Change `grid-cols-3` TabsList to responsive
+Update `WizardState` in `types.ts` to include `pickup_location_details: string`
 
-### 5. Invoices.tsx -- Form grids
-- Change `grid-cols-3` (line 523) to `grid-cols-1 sm:grid-cols-3`
+### 7. Reservation Details Display
 
-### 6. VehiclePickupReturn.tsx -- Info grids
-- Change `grid-cols-3` (line 579) to `grid-cols-1 sm:grid-cols-3`
-- Change `grid-cols-4` (line 637) to `grid-cols-2 sm:grid-cols-4`
+In reservation detail views (`ReservationDetailsTab.tsx`, `ClientInfoTab.tsx`), display the `pickup_location_details` value when present so admins can see what the customer entered.
 
-### 7. VehicleInsuranceTab.tsx and VehicleRoadTaxTab.tsx
-- Change `grid-cols-3` to `grid-cols-1 sm:grid-cols-3`
+## Technical Details
 
-### 8. MaintenanceRecordDialog.tsx
-- Change `grid-cols-3` (line 333) to `grid-cols-1 sm:grid-cols-3`
+### Database migration SQL
 
-### 9. DataTable.tsx -- Mobile table improvements
-- Add `whitespace-nowrap` to table cells to prevent awkward text wrapping
-- Reduce cell padding on mobile: change `p-4` to `p-2 sm:p-4`
-- Reduce header height on mobile: `h-10 sm:h-12`
+```sql
+-- Make address optional
+ALTER TABLE public.pickup_locations ALTER COLUMN address DROP NOT NULL;
 
-### 10. DialogContent -- Mobile scroll support
-- Add `max-h-[90vh] overflow-y-auto` to ensure large dialogs are scrollable on mobile
+-- Add flag for requiring customer address
+ALTER TABLE public.pickup_locations 
+  ADD COLUMN requires_customer_address boolean DEFAULT false;
 
-### 11. Fleet.tsx -- Hide less important columns on mobile
-- Hide Color, Mileage, and Maintenance columns on mobile using a `hidden sm:table-cell` class
+-- Add customer-provided location details to reservations
+ALTER TABLE public.reservations 
+  ADD COLUMN pickup_location_details text;
+```
 
-### 12. ExtrasSettingsTab.tsx
-- Change `sm:grid-cols-4` to `grid-cols-2 sm:grid-cols-4`
-
-### 13. BookingSearchForm.tsx
-- Already has responsive breakpoints, looks fine
-
-## Files to Modify
-- `src/pages/Fleet.tsx`
-- `src/pages/Invoices.tsx`
-- `src/components/onboarding/OnboardingGuide.tsx`
-- `src/components/reservations/ReservationDetailsDialog.tsx`
-- `src/components/fleet/VehicleReturnInspection.tsx`
-- `src/components/fleet/MaintenanceRecordDialog.tsx`
-- `src/components/fleet/VehicleInsuranceTab.tsx`
-- `src/components/fleet/VehicleRoadTaxTab.tsx`
-- `src/components/reservations/VehiclePickupReturn.tsx`
-- `src/components/settings/ExtrasSettingsTab.tsx`
-- `src/components/ui/data-table.tsx`
-- `src/components/ui/dialog.tsx`
-- `src/components/ui/table.tsx`
+### Files to modify
+- `supabase/migrations/` -- new migration file
+- `src/components/settings/LocationsSettingsTab.tsx` -- remove address requirement, add toggle
+- `src/hooks/use-locations.ts` -- update PickupLocation interface
+- `src/components/reservations/wizard/types.ts` -- add pickup_location_details to WizardState
+- `src/components/reservations/wizard/ReservationDetailsStep.tsx` -- conditional text input
+- `src/components/booking/BookingSearchForm.tsx` -- conditional text input
+- `src/pages/public/Checkout.tsx` -- conditional text input, save to reservation
+- `src/components/booking/CustomerForm.tsx` -- possibly pass location context
+- `src/components/reservations/details/ReservationDetailsTab.tsx` -- display location details
+- `src/integrations/supabase/types.ts` -- auto-updated after migration
 
