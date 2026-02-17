@@ -175,6 +175,24 @@ export default function Checkout() {
       if (!clientId) {
         clientId = createId();
 
+        // Upload driver license image if provided
+        let driverLicenseImageUrl: string | null = null;
+        if (customerData.driverLicenseImage) {
+          const fileExt = customerData.driverLicenseImage.name.split(".").pop();
+          const filePath = `${tenantId || "general"}/${clientId}/license.${fileExt}`;
+          const { error: uploadError } = await supabase.storage
+            .from("driver-license-images")
+            .upload(filePath, customerData.driverLicenseImage);
+          if (uploadError) {
+            console.error("License image upload failed:", uploadError);
+          } else {
+            const { data: urlData } = supabase.storage
+              .from("driver-license-images")
+              .getPublicUrl(filePath);
+            driverLicenseImageUrl = urlData.publicUrl;
+          }
+        }
+
         const { error: clientError } = await supabase.from("clients").insert({
           id: clientId,
           first_name: customerData.firstName,
@@ -185,6 +203,11 @@ export default function Checkout() {
           city: customerData.city || null,
           notes: customerData.notes || null,
           communication_preference: customerData.communicationPreference || "email",
+          driver_license_number: customerData.driverLicenseNumber || null,
+          driver_license_expiry: customerData.driverLicenseExpiry
+            ? customerData.driverLicenseExpiry.toISOString().split("T")[0]
+            : null,
+          driver_license_image_url: driverLicenseImageUrl,
           ...(tenantId ? { tenant_id: tenantId } : {}),
         });
 
