@@ -406,7 +406,7 @@ function generateDocumentPackagePDF(data: {
       y += 6;
       doc.text(`Balance Due: ${fmt(data.totalAmount - paidAmount)}`, totalsX - 10, y);
       y += 8;
-    } else {
+    } else if (data.downpaymentEnabled && data.reservationStatus === "pending") {
       doc.setFontSize(9);
       doc.setFont("helvetica", "normal");
       doc.setTextColor(180, 83, 9);
@@ -940,13 +940,13 @@ serve(async (req) => {
         <td style="padding: 8px 0; color: #b45309; font-weight: bold;">Balance Due</td>
         <td style="padding: 8px 0; text-align: right; color: #b45309; font-weight: bold;">${fmt((reservation.total_amount || 0) - (invoice?.amount_paid || 0))}</td>
       </tr>
-      ` : `
+      ` : downpaymentEnabled && reservation.status === "pending" ? `
       <tr>
         <td colspan="2" style="padding: 8px 12px; background: #fef3c7; border-radius: 6px; text-align: center; color: #92400e; font-weight: bold;">
           ⏳ Payment Pending
         </td>
       </tr>
-      `}
+      ` : ``}
     </table>
   </div>
 
