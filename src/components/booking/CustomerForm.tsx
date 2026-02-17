@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { format } from "date-fns";
+import { CalendarIcon, Upload, X } from "lucide-react";
 import {
   Form,
   FormControl,
@@ -10,8 +13,16 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Textarea } from "@/components/ui/textarea";
+import { Calendar } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 
 const customerSchema = z.object({
@@ -23,9 +34,13 @@ const customerSchema = z.object({
   city: z.string().optional(),
   notes: z.string().optional(),
   communicationPreference: z.enum(["email", "whatsapp", "both"]).default("email"),
+  driverLicenseNumber: z.string().optional(),
+  driverLicenseExpiry: z.date().optional().nullable(),
 });
 
-export type CustomerFormData = z.infer<typeof customerSchema>;
+export type CustomerFormData = z.infer<typeof customerSchema> & {
+  driverLicenseImage?: File | null;
+};
 
 interface CustomerFormProps {
   onSubmit: (data: CustomerFormData) => void;
@@ -35,7 +50,10 @@ interface CustomerFormProps {
 
 export function CustomerForm({ onSubmit, defaultValues, children }: CustomerFormProps) {
   const { t } = useTranslation();
-  const form = useForm<CustomerFormData>({
+  const [licenseImage, setLicenseImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+
+  const form = useForm<z.infer<typeof customerSchema>>({
     resolver: zodResolver(customerSchema),
     defaultValues: {
       firstName: "",
@@ -46,13 +64,40 @@ export function CustomerForm({ onSubmit, defaultValues, children }: CustomerForm
       city: "",
       notes: "",
       communicationPreference: "email",
+      driverLicenseNumber: "",
+      driverLicenseExpiry: null,
       ...defaultValues,
     },
   });
 
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 10 * 1024 * 1024) {
+        return;
+      }
+      setLicenseImage(file);
+      const reader = new FileReader();
+      reader.onloadend = () => setImagePreview(reader.result as string);
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const removeImage = () => {
+    setLicenseImage(null);
+    setImagePreview(null);
+  };
+
+  const handleFormSubmit = (data: z.infer<typeof customerSchema>) => {
+    onSubmit({
+      ...data,
+      driverLicenseImage: licenseImage,
+    });
+  };
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
             control={form.control}
@@ -113,7 +158,6 @@ export function CustomerForm({ onSubmit, defaultValues, children }: CustomerForm
             )}
           />
 
-
           <FormField
             control={form.control}
             name="city"
@@ -142,6 +186,101 @@ export function CustomerForm({ onSubmit, defaultValues, children }: CustomerForm
             </FormItem>
           )}
         />
+
+        {/* Driver License Section */}
+        <div className="border rounded-lg p-4 space-y-4">
+          <h3 className="font-medium text-sm">{t("booking.customerForm.driverLicense", "Driver License")}</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <FormField
+              control={form.control}
+              name="driverLicenseNumber"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("booking.customerForm.licenseNumber", "License Number")}</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. 1234567890" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="driverLicenseExpiry"
+              render={({ field }) => (
+                <FormItem className="flex flex-col">
+                  <FormLabel>{t("booking.customerForm.licenseExpiry", "Expiration Date")}</FormLabel>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <FormControl>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            "w-full pl-3 text-left font-normal",
+                            !field.value && "text-muted-foreground"
+                          )}
+                        >
+                          {field.value ? (
+                            format(field.value, "PPP")
+                          ) : (
+                            <span>{t("booking.customerForm.pickDate", "Pick a date")}</span>
+                          )}
+                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                        </Button>
+                      </FormControl>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={field.value ?? undefined}
+                        onSelect={field.onChange}
+                        disabled={(date) => date < new Date()}
+                        initialFocus
+                        className={cn("p-3 pointer-events-auto")}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+
+          {/* License Image Upload */}
+          <div>
+            <FormLabel>{t("booking.customerForm.licenseImage", "License Photo")}</FormLabel>
+            {imagePreview ? (
+              <div className="relative mt-2 inline-block">
+                <img
+                  src={imagePreview}
+                  alt="Driver license"
+                  className="h-32 w-auto rounded-md border object-cover"
+                />
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="icon"
+                  className="absolute -top-2 -right-2 h-6 w-6"
+                  onClick={removeImage}
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              </div>
+            ) : (
+              <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground hover:border-primary transition-colors">
+                <Upload className="h-4 w-4" />
+                <span>{t("booking.customerForm.uploadLicense", "Upload a photo of your driver license")}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleImageChange}
+                />
+              </label>
+            )}
+          </div>
+        </div>
 
         <FormField
           control={form.control}

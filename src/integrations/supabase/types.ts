@@ -239,6 +239,7 @@ export type Database = {
           created_at: string
           date_of_birth: string | null
           driver_license_expiry: string | null
+          driver_license_image_url: string | null
           driver_license_number: string | null
           email: string | null
           first_name: string
@@ -259,6 +260,7 @@ export type Database = {
           created_at?: string
           date_of_birth?: string | null
           driver_license_expiry?: string | null
+          driver_license_image_url?: string | null
           driver_license_number?: string | null
           email?: string | null
           first_name: string
@@ -279,6 +281,7 @@ export type Database = {
           created_at?: string
           date_of_birth?: string | null
           driver_license_expiry?: string | null
+          driver_license_image_url?: string | null
           driver_license_number?: string | null
           email?: string | null
           first_name?: string
