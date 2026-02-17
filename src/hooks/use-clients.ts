@@ -15,6 +15,7 @@ export interface Client {
   id_number: string | null;
   driver_license_number: string | null;
   driver_license_expiry: string | null;
+  driver_license_image_url: string | null;
   date_of_birth: string | null;
   notes: string | null;
   communication_preference: string;
