@@ -15,9 +15,6 @@ import { z } from "zod";
 
 type AuthMode = "signin" | "signup" | "forgot";
 
-const emailSchema = z.string().email("Please enter a valid email address");
-const passwordSchema = z.string().min(8, "Password must be at least 8 characters");
-
 function generateSlug(name: string): string {
   return name
     .toLowerCase()
@@ -35,28 +32,27 @@ export default function Auth() {
   const location = useLocation();
   const { user, isLoading: authLoading, signIn, resetPassword } = useAuth();
 
+  const emailSchema = z.string().email(t("auth.invalidEmail"));
+  const passwordSchema = z.string().min(8, t("auth.passwordMinChars"));
+
   const [mode, setMode] = useState<AuthMode>("signin");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   
-  // Form fields
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   
-  // Signup-specific fields
   const [companyName, setCompanyName] = useState("");
   const [companySlug, setCompanySlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
 
-  // Auto-generate slug from company name
   const autoSlug = useMemo(() => generateSlug(companyName), [companyName]);
   const displaySlug = slugEdited ? companySlug : autoSlug;
 
-  // Get the intended destination from location state, or default to /
   const from = (location.state as { from?: { pathname: string } })?.from?.pathname || "/";
 
   useEffect(() => {
@@ -96,27 +92,26 @@ export default function Auth() {
   };
 
   const handleSignup = async () => {
-    // Validate signup-specific fields
     if (!companyName.trim() || companyName.trim().length < 2) {
-      setError("Company name must be at least 2 characters");
+      setError(t("auth.companyNameMin"));
       return;
     }
     if (!firstName.trim()) {
-      setError("First name is required");
+      setError(t("auth.firstNameRequired"));
       return;
     }
     if (!lastName.trim()) {
-      setError("Last name is required");
+      setError(t("auth.lastNameRequired"));
       return;
     }
     if (password !== confirmPassword) {
-      setError("Passwords do not match");
+      setError(t("auth.passwordsDoNotMatch"));
       return;
     }
 
     const finalSlug = slugEdited ? companySlug : autoSlug;
     if (!finalSlug || finalSlug.length < 2) {
-      setError("Please enter a valid company name to generate a URL");
+      setError(t("auth.invalidCompanyUrl"));
       return;
     }
 
@@ -135,13 +130,11 @@ export default function Auth() {
       });
 
       if (response.error) {
-        setError(friendlyAuthError(response.error.message || "Registration failed. Please try again."));
+        setError(friendlyAuthError(response.error.message || t("auth.registrationFailed")));
       } else if (response.data?.error) {
         setError(friendlyAuthError(response.data.error));
       } else {
-        setSuccessMessage(
-          "Account created! Please check your email to verify your account before signing in."
-        );
+        setSuccessMessage(t("auth.accountCreated"));
         setMode("signin");
         setEmail("");
         setPassword("");
@@ -153,7 +146,7 @@ export default function Auth() {
         setLastName("");
       }
     } catch (err) {
-      setError("An unexpected error occurred. Please try again.");
+      setError(t("auth.unexpectedError"));
     }
 
     setIsSubmitting(false);
@@ -164,7 +157,6 @@ export default function Auth() {
     setError(null);
     setSuccessMessage(null);
 
-    // Validate email
     const emailResult = emailSchema.safeParse(email);
     if (!emailResult.success) {
       setError(emailResult.error.errors[0].message);
@@ -179,12 +171,11 @@ export default function Auth() {
       if (error) {
         setError(friendlyAuthError(error.message));
       } else {
-        setSuccessMessage("Check your email for a password reset link.");
+        setSuccessMessage(t("auth.checkEmailReset"));
       }
       return;
     }
 
-    // Validate password
     const passwordResult = passwordSchema.safeParse(password);
     if (!passwordResult.success) {
       setError(passwordResult.error.errors[0].message);
@@ -196,7 +187,6 @@ export default function Auth() {
       return;
     }
 
-    // Sign in
     setIsSubmitting(true);
     const { error } = await signIn(email, password);
     setIsSubmitting(false);
@@ -209,17 +199,17 @@ export default function Auth() {
   const friendlyAuthError = (msg: string): string => {
     const lower = msg.toLowerCase();
     if (lower.includes("invalid login credentials") || lower.includes("invalid_credentials"))
-      return "Incorrect email or password. Please try again.";
+      return t("auth.incorrectCredentials");
     if (lower.includes("email not confirmed"))
-      return "Your email hasn't been verified yet. Please check your inbox for the confirmation link.";
+      return t("auth.emailNotConfirmed");
     if (lower.includes("user not found") || lower.includes("no user found"))
-      return "No account found with this email address.";
+      return t("auth.noAccountFound");
     if (lower.includes("too many requests") || lower.includes("rate limit"))
-      return "Too many login attempts. Please wait a moment and try again.";
+      return t("auth.tooManyAttempts");
     if (lower.includes("user banned") || lower.includes("user is banned"))
-      return "This account has been locked. Please contact support for assistance.";
+      return t("auth.accountLocked");
     if (lower.includes("signup disabled") || lower.includes("signups not allowed"))
-      return "New registrations are currently disabled. Please contact support.";
+      return t("auth.registrationDisabled");
     return msg;
   };
 
@@ -227,7 +217,6 @@ export default function Auth() {
     setIsSubmitting(true);
     setError(null);
 
-    // Store signup intent so LoginRedirect knows to show company setup
     if (mode === "signup") {
       localStorage.setItem("signup_intent", "true");
     }
@@ -238,12 +227,12 @@ export default function Auth() {
       });
 
       if (error) {
-        setError(error.message || "Failed to sign in with Google");
+        setError(error.message || t("auth.failedGoogleSignIn"));
         localStorage.removeItem("signup_intent");
         setIsSubmitting(false);
       }
     } catch (err) {
-      setError("An unexpected error occurred. Please try again.");
+      setError(t("auth.unexpectedError"));
       localStorage.removeItem("signup_intent");
       setIsSubmitting(false);
     }
@@ -259,17 +248,17 @@ export default function Auth() {
 
   const getTitle = () => {
     switch (mode) {
-      case "signup": return "Create Your Account";
-      case "forgot": return "Reset Password";
-      default: return "Admin Login";
+      case "signup": return t("auth.createAccount");
+      case "forgot": return t("auth.resetPassword");
+      default: return t("auth.adminLogin");
     }
   };
 
   const getDescription = () => {
     switch (mode) {
-      case "signup": return "Set up your rental company in minutes";
-      case "forgot": return "Enter your email to receive a password reset link";
-      default: return "Sign in to access the admin panel";
+      case "signup": return t("auth.signUpDescription");
+      case "forgot": return t("auth.forgotDescription");
+      default: return t("auth.signInDescription");
     }
   };
 
@@ -304,11 +293,11 @@ export default function Auth() {
             {mode === "signup" && (
               <>
                 <div className="space-y-2">
-                  <Label htmlFor="companyName">Company Name</Label>
+                  <Label htmlFor="companyName">{t("auth.companyName")}</Label>
                   <Input
                     id="companyName"
                     type="text"
-                    placeholder="My Rental Company"
+                    placeholder={t("auth.companyNamePlaceholder")}
                     value={companyName}
                     onChange={(e) => setCompanyName(e.target.value)}
                     disabled={isSubmitting}
@@ -318,7 +307,7 @@ export default function Auth() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="companySlug">Company URL</Label>
+                  <Label htmlFor="companySlug">{t("auth.companyUrl")}</Label>
                   <div className="flex items-center gap-1">
                     <span className="text-sm text-muted-foreground whitespace-nowrap">
                       {window.location.host}/
@@ -326,7 +315,7 @@ export default function Auth() {
                     <Input
                       id="companySlug"
                       type="text"
-                      placeholder="my-rental-company"
+                      placeholder={t("auth.companyUrlPlaceholder")}
                       value={displaySlug}
                       onChange={(e) => handleSlugChange(e.target.value)}
                       disabled={isSubmitting}
@@ -335,13 +324,13 @@ export default function Auth() {
                     />
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    This will be your unique URL for customers and admin access.
+                    {t("auth.companyUrlHint")}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="firstName">First Name</Label>
+                    <Label htmlFor="firstName">{t("auth.firstName")}</Label>
                     <Input
                       id="firstName"
                       type="text"
@@ -354,7 +343,7 @@ export default function Auth() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="lastName">Last Name</Label>
+                    <Label htmlFor="lastName">{t("auth.lastName")}</Label>
                     <Input
                       id="lastName"
                       type="text"
@@ -371,7 +360,7 @@ export default function Auth() {
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">{t("auth.email")}</Label>
               <Input
                 id="email"
                 type="email"
@@ -385,7 +374,7 @@ export default function Auth() {
 
             {mode !== "forgot" && (
               <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{t("auth.password")}</Label>
                 <Input
                   id="password"
                   type="password"
@@ -401,7 +390,7 @@ export default function Auth() {
 
             {mode === "signup" && (
               <div className="space-y-2">
-                <Label htmlFor="confirmPassword">Confirm Password</Label>
+                <Label htmlFor="confirmPassword">{t("auth.confirmPassword")}</Label>
                 <Input
                   id="confirmPassword"
                   type="password"
@@ -423,10 +412,10 @@ export default function Auth() {
               {isSubmitting ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {mode === "forgot" ? "Sending..." : mode === "signup" ? "Creating account..." : "Signing in..."}
+                  {mode === "forgot" ? t("auth.sendingReset") : mode === "signup" ? t("auth.creatingAccount") : t("auth.signingIn")}
                 </>
               ) : (
-                mode === "forgot" ? "Send Reset Link" : mode === "signup" ? "Create Account" : "Sign In"
+                mode === "forgot" ? t("auth.sendResetLink") : mode === "signup" ? t("auth.createAccount") : t("auth.signIn")
               )}
             </Button>
           </form>
@@ -437,7 +426,7 @@ export default function Auth() {
               onClick={() => handleModeChange("forgot")}
               className="w-full text-sm text-muted-foreground hover:text-foreground transition-colors"
             >
-              Forgot your password?
+              {t("auth.forgotPassword")}
             </button>
           )}
 
@@ -448,7 +437,7 @@ export default function Auth() {
               className="w-full flex items-center justify-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to sign in
+              {t("auth.backToSignIn")}
             </button>
           )}
 
@@ -459,7 +448,7 @@ export default function Auth() {
                   <span className="w-full border-t" />
                 </div>
                 <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-card px-2 text-muted-foreground">Or continue with</span>
+                  <span className="bg-card px-2 text-muted-foreground">{t("auth.orContinueWith")}</span>
                 </div>
               </div>
 
@@ -488,30 +477,30 @@ export default function Auth() {
                     d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
                   />
                 </svg>
-                {mode === "signup" ? "Sign up with Google" : "Sign in with Google"}
+                {mode === "signup" ? t("auth.signUpWithGoogle") : t("auth.signInWithGoogle")}
               </Button>
 
               <div className="text-center">
                 {mode === "signin" ? (
                   <p className="text-sm text-muted-foreground">
-                    Don't have an account?{" "}
+                    {t("auth.dontHaveAccount")}{" "}
                     <button
                       type="button"
                       onClick={() => handleModeChange("signup")}
                       className="text-primary hover:underline font-medium"
                     >
-                      Sign up
+                      {t("auth.signUp")}
                     </button>
                   </p>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    Already have an account?{" "}
+                    {t("auth.alreadyHaveAccount")}{" "}
                     <button
                       type="button"
                       onClick={() => handleModeChange("signin")}
                       className="text-primary hover:underline font-medium"
                     >
-                      Sign in
+                      {t("auth.signIn")}
                     </button>
                   </p>
                 )}

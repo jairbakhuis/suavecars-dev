@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,11 +8,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Car, Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
-import { z } from "zod";
-
-const passwordSchema = z.string().min(8, "Password must be at least 8 characters");
 
 export default function SetPassword() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   
@@ -24,16 +23,14 @@ export default function SetPassword() {
   const [isValidToken, setIsValidToken] = useState(false);
 
   useEffect(() => {
-    // The token should be in the URL hash or query params from Supabase invite link
     const verifyToken = async () => {
       setIsVerifying(true);
       
-      // Try to get session - if user clicked invite link, Supabase should have set up session
       const { data: { session }, error } = await supabase.auth.getSession();
       
       if (error) {
         console.error("Session error:", error);
-        setError("Invalid or expired invitation link. Please request a new invitation.");
+        setError(t("auth.invalidInvitationLink"));
         setIsVerifying(false);
         return;
       }
@@ -44,14 +41,12 @@ export default function SetPassword() {
         return;
       }
 
-      // Check URL hash for token (Supabase often puts it there)
       const hashParams = new URLSearchParams(window.location.hash.substring(1));
       const accessToken = hashParams.get("access_token");
       const refreshToken = hashParams.get("refresh_token");
       const type = hashParams.get("type");
 
       if (accessToken && type === "invite") {
-        // Set the session from the tokens
         const { error: sessionError } = await supabase.auth.setSession({
           access_token: accessToken,
           refresh_token: refreshToken || "",
@@ -59,19 +54,18 @@ export default function SetPassword() {
 
         if (sessionError) {
           console.error("Session set error:", sessionError);
-          setError("Failed to verify invitation. Please try clicking the link again or request a new invitation.");
+          setError(t("auth.failedToVerify"));
         } else {
           setIsValidToken(true);
         }
       } else {
-        // Wait a moment for auth state to settle
         await new Promise(resolve => setTimeout(resolve, 1000));
         
         const { data: { session: retrySession } } = await supabase.auth.getSession();
         if (retrySession) {
           setIsValidToken(true);
         } else {
-          setError("Invalid or expired invitation link. Please request a new invitation.");
+          setError(t("auth.invalidInvitationLink"));
         }
       }
       
@@ -79,21 +73,19 @@ export default function SetPassword() {
     };
 
     verifyToken();
-  }, [searchParams]);
+  }, [searchParams, t]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    // Validate password
-    const passwordResult = passwordSchema.safeParse(password);
-    if (!passwordResult.success) {
-      setError(passwordResult.error.errors[0].message);
+    if (password.length < 8) {
+      setError(t("auth.passwordMinChars"));
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match");
+      setError(t("auth.passwordsDoNotMatch"));
       return;
     }
 
@@ -109,7 +101,6 @@ export default function SetPassword() {
       setError(updateError.message);
     } else {
       setSuccess(true);
-      // Redirect to admin after a short delay
       setTimeout(() => {
         navigate("/admin", { replace: true });
       }, 2000);
@@ -121,7 +112,7 @@ export default function SetPassword() {
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center space-y-4">
           <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
-          <p className="text-muted-foreground">Verifying your invitation...</p>
+          <p className="text-muted-foreground">{t("auth.verifyingInvitation")}</p>
         </div>
       </div>
     );
@@ -137,11 +128,11 @@ export default function SetPassword() {
             </div>
           </div>
           <div className="space-y-2">
-            <CardTitle className="text-2xl">Set Up Your Account</CardTitle>
+            <CardTitle className="text-2xl">{t("auth.setUpAccount")}</CardTitle>
             <CardDescription>
               {isValidToken 
-                ? "Create a password to complete your account setup"
-                : "There was an issue with your invitation link"}
+                ? t("auth.createPasswordDesc")
+                : t("auth.invitationIssue")}
             </CardDescription>
           </div>
         </CardHeader>
@@ -156,23 +147,19 @@ export default function SetPassword() {
           {!isValidToken && !error && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
-              <AlertDescription>
-                This invitation link is invalid or has expired. Please contact an administrator for a new invitation.
-              </AlertDescription>
+              <AlertDescription>{t("auth.invitationExpired")}</AlertDescription>
             </Alert>
           )}
 
           {success ? (
             <Alert className="border-accent bg-accent/10 text-foreground">
               <CheckCircle2 className="h-4 w-4" />
-              <AlertDescription>
-                Account set up successfully! Redirecting to admin panel...
-              </AlertDescription>
+              <AlertDescription>{t("auth.accountSetUp")}</AlertDescription>
             </Alert>
           ) : isValidToken && (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{t("auth.password")}</Label>
                 <Input
                   id="password"
                   type="password"
@@ -183,13 +170,11 @@ export default function SetPassword() {
                   required
                   minLength={8}
                 />
-                <p className="text-xs text-muted-foreground">
-                  Must be at least 8 characters
-                </p>
+                <p className="text-xs text-muted-foreground">{t("auth.mustBeAtLeast8Chars")}</p>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="confirmPassword">Confirm Password</Label>
+                <Label htmlFor="confirmPassword">{t("auth.confirmPassword")}</Label>
                 <Input
                   id="confirmPassword"
                   type="password"
@@ -210,10 +195,10 @@ export default function SetPassword() {
                 {isSubmitting ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Setting up account...
+                    {t("auth.settingUpAccount")}
                   </>
                 ) : (
-                  "Set Password & Continue"
+                  t("auth.setPasswordContinue")
                 )}
               </Button>
             </form>
@@ -225,7 +210,7 @@ export default function SetPassword() {
               className="w-full"
               onClick={() => navigate("/admin/auth")}
             >
-              Go to Sign In
+              {t("auth.goToSignIn")}
             </Button>
           )}
         </CardContent>

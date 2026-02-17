@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,11 +8,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Car, Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
-import { z } from "zod";
-
-const passwordSchema = z.string().min(8, "Password must be at least 8 characters");
 
 export default function ResetPassword() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { updatePassword, session, isLoading: authLoading } = useAuth();
   
@@ -22,9 +21,7 @@ export default function ResetPassword() {
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
-    // If no session (user hasn't clicked the reset link), redirect to auth
     if (!authLoading && !session) {
-      // Wait a moment for the session to be established from the URL token
       const timer = setTimeout(() => {
         if (!session) {
           navigate("/admin/auth", { replace: true });
@@ -38,15 +35,13 @@ export default function ResetPassword() {
     e.preventDefault();
     setError(null);
 
-    // Validate password
-    const passwordResult = passwordSchema.safeParse(password);
-    if (!passwordResult.success) {
-      setError(passwordResult.error.errors[0].message);
+    if (password.length < 8) {
+      setError(t("auth.passwordMinChars"));
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match");
+      setError(t("auth.passwordsDoNotMatch"));
       return;
     }
 
@@ -58,7 +53,6 @@ export default function ResetPassword() {
       setError(error.message);
     } else {
       setSuccess(true);
-      // Redirect to admin after a short delay
       setTimeout(() => {
         navigate("/admin", { replace: true });
       }, 2000);
@@ -83,10 +77,8 @@ export default function ResetPassword() {
             </div>
           </div>
           <div className="space-y-2">
-            <CardTitle className="text-2xl">Set New Password</CardTitle>
-            <CardDescription>
-              Enter your new password below
-            </CardDescription>
+            <CardTitle className="text-2xl">{t("auth.setNewPassword")}</CardTitle>
+            <CardDescription>{t("auth.enterNewPassword")}</CardDescription>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -100,14 +92,12 @@ export default function ResetPassword() {
           {success ? (
             <Alert className="border-green-500 bg-green-50 text-green-800">
               <CheckCircle2 className="h-4 w-4" />
-              <AlertDescription>
-                Password updated successfully! Redirecting to admin panel...
-              </AlertDescription>
+              <AlertDescription>{t("auth.passwordUpdated")}</AlertDescription>
             </Alert>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="password">New Password</Label>
+                <Label htmlFor="password">{t("auth.newPassword")}</Label>
                 <Input
                   id="password"
                   type="password"
@@ -118,13 +108,11 @@ export default function ResetPassword() {
                   required
                   minLength={8}
                 />
-                <p className="text-xs text-muted-foreground">
-                  Must be at least 8 characters
-                </p>
+                <p className="text-xs text-muted-foreground">{t("auth.mustBeAtLeast8Chars")}</p>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                <Label htmlFor="confirmPassword">{t("auth.confirmNewPassword")}</Label>
                 <Input
                   id="confirmPassword"
                   type="password"
@@ -145,10 +133,10 @@ export default function ResetPassword() {
                 {isSubmitting ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Updating password...
+                    {t("auth.updatingPassword")}
                   </>
                 ) : (
-                  "Update Password"
+                  t("auth.updatePassword")
                 )}
               </Button>
             </form>
