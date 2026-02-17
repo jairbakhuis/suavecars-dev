@@ -1,9 +1,72 @@
 import * as React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { DayPicker } from "react-day-picker";
+import { DayPicker, CaptionProps, useNavigation } from "react-day-picker";
+import { format, setMonth, setYear } from "date-fns";
 
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+function CustomCaption(props: CaptionProps) {
+  const { goToMonth } = useNavigation();
+  const currentMonth = props.displayMonth;
+
+  const months = Array.from({ length: 12 }, (_, i) => ({
+    value: i.toString(),
+    label: format(new Date(2000, i), "MMMM"),
+  }));
+
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 10 }, (_, i) => ({
+    value: (currentYear - 2 + i).toString(),
+    label: (currentYear - 2 + i).toString(),
+  }));
+
+  return (
+    <div className="flex items-center justify-between gap-1 px-1">
+      <Select
+        value={currentMonth.getMonth().toString()}
+        onValueChange={(value) => {
+          goToMonth(setMonth(currentMonth, parseInt(value)));
+        }}
+      >
+        <SelectTrigger className="h-7 w-[110px] text-xs font-medium border-none shadow-none focus:ring-0 px-2">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="pointer-events-auto">
+          {months.map((m) => (
+            <SelectItem key={m.value} value={m.value} className="text-xs">
+              {m.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select
+        value={currentMonth.getFullYear().toString()}
+        onValueChange={(value) => {
+          goToMonth(setYear(currentMonth, parseInt(value)));
+        }}
+      >
+        <SelectTrigger className="h-7 w-[70px] text-xs font-medium border-none shadow-none focus:ring-0 px-2">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="pointer-events-auto">
+          {years.map((y) => (
+            <SelectItem key={y.value} value={y.value} className="text-xs">
+              {y.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
 
 export type CalendarProps = React.ComponentProps<typeof DayPicker>;
 
@@ -11,12 +74,12 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }: C
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
-      className={cn("p-3", className)}
+      className={cn("p-3 pointer-events-auto", className)}
       classNames={{
         months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
         month: "space-y-4",
         caption: "flex justify-center pt-1 relative items-center",
-        caption_label: "text-sm font-medium",
+        caption_label: "hidden",
         nav: "space-x-1 flex items-center",
         nav_button: cn(
           buttonVariants({ variant: "outline" }),
@@ -42,6 +105,7 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }: C
         ...classNames,
       }}
       components={{
+        Caption: CustomCaption,
         IconLeft: ({ ..._props }) => <ChevronLeft className="h-4 w-4" />,
         IconRight: ({ ..._props }) => <ChevronRight className="h-4 w-4" />,
       }}
