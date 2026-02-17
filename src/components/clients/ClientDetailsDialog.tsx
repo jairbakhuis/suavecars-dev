@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +21,7 @@ import { useVehicleInspections } from "@/hooks/use-vehicle-inspections";
 import { useDamageReports } from "@/hooks/use-damage-reports";
 import { ReservationDocumentsCard } from "./ReservationDocumentsCard";
 import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
+import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import {
@@ -33,6 +34,9 @@ import {
   Car,
   Calendar,
   ChevronDown,
+  CreditCard,
+  Upload,
+  ExternalLink,
 } from "lucide-react";
 
 interface ClientDetailsDialogProps {
@@ -50,6 +54,9 @@ export function ClientDetailsDialog({
   const [expandedReservation, setExpandedReservation] = useState<string | null>(null);
   const [selectedReservation, setSelectedReservation] = useState<Reservation | null>(null);
   const [reservationDialogOpen, setReservationDialogOpen] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [licenseImagePreview, setLicenseImagePreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [editData, setEditData] = useState({
     first_name: "",
     last_name: "",
@@ -59,6 +66,8 @@ export function ClientDetailsDialog({
     city: "",
     country: "",
     driver_license_number: "",
+    driver_license_expiry: "",
+    date_of_birth: "",
     notes: "",
   });
 
@@ -113,9 +122,47 @@ export function ClientDetailsDialog({
         city: client.city || "",
         country: client.country || "",
         driver_license_number: client.driver_license_number || "",
+        driver_license_expiry: client.driver_license_expiry || "",
+        date_of_birth: client.date_of_birth || "",
         notes: client.notes || "",
       });
+      setLicenseImagePreview(null);
       setIsEditing(true);
+    }
+  };
+
+  const handleLicenseImageUpload = async (file: File) => {
+    if (!client) return;
+    setUploadingImage(true);
+    try {
+      const fileExt = file.name.split(".").pop();
+      const filePath = `${client.id}/license.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("driver-license-images")
+        .upload(filePath, file, { upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      // Since it's a private bucket, create a signed URL
+      const { data: signedData, error: signedError } = await supabase.storage
+        .from("driver-license-images")
+        .createSignedUrl(filePath, 60 * 60 * 24 * 365); // 1 year
+
+      if (signedError) throw signedError;
+
+      await updateClient.mutateAsync({
+        id: client.id,
+        driver_license_image_url: signedData.signedUrl,
+      });
+
+      setLicenseImagePreview(URL.createObjectURL(file));
+      toast.success("License image uploaded");
+    } catch (error) {
+      console.error("Upload error:", error);
+      toast.error("Failed to upload license image");
+    } finally {
+      setUploadingImage(false);
     }
   };
 
@@ -125,6 +172,8 @@ export function ClientDetailsDialog({
       await updateClient.mutateAsync({
         id: client.id,
         ...editData,
+        driver_license_expiry: editData.driver_license_expiry || null,
+        date_of_birth: editData.date_of_birth || null,
       });
       toast.success("Client updated successfully");
       setIsEditing(false);
@@ -135,6 +184,7 @@ export function ClientDetailsDialog({
 
   const handleCancel = () => {
     setIsEditing(false);
+    setLicenseImagePreview(null);
   };
 
   const getStatusColor = (status: string) => {
@@ -267,13 +317,67 @@ export function ClientDetailsDialog({
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label>Driver License Number</Label>
+                  <Label>Date of Birth</Label>
                   <Input
-                    value={editData.driver_license_number}
+                    type="date"
+                    value={editData.date_of_birth}
                     onChange={(e) =>
-                      setEditData({ ...editData, driver_license_number: e.target.value })
+                      setEditData({ ...editData, date_of_birth: e.target.value })
                     }
                   />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Driver License Number</Label>
+                    <Input
+                      value={editData.driver_license_number}
+                      onChange={(e) =>
+                        setEditData({ ...editData, driver_license_number: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>License Expiry Date</Label>
+                    <Input
+                      type="date"
+                      value={editData.driver_license_expiry}
+                      onChange={(e) =>
+                        setEditData({ ...editData, driver_license_expiry: e.target.value })
+                      }
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label>Driver License Image</Label>
+                  <div className="flex items-center gap-3">
+                    {(licenseImagePreview || client.driver_license_image_url) && (
+                      <img
+                        src={licenseImagePreview || client.driver_license_image_url || ""}
+                        alt="License"
+                        className="h-16 w-24 object-cover rounded border"
+                      />
+                    )}
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleLicenseImageUpload(file);
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={uploadingImage}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Upload className="h-4 w-4 mr-1" />
+                      {uploadingImage ? "Uploading..." : "Upload"}
+                    </Button>
+                  </div>
                 </div>
                 <div className="space-y-2">
                   <Label>Notes</Label>
@@ -309,19 +413,61 @@ export function ClientDetailsDialog({
                         </span>
                       </div>
                     )}
+                    {client.date_of_birth && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <Calendar className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-muted-foreground">Date of Birth:</span>
+                        <span>{format(new Date(client.date_of_birth + "T00:00:00"), "MMM d, yyyy")}</span>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
 
-                {client.driver_license_number && (
-                  <Card>
-                    <CardContent className="pt-4">
+                <Card>
+                  <CardContent className="pt-4 space-y-3">
+                    <div className="flex items-center gap-2 text-sm font-medium">
+                      <CreditCard className="h-4 w-4 text-muted-foreground" />
+                      Driver License
+                    </div>
+                    {client.driver_license_number ? (
                       <div className="text-sm">
-                        <span className="text-muted-foreground">Driver License: </span>
+                        <span className="text-muted-foreground">Number: </span>
                         <span className="font-medium">{client.driver_license_number}</span>
                       </div>
-                    </CardContent>
-                  </Card>
-                )}
+                    ) : (
+                      <div className="text-sm text-muted-foreground">No license number on file</div>
+                    )}
+                    {client.driver_license_expiry && (
+                      <div className="text-sm">
+                        <span className="text-muted-foreground">Expires: </span>
+                        <span className="font-medium">
+                          {format(new Date(client.driver_license_expiry + "T00:00:00"), "MMM d, yyyy")}
+                        </span>
+                      </div>
+                    )}
+                    {client.driver_license_image_url ? (
+                      <div className="mt-2">
+                        <a
+                          href={client.driver_license_image_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-block"
+                        >
+                          <img
+                            src={client.driver_license_image_url}
+                            alt="Driver License"
+                            className="h-24 w-36 object-cover rounded border hover:opacity-80 transition-opacity cursor-pointer"
+                          />
+                          <span className="text-xs text-primary flex items-center gap-1 mt-1">
+                            <ExternalLink className="h-3 w-3" /> View full size
+                          </span>
+                        </a>
+                      </div>
+                    ) : (
+                      <div className="text-sm text-muted-foreground">No license image uploaded</div>
+                    )}
+                  </CardContent>
+                </Card>
 
                 {client.notes && (
                   <Card>

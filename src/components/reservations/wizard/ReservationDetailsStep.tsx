@@ -151,6 +151,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
         id_number: null,
         driver_license_number: null,
         driver_license_expiry: null,
+        driver_license_image_url: null,
         date_of_birth: null,
         notes: null,
         communication_preference: "email",

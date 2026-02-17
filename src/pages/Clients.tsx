@@ -83,6 +83,7 @@ const Clients = () => {
         id_type: null,
         id_number: null,
         driver_license_expiry: null,
+        driver_license_image_url: null,
         date_of_birth: null,
         communication_preference: "email",
       });
