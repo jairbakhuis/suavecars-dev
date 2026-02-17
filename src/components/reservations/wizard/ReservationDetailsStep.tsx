@@ -347,7 +347,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
           <Label>Pickup Location</Label>
           <Select
             value={state.pickup_location_id}
-            onValueChange={(value) => setState((prev) => ({ ...prev, pickup_location_id: value }))}
+            onValueChange={(value) => setState((prev) => ({ ...prev, pickup_location_id: value, pickup_location_details: "" }))}
           >
             <SelectTrigger>
               <SelectValue placeholder="Select location" />
@@ -360,6 +360,22 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
               ))}
             </SelectContent>
           </Select>
+          {(() => {
+            const selectedPickup = locations.find((l) => l.id === state.pickup_location_id);
+            if (selectedPickup?.requires_customer_address) {
+              return (
+                <div className="space-y-1">
+                  <Label className="text-xs">Address / Hotel Name</Label>
+                  <Input
+                    value={state.pickup_location_details}
+                    onChange={(e) => setState((prev) => ({ ...prev, pickup_location_details: e.target.value }))}
+                    placeholder="Enter address or hotel name"
+                  />
+                </div>
+              );
+            }
+            return null;
+          })()}
         </div>
         <div className="space-y-2">
           <Label>Return Location</Label>

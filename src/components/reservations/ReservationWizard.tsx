@@ -170,6 +170,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         deposit_received_at: null,
         notes: state.notes || null,
         communication_preference: state.communication_preference || "email",
+        pickup_location_details: state.pickup_location_details || null,
       });
 
       // 2. Add selected extras

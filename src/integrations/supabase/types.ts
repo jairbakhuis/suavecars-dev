@@ -735,7 +735,7 @@ export type Database = {
       }
       pickup_locations: {
         Row: {
-          address: string
+          address: string | null
           city: string | null
           created_at: string
           dropoff_fee: number | null
@@ -748,11 +748,12 @@ export type Database = {
           operating_hours: string | null
           phone: string | null
           pickup_fee: number | null
+          requires_customer_address: boolean | null
           tenant_id: string | null
           updated_at: string
         }
         Insert: {
-          address: string
+          address?: string | null
           city?: string | null
           created_at?: string
           dropoff_fee?: number | null
@@ -765,11 +766,12 @@ export type Database = {
           operating_hours?: string | null
           phone?: string | null
           pickup_fee?: number | null
+          requires_customer_address?: boolean | null
           tenant_id?: string | null
           updated_at?: string
         }
         Update: {
-          address?: string
+          address?: string | null
           city?: string | null
           created_at?: string
           dropoff_fee?: number | null
@@ -782,6 +784,7 @@ export type Database = {
           operating_hours?: string | null
           phone?: string | null
           pickup_fee?: number | null
+          requires_customer_address?: boolean | null
           tenant_id?: string | null
           updated_at?: string
         }
@@ -1016,6 +1019,7 @@ export type Database = {
           end_date: string
           id: string
           notes: string | null
+          pickup_location_details: string | null
           pickup_location_id: string | null
           reservation_number: string
           return_location_id: string | null
@@ -1038,6 +1042,7 @@ export type Database = {
           end_date: string
           id?: string
           notes?: string | null
+          pickup_location_details?: string | null
           pickup_location_id?: string | null
           reservation_number: string
           return_location_id?: string | null
@@ -1060,6 +1065,7 @@ export type Database = {
           end_date?: string
           id?: string
           notes?: string | null
+          pickup_location_details?: string | null
           pickup_location_id?: string | null
           reservation_number?: string
           return_location_id?: string | null

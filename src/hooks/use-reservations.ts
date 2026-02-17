@@ -25,6 +25,7 @@ export interface Reservation {
   deposit_received_at: string | null;
   notes: string | null;
   communication_preference: string;
+  pickup_location_details: string | null;
   tenant_id: string | null;
   created_at: string;
   updated_at: string;

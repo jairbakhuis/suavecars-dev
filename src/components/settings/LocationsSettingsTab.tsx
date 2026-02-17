@@ -51,11 +51,12 @@ export function LocationsSettingsTab() {
     email: "",
     pickup_fee: "",
     dropoff_fee: "",
+    requires_customer_address: false,
   });
 
   const handleSubmit = async () => {
-    if (!formData.name.trim() || !formData.address.trim()) {
-      toast.error(t("settings.nameAddressRequired"));
+    if (!formData.name.trim()) {
+      toast.error(t("settings.nameRequired", "Name is required"));
       return;
     }
 
@@ -67,18 +68,19 @@ export function LocationsSettingsTab() {
         await updateLocation.mutateAsync({
           id: editingLocation.id,
           name: formData.name,
-          address: formData.address,
+          address: formData.address || null,
           city: formData.city || null,
           phone: formData.phone || null,
           email: formData.email || null,
           pickup_fee: pickupFee,
           dropoff_fee: dropoffFee,
+          requires_customer_address: formData.requires_customer_address,
         });
         toast.success(t("settings.locationUpdated"));
       } else {
         await createLocation.mutateAsync({
           name: formData.name,
-          address: formData.address,
+          address: formData.address || null,
           city: formData.city || null,
           phone: formData.phone || null,
           email: formData.email || null,
@@ -88,12 +90,13 @@ export function LocationsSettingsTab() {
           longitude: null,
           pickup_fee: pickupFee,
           dropoff_fee: dropoffFee,
+          requires_customer_address: formData.requires_customer_address,
         });
         toast.success(t("settings.locationCreated"));
       }
       setDialogOpen(false);
       setEditingLocation(null);
-      setFormData({ name: "", address: "", city: "", phone: "", email: "", pickup_fee: "", dropoff_fee: "" });
+      setFormData({ name: "", address: "", city: "", phone: "", email: "", pickup_fee: "", dropoff_fee: "", requires_customer_address: false });
     } catch (error) {
       toast.error(t("settings.locationSaveFailed"));
     }
@@ -103,12 +106,13 @@ export function LocationsSettingsTab() {
     setEditingLocation(location);
     setFormData({
       name: location.name,
-      address: location.address,
+      address: location.address || "",
       city: location.city || "",
       phone: location.phone || "",
       email: location.email || "",
       pickup_fee: location.pickup_fee?.toString() || "0",
       dropoff_fee: location.dropoff_fee?.toString() || "0",
+      requires_customer_address: location.requires_customer_address ?? false,
     });
     setDialogOpen(true);
   };
@@ -156,7 +160,7 @@ export function LocationsSettingsTab() {
             setDialogOpen(open);
             if (!open) {
               setEditingLocation(null);
-              setFormData({ name: "", address: "", city: "", phone: "", email: "", pickup_fee: "", dropoff_fee: "" });
+              setFormData({ name: "", address: "", city: "", phone: "", email: "", pickup_fee: "", dropoff_fee: "", requires_customer_address: false });
             }
           }}>
             <DialogTrigger asChild>
@@ -178,10 +182,11 @@ export function LocationsSettingsTab() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>{t("settings.addressRequired")} *</Label>
+                  <Label>{t("settings.address", "Address")}</Label>
                   <Input
                     value={formData.address}
                     onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                    placeholder={t("settings.addressOptionalPlaceholder", "Leave empty if customer provides it")}
                   />
                 </div>
                 <div className="space-y-2">
@@ -235,6 +240,21 @@ export function LocationsSettingsTab() {
                 <p className="text-xs text-muted-foreground">
                   {t("settings.leaveFeeZeroHint")}
                 </p>
+                <div className="flex items-center justify-between rounded-lg border p-3">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="requires-customer-address" className="cursor-pointer">
+                      {t("settings.askCustomerAddress", "Ask customer for address details")}
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      {t("settings.askCustomerAddressHint", "When enabled, customers will be asked to provide their address or hotel name during booking")}
+                    </p>
+                  </div>
+                  <Switch
+                    id="requires-customer-address"
+                    checked={formData.requires_customer_address}
+                    onCheckedChange={(checked) => setFormData({ ...formData, requires_customer_address: checked })}
+                  />
+                </div>
                 <Button onClick={handleSubmit} className="w-full">
                   {editingLocation ? t("common.update") : t("common.create")}
                 </Button>
@@ -259,7 +279,7 @@ export function LocationsSettingsTab() {
             <TableHeader>
               <TableRow>
                 <TableHead>{t("settings.locations")}</TableHead>
-                <TableHead>{t("settings.addressRequired")}</TableHead>
+                <TableHead>{t("settings.address", "Address")}</TableHead>
                 <TableHead>{t("settings.pickupFee")}</TableHead>
                 <TableHead>{t("settings.dropoffFee")}</TableHead>
                 <TableHead>{t("common.active")}</TableHead>
@@ -271,7 +291,9 @@ export function LocationsSettingsTab() {
                 <TableRow key={location.id}>
                   <TableCell className="font-medium">{location.name}</TableCell>
                   <TableCell className="text-muted-foreground">
-                    {location.address}
+                    {location.address || (location.requires_customer_address ? (
+                      <Badge variant="outline" className="text-xs">{t("settings.customerProvides", "Customer provides")}</Badge>
+                    ) : "—")}
                     {location.city && `, ${location.city}`}
                   </TableCell>
                   <TableCell>{formatFee(location.pickup_fee)}</TableCell>
