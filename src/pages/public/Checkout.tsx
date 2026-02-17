@@ -17,6 +17,7 @@ import { useBusinessSettings } from "@/hooks/use-settings";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
@@ -50,6 +51,7 @@ export default function Checkout() {
   const [selectedExtras, setSelectedExtras] = useState<string[]>([]);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pickupLocationDetails, setPickupLocationDetails] = useState("");
 
   const { data: vehicle, isLoading: vehicleLoading } = usePublicVehicle(vehicleId || undefined);
   const { data: extras, isLoading: extrasLoading } = usePublicExtras();
@@ -236,6 +238,7 @@ export default function Checkout() {
         status: downpaymentEnabled ? "pending" : "confirmed",
         notes: customerData.notes || null,
         communication_preference: customerData.communicationPreference || "email",
+        pickup_location_details: pickupLocationDetails || null,
         ...(tenantId ? { tenant_id: tenantId } : {}),
       });
 
@@ -506,9 +509,22 @@ export default function Checkout() {
 
                     {/* Location */}
                     {selectedLocation && (
-                      <div className="flex items-center gap-2 text-sm">
-                        <MapPin className="h-4 w-4 text-muted-foreground" />
-                        <span>{selectedLocation.name}</span>
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 text-sm">
+                          <MapPin className="h-4 w-4 text-muted-foreground" />
+                          <span>{selectedLocation.name}</span>
+                        </div>
+                        {selectedLocation.requires_customer_address && (
+                          <div className="ml-6 space-y-1">
+                            <Label className="text-xs">{t("public.checkout.locationDetails", "Address / Hotel Name")}</Label>
+                            <Input
+                              value={pickupLocationDetails}
+                              onChange={(e) => setPickupLocationDetails(e.target.value)}
+                              placeholder={t("public.checkout.locationDetailsPlaceholder", "Enter your hotel name or address")}
+                              className="text-sm"
+                            />
+                          </div>
+                        )}
                       </div>
                     )}
 

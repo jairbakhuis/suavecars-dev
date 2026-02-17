@@ -15,6 +15,7 @@ export interface PickupLocation {
   longitude: number | null;
   pickup_fee: number | null;
   dropoff_fee: number | null;
+  requires_customer_address: boolean | null;
   created_at: string;
   updated_at: string;
 }
