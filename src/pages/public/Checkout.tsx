@@ -174,26 +174,36 @@ export default function Checkout() {
         }
       }
 
-      if (!clientId) {
-        clientId = createId();
-
-        // Upload driver license image if provided
-        let driverLicenseImageUrl: string | null = null;
-        if (customerData.driverLicenseImage) {
-          const fileExt = customerData.driverLicenseImage.name.split(".").pop();
-          const filePath = `${tenantId || "general"}/${clientId}/license.${fileExt}`;
-          const { error: uploadError } = await supabase.storage
+      // Upload driver license image if provided
+      let driverLicenseImageUrl: string | null = null;
+      const tempClientId = clientId || createId();
+      if (customerData.driverLicenseImage) {
+        const fileExt = customerData.driverLicenseImage.name.split(".").pop();
+        const filePath = `${tenantId || "general"}/${tempClientId}/license.${fileExt}`;
+        const { error: uploadError } = await supabase.storage
+          .from("driver-license-images")
+          .upload(filePath, customerData.driverLicenseImage, { upsert: true });
+        if (uploadError) {
+          console.error("License image upload failed:", uploadError);
+        } else {
+          // Private bucket - use signed URL
+          const { data: signedData, error: signedError } = await supabase.storage
             .from("driver-license-images")
-            .upload(filePath, customerData.driverLicenseImage);
-          if (uploadError) {
-            console.error("License image upload failed:", uploadError);
-          } else {
-            const { data: urlData } = supabase.storage
-              .from("driver-license-images")
-              .getPublicUrl(filePath);
-            driverLicenseImageUrl = urlData.publicUrl;
+            .createSignedUrl(filePath, 60 * 60 * 24 * 365); // 1 year
+          if (!signedError && signedData) {
+            driverLicenseImageUrl = signedData.signedUrl;
           }
         }
+      }
+
+      const licenseUpdateData = {
+        ...(customerData.driverLicenseNumber ? { driver_license_number: customerData.driverLicenseNumber } : {}),
+        ...(customerData.driverLicenseExpiry ? { driver_license_expiry: customerData.driverLicenseExpiry.toISOString().split("T")[0] } : {}),
+        ...(driverLicenseImageUrl ? { driver_license_image_url: driverLicenseImageUrl } : {}),
+      };
+
+      if (!clientId) {
+        clientId = tempClientId;
 
         const { error: clientError } = await supabase.from("clients").insert({
           id: clientId,
@@ -214,6 +224,15 @@ export default function Checkout() {
         });
 
         if (clientError) throw clientError;
+      } else if (Object.keys(licenseUpdateData).length > 0) {
+        // Update existing client with new license info
+        const { error: updateError } = await supabase
+          .from("clients")
+          .update(licenseUpdateData)
+          .eq("id", clientId);
+        if (updateError) {
+          console.warn("Failed to update client license info:", updateError);
+        }
       }
 
       const dailyRate = vehicle.car_model!.daily_rate;
