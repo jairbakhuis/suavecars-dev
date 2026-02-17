@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import Auth from "@/pages/admin/Auth";
@@ -24,11 +25,11 @@ function generateSlug(name: string): string {
 }
 
 export default function LoginRedirect() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, isSuperAdmin, isAdmin, tenantMemberships, isLoading } = useAuth();
   const [resolving, setResolving] = useState(false);
 
-  // Google OAuth "complete registration" state
   const [showCompanySetup, setShowCompanySetup] = useState(false);
   const [companyName, setCompanyName] = useState("");
   const [companySlug, setCompanySlug] = useState("");
@@ -41,11 +42,8 @@ export default function LoginRedirect() {
 
   useEffect(() => {
     if (isLoading || !user) return;
-
-    // If company setup form is already showing, don't redirect
     if (showCompanySetup) return;
 
-    // Check if user came from "Sign up with Google" flow
     const signupIntent = localStorage.getItem("signup_intent");
     if (signupIntent) {
       localStorage.removeItem("signup_intent");
@@ -58,7 +56,6 @@ export default function LoginRedirect() {
       return;
     }
 
-    // Tenant member: resolve slug and redirect
     if (tenantMemberships.length > 0) {
       setResolving(true);
       const tenantId = tenantMemberships[0].tenant_id;
@@ -78,14 +75,10 @@ export default function LoginRedirect() {
       return;
     }
 
-    // Super admin without tenant memberships
     if (isSuperAdmin) {
       navigate("/admin", { replace: true });
       return;
     }
-
-    // Authenticated user with no role and no tenant — only show setup if they had explicit signup intent
-    // Otherwise just wait (roles might still be loading, or user needs to be redirected manually)
   }, [user, isSuperAdmin, isAdmin, tenantMemberships, isLoading, navigate]);
 
   const handleSlugChange = (value: string) => {
@@ -98,20 +91,19 @@ export default function LoginRedirect() {
     setSetupError(null);
 
     if (!companyName.trim() || companyName.trim().length < 2) {
-      setSetupError("Company name must be at least 2 characters");
+      setSetupError(t("auth.companyNameMin"));
       return;
     }
 
     const finalSlug = slugEdited ? companySlug : autoSlug;
     if (!finalSlug || finalSlug.length < 2) {
-      setSetupError("Please enter a valid company name");
+      setSetupError(t("auth.validCompanyName"));
       return;
     }
 
     setSetupSubmitting(true);
 
     try {
-      // For Google OAuth users, we create the tenant directly since user already exists
       const response = await supabase.functions.invoke("register-tenant", {
         body: {
           companyName: companyName.trim(),
@@ -119,20 +111,19 @@ export default function LoginRedirect() {
           firstName: user?.user_metadata?.first_name || user?.user_metadata?.full_name?.split(" ")[0] || "",
           lastName: user?.user_metadata?.last_name || user?.user_metadata?.full_name?.split(" ").slice(1).join(" ") || "",
           email: user?.email || "",
-          password: "", // Not needed for existing OAuth users
-          existingUserId: user?.id, // Signal that user already exists
+          password: "",
+          existingUserId: user?.id,
         },
       });
 
       if (response.error || response.data?.error) {
-        setSetupError(response.data?.error || response.error?.message || "Setup failed");
+        setSetupError(response.data?.error || response.error?.message || t("auth.unexpectedError"));
       } else {
-        // Navigate directly to the new tenant using the slug
         const newSlug = response.data?.slug || finalSlug;
         window.location.href = `/${newSlug}/admin`;
       }
     } catch (err) {
-      setSetupError("An unexpected error occurred. Please try again.");
+      setSetupError(t("auth.unexpectedError"));
     }
 
     setSetupSubmitting(false);
@@ -148,7 +139,6 @@ export default function LoginRedirect() {
 
   if (!user) return <Auth />;
 
-  // Google OAuth user needs to complete company setup
   if (showCompanySetup) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
@@ -158,10 +148,8 @@ export default function LoginRedirect() {
               <img src={suavecarLogo} alt="SuaveCars" className="h-14 w-auto" />
             </div>
             <div className="space-y-2">
-              <CardTitle className="text-2xl">Complete Your Registration</CardTitle>
-              <CardDescription>
-                Welcome! Set up your rental company to get started.
-              </CardDescription>
+              <CardTitle className="text-2xl">{t("auth.completeRegistration")}</CardTitle>
+              <CardDescription>{t("auth.welcomeSetup")}</CardDescription>
             </div>
           </CardHeader>
           <CardContent>
@@ -173,11 +161,11 @@ export default function LoginRedirect() {
             )}
             <form onSubmit={handleCompanySetup} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="companyName">Company Name</Label>
+                <Label htmlFor="companyName">{t("auth.companyName")}</Label>
                 <Input
                   id="companyName"
                   type="text"
-                  placeholder="My Rental Company"
+                  placeholder={t("auth.companyNamePlaceholder")}
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
                   disabled={setupSubmitting}
@@ -187,7 +175,7 @@ export default function LoginRedirect() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="companySlug">Company URL</Label>
+                <Label htmlFor="companySlug">{t("auth.companyUrl")}</Label>
                 <div className="flex items-center gap-1">
                   <span className="text-sm text-muted-foreground whitespace-nowrap">
                     {window.location.host}/
@@ -195,7 +183,7 @@ export default function LoginRedirect() {
                   <Input
                     id="companySlug"
                     type="text"
-                    placeholder="my-rental-company"
+                    placeholder={t("auth.companyUrlPlaceholder")}
                     value={displaySlug}
                     onChange={(e) => handleSlugChange(e.target.value)}
                     disabled={setupSubmitting}
@@ -209,10 +197,10 @@ export default function LoginRedirect() {
                 {setupSubmitting ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Setting up...
+                    {t("auth.settingUp")}
                   </>
                 ) : (
-                  "Create Company"
+                  t("auth.createCompany")
                 )}
               </Button>
             </form>
@@ -222,7 +210,6 @@ export default function LoginRedirect() {
     );
   }
 
-  // User is authenticated but hasn't been redirected yet
   return (
     <div className="min-h-screen flex items-center justify-center bg-background">
       <Loader2 className="h-8 w-8 animate-spin text-primary" />
