@@ -11,7 +11,7 @@ function TenantGuard() {
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-muted-foreground">Loading tenant...</p>
+          <p className="text-muted-foreground">Loading...</p>
         </div>
       </div>
     );
@@ -36,9 +36,21 @@ function TenantGuard() {
 
 /**
  * Wraps tenant-scoped routes with TenantProvider + guard.
- * Used in App.tsx as: <Route path="/t/:slug" element={<TenantRouteWrapper />}>
+ * Used in App.tsx as: <Route path="/:slug" element={<TenantRouteWrapper />}>
  */
 export default function TenantRouteWrapper() {
+  return (
+    <TenantProvider>
+      <TenantGuard />
+    </TenantProvider>
+  );
+}
+
+/**
+ * Wraps custom-domain tenant routes. No slug param needed —
+ * TenantProvider resolves via hostname.
+ */
+export function CustomDomainTenantWrapper() {
   return (
     <TenantProvider>
       <TenantGuard />
