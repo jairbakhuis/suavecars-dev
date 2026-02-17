@@ -38,6 +38,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { useTenant } from "@/contexts/TenantContext";
 import { TenantSwitcher } from "./TenantSwitcher";
+import { useAdminBasePath, useBasePath } from "@/hooks/use-base-path";
 
 interface NavItem {
   titleKey: string;
@@ -68,8 +69,8 @@ export function AppLayout({ children }: AppLayoutProps) {
   const logoUrl = tenantLogoUrl || getSetting("website_logo_url");
 
   // Build nav items with tenant-scoped paths
-  const basePath = tenantSlug ? `/${tenantSlug}/admin` : "/admin";
-  const publicPath = tenantSlug ? `/${tenantSlug}` : "/";
+  const basePath = useAdminBasePath();
+  const publicPath = useBasePath() || "/";
 
   const navItems: NavItem[] = [
     { titleKey: "nav.dashboard", href: basePath, icon: LayoutDashboard },

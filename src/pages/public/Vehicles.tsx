@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { useTenant } from "@/contexts/TenantContext";
+import { useBasePath } from "@/hooks/use-base-path";
 import { format, addDays, isBefore, startOfDay } from "date-fns";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { VehicleFilters } from "@/components/booking/VehicleFilters";
@@ -292,8 +293,7 @@ function VehicleCard({
   returnTime?: string;
 }) {
   const { t } = useTranslation();
-  const { tenantSlug } = useTenant();
-  const basePath = tenantSlug ? `/${tenantSlug}` : "";
+  const basePath = useBasePath();
 
   const buildUrl = () => {
     const params = new URLSearchParams();

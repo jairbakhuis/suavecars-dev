@@ -9,6 +9,7 @@ import { useBusinessSettings } from "@/hooks/use-settings";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useTenant } from "@/contexts/TenantContext";
+import { useBasePath } from "@/hooks/use-base-path";
 
 // Icon mapping for AI-generated features
 const iconMap: Record<string, React.ElementType> = {
@@ -38,8 +39,7 @@ export default function Home() {
   const { format: formatPrice } = useCurrency();
   const { data: settings = [] } = useBusinessSettings();
   const { tenantSlug, tenantName } = useTenant();
-
-  const basePath = tenantSlug ? `/${tenantSlug}` : "";
+  const basePath = useBasePath();
 
   const getSetting = (key: string, defaultValue: string = "") => 
     settings.find((s) => s.key === key)?.value || defaultValue;

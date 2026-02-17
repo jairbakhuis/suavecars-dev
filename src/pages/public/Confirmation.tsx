@@ -1,5 +1,6 @@
 import { useParams, Link } from "react-router-dom";
 import { useTenant } from "@/contexts/TenantContext";
+import { useBasePath } from "@/hooks/use-base-path";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { PublicLayout } from "@/components/layout/PublicLayout";
@@ -16,8 +17,7 @@ import { useTranslation } from "react-i18next";
 export default function Confirmation() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
-  const { tenantSlug } = useTenant();
-  const basePath = tenantSlug ? `/${tenantSlug}` : "";
+  const basePath = useBasePath();
   const { format: formatCurrency } = useCurrency();
   const { getSetting } = useSettings();
   const whatsappNumber = getSetting("whatsapp_number");
