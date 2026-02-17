@@ -28,10 +28,10 @@ export function StatCard({
         className
       )}
     >
-      <div className="flex items-start justify-between">
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-muted-foreground">{title}</p>
-          <p className="text-2xl xl:text-3xl font-bold tracking-tight truncate">{value}</p>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="text-sm font-medium text-muted-foreground truncate">{title}</p>
+          <p className="text-xl sm:text-2xl xl:text-3xl font-bold tracking-tight truncate">{value}</p>
           {subtitle && (
             <p className="text-xs xl:text-sm text-muted-foreground truncate">{subtitle}</p>
           )}
@@ -47,8 +47,8 @@ export function StatCard({
             </p>
           )}
         </div>
-        <div className="rounded-lg bg-accent/10 p-2 xl:p-3 transition-colors group-hover:bg-accent/20 shrink-0">
-          <Icon className="h-5 w-5 xl:h-6 xl:w-6 text-accent" />
+        <div className="rounded-lg bg-accent/10 p-2 transition-colors group-hover:bg-accent/20 shrink-0">
+          <Icon className="h-4 w-4 xl:h-6 xl:w-6 text-accent" />
         </div>
       </div>
     </div>
