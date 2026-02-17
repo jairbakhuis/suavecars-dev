@@ -7,6 +7,7 @@ interface TenantContextType {
   tenantSlug: string | null;
   tenantName: string | null;
   tenantLogoUrl: string | null;
+  tenantCustomDomain: string | null;
   isLoading: boolean;
   error: string | null;
 }
@@ -16,6 +17,7 @@ const TenantContext = createContext<TenantContextType>({
   tenantSlug: null,
   tenantName: null,
   tenantLogoUrl: null,
+  tenantCustomDomain: null,
   isLoading: true,
   error: null,
 });
@@ -36,6 +38,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     tenantSlug: null,
     tenantName: null,
     tenantLogoUrl: null,
+    tenantCustomDomain: null,
     isLoading: true,
     error: null,
   });
@@ -63,6 +66,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
             tenantSlug: null,
             tenantName: null,
             tenantLogoUrl: null,
+            tenantCustomDomain: null,
             isLoading: false,
             error: "No tenant context",
           });
@@ -79,6 +83,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
           tenantSlug: null,
           tenantName: null,
           tenantLogoUrl: null,
+          tenantCustomDomain: null,
           isLoading: false,
           error: "Tenant not found",
         });
@@ -97,6 +102,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         tenantSlug: data.slug,
         tenantName,
         tenantLogoUrl: data.logo_url,
+        tenantCustomDomain: data.custom_domain || null,
         isLoading: false,
         error: null,
       });
@@ -106,6 +112,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         tenantSlug: null,
         tenantName: null,
         tenantLogoUrl: null,
+        tenantCustomDomain: null,
         isLoading: false,
         error: "Failed to resolve tenant",
       });
