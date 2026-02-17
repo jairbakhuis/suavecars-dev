@@ -164,7 +164,7 @@
 
   /* Stat card */
   .stat-card {
-    @apply bg-card rounded-xl border p-6 card-hover;
+    @apply bg-card rounded-xl border p-4 xl:p-6 card-hover;
   }
 }
 
