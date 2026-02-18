@@ -12,9 +12,16 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Use anon client for auth verification only
   const supabaseClient = createClient(
     Deno.env.get("SUPABASE_URL") ?? "",
     Deno.env.get("SUPABASE_ANON_KEY") ?? ""
+  );
+
+  // Use service role client to bypass RLS for platform_invoices
+  const supabaseAdmin = createClient(
+    Deno.env.get("SUPABASE_URL") ?? "",
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
   );
 
   try {
@@ -35,8 +42,8 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: "invoice_id is required" }), { status: 400, headers: corsHeaders });
     }
 
-    // Fetch the platform invoice with tenant info
-    const { data: invoice, error: invoiceError } = await supabaseClient
+    // Fetch the platform invoice with tenant info using service role to bypass RLS
+    const { data: invoice, error: invoiceError } = await supabaseAdmin
       .from("platform_invoices")
       .select("*, tenants(name, slug)")
       .eq("id", invoice_id)
