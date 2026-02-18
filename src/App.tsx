@@ -99,6 +99,8 @@ function AppRoutes() {
       <Route path="/admin" element={<ProtectedRoute requireSuperAdmin><PlatformDashboard /></ProtectedRoute>} />
       <Route path="/admin/tenants" element={<ProtectedRoute requireSuperAdmin><TenantManagement /></ProtectedRoute>} />
       <Route path="/admin/platform-invoices" element={<ProtectedRoute requireSuperAdmin><PlatformInvoices /></ProtectedRoute>} />
+
+      {/* Public pay-invoice route — must be before /:slug to avoid slug collision */}
       <Route path="/pay-invoice/:invoiceId" element={<PayInvoice />} />
 
       <Route path="/:slug" element={<TenantRouteWrapper />}>
