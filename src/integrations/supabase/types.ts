@@ -1268,6 +1268,7 @@ export type Database = {
       tenants: {
         Row: {
           billing_currency: string
+          billing_email: string | null
           created_at: string
           custom_domain: string | null
           id: string
@@ -1283,6 +1284,7 @@ export type Database = {
         }
         Insert: {
           billing_currency?: string
+          billing_email?: string | null
           created_at?: string
           custom_domain?: string | null
           id?: string
@@ -1298,6 +1300,7 @@ export type Database = {
         }
         Update: {
           billing_currency?: string
+          billing_email?: string | null
           created_at?: string
           custom_domain?: string | null
           id?: string

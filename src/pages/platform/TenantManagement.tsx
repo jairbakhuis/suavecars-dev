@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { CreateTenantDialog } from "@/components/platform/CreateTenantDialog";
+import { TenantDetailsDialog } from "@/components/platform/TenantDetailsDialog";
 import { useTenantWithVehicleCount, useDeleteTenant, useUpdateTenant } from "@/hooks/use-tenants";
-import { Plus, Building2, Globe, Trash2, Pencil, Check, X, LogIn } from "lucide-react";
+import { Plus, Building2, Globe, Trash2, Pencil, Check, X, LogIn, Info } from "lucide-react";
 import { format } from "date-fns";
 import { useNavigate } from "react-router-dom";
 import {
@@ -31,6 +32,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 export default function TenantManagement() {
   const [createOpen, setCreateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [detailsTenant, setDetailsTenant] = useState<any | null>(null);
   const [editingDomainId, setEditingDomainId] = useState<string | null>(null);
   const [editingDomainValue, setEditingDomainValue] = useState("");
   const { data: tenants = [], isLoading } = useTenantWithVehicleCount();
@@ -91,11 +93,14 @@ export default function TenantManagement() {
                 tenants.map((t) => (
                   <tr key={t.id} className="border-b last:border-0 hover:bg-muted/50">
                     <td className="p-4">
-                      <div className="flex items-center gap-3">
+                      <div
+                        className="flex items-center gap-3 cursor-pointer group"
+                        onClick={() => setDetailsTenant(t)}
+                      >
                         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
                           <Building2 className="h-4 w-4 text-primary" />
                         </div>
-                        <span className="font-medium">{t.name}</span>
+                        <span className="font-medium group-hover:text-primary transition-colors">{t.name}</span>
                       </div>
                     </td>
                     <td className="p-4 text-sm text-muted-foreground">/{t.slug}</td>
@@ -191,6 +196,20 @@ export default function TenantManagement() {
                               <Button
                                 variant="ghost"
                                 size="icon"
+                                onClick={() => setDetailsTenant(t)}
+                              >
+                                <Info className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>View & Edit Details</TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
                                 className="text-primary hover:text-primary"
                                 onClick={() => handleEnterTenant(t.slug)}
                               >
@@ -219,6 +238,12 @@ export default function TenantManagement() {
       </div>
 
       <CreateTenantDialog open={createOpen} onOpenChange={setCreateOpen} />
+
+      <TenantDetailsDialog
+        tenant={detailsTenant}
+        open={!!detailsTenant}
+        onOpenChange={(open) => !open && setDetailsTenant(null)}
+      />
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent>

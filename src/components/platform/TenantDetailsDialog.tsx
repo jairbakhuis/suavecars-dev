@@ -1,0 +1,242 @@
+import { useState, useEffect } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { useUpdateTenant } from "@/hooks/use-tenants";
+import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn } from "lucide-react";
+import { format } from "date-fns";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { useNavigate } from "react-router-dom";
+
+interface Tenant {
+  id: string;
+  name: string;
+  slug: string;
+  custom_domain?: string | null;
+  billing_currency: string;
+  billing_email?: string | null;
+  subscription_status: string;
+  trial_ends_at?: string | null;
+  created_at: string;
+  vehicle_count?: number;
+}
+
+interface TenantDetailsDialogProps {
+  tenant: Tenant | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetailsDialogProps) {
+  const updateTenant = useUpdateTenant();
+  const navigate = useNavigate();
+
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [customDomain, setCustomDomain] = useState("");
+  const [billingEmail, setBillingEmail] = useState("");
+  const [billingCurrency, setBillingCurrency] = useState("USD");
+  const [subscriptionStatus, setSubscriptionStatus] = useState("trial");
+
+  useEffect(() => {
+    if (tenant) {
+      setName(tenant.name);
+      setSlug(tenant.slug);
+      setCustomDomain(tenant.custom_domain || "");
+      setBillingEmail(tenant.billing_email || "");
+      setBillingCurrency(tenant.billing_currency || "USD");
+      setSubscriptionStatus(tenant.subscription_status);
+    }
+  }, [tenant]);
+
+  if (!tenant) return null;
+
+  const isDirty =
+    name !== tenant.name ||
+    slug !== tenant.slug ||
+    customDomain !== (tenant.custom_domain || "") ||
+    billingEmail !== (tenant.billing_email || "") ||
+    billingCurrency !== tenant.billing_currency ||
+    subscriptionStatus !== tenant.subscription_status;
+
+  const handleSave = () => {
+    updateTenant.mutate(
+      {
+        id: tenant.id,
+        name: name.trim(),
+        slug: slug.trim(),
+        custom_domain: customDomain.trim() || null,
+        billing_email: billingEmail.trim() || null,
+        billing_currency: billingCurrency as "USD" | "XCG",
+        subscription_status: subscriptionStatus as "active" | "trial" | "suspended" | "cancelled",
+      },
+      { onSuccess: () => onOpenChange(false) }
+    );
+  };
+
+  const getStatusVariant = (status: string) => {
+    switch (status) {
+      case "active": return "available" as const;
+      case "trial": return "reserved" as const;
+      case "suspended": return "maintenance" as const;
+      case "cancelled": return "rented" as const;
+      default: return "reserved" as const;
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
+              <Building2 className="h-4 w-4 text-primary" />
+            </div>
+            Tenant Details
+          </DialogTitle>
+        </DialogHeader>
+
+        {/* Read-only info row */}
+        <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1">
+            <Hash className="h-3 w-3" />
+            /{tenant.slug}
+          </span>
+          <span className="flex items-center gap-1">
+            <Calendar className="h-3 w-3" />
+            Created {format(new Date(tenant.created_at), "MMM d, yyyy")}
+          </span>
+          {tenant.vehicle_count !== undefined && (
+            <span className="flex items-center gap-1">
+              🚗 {tenant.vehicle_count} vehicle{tenant.vehicle_count !== 1 ? "s" : ""}
+            </span>
+          )}
+          <StatusBadge variant={getStatusVariant(tenant.subscription_status)}>
+            {tenant.subscription_status}
+          </StatusBadge>
+        </div>
+
+        <Separator />
+
+        <div className="space-y-4">
+          {/* Business name */}
+          <div className="space-y-1.5">
+            <Label className="flex items-center gap-1.5">
+              <Building2 className="h-3.5 w-3.5" /> Business Name
+            </Label>
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme Car Rentals" />
+          </div>
+
+          {/* Slug */}
+          <div className="space-y-1.5">
+            <Label className="flex items-center gap-1.5">
+              <Hash className="h-3.5 w-3.5" /> Slug
+            </Label>
+            <div className="flex items-center">
+              <span className="rounded-l-md border border-r-0 bg-muted px-3 py-2 text-sm text-muted-foreground">
+                /
+              </span>
+              <Input
+                value={slug}
+                onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/\s+/g, "-"))}
+                placeholder="acme-rentals"
+                className="rounded-l-none"
+              />
+            </div>
+          </div>
+
+          {/* Billing email */}
+          <div className="space-y-1.5">
+            <Label className="flex items-center gap-1.5">
+              <Mail className="h-3.5 w-3.5" /> Billing Email
+              <span className="text-xs text-muted-foreground font-normal">(for invoice delivery)</span>
+            </Label>
+            <Input
+              type="email"
+              value={billingEmail}
+              onChange={(e) => setBillingEmail(e.target.value)}
+              placeholder="billing@example.com"
+            />
+          </div>
+
+          {/* Custom domain */}
+          <div className="space-y-1.5">
+            <Label className="flex items-center gap-1.5">
+              <Globe className="h-3.5 w-3.5" /> Custom Domain
+            </Label>
+            <Input
+              value={customDomain}
+              onChange={(e) => setCustomDomain(e.target.value)}
+              placeholder="rentals.example.com"
+            />
+            {customDomain && (
+              <p className="text-xs text-muted-foreground">A record → 185.158.133.1</p>
+            )}
+          </div>
+
+          {/* Billing currency + subscription status side by side */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label className="flex items-center gap-1.5">
+                <CreditCard className="h-3.5 w-3.5" /> Billing Currency
+              </Label>
+              <Select value={billingCurrency} onValueChange={setBillingCurrency}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="USD">USD ($5.60 / vehicle)</SelectItem>
+                  <SelectItem value="XCG">XCG (10 / vehicle)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Subscription Status</Label>
+              <Select value={subscriptionStatus} onValueChange={setSubscriptionStatus}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="trial">Trial</SelectItem>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="suspended">Suspended</SelectItem>
+                  <SelectItem value="cancelled">Cancelled</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </div>
+
+        <Separator />
+
+        <div className="flex items-center justify-between">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              onOpenChange(false);
+              navigate(`/${tenant.slug}/admin`);
+            }}
+          >
+            <LogIn className="mr-1.5 h-3.5 w-3.5" />
+            Enter as Admin
+          </Button>
+
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={!isDirty || updateTenant.isPending}>
+              {updateTenant.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save Changes
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
