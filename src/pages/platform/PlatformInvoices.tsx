@@ -1,17 +1,43 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { PlatformLayout } from "@/components/platform/PlatformLayout";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { GenerateInvoiceDialog } from "@/components/platform/GenerateInvoiceDialog";
 import { usePlatformInvoices, useUpdatePlatformInvoiceStatus, formatInvoiceAmount } from "@/hooks/use-platform-invoices";
-import { Plus, CheckCircle } from "lucide-react";
+import { Plus, CheckCircle, CreditCard, Loader2, ExternalLink } from "lucide-react";
 import { format } from "date-fns";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { useSearchParams } from "react-router-dom";
 
 export default function PlatformInvoices() {
   const [generateOpen, setGenerateOpen] = useState(false);
+  const [payingId, setPayingId] = useState<string | null>(null);
   const { data: invoices = [], isLoading } = usePlatformInvoices();
   const updateStatus = useUpdatePlatformInvoiceStatus();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Handle Stripe redirect back to this page
+  useEffect(() => {
+    const payment = searchParams.get("payment");
+    const invoiceId = searchParams.get("invoice_id");
+    if (payment === "success" && invoiceId) {
+      toast.success("Payment received! Marking invoice as paid…");
+      updateStatus.mutate(
+        { id: invoiceId, payment_status: "paid", paid_at: new Date().toISOString() },
+        {
+          onSettled: () => {
+            // Clean up URL params
+            setSearchParams({});
+          },
+        }
+      );
+    } else if (payment === "cancelled") {
+      toast.info("Payment was cancelled.");
+      setSearchParams({});
+    }
+  }, []);
 
   const getStatusVariant = (status: string) => {
     switch (status) {
@@ -24,6 +50,26 @@ export default function PlatformInvoices() {
 
   const handleMarkPaid = (id: string) => {
     updateStatus.mutate({ id, payment_status: "paid", paid_at: new Date().toISOString() });
+  };
+
+  const handleStripePayment = async (invoiceId: string) => {
+    setPayingId(invoiceId);
+    try {
+      const { data, error } = await supabase.functions.invoke("create-platform-checkout", {
+        body: { invoice_id: invoiceId },
+      });
+
+      if (error) throw error;
+      if (!data?.url) throw new Error("No checkout URL returned");
+
+      // Open Stripe checkout in a new tab
+      window.open(data.url, "_blank");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to create payment link";
+      toast.error(message);
+    } finally {
+      setPayingId(null);
+    }
   };
 
   return (
@@ -59,6 +105,9 @@ export default function PlatformInvoices() {
               ) : (
                 invoices.map((inv) => {
                   const currency = (inv as any).currency || (inv as any).tenants?.billing_currency || "USD";
+                  const isPending = inv.payment_status === "pending" || inv.payment_status === "overdue";
+                  const isProcessingPayment = payingId === inv.id;
+
                   return (
                     <tr key={inv.id} className="border-b last:border-0 hover:bg-muted/50">
                       <td className="p-4 text-sm font-mono">{inv.invoice_number}</td>
@@ -74,15 +123,38 @@ export default function PlatformInvoices() {
                         </StatusBadge>
                       </td>
                       <td className="p-4">
-                        {inv.payment_status === "pending" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleMarkPaid(inv.id)}
-                            disabled={updateStatus.isPending}
-                          >
-                            <CheckCircle className="mr-1 h-3 w-3" /> Mark Paid
-                          </Button>
+                        {isPending && (
+                          <div className="flex items-center gap-2">
+                            {/* Stripe payment link — opens checkout in new tab */}
+                            <Button
+                              size="sm"
+                              variant="default"
+                              onClick={() => handleStripePayment(inv.id)}
+                              disabled={isProcessingPayment || updateStatus.isPending}
+                            >
+                              {isProcessingPayment ? (
+                                <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                              ) : (
+                                <CreditCard className="mr-1 h-3 w-3" />
+                              )}
+                              Pay via Stripe
+                              <ExternalLink className="ml-1 h-3 w-3" />
+                            </Button>
+                            {/* Manual mark-as-paid fallback */}
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleMarkPaid(inv.id)}
+                              disabled={updateStatus.isPending || isProcessingPayment}
+                            >
+                              <CheckCircle className="mr-1 h-3 w-3" /> Mark Paid
+                            </Button>
+                          </div>
+                        )}
+                        {inv.payment_status === "paid" && inv.paid_at && (
+                          <span className="text-xs text-muted-foreground">
+                            {format(new Date(inv.paid_at), "MMM d, yyyy")}
+                          </span>
                         )}
                       </td>
                     </tr>
