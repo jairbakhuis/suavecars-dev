@@ -60,6 +60,10 @@ Deno.serve(async (req) => {
     const periodStart = new Date(invoice.billing_period_start).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
     const periodEnd = new Date(invoice.billing_period_end).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
 
+    // Build the payment URL (only for USD invoices)
+    const appBaseUrl = "https://suavecarssaas.lovable.app";
+    const paymentUrl = currency === "USD" ? `${appBaseUrl}/pay-invoice/${invoice_id}` : null;
+
     const html = `
 <!DOCTYPE html>
 <html>
@@ -75,6 +79,7 @@ Deno.serve(async (req) => {
     .row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; }
     .row.total { border-top: 1px solid #e5e7eb; margin-top: 8px; padding-top: 12px; font-weight: bold; font-size: 16px; }
     .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; background: #fef3c7; color: #92400e; }
+    .pay-btn { display: inline-block; margin: 16px 0; padding: 14px 32px; background: #1a1a2e; color: #ffffff !important; text-decoration: none; border-radius: 8px; font-size: 16px; font-weight: 600; text-align: center; }
     .footer { margin-top: 24px; font-size: 12px; color: #9ca3af; text-align: center; }
   </style>
 </head>
@@ -97,6 +102,13 @@ Deno.serve(async (req) => {
     </div>
 
     <p>Status: <span class="badge">${invoice.payment_status.toUpperCase()}</span></p>
+
+    ${paymentUrl ? `
+    <p style="text-align:center;">
+      <a href="${paymentUrl}" class="pay-btn">💳 Pay Now via Stripe</a>
+    </p>
+    <p style="text-align:center; font-size: 13px; color: #6b7280;">Secure payment powered by Stripe</p>
+    ` : ""}
 
     <p>If you have any questions about this invoice, please reply to this email.</p>
 
