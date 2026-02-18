@@ -4,8 +4,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { GenerateInvoiceDialog } from "@/components/platform/GenerateInvoiceDialog";
-import { usePlatformInvoices, useUpdatePlatformInvoiceStatus, formatInvoiceAmount } from "@/hooks/use-platform-invoices";
-import { Plus, CheckCircle, CreditCard, Loader2, ExternalLink } from "lucide-react";
+import { usePlatformInvoices, useUpdatePlatformInvoiceStatus, useSendPlatformInvoiceEmail, formatInvoiceAmount } from "@/hooks/use-platform-invoices";
+import { Plus, CheckCircle, CreditCard, Loader2, ExternalLink, Mail } from "lucide-react";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ export default function PlatformInvoices() {
   const [payingId, setPayingId] = useState<string | null>(null);
   const { data: invoices = [], isLoading } = usePlatformInvoices();
   const updateStatus = useUpdatePlatformInvoiceStatus();
+  const sendEmail = useSendPlatformInvoiceEmail();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Handle Stripe redirect back to this page
@@ -123,41 +124,58 @@ export default function PlatformInvoices() {
                         </StatusBadge>
                       </td>
                       <td className="p-4">
-                        {isPending && (
-                          <div className="flex items-center gap-2">
-                            {/* Stripe only for USD accounts */}
-                            {currency === "USD" && (
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {isPending && (
+                            <>
+                              {/* Stripe only for USD accounts */}
+                              {currency === "USD" && (
+                                <Button
+                                  size="sm"
+                                  variant="default"
+                                  onClick={() => handleStripePayment(inv.id)}
+                                  disabled={isProcessingPayment || updateStatus.isPending}
+                                >
+                                  {isProcessingPayment ? (
+                                    <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <CreditCard className="mr-1 h-3 w-3" />
+                                  )}
+                                  Pay via Stripe
+                                  <ExternalLink className="ml-1 h-3 w-3" />
+                                </Button>
+                              )}
+                              {/* Manual mark-as-paid (always available) */}
                               <Button
                                 size="sm"
-                                variant="default"
-                                onClick={() => handleStripePayment(inv.id)}
-                                disabled={isProcessingPayment || updateStatus.isPending}
+                                variant="outline"
+                                onClick={() => handleMarkPaid(inv.id)}
+                                disabled={updateStatus.isPending || isProcessingPayment}
                               >
-                                {isProcessingPayment ? (
-                                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                                ) : (
-                                  <CreditCard className="mr-1 h-3 w-3" />
-                                )}
-                                Pay via Stripe
-                                <ExternalLink className="ml-1 h-3 w-3" />
+                                <CheckCircle className="mr-1 h-3 w-3" /> Mark Paid
                               </Button>
+                            </>
+                          )}
+                          {/* Send Email button always available */}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => sendEmail.mutate(inv.id)}
+                            disabled={sendEmail.isPending}
+                            title="Send invoice email to tenant billing address"
+                          >
+                            {sendEmail.isPending ? (
+                              <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                            ) : (
+                              <Mail className="mr-1 h-3 w-3" />
                             )}
-                            {/* Manual mark-as-paid (always available) */}
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleMarkPaid(inv.id)}
-                              disabled={updateStatus.isPending || isProcessingPayment}
-                            >
-                              <CheckCircle className="mr-1 h-3 w-3" /> Mark Paid
-                            </Button>
-                          </div>
-                        )}
-                        {inv.payment_status === "paid" && inv.paid_at && (
-                          <span className="text-xs text-muted-foreground">
-                            {format(new Date(inv.paid_at), "MMM d, yyyy")}
-                          </span>
-                        )}
+                            Send Email
+                          </Button>
+                          {inv.payment_status === "paid" && inv.paid_at && (
+                            <span className="text-xs text-muted-foreground">
+                              Paid {format(new Date(inv.paid_at), "MMM d, yyyy")}
+                            </span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
