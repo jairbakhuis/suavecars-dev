@@ -2,6 +2,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useCurrency } from "@/hooks/use-currency";
 import { useTranslation } from "react-i18next";
+import { renderIcon } from "@/components/ui/icon-picker";
 
 interface Extra {
   id: string;
@@ -9,6 +10,7 @@ interface Extra {
   description: string | null;
   daily_rate: number;
   flat_fee: number | null;
+  icon?: string | null;
 }
 
 interface ExtrasSelectorProps {
@@ -68,8 +70,13 @@ export function ExtrasSelector({
             <div className="flex-1">
               <Label
                 htmlFor={`extra-${extra.id}`}
-                className="font-medium cursor-pointer"
+                className="font-medium cursor-pointer flex items-center gap-2"
               >
+                {extra.icon && (
+                  <span className="text-muted-foreground">
+                    {renderIcon(extra.icon, "h-4 w-4")}
+                  </span>
+                )}
                 {extra.name}
               </Label>
               {extra.description && (

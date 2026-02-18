@@ -83,6 +83,7 @@ export interface CarCategory {
   id: string;
   name: string;
   description: string | null;
+  icon: string | null;
   sort_order: number;
   is_active: boolean;
   created_at: string;
@@ -124,7 +125,7 @@ export function useCreateCarCategory() {
   const { tenantId } = useTenant();
   
   return useMutation({
-    mutationFn: async (category: { name: string; description?: string | null; sort_order?: number }) => {
+    mutationFn: async (category: { name: string; description?: string | null; icon?: string | null; sort_order?: number }) => {
       const { data, error } = await supabase
         .from("car_categories")
         .insert({ ...category, ...(tenantId ? { tenant_id: tenantId } : {}) })
@@ -176,6 +177,7 @@ export interface ExtraCategory {
   id: string;
   name: string;
   description: string | null;
+  icon: string | null;
   sort_order: number;
   is_active: boolean;
   created_at: string;
@@ -217,7 +219,7 @@ export function useCreateExtraCategory() {
   const { tenantId } = useTenant();
   
   return useMutation({
-    mutationFn: async (category: { name: string; description?: string | null; sort_order?: number }) => {
+    mutationFn: async (category: { name: string; description?: string | null; icon?: string | null; sort_order?: number }) => {
       const { data, error } = await supabase
         .from("extra_categories")
         .insert({ ...category, ...(tenantId ? { tenant_id: tenantId } : {}) })
@@ -270,6 +272,7 @@ export interface ConfigOption {
   category: string;
   value: string;
   label: string;
+  icon: string | null;
   sort_order: number;
   is_active: boolean;
   created_at: string;
@@ -321,7 +324,7 @@ export function useCreateConfigOption() {
   const { tenantId } = useTenant();
   
   return useMutation({
-    mutationFn: async (option: { category: string; value: string; label: string; sort_order?: number }) => {
+    mutationFn: async (option: { category: string; value: string; label: string; icon?: string | null; sort_order?: number }) => {
       const { data, error } = await supabase
         .from("config_options")
         .insert({ ...option, ...(tenantId ? { tenant_id: tenantId } : {}) })

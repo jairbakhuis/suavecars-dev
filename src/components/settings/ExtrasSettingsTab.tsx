@@ -29,6 +29,7 @@ import {
   useDeleteRentalExtra,
   ExtraCategory,
 } from "@/hooks/use-rental-extras";
+import { IconPicker, renderIcon } from "@/components/ui/icon-picker";
 import { Plus, Trash2, Edit, Package, Shield, Wrench, DollarSign } from "lucide-react";
 import { toast } from "sonner";
 
@@ -59,6 +60,7 @@ export function ExtrasSettingsTab() {
     flat_fee: 0,
     category: "equipment" as ExtraCategory,
     is_active: true,
+    icon: null as string | null,
   });
 
   const handleSubmit = async () => {
@@ -91,7 +93,7 @@ export function ExtrasSettingsTab() {
 
   const resetForm = () => {
     setEditingId(null);
-    setForm({ name: "", description: "", daily_rate: 0, flat_fee: 0, category: "equipment", is_active: true });
+    setForm({ name: "", description: "", daily_rate: 0, flat_fee: 0, category: "equipment", is_active: true, icon: null });
   };
 
   const openEdit = (extra: typeof extras[0]) => {
@@ -103,6 +105,7 @@ export function ExtrasSettingsTab() {
       flat_fee: extra.flat_fee,
       category: extra.category as ExtraCategory,
       is_active: extra.is_active,
+      icon: extra.icon ?? null,
     });
     setDialogOpen(true);
   };
@@ -122,11 +125,16 @@ export function ExtrasSettingsTab() {
       header: t("common.name"),
       cell: (row: typeof extras[0]) => (
         <div className="flex items-center gap-2">
-          {row.category && (
-            <span className={CATEGORY_CONFIG[row.category as ExtraCategory]?.color}>
-              {CATEGORY_CONFIG[row.category as ExtraCategory]?.icon}
-            </span>
-          )}
+          <span className="text-muted-foreground">
+            {row.icon
+              ? renderIcon(row.icon, "h-4 w-4")
+              : row.category && (
+                  <span className={CATEGORY_CONFIG[row.category as ExtraCategory]?.color}>
+                    {CATEGORY_CONFIG[row.category as ExtraCategory]?.icon}
+                  </span>
+                )
+            }
+          </span>
           <span className="font-medium">{row.name}</span>
         </div>
       ),
@@ -142,11 +150,11 @@ export function ExtrasSettingsTab() {
     },
     {
       header: t("settings.dailyRate"),
-      cell: (row: typeof extras[0]) => row.daily_rate > 0 ? `$${row.daily_rate}/${t("common.day")}` : "-",
+      cell: (row: typeof extras[0]) => row.daily_rate > 0 ? `${row.daily_rate}/${t("common.day")}` : "-",
     },
     {
       header: t("settings.flatFee"),
-      cell: (row: typeof extras[0]) => row.flat_fee > 0 ? `$${row.flat_fee}` : "-",
+      cell: (row: typeof extras[0]) => row.flat_fee > 0 ? `${row.flat_fee}` : "-",
     },
     {
       header: t("common.status"),
@@ -206,6 +214,14 @@ export function ExtrasSettingsTab() {
                   </SelectContent>
                 </Select>
               </div>
+              <div className="space-y-2">
+                <Label>Icon (optional)</Label>
+                <IconPicker
+                  value={form.icon}
+                  onChange={(icon) => setForm({ ...form, icon })}
+                  placeholder="Choose an icon for the website"
+                />
+              </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>{t("settings.dailyRate")}</Label>
@@ -258,3 +274,4 @@ export function ExtrasSettingsTab() {
     </div>
   );
 }
+
