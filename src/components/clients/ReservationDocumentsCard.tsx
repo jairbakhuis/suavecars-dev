@@ -225,6 +225,7 @@ export function ReservationDocumentsCard({
       inspectionDate: pickupInspection ? new Date(pickupInspection.inspected_at) : undefined,
       signatureUrl: contract.signature_url || undefined,
       signedAt: contract.signed_at ? new Date(contract.signed_at) : undefined,
+      currencyCode: settings.currencyCode || "EUR",
     };
   };
 
