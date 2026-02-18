@@ -111,6 +111,7 @@ export type Database = {
         Row: {
           created_at: string
           description: string | null
+          icon: string | null
           id: string
           is_active: boolean | null
           name: string
@@ -121,6 +122,7 @@ export type Database = {
         Insert: {
           created_at?: string
           description?: string | null
+          icon?: string | null
           id?: string
           is_active?: boolean | null
           name: string
@@ -131,6 +133,7 @@ export type Database = {
         Update: {
           created_at?: string
           description?: string | null
+          icon?: string | null
           id?: string
           is_active?: boolean | null
           name?: string
@@ -315,6 +318,7 @@ export type Database = {
         Row: {
           category: string
           created_at: string
+          icon: string | null
           id: string
           is_active: boolean | null
           label: string
@@ -326,6 +330,7 @@ export type Database = {
         Insert: {
           category: string
           created_at?: string
+          icon?: string | null
           id?: string
           is_active?: boolean | null
           label: string
@@ -337,6 +342,7 @@ export type Database = {
         Update: {
           category?: string
           created_at?: string
+          icon?: string | null
           id?: string
           is_active?: boolean | null
           label?: string
@@ -546,6 +552,7 @@ export type Database = {
         Row: {
           created_at: string
           description: string | null
+          icon: string | null
           id: string
           is_active: boolean | null
           name: string
@@ -556,6 +563,7 @@ export type Database = {
         Insert: {
           created_at?: string
           description?: string | null
+          icon?: string | null
           id?: string
           is_active?: boolean | null
           name: string
@@ -566,6 +574,7 @@ export type Database = {
         Update: {
           created_at?: string
           description?: string | null
+          icon?: string | null
           id?: string
           is_active?: boolean | null
           name?: string
@@ -914,6 +923,7 @@ export type Database = {
           daily_rate: number
           description: string | null
           flat_fee: number | null
+          icon: string | null
           id: string
           is_active: boolean | null
           name: string
@@ -926,6 +936,7 @@ export type Database = {
           daily_rate?: number
           description?: string | null
           flat_fee?: number | null
+          icon?: string | null
           id?: string
           is_active?: boolean | null
           name: string
@@ -938,6 +949,7 @@ export type Database = {
           daily_rate?: number
           description?: string | null
           flat_fee?: number | null
+          icon?: string | null
           id?: string
           is_active?: boolean | null
           name?: string

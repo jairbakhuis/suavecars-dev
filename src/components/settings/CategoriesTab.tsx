@@ -34,6 +34,7 @@ import {
 } from "@/hooks/use-settings";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Loader2, Car, Package } from "lucide-react";
+import { IconPicker, renderIcon } from "@/components/ui/icon-picker";
 
 export function CategoriesTab() {
   return (
@@ -52,7 +53,7 @@ function CarCategoriesCard() {
   const deleteCategory = useDeleteCarCategory();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<CarCategory | null>(null);
-  const [formData, setFormData] = useState({ name: "", description: "" });
+  const [formData, setFormData] = useState({ name: "", description: "", icon: null as string | null });
 
   const handleSubmit = async () => {
     if (!formData.name.trim()) {
@@ -66,19 +67,21 @@ function CarCategoriesCard() {
           id: editingCategory.id,
           name: formData.name,
           description: formData.description || null,
+          icon: formData.icon,
         });
         toast.success(t("settings.categoryUpdated"));
       } else {
         await createCategory.mutateAsync({
           name: formData.name,
           description: formData.description || null,
+          icon: formData.icon,
           sort_order: categories.length + 1,
         });
         toast.success(t("settings.categoryCreated"));
       }
       setDialogOpen(false);
       setEditingCategory(null);
-      setFormData({ name: "", description: "" });
+      setFormData({ name: "", description: "", icon: null });
     } catch (error) {
       toast.error(t("settings.categorySaveFailed"));
     }
@@ -86,7 +89,7 @@ function CarCategoriesCard() {
 
   const handleEdit = (category: CarCategory) => {
     setEditingCategory(category);
-    setFormData({ name: category.name, description: category.description || "" });
+    setFormData({ name: category.name, description: category.description || "", icon: category.icon ?? null });
     setDialogOpen(true);
   };
 
@@ -126,7 +129,7 @@ function CarCategoriesCard() {
             setDialogOpen(open);
             if (!open) {
               setEditingCategory(null);
-              setFormData({ name: "", description: "" });
+              setFormData({ name: "", description: "", icon: null });
             }
           }}>
             <DialogTrigger asChild>
@@ -154,6 +157,14 @@ function CarCategoriesCard() {
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   />
                 </div>
+                <div className="space-y-2">
+                  <Label>Icon ({t("settings.optional", "optional")})</Label>
+                  <IconPicker
+                    value={formData.icon}
+                    onChange={(icon) => setFormData({ ...formData, icon })}
+                    placeholder="Choose an icon for the website"
+                  />
+                </div>
                 <Button onClick={handleSubmit} className="w-full">
                   {editingCategory ? t("common.update") : t("common.create")}
                 </Button>
@@ -173,6 +184,7 @@ function CarCategoriesCard() {
               <TableRow>
                 <TableHead>{t("common.name")}</TableHead>
                 <TableHead>{t("common.description", "Description")}</TableHead>
+                <TableHead>Icon</TableHead>
                 <TableHead>{t("common.active")}</TableHead>
                 <TableHead className="w-24">{t("common.actions")}</TableHead>
               </TableRow>
@@ -183,6 +195,11 @@ function CarCategoriesCard() {
                   <TableCell className="font-medium capitalize">{category.name}</TableCell>
                   <TableCell className="text-muted-foreground">
                     {category.description || "-"}
+                  </TableCell>
+                  <TableCell>
+                    {category.icon ? (
+                      <span className="text-muted-foreground">{renderIcon(category.icon, "h-4 w-4")}</span>
+                    ) : "-"}
                   </TableCell>
                   <TableCell>
                     <Switch
@@ -223,7 +240,7 @@ function ExtraCategoriesCard() {
   const deleteCategory = useDeleteExtraCategory();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<ExtraCategory | null>(null);
-  const [formData, setFormData] = useState({ name: "", description: "" });
+  const [formData, setFormData] = useState({ name: "", description: "", icon: null as string | null });
 
   const handleSubmit = async () => {
     if (!formData.name.trim()) {
@@ -237,19 +254,21 @@ function ExtraCategoriesCard() {
           id: editingCategory.id,
           name: formData.name,
           description: formData.description || null,
+          icon: formData.icon,
         });
         toast.success(t("settings.categoryUpdated"));
       } else {
         await createCategory.mutateAsync({
           name: formData.name,
           description: formData.description || null,
+          icon: formData.icon,
           sort_order: categories.length + 1,
         });
         toast.success(t("settings.categoryCreated"));
       }
       setDialogOpen(false);
       setEditingCategory(null);
-      setFormData({ name: "", description: "" });
+      setFormData({ name: "", description: "", icon: null });
     } catch (error) {
       toast.error(t("settings.categorySaveFailed"));
     }
@@ -257,7 +276,7 @@ function ExtraCategoriesCard() {
 
   const handleEdit = (category: ExtraCategory) => {
     setEditingCategory(category);
-    setFormData({ name: category.name, description: category.description || "" });
+    setFormData({ name: category.name, description: category.description || "", icon: category.icon ?? null });
     setDialogOpen(true);
   };
 
@@ -297,7 +316,7 @@ function ExtraCategoriesCard() {
             setDialogOpen(open);
             if (!open) {
               setEditingCategory(null);
-              setFormData({ name: "", description: "" });
+              setFormData({ name: "", description: "", icon: null });
             }
           }}>
             <DialogTrigger asChild>
@@ -325,6 +344,14 @@ function ExtraCategoriesCard() {
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   />
                 </div>
+                <div className="space-y-2">
+                  <Label>Icon ({t("settings.optional", "optional")})</Label>
+                  <IconPicker
+                    value={formData.icon}
+                    onChange={(icon) => setFormData({ ...formData, icon })}
+                    placeholder="Choose an icon for the website"
+                  />
+                </div>
                 <Button onClick={handleSubmit} className="w-full">
                   {editingCategory ? t("common.update") : t("common.create")}
                 </Button>
@@ -344,6 +371,7 @@ function ExtraCategoriesCard() {
               <TableRow>
                 <TableHead>{t("common.name")}</TableHead>
                 <TableHead>{t("common.description", "Description")}</TableHead>
+                <TableHead>Icon</TableHead>
                 <TableHead>{t("common.active")}</TableHead>
                 <TableHead className="w-24">{t("common.actions")}</TableHead>
               </TableRow>
@@ -354,6 +382,11 @@ function ExtraCategoriesCard() {
                   <TableCell className="font-medium capitalize">{category.name}</TableCell>
                   <TableCell className="text-muted-foreground">
                     {category.description || "-"}
+                  </TableCell>
+                  <TableCell>
+                    {category.icon ? (
+                      <span className="text-muted-foreground">{renderIcon(category.icon, "h-4 w-4")}</span>
+                    ) : "-"}
                   </TableCell>
                   <TableCell>
                     <Switch

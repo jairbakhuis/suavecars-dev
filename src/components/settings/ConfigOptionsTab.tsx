@@ -30,6 +30,7 @@ import {
 } from "@/hooks/use-settings";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Loader2, Fuel, Cog, Shield, IdCard } from "lucide-react";
+import { IconPicker, renderIcon } from "@/components/ui/icon-picker";
 
 const OPTION_CATEGORIES = [
   { key: "fuel_type", labelKey: "settings.fuelTypes", icon: Fuel, descriptionKey: "settings.fuelTypesDesc" },
@@ -79,7 +80,7 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
   const deleteOption = useDeleteConfigOption();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingOption, setEditingOption] = useState<ConfigOption | null>(null);
-  const [formData, setFormData] = useState({ value: "", label: "" });
+  const [formData, setFormData] = useState({ value: "", label: "", icon: null as string | null });
 
   const handleSubmit = async () => {
     if (!formData.value.trim() || !formData.label.trim()) {
@@ -93,6 +94,7 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
           id: editingOption.id,
           value: formData.value.toLowerCase().replace(/\s+/g, "_"),
           label: formData.label,
+          icon: formData.icon,
         });
         toast.success(t("settings.optionUpdated"));
       } else {
@@ -100,13 +102,14 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
           category,
           value: formData.value.toLowerCase().replace(/\s+/g, "_"),
           label: formData.label,
+          icon: formData.icon,
           sort_order: options.length + 1,
         });
         toast.success(t("settings.optionCreated"));
       }
       setDialogOpen(false);
       setEditingOption(null);
-      setFormData({ value: "", label: "" });
+      setFormData({ value: "", label: "", icon: null });
     } catch (error) {
       toast.error(t("settings.optionSaveFailed"));
     }
@@ -114,7 +117,7 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
 
   const handleEdit = (option: ConfigOption) => {
     setEditingOption(option);
-    setFormData({ value: option.value, label: option.label });
+    setFormData({ value: option.value, label: option.label, icon: option.icon ?? null });
     setDialogOpen(true);
   };
 
@@ -155,7 +158,7 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
           setDialogOpen(open);
           if (!open) {
             setEditingOption(null);
-            setFormData({ value: "", label: "" });
+            setFormData({ value: "", label: "", icon: null });
           }
         }}>
           <DialogTrigger asChild>
@@ -186,6 +189,14 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
                   {t("settings.valueIdentifierHint")}
                 </p>
               </div>
+              <div className="space-y-2">
+                <Label>Icon (optional)</Label>
+                <IconPicker
+                  value={formData.icon}
+                  onChange={(icon) => setFormData({ ...formData, icon })}
+                  placeholder="Choose an icon"
+                />
+              </div>
               <Button onClick={handleSubmit} className="w-full">
                 {editingOption ? t("common.update") : t("common.create")}
               </Button>
@@ -199,6 +210,7 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
           <TableRow>
             <TableHead>{t("settings.displayLabel")}</TableHead>
             <TableHead>{t("settings.valueIdentifier")}</TableHead>
+            <TableHead>Icon</TableHead>
             <TableHead>{t("common.active")}</TableHead>
             <TableHead className="w-24">{t("common.actions")}</TableHead>
           </TableRow>
@@ -206,7 +218,7 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
         <TableBody>
           {options.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={4} className="text-center text-muted-foreground">
+              <TableCell colSpan={5} className="text-center text-muted-foreground">
                 {t("settings.noOptionsConfigured")}
               </TableCell>
             </TableRow>
@@ -216,6 +228,11 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
                 <TableCell className="font-medium">{option.label}</TableCell>
                 <TableCell className="text-muted-foreground font-mono text-sm">
                   {option.value}
+                </TableCell>
+                <TableCell>
+                  {option.icon ? (
+                    <span className="text-muted-foreground">{renderIcon(option.icon, "h-4 w-4")}</span>
+                  ) : "-"}
                 </TableCell>
                 <TableCell>
                   <Switch

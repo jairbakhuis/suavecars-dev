@@ -11,6 +11,7 @@ export interface RentalExtra {
   daily_rate: number;
   flat_fee: number;
   category: ExtraCategory | null;
+  icon: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
