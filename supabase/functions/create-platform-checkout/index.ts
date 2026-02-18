@@ -91,8 +91,8 @@ serve(async (req) => {
         },
       ],
       mode: "payment",
-      success_url: `${origin}/admin/invoices?payment=success&invoice_id=${invoice_id}`,
-      cancel_url: `${origin}/admin/invoices?payment=cancelled`,
+      success_url: `${origin}/admin/platform-invoices?payment=success&invoice_id=${invoice_id}`,
+      cancel_url: `${origin}/admin/platform-invoices?payment=cancelled`,
       metadata: {
         invoice_id: invoice_id,
         platform: "suavecars",
