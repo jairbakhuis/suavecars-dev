@@ -69,12 +69,12 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
               <Button
                 variant="outline"
                 className={cn(
-                  "w-full justify-start text-left font-normal",
+                  "w-full justify-start text-left font-normal h-10",
                   !pickupDate && "text-muted-foreground"
                 )}
               >
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                {pickupDate ? format(pickupDate, "PPP") : t("booking.searchForm.selectDate")}
+                <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
+                <span className="truncate">{pickupDate ? format(pickupDate, "PPP") : t("booking.searchForm.selectDate")}</span>
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
@@ -102,12 +102,12 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
               <Button
                 variant="outline"
                 className={cn(
-                  "w-full justify-start text-left font-normal",
+                  "w-full justify-start text-left font-normal h-10",
                   !returnDate && "text-muted-foreground"
                 )}
               >
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                {returnDate ? format(returnDate, "PPP") : t("booking.searchForm.selectDate")}
+                <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
+                <span className="truncate">{returnDate ? format(returnDate, "PPP") : t("booking.searchForm.selectDate")}</span>
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
@@ -131,9 +131,9 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
         <div className="space-y-2">
           <label className="text-sm font-medium">{t("booking.searchForm.pickupLocation")}</label>
           <Select value={pickupLocation} onValueChange={setPickupLocation}>
-            <SelectTrigger>
-              <div className="flex items-center">
-                <MapPin className="mr-2 h-4 w-4 text-muted-foreground" />
+            <SelectTrigger className="w-full">
+              <div className="flex items-center gap-2 flex-1 min-w-0">
+                <MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
                 <SelectValue placeholder={t("booking.searchForm.anyLocation")} />
               </div>
             </SelectTrigger>

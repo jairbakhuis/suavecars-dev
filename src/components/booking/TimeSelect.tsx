@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -90,9 +91,9 @@ export function TimeSelect({
 
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className={className}>
-        <div className="flex items-center">
-          <Clock className="mr-2 h-4 w-4 text-muted-foreground" />
+      <SelectTrigger className={cn("w-full", className)}>
+        <div className="flex items-center gap-2 flex-1 min-w-0">
+          <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
           <SelectValue placeholder={placeholder} />
         </div>
       </SelectTrigger>
