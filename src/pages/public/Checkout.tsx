@@ -141,8 +141,16 @@ export default function Checkout() {
     return `INV-${timestamp}-${random}`;
   };
 
+  const locationRequiresAddress = selectedLocation?.requires_customer_address ?? false;
+  const locationAddressMissing = locationRequiresAddress && !pickupLocationDetails.trim();
+
   const handleConfirmBooking = async () => {
     if (!customerData || !vehicle || !pickupDate || !returnDate) return;
+
+    if (locationAddressMissing) {
+      toast.error(t("public.checkout.locationDetailsRequired", "Please enter your address or hotel name for the selected pickup location."));
+      return;
+    }
 
     setIsSubmitting(true);
 
@@ -536,13 +544,21 @@ export default function Checkout() {
                         </div>
                         {selectedLocation.requires_customer_address && (
                           <div className="ml-6 space-y-1">
-                            <Label className="text-xs">{t("public.checkout.locationDetails", "Address / Hotel Name")}</Label>
+                            <Label className="text-xs font-medium">
+                              {t("public.checkout.locationDetails", "Address / Hotel Name")}
+                              <span className="text-destructive ml-1">*</span>
+                            </Label>
                             <Input
                               value={pickupLocationDetails}
                               onChange={(e) => setPickupLocationDetails(e.target.value)}
                               placeholder={t("public.checkout.locationDetailsPlaceholder", "Enter your hotel name or address")}
-                              className="text-sm"
+                              className={`text-sm ${locationAddressMissing && termsAccepted ? "border-destructive" : ""}`}
                             />
+                            {locationAddressMissing && termsAccepted && (
+                              <p className="text-xs text-destructive">
+                                {t("public.checkout.locationDetailsRequired", "This field is required for the selected pickup location.")}
+                              </p>
+                            )}
                           </div>
                         )}
                       </div>
@@ -606,7 +622,7 @@ export default function Checkout() {
                   </Button>
                   <Button
                     onClick={handleConfirmBooking}
-                    disabled={!termsAccepted || isSubmitting}
+                    disabled={!termsAccepted || isSubmitting || locationAddressMissing}
                     className="flex-1 hover:opacity-90"
                     style={{ 
                       backgroundColor: `hsl(var(--dynamic-accent, var(--primary)))`,
