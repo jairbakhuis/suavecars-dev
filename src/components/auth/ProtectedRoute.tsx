@@ -57,6 +57,11 @@ export function ProtectedRoute({
     );
   }
 
+  // Super admins have god mode — they can access any tenant's admin panel
+  if (isSuperAdmin) {
+    return <>{children}</>;
+  }
+
   if (requireAdmin && !isAdmin && tenantMemberships.length === 0) {
     // User is logged in but doesn't have admin role
     return (

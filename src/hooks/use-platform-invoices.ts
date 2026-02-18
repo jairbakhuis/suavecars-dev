@@ -8,7 +8,7 @@ export function usePlatformInvoices() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("platform_invoices")
-        .select("*, tenants(name, slug)")
+        .select("*, tenants(name, slug, billing_currency)")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
@@ -16,12 +16,16 @@ export function usePlatformInvoices() {
   });
 }
 
-// Pricing tiers
-export function getUnitPrice(vehicleCount: number): number {
-  if (vehicleCount <= 10) return 5.60;
-  if (vehicleCount <= 25) return 5.30;
-  if (vehicleCount <= 50) return 5.00;
-  return 4.75;
+// Get unit price based on currency
+export function getUnitPrice(currency: string = "USD"): number {
+  return currency === "XCG" ? 10 : 5.60;
+}
+
+export function formatInvoiceAmount(amount: number, currency: string = "USD"): string {
+  if (currency === "XCG") {
+    return `${amount.toFixed(2)} XCG`;
+  }
+  return `$${amount.toFixed(2)} USD`;
 }
 
 interface GenerateInvoiceInput {
@@ -35,16 +39,39 @@ export function useGeneratePlatformInvoice() {
 
   return useMutation({
     mutationFn: async (input: GenerateInvoiceInput) => {
-      // Get vehicle count for tenant
-      const { count } = await supabase
-        .from("vehicles")
-        .select("*", { count: "exact", head: true })
-        .eq("tenant_id", input.tenant_id);
+      // Get tenant's billing currency
+      const { data: tenantData } = await supabase
+        .from("tenants")
+        .select("billing_currency")
+        .eq("id", input.tenant_id)
+        .single();
 
-      const vehicleCount = count || 0;
-      const unitPrice = getUnitPrice(vehicleCount);
+      const currency = (tenantData as any)?.billing_currency || "USD";
+
+      // Try to get peak vehicle count from snapshots for the billing period
+      const { data: snapshots } = await supabase
+        .from("tenant_vehicle_snapshots" as any)
+        .select("vehicle_count")
+        .eq("tenant_id", input.tenant_id)
+        .gte("snapshot_date", input.billing_period_start)
+        .lte("snapshot_date", input.billing_period_end);
+
+      let vehicleCount = 0;
+      if (snapshots && snapshots.length > 0) {
+        // Use peak (max) vehicle count from the period
+        vehicleCount = Math.max(...(snapshots as any[]).map((s: any) => s.vehicle_count));
+      } else {
+        // Fallback to live count if no snapshots exist (first month)
+        const { count } = await supabase
+          .from("vehicles")
+          .select("*", { count: "exact", head: true })
+          .eq("tenant_id", input.tenant_id);
+        vehicleCount = count || 0;
+      }
+
+      const unitPrice = getUnitPrice(currency);
       const subtotal = vehicleCount * unitPrice;
-      const taxAmount = 0; // Can be configured later
+      const taxAmount = 0;
       const totalAmount = subtotal + taxAmount;
 
       // Generate invoice number
@@ -62,7 +89,8 @@ export function useGeneratePlatformInvoice() {
           total_amount: totalAmount,
           billing_period_start: input.billing_period_start,
           billing_period_end: input.billing_period_end,
-        })
+          currency,
+        } as any)
         .select()
         .single();
 

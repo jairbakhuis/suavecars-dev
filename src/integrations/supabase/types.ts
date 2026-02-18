@@ -819,6 +819,7 @@ export type Database = {
           billing_period_end: string
           billing_period_start: string
           created_at: string
+          currency: string
           id: string
           invoice_number: string
           notes: string | null
@@ -836,6 +837,7 @@ export type Database = {
           billing_period_end: string
           billing_period_start: string
           created_at?: string
+          currency?: string
           id?: string
           invoice_number: string
           notes?: string | null
@@ -853,6 +855,7 @@ export type Database = {
           billing_period_end?: string
           billing_period_start?: string
           created_at?: string
+          currency?: string
           id?: string
           invoice_number?: string
           notes?: string | null
@@ -1223,8 +1226,48 @@ export type Database = {
           },
         ]
       }
+      tenant_vehicle_snapshots: {
+        Row: {
+          created_at: string
+          id: string
+          snapshot_date: string
+          tenant_id: string
+          vehicle_count: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          snapshot_date: string
+          tenant_id: string
+          vehicle_count?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          snapshot_date?: string
+          tenant_id?: string
+          vehicle_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tenant_vehicle_snapshots_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tenant_vehicle_snapshots_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tenants: {
         Row: {
+          billing_currency: string
           created_at: string
           custom_domain: string | null
           id: string
@@ -1239,6 +1282,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          billing_currency?: string
           created_at?: string
           custom_domain?: string | null
           id?: string
@@ -1253,6 +1297,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          billing_currency?: string
           created_at?: string
           custom_domain?: string | null
           id?: string

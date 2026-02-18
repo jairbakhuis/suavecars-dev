@@ -6,8 +6,9 @@ import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { CreateTenantDialog } from "@/components/platform/CreateTenantDialog";
 import { useTenantWithVehicleCount, useDeleteTenant, useUpdateTenant } from "@/hooks/use-tenants";
-import { Plus, Building2, Globe, Trash2, Pencil, Check, X } from "lucide-react";
+import { Plus, Building2, Globe, Trash2, Pencil, Check, X, LogIn } from "lucide-react";
 import { format } from "date-fns";
+import { useNavigate } from "react-router-dom";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,6 +19,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export default function TenantManagement() {
   const [createOpen, setCreateOpen] = useState(false);
@@ -27,6 +36,7 @@ export default function TenantManagement() {
   const { data: tenants = [], isLoading } = useTenantWithVehicleCount();
   const deleteTenant = useDeleteTenant();
   const updateTenant = useUpdateTenant();
+  const navigate = useNavigate();
 
   const getStatusVariant = (status: string) => {
     switch (status) {
@@ -36,6 +46,14 @@ export default function TenantManagement() {
       case "cancelled": return "rented" as const;
       default: return "reserved" as const;
     }
+  };
+
+  const handleEnterTenant = (slug: string) => {
+    navigate(`/${slug}/admin`);
+  };
+
+  const handleCurrencyChange = (id: string, currency: string) => {
+    updateTenant.mutate({ id, billing_currency: currency as "USD" | "XCG" });
   };
 
   return (
@@ -58,16 +76,17 @@ export default function TenantManagement() {
                 <th className="p-4 font-medium">Slug</th>
                 <th className="p-4 font-medium">Domain</th>
                 <th className="p-4 font-medium">Vehicles</th>
+                <th className="p-4 font-medium">Currency</th>
                 <th className="p-4 font-medium">Status</th>
                 <th className="p-4 font-medium">Created</th>
-                <th className="p-4 font-medium w-16"></th>
+                <th className="p-4 font-medium w-24"></th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
-                <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Loading...</td></tr>
+                <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">Loading...</td></tr>
               ) : tenants.length === 0 ? (
-                <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">No tenants yet</td></tr>
+                <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">No tenants yet</td></tr>
               ) : (
                 tenants.map((t) => (
                   <tr key={t.id} className="border-b last:border-0 hover:bg-muted/50">
@@ -142,6 +161,20 @@ export default function TenantManagement() {
                       )}
                     </td>
                     <td className="p-4 text-sm font-medium">{t.vehicle_count}</td>
+                    <td className="p-4 text-sm">
+                      <Select
+                        value={(t as any).billing_currency || "USD"}
+                        onValueChange={(val) => handleCurrencyChange(t.id, val)}
+                      >
+                        <SelectTrigger className="h-8 w-20 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="USD">USD</SelectItem>
+                          <SelectItem value="XCG">XCG</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </td>
                     <td className="p-4">
                       <StatusBadge variant={getStatusVariant(t.subscription_status)}>
                         {t.subscription_status}
@@ -151,14 +184,31 @@ export default function TenantManagement() {
                       {format(new Date(t.created_at), "MMM d, yyyy")}
                     </td>
                     <td className="p-4">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => setDeleteTarget({ id: t.id, name: t.name })}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="text-primary hover:text-primary"
+                                onClick={() => handleEnterTenant(t.slug)}
+                              >
+                                <LogIn className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Enter as Platform Admin</TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => setDeleteTarget({ id: t.id, name: t.name })}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))

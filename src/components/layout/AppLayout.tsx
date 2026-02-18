@@ -16,6 +16,8 @@ import {
   Settings,
   LogOut,
   Globe,
+  ShieldAlert,
+  ArrowLeft,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,8 +59,9 @@ export function AppLayout({ children }: AppLayoutProps) {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [godModeBannerDismissed, setGodModeBannerDismissed] = useState(false);
   const isMobile = useIsMobile();
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, signOut, isSuperAdmin } = useAuth();
   const { data: settings = [] } = useBusinessSettings();
   const { tenantSlug, tenantName, tenantLogoUrl } = useTenant();
 
@@ -97,8 +100,35 @@ export function AppLayout({ children }: AppLayoutProps) {
   const avatarUrl = profile?.avatar_url || "";
   const initials = displayName.substring(0, 2).toUpperCase();
 
+  const showGodModeBanner = isSuperAdmin && !godModeBannerDismissed;
+
   return (
     <div className="min-h-screen bg-background">
+      {/* God Mode Banner */}
+      {showGodModeBanner && (
+        <div className="fixed top-0 left-0 right-0 z-[100] flex items-center justify-between gap-3 bg-yellow-500 px-4 py-2 text-yellow-950 shadow-md">
+          <div className="flex items-center gap-2 text-sm font-medium">
+            <ShieldAlert className="h-4 w-4 shrink-0" />
+            <span>You are viewing this tenant as <strong>Platform Admin</strong> (God Mode)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => navigate("/admin")}
+              className="flex items-center gap-1 rounded bg-yellow-950/10 px-3 py-1 text-xs font-semibold hover:bg-yellow-950/20 transition-colors"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              Back to Platform
+            </button>
+            <button
+              onClick={() => setGodModeBannerDismissed(true)}
+              className="rounded p-1 hover:bg-yellow-950/10 transition-colors"
+              aria-label="Dismiss"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
       {/* Desktop Sidebar */}
       {!isMobile && (
         <aside
@@ -202,8 +232,8 @@ export function AppLayout({ children }: AppLayoutProps) {
       )}
 
       {/* Main content */}
-      <main className={cn("min-h-screen transition-all duration-300", !isMobile && (sidebarOpen ? "lg:pl-64" : "lg:pl-20"))}>
-        <header className="sticky top-0 z-30 flex h-14 md:h-16 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <main className={cn("min-h-screen transition-all duration-300", !isMobile && (sidebarOpen ? "lg:pl-64" : "lg:pl-20"), showGodModeBanner && "pt-10")}>
+        <header className={cn("sticky z-30 flex h-14 md:h-16 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60", showGodModeBanner ? "top-10" : "top-0")}>
           <Button variant="ghost" size="icon" className={cn(!isMobile && "hidden")} onClick={() => setMobileOpen(true)} aria-label={t("nav.openMenu", "Open menu")}>
             <Menu className="h-5 w-5" />
           </Button>

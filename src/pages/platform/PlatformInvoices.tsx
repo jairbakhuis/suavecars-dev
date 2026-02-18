@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { GenerateInvoiceDialog } from "@/components/platform/GenerateInvoiceDialog";
-import { usePlatformInvoices, useUpdatePlatformInvoiceStatus } from "@/hooks/use-platform-invoices";
+import { usePlatformInvoices, useUpdatePlatformInvoiceStatus, formatInvoiceAmount } from "@/hooks/use-platform-invoices";
 import { Plus, CheckCircle } from "lucide-react";
 import { format } from "date-fns";
 
@@ -45,7 +45,7 @@ export default function PlatformInvoices() {
                 <th className="p-4 font-medium">Invoice #</th>
                 <th className="p-4 font-medium">Tenant</th>
                 <th className="p-4 font-medium">Period</th>
-                <th className="p-4 font-medium">Vehicles</th>
+                <th className="p-4 font-medium">Vehicles (Peak)</th>
                 <th className="p-4 font-medium">Total</th>
                 <th className="p-4 font-medium">Status</th>
                 <th className="p-4 font-medium">Actions</th>
@@ -57,34 +57,37 @@ export default function PlatformInvoices() {
               ) : invoices.length === 0 ? (
                 <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">No invoices yet</td></tr>
               ) : (
-                invoices.map((inv) => (
-                  <tr key={inv.id} className="border-b last:border-0 hover:bg-muted/50">
-                    <td className="p-4 text-sm font-mono">{inv.invoice_number}</td>
-                    <td className="p-4 text-sm font-medium">{(inv as any).tenants?.name || "—"}</td>
-                    <td className="p-4 text-sm text-muted-foreground">
-                      {format(new Date(inv.billing_period_start), "MMM d")} – {format(new Date(inv.billing_period_end), "MMM d, yyyy")}
-                    </td>
-                    <td className="p-4 text-sm">{inv.vehicle_count}</td>
-                    <td className="p-4 text-sm font-medium">${inv.total_amount.toFixed(2)}</td>
-                    <td className="p-4">
-                      <StatusBadge variant={getStatusVariant(inv.payment_status)}>
-                        {inv.payment_status}
-                      </StatusBadge>
-                    </td>
-                    <td className="p-4">
-                      {inv.payment_status === "pending" && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleMarkPaid(inv.id)}
-                          disabled={updateStatus.isPending}
-                        >
-                          <CheckCircle className="mr-1 h-3 w-3" /> Mark Paid
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))
+                invoices.map((inv) => {
+                  const currency = (inv as any).currency || (inv as any).tenants?.billing_currency || "USD";
+                  return (
+                    <tr key={inv.id} className="border-b last:border-0 hover:bg-muted/50">
+                      <td className="p-4 text-sm font-mono">{inv.invoice_number}</td>
+                      <td className="p-4 text-sm font-medium">{(inv as any).tenants?.name || "—"}</td>
+                      <td className="p-4 text-sm text-muted-foreground">
+                        {format(new Date(inv.billing_period_start), "MMM d")} – {format(new Date(inv.billing_period_end), "MMM d, yyyy")}
+                      </td>
+                      <td className="p-4 text-sm">{inv.vehicle_count}</td>
+                      <td className="p-4 text-sm font-medium">{formatInvoiceAmount(inv.total_amount, currency)}</td>
+                      <td className="p-4">
+                        <StatusBadge variant={getStatusVariant(inv.payment_status)}>
+                          {inv.payment_status}
+                        </StatusBadge>
+                      </td>
+                      <td className="p-4">
+                        {inv.payment_status === "pending" && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleMarkPaid(inv.id)}
+                            disabled={updateStatus.isPending}
+                          >
+                            <CheckCircle className="mr-1 h-3 w-3" /> Mark Paid
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
