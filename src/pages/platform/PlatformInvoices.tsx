@@ -60,7 +60,16 @@ export default function PlatformInvoices() {
         body: { invoice_id: invoiceId },
       });
 
-      if (error) throw error;
+      // Handle "already paid" case — treat as success, not an error
+      if (error) {
+        const msg: string = (error as any)?.message || JSON.stringify(error);
+        if (msg.includes("already been paid") || msg.includes("already paid")) {
+          toast.success("Invoice was already paid and has been marked as paid.");
+          return;
+        }
+        throw error;
+      }
+
       if (!data?.url) throw new Error("No checkout URL returned");
 
       // Open Stripe checkout in a new tab
