@@ -10,6 +10,7 @@ import LoginRedirect from "./pages/platform/LoginRedirect";
 import PlatformDashboard from "./pages/platform/PlatformDashboard";
 import TenantManagement from "./pages/platform/TenantManagement";
 import PlatformInvoices from "./pages/platform/PlatformInvoices";
+import PayInvoice from "./pages/platform/PayInvoice";
 
 // Tenant admin pages
 import Dashboard from "./pages/Dashboard";
@@ -98,6 +99,7 @@ function AppRoutes() {
       <Route path="/admin" element={<ProtectedRoute requireSuperAdmin><PlatformDashboard /></ProtectedRoute>} />
       <Route path="/admin/tenants" element={<ProtectedRoute requireSuperAdmin><TenantManagement /></ProtectedRoute>} />
       <Route path="/admin/platform-invoices" element={<ProtectedRoute requireSuperAdmin><PlatformInvoices /></ProtectedRoute>} />
+      <Route path="/pay-invoice/:invoiceId" element={<PayInvoice />} />
 
       <Route path="/:slug" element={<TenantRouteWrapper />}>
         <Route index element={<Home />} />
