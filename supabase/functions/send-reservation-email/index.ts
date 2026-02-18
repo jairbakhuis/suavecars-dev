@@ -566,6 +566,21 @@ serve(async (req) => {
     if (customEmail) {
       console.log("Sending custom email to:", targetEmail);
 
+      // Fetch tenant settings first (needed for email HTML)
+      const tenantId = reservation.tenant_id;
+      const { data: emailSettings } = await supabase
+        .from("business_settings")
+        .select("key, value")
+        .eq("tenant_id", tenantId)
+        .in("key", ["email_sender_name", "email_reply_to", "company_name", "company_email", "business_name", "business_email"]);
+      
+      const getEmailSetting = (key: string, defaultValue: string = "") => {
+        return emailSettings?.find((s: any) => s.key === key)?.value || defaultValue;
+      };
+      
+      const senderName = getEmailSetting("email_sender_name", getEmailSetting("business_name", getEmailSetting("company_name", "Car Rental")));
+      const replyToAddr = getEmailSetting("email_reply_to", getEmailSetting("business_email", getEmailSetting("company_email")));
+
       const customEmailHtml = `
 <!DOCTYPE html>
 <html>
@@ -623,21 +638,6 @@ serve(async (req) => {
       const resendModule = await import("https://esm.sh/resend@2.0.0");
       const Resend = resendModule.Resend;
       const resend = new Resend(resendApiKey);
-
-      // Fetch tenant settings for email
-      const tenantId = reservation.tenant_id;
-      const { data: emailSettings } = await supabase
-        .from("business_settings")
-        .select("key, value")
-        .eq("tenant_id", tenantId)
-        .in("key", ["email_sender_name", "email_reply_to", "company_name", "company_email", "business_name", "business_email"]);
-      
-      const getEmailSetting = (key: string, defaultValue: string = "") => {
-        return emailSettings?.find((s: any) => s.key === key)?.value || defaultValue;
-      };
-      
-      const senderName = getEmailSetting("email_sender_name", getEmailSetting("business_name", getEmailSetting("company_name", "Car Rental")));
-      const replyToAddr = getEmailSetting("email_reply_to", getEmailSetting("business_email", getEmailSetting("company_email")));
 
       const emailOptions: any = {
         from: `${senderName} <noreply@suavecars.com>`,
