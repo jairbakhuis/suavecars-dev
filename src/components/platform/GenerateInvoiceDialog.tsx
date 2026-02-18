@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useTenantWithVehicleCount } from "@/hooks/use-tenants";
-import { useGeneratePlatformInvoice, getUnitPrice } from "@/hooks/use-platform-invoices";
+import { useGeneratePlatformInvoice, getUnitPrice, formatInvoiceAmount } from "@/hooks/use-platform-invoices";
 import { Loader2 } from "lucide-react";
 import { format } from "date-fns";
 
@@ -24,7 +24,8 @@ export function GenerateInvoiceDialog({ open, onOpenChange }: GenerateInvoiceDia
 
   const selectedTenant = tenants.find((t) => t.id === tenantId);
   const vehicleCount = selectedTenant?.vehicle_count || 0;
-  const unitPrice = getUnitPrice(vehicleCount);
+  const currency = (selectedTenant as any)?.billing_currency || "USD";
+  const unitPrice = getUnitPrice(currency);
   const total = vehicleCount * unitPrice;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -52,7 +53,7 @@ export function GenerateInvoiceDialog({ open, onOpenChange }: GenerateInvoiceDia
               <SelectContent>
                 {tenants.map((t) => (
                   <SelectItem key={t.id} value={t.id}>
-                    {t.name} ({t.vehicle_count} vehicles)
+                    {t.name} ({t.vehicle_count} vehicles · {(t as any).billing_currency || "USD"})
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -72,17 +73,24 @@ export function GenerateInvoiceDialog({ open, onOpenChange }: GenerateInvoiceDia
           {tenantId && (
             <div className="rounded-lg border p-4 space-y-2 bg-muted/50">
               <div className="flex justify-between text-sm">
-                <span>Vehicles</span>
+                <span>Currency</span>
+                <span className="font-medium">{currency}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span>Vehicles (peak count)</span>
                 <span className="font-medium">{vehicleCount}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span>Rate per vehicle</span>
-                <span className="font-medium">${unitPrice.toFixed(2)}</span>
+                <span className="font-medium">{formatInvoiceAmount(unitPrice, currency)}</span>
               </div>
               <div className="flex justify-between text-sm font-semibold border-t pt-2">
                 <span>Total</span>
-                <span>${total.toFixed(2)}</span>
+                <span>{formatInvoiceAmount(total, currency)}</span>
               </div>
+              <p className="text-xs text-muted-foreground">
+                Note: Invoice will use peak vehicle count from daily snapshots for the selected period.
+              </p>
             </div>
           )}
 

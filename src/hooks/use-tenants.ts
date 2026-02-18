@@ -122,7 +122,7 @@ export function useUpdateTenant() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, ...updates }: { id: string; name?: string; slug?: string; custom_domain?: string | null; subscription_status?: "active" | "trial" | "suspended" | "cancelled" }) => {
+    mutationFn: async ({ id, ...updates }: { id: string; name?: string; slug?: string; custom_domain?: string | null; subscription_status?: "active" | "trial" | "suspended" | "cancelled"; billing_currency?: "USD" | "XCG" }) => {
       const { data, error } = await supabase
         .from("tenants")
         .update(updates)
