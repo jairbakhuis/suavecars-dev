@@ -57,18 +57,14 @@ serve(async (req) => {
     const currency = invoice.currency || "USD";
     const tenantName = (invoice as any).tenants?.name || "Tenant";
 
-    // Build line item — Stripe requires amount in smallest currency unit
-    // For XCG we treat it as a generic currency; Stripe supports many currencies.
-    // XCG is not a Stripe-supported currency so we'll send USD equivalent for XCG
-    // and note the original currency in the description.
-    let stripeCurrency = currency.toLowerCase();
-    let stripeAmount = Math.round(invoice.total_amount * 100); // cents
-
-    // XCG is not a standard Stripe currency — fall back to USD display
-    if (currency === "XCG") {
-      stripeCurrency = "usd";
-      // Keep same numeric value but label correctly
+    if (currency !== "USD") {
+      return new Response(JSON.stringify({ error: "Stripe payments are only available for USD invoices." }), {
+        status: 400, headers: corsHeaders,
+      });
     }
+
+    const stripeCurrency = "usd";
+    const stripeAmount = Math.round(invoice.total_amount * 100); // cents
 
     const origin = req.headers.get("origin") || "https://suavecarssaas.lovable.app";
 
