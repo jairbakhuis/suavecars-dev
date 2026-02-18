@@ -6,15 +6,27 @@ import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
 import { useCurrency } from "@/hooks/use-currency";
 import { useTranslation } from "react-i18next";
+import { renderIcon } from "@/components/ui/icon-picker";
+
+interface CategoryOption {
+  name: string;
+  icon?: string | null;
+}
+
+interface ConfigOption {
+  value: string;
+  label: string;
+  icon?: string | null;
+}
 
 interface VehicleFiltersProps {
-  categories: string[];
+  categories: CategoryOption[];
   selectedCategories: string[];
   onCategoryChange: (categories: string[]) => void;
-  transmissions: string[];
+  transmissions: ConfigOption[];
   selectedTransmissions: string[];
   onTransmissionChange: (transmissions: string[]) => void;
-  fuelTypes: string[];
+  fuelTypes: ConfigOption[];
   selectedFuelTypes: string[];
   onFuelTypeChange: (fuelTypes: string[]) => void;
   priceRange: [number, number];
@@ -93,18 +105,23 @@ export function VehicleFilters({
         <div className="space-y-3">
           <Label className="text-base">{t("public.vehicles.category")}</Label>
           <div className="space-y-2">
-            {categories.map((category) => (
-              <div key={category} className="flex items-center space-x-2">
+            {categories.map((cat) => (
+              <div key={cat.name} className="flex items-center space-x-2">
                 <Checkbox
-                  id={`category-${category}`}
-                  checked={selectedCategories.includes(category)}
-                  onCheckedChange={() => toggleCategory(category)}
+                  id={`category-${cat.name}`}
+                  checked={selectedCategories.includes(cat.name)}
+                  onCheckedChange={() => toggleCategory(cat.name)}
                 />
                 <label
-                  htmlFor={`category-${category}`}
-                  className="text-sm cursor-pointer"
+                  htmlFor={`category-${cat.name}`}
+                  className="text-sm cursor-pointer flex items-center gap-1.5"
                 >
-                  {category}
+                  {cat.icon && (
+                    <span className="text-muted-foreground">
+                      {renderIcon(cat.icon, "h-3.5 w-3.5")}
+                    </span>
+                  )}
+                  {cat.name}
                 </label>
               </div>
             ))}
@@ -118,18 +135,23 @@ export function VehicleFilters({
         <div className="space-y-3">
           <Label className="text-base">{t("public.vehicles.transmission")}</Label>
           <div className="space-y-2">
-            {transmissions.map((transmission) => (
-              <div key={transmission} className="flex items-center space-x-2">
+            {transmissions.map((tr) => (
+              <div key={tr.value} className="flex items-center space-x-2">
                 <Checkbox
-                  id={`transmission-${transmission}`}
-                  checked={selectedTransmissions.includes(transmission)}
-                  onCheckedChange={() => toggleTransmission(transmission)}
+                  id={`transmission-${tr.value}`}
+                  checked={selectedTransmissions.includes(tr.value)}
+                  onCheckedChange={() => toggleTransmission(tr.value)}
                 />
                 <label
-                  htmlFor={`transmission-${transmission}`}
-                  className="text-sm capitalize cursor-pointer"
+                  htmlFor={`transmission-${tr.value}`}
+                  className="text-sm capitalize cursor-pointer flex items-center gap-1.5"
                 >
-                  {transmission}
+                  {tr.icon && (
+                    <span className="text-muted-foreground">
+                      {renderIcon(tr.icon, "h-3.5 w-3.5")}
+                    </span>
+                  )}
+                  {tr.label || tr.value}
                 </label>
               </div>
             ))}
@@ -143,18 +165,23 @@ export function VehicleFilters({
         <div className="space-y-3">
           <Label className="text-base">{t("public.vehicles.fuelType")}</Label>
           <div className="space-y-2">
-            {fuelTypes.map((fuelType) => (
-              <div key={fuelType} className="flex items-center space-x-2">
+            {fuelTypes.map((ft) => (
+              <div key={ft.value} className="flex items-center space-x-2">
                 <Checkbox
-                  id={`fuel-${fuelType}`}
-                  checked={selectedFuelTypes.includes(fuelType)}
-                  onCheckedChange={() => toggleFuelType(fuelType)}
+                  id={`fuel-${ft.value}`}
+                  checked={selectedFuelTypes.includes(ft.value)}
+                  onCheckedChange={() => toggleFuelType(ft.value)}
                 />
                 <label
-                  htmlFor={`fuel-${fuelType}`}
-                  className="text-sm capitalize cursor-pointer"
+                  htmlFor={`fuel-${ft.value}`}
+                  className="text-sm capitalize cursor-pointer flex items-center gap-1.5"
                 >
-                  {fuelType}
+                  {ft.icon && (
+                    <span className="text-muted-foreground">
+                      {renderIcon(ft.icon, "h-3.5 w-3.5")}
+                    </span>
+                  )}
+                  {ft.label || ft.value}
                 </label>
               </div>
             ))}
