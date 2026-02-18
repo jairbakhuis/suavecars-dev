@@ -55,6 +55,22 @@ serve(async (req) => {
       apiVersion: "2025-08-27.basil",
     });
 
+    // Check Stripe for any already-completed session for this invoice to prevent double charging
+    const existingSessions = await stripe.checkout.sessions.list({ limit: 5 });
+    const alreadyPaid = existingSessions.data.find(
+      (s) => s.metadata?.invoice_id === invoice_id && s.payment_status === "paid"
+    );
+    if (alreadyPaid) {
+      // Auto-reconcile: mark invoice as paid in DB
+      await supabase.from("platform_invoices").update({
+        payment_status: "paid",
+        paid_at: new Date().toISOString(),
+      }).eq("id", invoice_id);
+      return new Response(JSON.stringify({ error: "This invoice has already been paid." }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const tenantName = (invoice as any).tenants?.name || "Tenant";
     const stripeAmount = Math.round(invoice.total_amount * 100);
 
