@@ -125,22 +125,24 @@ export default function PlatformInvoices() {
                       <td className="p-4">
                         {isPending && (
                           <div className="flex items-center gap-2">
-                            {/* Stripe payment link — opens checkout in new tab */}
-                            <Button
-                              size="sm"
-                              variant="default"
-                              onClick={() => handleStripePayment(inv.id)}
-                              disabled={isProcessingPayment || updateStatus.isPending}
-                            >
-                              {isProcessingPayment ? (
-                                <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                              ) : (
-                                <CreditCard className="mr-1 h-3 w-3" />
-                              )}
-                              Pay via Stripe
-                              <ExternalLink className="ml-1 h-3 w-3" />
-                            </Button>
-                            {/* Manual mark-as-paid fallback */}
+                            {/* Stripe only for USD accounts */}
+                            {currency === "USD" && (
+                              <Button
+                                size="sm"
+                                variant="default"
+                                onClick={() => handleStripePayment(inv.id)}
+                                disabled={isProcessingPayment || updateStatus.isPending}
+                              >
+                                {isProcessingPayment ? (
+                                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                                ) : (
+                                  <CreditCard className="mr-1 h-3 w-3" />
+                                )}
+                                Pay via Stripe
+                                <ExternalLink className="ml-1 h-3 w-3" />
+                              </Button>
+                            )}
+                            {/* Manual mark-as-paid (always available) */}
                             <Button
                               size="sm"
                               variant="outline"
