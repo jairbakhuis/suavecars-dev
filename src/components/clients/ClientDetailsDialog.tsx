@@ -144,16 +144,14 @@ export function ClientDetailsDialog({
 
       if (uploadError) throw uploadError;
 
-      // Since it's a private bucket, create a signed URL
-      const { data: signedData, error: signedError } = await supabase.storage
+      // Bucket is public - use direct public URL
+      const { data: publicUrlData } = supabase.storage
         .from("driver-license-images")
-        .createSignedUrl(filePath, 60 * 60 * 24 * 365); // 1 year
-
-      if (signedError) throw signedError;
+        .getPublicUrl(filePath);
 
       await updateClient.mutateAsync({
         id: client.id,
-        driver_license_image_url: signedData.signedUrl,
+        driver_license_image_url: publicUrlData.publicUrl,
       });
 
       setLicenseImagePreview(URL.createObjectURL(file));
