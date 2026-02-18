@@ -2,6 +2,25 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
+export function useSendPlatformInvoiceEmail() {
+  return useMutation({
+    mutationFn: async (invoice_id: string) => {
+      const { data, error } = await supabase.functions.invoke("send-platform-invoice", {
+        body: { invoice_id },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      return data;
+    },
+    onSuccess: (_data, _vars) => {
+      toast.success("Invoice email sent successfully");
+    },
+    onError: (error: Error) => {
+      toast.error(`Failed to send email: ${error.message}`);
+    },
+  });
+}
+
 export function usePlatformInvoices() {
   return useQuery({
     queryKey: ["platform-invoices"],
@@ -97,9 +116,24 @@ export function useGeneratePlatformInvoice() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
+    onSuccess: async (data) => {
       queryClient.invalidateQueries({ queryKey: ["platform-invoices"] });
       toast.success("Invoice generated");
+      // Auto-send email to tenant's billing_email
+      if (data?.id) {
+        try {
+          const result = await supabase.functions.invoke("send-platform-invoice", {
+            body: { invoice_id: data.id },
+          });
+          if (result.error || result.data?.error) {
+            toast.warning("Invoice created but email could not be sent. Use 'Send Email' to retry.");
+          } else {
+            toast.success("Invoice email sent to tenant");
+          }
+        } catch {
+          toast.warning("Invoice created but email could not be sent. Use 'Send Email' to retry.");
+        }
+      }
     },
     onError: (error: Error) => {
       toast.error(`Failed to generate invoice: ${error.message}`);
