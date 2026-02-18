@@ -41,11 +41,27 @@ export default function Checkout() {
   ];
 
   const vehicleId = searchParams.get("vehicleId");
-  const pickupDate = searchParams.get("pickup") ? new Date(searchParams.get("pickup")!) : undefined;
-  const returnDate = searchParams.get("return") ? new Date(searchParams.get("return")!) : undefined;
-  const locationId = searchParams.get("location") || undefined;
   const pickupTime = searchParams.get("pickupTime") || "09:00";
   const returnTime = searchParams.get("returnTime") || "09:00";
+  const locationId = searchParams.get("location") || undefined;
+
+  const pickupDate = useMemo(() => {
+    const raw = searchParams.get("pickup");
+    if (!raw) return undefined;
+    const d = new Date(raw);
+    const [h, m] = pickupTime.split(":").map(Number);
+    d.setHours(h, m, 0, 0);
+    return d;
+  }, [searchParams, pickupTime]);
+
+  const returnDate = useMemo(() => {
+    const raw = searchParams.get("return");
+    if (!raw) return undefined;
+    const d = new Date(raw);
+    const [h, m] = returnTime.split(":").map(Number);
+    d.setHours(h, m, 0, 0);
+    return d;
+  }, [searchParams, returnTime]);
 
   const [currentStep, setCurrentStep] = useState(1);
   const [customerData, setCustomerData] = useState<CustomerFormData | null>(null);
