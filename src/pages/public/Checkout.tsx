@@ -242,6 +242,35 @@ export default function Checkout() {
         });
 
         if (clientError) throw clientError;
+      } else {
+        // Update existing client with latest info from this booking
+        const updatePayload: Record<string, unknown> = {
+          first_name: customerData.firstName,
+          last_name: customerData.lastName,
+          phone: customerData.phone,
+          address: customerData.address || null,
+          city: customerData.city || null,
+          communication_preference: customerData.communicationPreference || "email",
+        };
+
+        if (customerData.driverLicenseNumber) {
+          updatePayload.driver_license_number = customerData.driverLicenseNumber;
+        }
+        if (customerData.driverLicenseExpiry) {
+          updatePayload.driver_license_expiry = customerData.driverLicenseExpiry.toISOString().split("T")[0];
+        }
+        if (driverLicenseImageUrl) {
+          updatePayload.driver_license_image_url = driverLicenseImageUrl;
+        }
+
+        const { error: updateError } = await supabase
+          .from("clients")
+          .update(updatePayload)
+          .eq("id", clientId);
+
+        if (updateError) {
+          console.warn("Failed to update existing client:", updateError);
+        }
       }
 
       const dailyRate = vehicle.car_model!.daily_rate;
