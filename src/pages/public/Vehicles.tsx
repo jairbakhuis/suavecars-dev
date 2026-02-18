@@ -5,12 +5,13 @@ import { useBasePath } from "@/hooks/use-base-path";
 import { format, addDays, isBefore, startOfDay } from "date-fns";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { VehicleFilters } from "@/components/booking/VehicleFilters";
-import { useAvailableCarModels } from "@/hooks/use-public-data";
+import { useAvailableCarModels, usePublicCarCategories, usePublicConfigOptions } from "@/hooks/use-public-data";
 import { useCurrency } from "@/hooks/use-currency";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { SlidersHorizontal, CalendarIcon, AlertCircle, Car, Users, Fuel, ArrowRight, Sparkles, RefreshCw } from "lucide-react";
+import { renderIcon } from "@/components/ui/icon-picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Calendar } from "@/components/ui/calendar";
@@ -33,6 +34,8 @@ export default function Vehicles() {
   const returnDate = returnDateParam ? new Date(returnDateParam) : undefined;
 
   const { data: carModels, isLoading } = useAvailableCarModels(pickupDate, returnDate);
+  const { data: carCategories = [] } = usePublicCarCategories();
+  const { data: configOptions = [] } = usePublicConfigOptions();
 
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedTransmissions, setSelectedTransmissions] = useState<string[]>([]);
@@ -42,27 +45,43 @@ export default function Vehicles() {
   const filterOptions = useMemo(() => {
     if (!carModels) return { categories: [], transmissions: [], fuelTypes: [], maxPrice: 500 };
 
-    const categories = new Set<string>();
-    const transmissions = new Set<string>();
-    const fuelTypes = new Set<string>();
+    const categoryNames = new Set<string>();
+    const transmissionValues = new Set<string>();
+    const fuelTypeValues = new Set<string>();
     let maxPrice = 0;
 
     carModels.forEach((model) => {
-      if (model.category) categories.add(model.category);
-      if (model.transmission) transmissions.add(model.transmission);
-      if (model.fuel_type) fuelTypes.add(model.fuel_type);
-      if (model.daily_rate > maxPrice) {
-        maxPrice = model.daily_rate;
-      }
+      if (model.category) categoryNames.add(model.category);
+      if (model.transmission) transmissionValues.add(model.transmission);
+      if (model.fuel_type) fuelTypeValues.add(model.fuel_type);
+      if (model.daily_rate > maxPrice) maxPrice = model.daily_rate;
+    });
+
+    // Map category names to objects with icons from car_categories table
+    const categories = Array.from(categoryNames).sort().map((name) => {
+      const cat = carCategories.find((c) => c.name === name);
+      return { name, icon: cat?.icon ?? null };
+    });
+
+    // Map transmission values to objects with icons from config_options table
+    const transmissions = Array.from(transmissionValues).sort().map((value) => {
+      const opt = configOptions.find((o) => o.category === "transmission" && o.value === value);
+      return { value, label: opt?.label || value, icon: opt?.icon ?? null };
+    });
+
+    // Map fuel types to objects with icons from config_options table
+    const fuelTypes = Array.from(fuelTypeValues).sort().map((value) => {
+      const opt = configOptions.find((o) => o.category === "fuel_type" && o.value === value);
+      return { value, label: opt?.label || value, icon: opt?.icon ?? null };
     });
 
     return {
-      categories: Array.from(categories).sort(),
-      transmissions: Array.from(transmissions).sort(),
-      fuelTypes: Array.from(fuelTypes).sort(),
+      categories,
+      transmissions,
+      fuelTypes,
       maxPrice: Math.ceil(maxPrice / 50) * 50 || 500,
     };
-  }, [carModels]);
+  }, [carModels, carCategories, configOptions]);
 
   const filteredModels = useMemo(() => {
     if (!carModels) return [];
@@ -254,6 +273,8 @@ export default function Vehicles() {
                     locationId={locationParam || undefined}
                     pickupTime={pickupTimeParam || undefined}
                     returnTime={returnTimeParam || undefined}
+                    carCategories={carCategories}
+                    configOptions={configOptions}
                   />
                 ))}
               </div>
@@ -273,6 +294,8 @@ function VehicleCard({
   locationId,
   pickupTime,
   returnTime,
+  carCategories,
+  configOptions,
 }: { 
   carModel: {
     id: string;
@@ -291,6 +314,8 @@ function VehicleCard({
   locationId?: string;
   pickupTime?: string;
   returnTime?: string;
+  carCategories: { name: string; icon: string | null }[];
+  configOptions: { category: string; value: string; label: string; icon: string | null }[];
 }) {
   const { t } = useTranslation();
   const basePath = useBasePath();
@@ -305,6 +330,16 @@ function VehicleCard({
     const queryString = params.toString();
     return `${basePath}/vehicles/${carModel.id}${queryString ? `?${queryString}` : ''}`;
   };
+
+  const categoryIcon = carModel.category
+    ? carCategories.find((c) => c.name === carModel.category)?.icon ?? null
+    : null;
+  const transmissionOpt = carModel.transmission
+    ? configOptions.find((o) => o.category === "transmission" && o.value === carModel.transmission)
+    : null;
+  const fuelOpt = carModel.fuel_type
+    ? configOptions.find((o) => o.category === "fuel_type" && o.value === carModel.fuel_type)
+    : null;
 
   return (
     <Link 
@@ -333,12 +368,13 @@ function VehicleCard({
         
         {carModel.category && (
           <Badge 
-            className="absolute top-4 left-4 font-medium"
+            className="absolute top-4 left-4 font-medium flex items-center gap-1"
             style={{ 
               backgroundColor: `hsl(var(--dynamic-primary, var(--primary)))`,
               color: `hsl(var(--dynamic-primary-foreground, var(--primary-foreground)))`
             }}
           >
+            {categoryIcon && renderIcon(categoryIcon, "h-3 w-3")}
             {carModel.category}
           </Badge>
         )}
@@ -363,8 +399,8 @@ function VehicleCard({
         <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground mb-6">
           {carModel.transmission && (
             <span className="capitalize flex items-center gap-1.5 bg-muted px-3 py-1 rounded-full">
-              <GearIcon className="h-4 w-4" />
-              {carModel.transmission}
+              {transmissionOpt?.icon ? renderIcon(transmissionOpt.icon, "h-4 w-4") : <GearIcon className="h-4 w-4" />}
+              {transmissionOpt?.label || carModel.transmission}
             </span>
           )}
           {carModel.seats && (
@@ -375,8 +411,8 @@ function VehicleCard({
           )}
           {carModel.fuel_type && (
             <span className="flex items-center gap-1.5 capitalize bg-muted px-3 py-1 rounded-full">
-              <Fuel className="h-4 w-4" />
-              {carModel.fuel_type}
+              {fuelOpt?.icon ? renderIcon(fuelOpt.icon, "h-4 w-4") : <Fuel className="h-4 w-4" />}
+              {fuelOpt?.label || carModel.fuel_type}
             </span>
           )}
         </div>

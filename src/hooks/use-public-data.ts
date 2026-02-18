@@ -53,6 +53,36 @@ export function usePublicLocations() {
   });
 }
 
+// Fetch active car categories with icons
+export function usePublicCarCategories() {
+  const { tenantId } = useTenant();
+  return useQuery({
+    queryKey: ["public-car-categories", tenantId],
+    queryFn: async () => {
+      let query = supabase.from("car_categories").select("id, name, icon").eq("is_active", true).order("sort_order", { ascending: true });
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
+      if (error) throw error;
+      return data as { id: string; name: string; icon: string | null }[];
+    },
+  });
+}
+
+// Fetch active config options with icons
+export function usePublicConfigOptions() {
+  const { tenantId } = useTenant();
+  return useQuery({
+    queryKey: ["public-config-options", tenantId],
+    queryFn: async () => {
+      let query = supabase.from("config_options").select("id, category, value, label, icon").eq("is_active", true).order("sort_order", { ascending: true });
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
+      if (error) throw error;
+      return data as { id: string; category: string; value: string; label: string; icon: string | null }[];
+    },
+  });
+}
+
 // Fetch active rental extras
 export function usePublicExtras() {
   const { tenantId } = useTenant();
