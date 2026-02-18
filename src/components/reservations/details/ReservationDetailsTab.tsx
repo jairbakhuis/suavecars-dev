@@ -39,6 +39,7 @@ import {
   Edit2,
   Fuel,
   Loader2,
+  MapPin,
   Package,
   Plus,
   Save,
@@ -577,10 +578,13 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                 <span className="font-medium text-right">{reservation.return_location.name}</span>
               </div>
             )}
-            {(reservation as any).pickup_location_details && (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Location Details</span>
-                <span className="font-medium text-right">{(reservation as any).pickup_location_details}</span>
+            {reservation.pickup_location_details && (
+              <div className="flex flex-col gap-1 pt-1">
+                <span className="text-muted-foreground text-sm">Customer Address / Hotel</span>
+                <div className="flex items-start gap-2 rounded-md bg-muted border px-3 py-2 text-sm font-medium">
+                  <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
+                  <span>{reservation.pickup_location_details}</span>
+                </div>
               </div>
             )}
             {reservation.notes && (
@@ -893,11 +897,11 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                   <div className="flex items-center gap-2">
                     <span>${reservation.deposit_amount.toFixed(2)}</span>
                     {reservation.deposit_received ? (
-                      <Badge variant="outline" className="bg-green-500/10 text-green-700 border-green-200">
+                      <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
                         Received
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="bg-amber-500/10 text-amber-700 border-amber-200">
+                      <Badge variant="outline" className="bg-muted text-muted-foreground">
                         Pending
                       </Badge>
                     )}
