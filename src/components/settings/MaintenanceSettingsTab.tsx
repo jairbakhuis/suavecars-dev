@@ -3,10 +3,9 @@ import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
 import { toast } from "sonner";
-import { Wrench, AlertCircle, Save } from "lucide-react";
+import { Wrench, AlertCircle } from "lucide-react";
 
 export function MaintenanceSettingsTab() {
   const { t } = useTranslation();
@@ -23,29 +22,36 @@ export function MaintenanceSettingsTab() {
     if (reminderSetting) setReminderKm(reminderSetting.value);
   }, [settings]);
 
-  const handleSave = async () => {
+  const handleIntervalBlur = async () => {
     const interval = parseInt(intervalKm);
-    const reminder = parseInt(reminderKm);
-
     if (isNaN(interval) || interval <= 0) {
       toast.error(t("settings.maintenanceIntervalInvalid"));
       return;
     }
+    try {
+      await updateSetting.mutateAsync({ key: "maintenance_interval_km", value: intervalKm });
+      toast.success(t("settings.saved"));
+    } catch (error) {
+      toast.error(t("settings.saveFailed"));
+    }
+  };
+
+  const handleReminderBlur = async () => {
+    const reminder = parseInt(reminderKm);
     if (isNaN(reminder) || reminder <= 0) {
       toast.error(t("settings.maintenanceReminderInvalid"));
       return;
     }
-    if (reminder >= interval) {
+    const interval = parseInt(intervalKm);
+    if (!isNaN(interval) && reminder >= interval) {
       toast.error(t("settings.reminderLessThanInterval"));
       return;
     }
-
     try {
-      await updateSetting.mutateAsync({ key: "maintenance_interval_km", value: intervalKm });
       await updateSetting.mutateAsync({ key: "maintenance_reminder_km", value: reminderKm });
-      toast.success(t("settings.maintenanceSettingsSaved"));
+      toast.success(t("settings.saved"));
     } catch (error) {
-      toast.error(t("settings.maintenanceSettingsFailed"));
+      toast.error(t("settings.saveFailed"));
     }
   };
 
@@ -71,12 +77,26 @@ export function MaintenanceSettingsTab() {
           <div className="grid gap-6 md:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="interval">{t("settings.maintenanceIntervalKm")}</Label>
-              <Input id="interval" type="number" value={intervalKm} onChange={(e) => setIntervalKm(e.target.value)} min="1" />
+              <Input
+                id="interval"
+                type="number"
+                value={intervalKm}
+                onChange={(e) => setIntervalKm(e.target.value)}
+                onBlur={handleIntervalBlur}
+                min="1"
+              />
               <p className="text-sm text-muted-foreground">{t("settings.maintenanceIntervalHint")}</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="reminder">{t("settings.reminderThresholdKm")}</Label>
-              <Input id="reminder" type="number" value={reminderKm} onChange={(e) => setReminderKm(e.target.value)} min="1" />
+              <Input
+                id="reminder"
+                type="number"
+                value={reminderKm}
+                onChange={(e) => setReminderKm(e.target.value)}
+                onBlur={handleReminderBlur}
+                min="1"
+              />
               <p className="text-sm text-muted-foreground">{t("settings.reminderThresholdHint")}</p>
             </div>
           </div>
@@ -94,11 +114,6 @@ export function MaintenanceSettingsTab() {
               </p>
             </div>
           </div>
-
-          <Button onClick={handleSave} disabled={updateSetting.isPending}>
-            <Save className="mr-2 h-4 w-4" />
-            {t("settings.saveSettings")}
-          </Button>
         </CardContent>
       </Card>
 
