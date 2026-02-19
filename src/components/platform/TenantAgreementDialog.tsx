@@ -5,7 +5,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { InlineSignaturePad } from "@/components/reservations/wizard/InlineSignaturePad";
 import { useSignAgreement } from "@/hooks/use-tenant-agreement";
 import { Loader2, FileText, AlertCircle, CheckCircle2 } from "lucide-react";
@@ -46,11 +45,11 @@ export function TenantAgreementDialog({ tenantId, businessName, onSigned }: Tena
   return (
     <Dialog open modal>
       <DialogContent
-        className="max-w-3xl w-full max-h-[95vh] flex flex-col p-0 gap-0"
+        className="max-w-3xl w-full h-[95vh] flex flex-col p-0 gap-0"
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
-        {/* Header */}
+        {/* Header — fixed */}
         <div className="flex items-center gap-3 p-6 border-b shrink-0">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
             <FileText className="h-5 w-5 text-primary" />
@@ -61,8 +60,8 @@ export function TenantAgreementDialog({ tenantId, businessName, onSigned }: Tena
           </div>
         </div>
 
-        {/* Scrollable ToS content */}
-        <ScrollArea className="flex-1 min-h-0">
+        {/* Scrollable body */}
+        <div className="flex-1 min-h-0 overflow-y-auto">
           <div className="p-6 space-y-5">
             {/* Logo + title */}
             <div className="flex flex-col items-center gap-3 pb-4 border-b">
@@ -203,7 +202,7 @@ export function TenantAgreementDialog({ tenantId, businessName, onSigned }: Tena
               </p>
             </div>
           </div>
-        </ScrollArea>
+        </div>
       </DialogContent>
     </Dialog>
   );
