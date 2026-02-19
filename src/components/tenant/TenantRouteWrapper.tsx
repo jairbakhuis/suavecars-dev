@@ -1,6 +1,7 @@
 import { Outlet } from "react-router-dom";
 import { TenantProvider } from "@/contexts/TenantContext";
 import { useTenant } from "@/contexts/TenantContext";
+import { DisplayCurrencyProvider } from "@/contexts/DisplayCurrencyContext";
 import { Loader2, AlertCircle } from "lucide-react";
 
 function TenantGuard() {
@@ -35,25 +36,27 @@ function TenantGuard() {
 }
 
 /**
- * Wraps tenant-scoped routes with TenantProvider + guard.
- * Used in App.tsx as: <Route path="/:slug" element={<TenantRouteWrapper />}>
+ * Wraps tenant-scoped routes with TenantProvider + DisplayCurrencyProvider + guard.
  */
 export default function TenantRouteWrapper() {
   return (
     <TenantProvider>
-      <TenantGuard />
+      <DisplayCurrencyProvider>
+        <TenantGuard />
+      </DisplayCurrencyProvider>
     </TenantProvider>
   );
 }
 
 /**
- * Wraps custom-domain tenant routes. No slug param needed —
- * TenantProvider resolves via hostname.
+ * Wraps custom-domain tenant routes.
  */
 export function CustomDomainTenantWrapper() {
   return (
     <TenantProvider>
-      <TenantGuard />
+      <DisplayCurrencyProvider>
+        <TenantGuard />
+      </DisplayCurrencyProvider>
     </TenantProvider>
   );
 }

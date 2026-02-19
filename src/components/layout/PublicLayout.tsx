@@ -15,7 +15,7 @@ import { useBusinessSettings } from "@/hooks/use-settings";
 import { DynamicTheme } from "@/components/theme/DynamicTheme";
 import { useTenant } from "@/contexts/TenantContext";
 import { useTranslation } from "react-i18next";
-import { DisplayCurrencyProvider } from "@/contexts/DisplayCurrencyContext";
+
 import { CurrencySwitcher } from "@/components/public/CurrencySwitcher";
 import { useBasePath } from "@/hooks/use-base-path";
 
@@ -110,7 +110,6 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   );
 
   return (
-    <DisplayCurrencyProvider>
     <DynamicTheme>
       <div
         className="min-h-screen flex flex-col"
@@ -358,6 +357,6 @@ export function PublicLayout({ children }: PublicLayoutProps) {
         </footer>
       </div>
     </DynamicTheme>
-    </DisplayCurrencyProvider>
+    
   );
 }

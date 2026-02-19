@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, ReactNode } from "react";
+import { createContext, useContext, useState, useCallback, ReactNode } from "react";
 
 interface DisplayCurrencyContextValue {
   displayCurrency: string;
@@ -7,8 +7,25 @@ interface DisplayCurrencyContextValue {
 
 const DisplayCurrencyContext = createContext<DisplayCurrencyContextValue | null>(null);
 
+const STORAGE_KEY = "display-currency";
+
 export function DisplayCurrencyProvider({ children }: { children: ReactNode }) {
-  const [displayCurrency, setDisplayCurrency] = useState("");
+  const [displayCurrency, setDisplayCurrencyState] = useState(() => {
+    try {
+      return sessionStorage.getItem(STORAGE_KEY) || "";
+    } catch {
+      return "";
+    }
+  });
+
+  const setDisplayCurrency = useCallback((code: string) => {
+    setDisplayCurrencyState(code);
+    try {
+      sessionStorage.setItem(STORAGE_KEY, code);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   return (
     <DisplayCurrencyContext.Provider value={{ displayCurrency, setDisplayCurrency }}>
