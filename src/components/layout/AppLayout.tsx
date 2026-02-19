@@ -1,4 +1,4 @@
-import { ReactNode, useState } from "react";
+import { ReactNode, useState, useRef } from "react";
 import { OnboardingGuide } from "@/components/onboarding/OnboardingGuide";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -20,6 +20,9 @@ import {
   ArrowLeft,
   Ban,
   Headset,
+  Send,
+  X as XIcon,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,12 +46,102 @@ import { useBusinessSettings } from "@/hooks/use-settings";
 import { useTenant } from "@/contexts/TenantContext";
 import { TenantSwitcher } from "./TenantSwitcher";
 import { useAdminBasePath, usePublicSiteUrl } from "@/hooks/use-base-path";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 interface NavItem {
   titleKey: string;
   href: string;
   icon: React.ElementType;
   external?: boolean;
+}
+
+function SupportWidget({ userEmail }: { userEmail?: string }) {
+  const [open, setOpen] = useState(false);
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const handleSubmit = async () => {
+    if (!subject.trim() || !message.trim()) {
+      toast.error("Please fill in both subject and message");
+      return;
+    }
+    setSending(true);
+    try {
+      const { error } = await supabase.functions.invoke("send-support-email", {
+        body: { subject: subject.trim(), message: message.trim(), userEmail },
+      });
+      if (error) throw error;
+      toast.success("Your message has been sent! We'll get back to you soon.");
+      setSubject("");
+      setMessage("");
+      setOpen(false);
+    } catch {
+      toast.error("Failed to send message. Please try again.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          className="fixed bottom-6 right-6 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 transition-colors"
+          aria-label="Support"
+          title="Need help? Send us a message"
+        >
+          <Headset className="h-5 w-5" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="end"
+        className="w-80 p-4"
+        sideOffset={12}
+      >
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h4 className="font-semibold text-sm">Contact Support</h4>
+          </div>
+          <Input
+            placeholder="Subject"
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            maxLength={100}
+          />
+          <Textarea
+            placeholder="Describe your issue..."
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            rows={4}
+            maxLength={1000}
+          />
+          <Button
+            onClick={handleSubmit}
+            disabled={sending || !subject.trim() || !message.trim()}
+            className="w-full"
+            size="sm"
+          >
+            {sending ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4 mr-2" />
+            )}
+            {sending ? "Sending..." : "Send Message"}
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 interface AppLayoutProps {
@@ -312,16 +405,7 @@ export function AppLayout({ children }: AppLayoutProps) {
         <OnboardingGuide />
 
         {/* Floating Support Button */}
-        <a
-          href="https://bakhuismc.atlassian.net/servicedesk/customer/portal/34"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="fixed bottom-6 right-6 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 transition-colors"
-          aria-label="Support"
-          title="Need help? Raise a ticket"
-        >
-          <Headset className="h-5 w-5" />
-        </a>
+        <SupportWidget userEmail={user?.email} />
       </main>
     </div>
   );
