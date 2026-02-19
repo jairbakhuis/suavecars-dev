@@ -19,7 +19,7 @@ import {
   ShieldAlert,
   ArrowLeft,
   Ban,
-  LifeBuoy,
+  Headset,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -320,7 +320,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           aria-label="Support"
           title="Need help? Raise a ticket"
         >
-          <LifeBuoy className="h-5 w-5" />
+          <Headset className="h-5 w-5" />
         </a>
       </main>
     </div>
