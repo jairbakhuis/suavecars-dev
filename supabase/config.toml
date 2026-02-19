@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.create-platform-checkout]
 verify_jwt = false
+
+[functions.send-support-email]
+verify_jwt = false
