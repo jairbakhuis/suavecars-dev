@@ -147,8 +147,10 @@ export default function Checkout() {
   const handleConfirmBooking = async () => {
     if (!customerData || !vehicle || !pickupDate || !returnDate) return;
 
-    if (returnDate <= pickupDate) {
-      toast.error(t("public.checkout.returnAfterPickup", "Return date must be after pickup date."));
+    const diffMs = returnDate.getTime() - pickupDate.getTime();
+    const diffHours = diffMs / (1000 * 60 * 60);
+    if (diffHours < 4) {
+      toast.error(t("public.checkout.minimumRentalDuration", "Minimum rental duration is 4 hours."));
       return;
     }
     if (locationAddressMissing) {
