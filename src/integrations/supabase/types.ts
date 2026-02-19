@@ -1187,6 +1187,57 @@ export type Database = {
           },
         ]
       }
+      tenant_agreements: {
+        Row: {
+          business_name: string
+          created_at: string
+          id: string
+          ip_address: string | null
+          signature_url: string | null
+          signed_at: string
+          signed_by_name: string
+          tenant_id: string
+          terms_version: string
+        }
+        Insert: {
+          business_name: string
+          created_at?: string
+          id?: string
+          ip_address?: string | null
+          signature_url?: string | null
+          signed_at?: string
+          signed_by_name: string
+          tenant_id: string
+          terms_version?: string
+        }
+        Update: {
+          business_name?: string
+          created_at?: string
+          id?: string
+          ip_address?: string | null
+          signature_url?: string | null
+          signed_at?: string
+          signed_by_name?: string
+          tenant_id?: string
+          terms_version?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tenant_agreements_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tenant_agreements_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tenant_memberships: {
         Row: {
           created_at: string
