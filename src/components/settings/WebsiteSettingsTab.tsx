@@ -9,7 +9,7 @@ import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-setti
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Upload, X, Building2, Phone, Mail, MapPin, Clock, Type, Layout, MessageSquare, Globe, FileText, Star, Megaphone, Image } from "lucide-react";
-import { AIContentGenerator } from "./AIContentGenerator";
+
 import { ColorSchemeSelector, ColorScheme } from "./ColorSchemeSelector";
 
 interface Feature {
@@ -888,14 +888,6 @@ export function WebsiteSettingsTab() {
         </CardContent>
       </Card>
 
-      {/* AI Content Generator Section */}
-      <AIContentGenerator
-        businessDescription={businessDescription}
-        onDescriptionChange={handleDescriptionChange}
-        onContentGenerated={handleContentGenerated}
-        currentTagline={currentTagline}
-        currentFeatures={currentFeatures}
-      />
     </div>
   );
 }
