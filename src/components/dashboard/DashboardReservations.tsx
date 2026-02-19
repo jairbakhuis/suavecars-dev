@@ -2,15 +2,18 @@ import { useState, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
 import { Reservation as FullReservation } from "@/hooks/use-reservations";
+import { useVehicles, Vehicle } from "@/hooks/use-vehicles";
+import { VehiclePickupReturn, InspectionType } from "@/components/reservations/VehiclePickupReturn";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TableFilters, FilterConfig } from "@/components/ui/table-filters";
-import { Calendar as CalendarIcon, Clock, CheckCircle, ArrowUp, ArrowDown } from "lucide-react";
+import { Calendar as CalendarIcon, Clock, CheckCircle, ArrowUp, ArrowDown, Play } from "lucide-react";
 import { format, isToday, isFuture, parseISO, startOfDay, addDays, addMonths, isBefore } from "date-fns";
 
 interface Reservation {
@@ -19,6 +22,8 @@ interface Reservation {
   start_date: string;
   end_date: string;
   status: "pending" | "confirmed" | "active" | "completed" | "cancelled";
+  vehicle_id?: string;
+  client_id?: string;
   clients?: {
     first_name: string;
     last_name: string;
@@ -42,10 +47,13 @@ export function DashboardReservations({
   isLoading,
 }: DashboardReservationsProps) {
   const { t } = useTranslation();
+  const { data: vehicles = [] } = useVehicles();
   const [showCompleted, setShowCompleted] = useState(false);
   const [upcomingFilter, setUpcomingFilter] = useState<string>("all");
   const [selectedReservation, setSelectedReservation] = useState<FullReservation | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [inspectionReservation, setInspectionReservation] = useState<Reservation | null>(null);
+  const [inspectionType, setInspectionType] = useState<InspectionType>("pickup");
   const [filteredToday, setFilteredToday] = useState<Reservation[]>([]);
   const [filteredUpcoming, setFilteredUpcoming] = useState<Reservation[]>([]);
   const [filteredCompleted, setFilteredCompleted] = useState<Reservation[]>([]);
@@ -128,6 +136,11 @@ export function DashboardReservations({
   const dateSortFn = (a: Reservation, b: Reservation) => parseISO(a.start_date).getTime() - parseISO(b.start_date).getTime();
   const statusSortFn = (a: Reservation, b: Reservation) => a.status.localeCompare(b.status);
 
+  const handleStartProcess = useCallback((reservation: Reservation, type: InspectionType) => {
+    setInspectionReservation(reservation);
+    setInspectionType(type);
+  }, []);
+
   const todaysColumns = [
     {
       header: t("common.status"),
@@ -154,6 +167,29 @@ export function DashboardReservations({
     { header: t("reservations.client"), sortable: true, sortFn: clientSortFn, cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-" },
     { header: t("reservations.vehicle"), sortable: true, sortFn: vehicleSortFn, cell: (row: Reservation) => row.vehicles?.car_models ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model} (${row.vehicles.license_plate})` : "-" },
     { header: t("common.status"), sortable: true, sortFn: statusSortFn, cell: (row: Reservation) => <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge> },
+    {
+      header: t("common.actions", "Actions"),
+      cell: (row: Reservation) => {
+        const activityType = getActivityType(row);
+        const canPickup = activityType === "pickup" && (row.status === "confirmed" || row.status === "pending");
+        const canReturn = activityType === "return" && row.status === "active";
+        if (!canPickup && !canReturn) return null;
+        return (
+          <Button
+            size="sm"
+            variant={canPickup ? "default" : "secondary"}
+            className="flex items-center gap-1"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleStartProcess(row, canPickup ? "pickup" : "return");
+            }}
+          >
+            <Play className="h-3 w-3" />
+            {canPickup ? t("reservations.pickup") : t("reservations.return")}
+          </Button>
+        );
+      },
+    },
   ];
 
   const upcomingColumns = [
@@ -270,6 +306,18 @@ export function DashboardReservations({
       </div>
 
       <ReservationDetailsDialog reservation={selectedReservation} open={dialogOpen} onOpenChange={setDialogOpen} />
+
+      {inspectionReservation && (
+        <VehiclePickupReturn
+          reservation={inspectionReservation as unknown as FullReservation}
+          vehicle={vehicles.find((v) => v.id === inspectionReservation.vehicle_id) as Vehicle}
+          open={!!inspectionReservation}
+          onOpenChange={(open) => {
+            if (!open) setInspectionReservation(null);
+          }}
+          type={inspectionType}
+        />
+      )}
     </div>
   );
 }
