@@ -31,7 +31,9 @@ export function OnboardingGuide() {
     goToStep,
   } = useOnboarding();
 
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(
+    typeof window !== "undefined" && window.innerWidth < 640
+  );
 
   if (!isVisible) return null;
 
@@ -56,7 +58,7 @@ export function OnboardingGuide() {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] sm:w-80 rounded-xl border bg-card shadow-2xl flex flex-col max-h-[calc(100vh-6rem)]">
+    <div className="fixed bottom-4 right-4 z-50 w-72 sm:w-80 rounded-xl border bg-card shadow-2xl flex flex-col max-h-[60vh] sm:max-h-[calc(100vh-6rem)]">
       {/* Header */}
       <div className="flex items-center justify-between gap-2 p-4 pb-3 border-b">
         <div className="flex items-center gap-2 min-w-0">
