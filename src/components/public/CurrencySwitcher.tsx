@@ -21,8 +21,9 @@ export function CurrencySwitcher() {
   // Gather which currencies have exchange rates configured (+ base currency itself)
   const availableCurrencies = SUPPORTED_CURRENCIES.filter((c) => {
     if (c.code === baseCurrency) return true;
+    // Show if tenant configured a rate OR if a default fallback rate exists
     const rate = settings.find((s) => s.key === `exchange_rate_${c.code}`)?.value;
-    return rate && parseFloat(rate) > 0;
+    return (rate && parseFloat(rate) > 0) || c.code !== baseCurrency;
   });
 
   // If only one currency available, don't show switcher
