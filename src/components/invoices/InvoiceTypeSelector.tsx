@@ -61,7 +61,7 @@ export function InvoiceTypeSelector({
               Damage Invoice
               {hasDamages && (
                 <Badge variant="destructive" className="ml-2">
-                  {damageCount} damage{damageCount !== 1 ? "s" : ""} - $
+                  {damageCount} damage{damageCount !== 1 ? "s" : ""} - 
                   {estimatedDamageCost.toFixed(2)}
                 </Badge>
               )}

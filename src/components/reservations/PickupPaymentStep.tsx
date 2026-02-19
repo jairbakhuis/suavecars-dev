@@ -108,7 +108,7 @@ export function PickupPaymentStep({
           <div className="flex items-center justify-between">
             <div>
               <p className="font-medium">Total Rental Amount</p>
-              <p className="text-2xl font-bold">${totalAmount.toLocaleString()}</p>
+              <p className="text-2xl font-bold">{formatCurrency(totalAmount)}</p>
             </div>
             <div className="flex items-center gap-2">
               <Switch
