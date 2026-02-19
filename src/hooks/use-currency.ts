@@ -14,6 +14,25 @@ export const SUPPORTED_CURRENCIES: CurrencyConfig[] = [
   { code: "XCG", symbol: "cg", name: "Caribbean Guilder (Curaçao/St. Maarten)", locale: "nl-CW" },
 ];
 
+// Default exchange rates (relative to USD) used when tenant hasn't configured rates
+const DEFAULT_RATES_TO_USD: Record<string, number> = {
+  USD: 1,
+  EUR: 0.92,
+  XCG: 1.79,
+};
+
+/**
+ * Get a fallback exchange rate from one currency to another using default USD-based rates.
+ */
+function getDefaultRate(from: string, to: string): number {
+  const fromToUsd = DEFAULT_RATES_TO_USD[from];
+  const toToUsd = DEFAULT_RATES_TO_USD[to];
+  if (fromToUsd && toToUsd) {
+    return toToUsd / fromToUsd;
+  }
+  return 1;
+}
+
 export function getCurrencyConfig(code: string): CurrencyConfig {
   return SUPPORTED_CURRENCIES.find((c) => c.code === code) || SUPPORTED_CURRENCIES[0];
 }
@@ -75,7 +94,8 @@ export function useCurrency() {
       const rate = parseFloat(rateSetting.value);
       if (!isNaN(rate) && rate > 0) return rate;
     }
-    return 1;
+    // Fallback to default exchange rates when no tenant rate is configured
+    return getDefaultRate(baseCurrencyCode, effectiveCurrency);
   };
 
   const rate = getRate();
