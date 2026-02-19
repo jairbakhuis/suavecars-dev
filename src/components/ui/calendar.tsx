@@ -36,7 +36,7 @@ function CustomCaption(props: CaptionProps) {
           goToMonth(setMonth(currentMonth, parseInt(value)));
         }}
       >
-        <SelectTrigger className="h-7 w-[110px] text-xs font-medium border shadow-none focus:ring-0 px-2 bg-popover text-popover-foreground border-border">
+        <SelectTrigger className="h-7 w-[110px] text-xs font-medium border shadow-none focus:ring-0 px-2 bg-background text-foreground border-border">
           <SelectValue />
         </SelectTrigger>
         <SelectContent className="pointer-events-auto">
@@ -53,7 +53,7 @@ function CustomCaption(props: CaptionProps) {
           goToMonth(setYear(currentMonth, parseInt(value)));
         }}
       >
-        <SelectTrigger className="h-7 w-[70px] text-xs font-medium border shadow-none focus:ring-0 px-2 bg-popover text-popover-foreground border-border">
+        <SelectTrigger className="h-7 w-[70px] text-xs font-medium border shadow-none focus:ring-0 px-2 bg-background text-foreground border-border">
           <SelectValue />
         </SelectTrigger>
         <SelectContent className="pointer-events-auto">
