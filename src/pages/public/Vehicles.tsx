@@ -529,7 +529,7 @@ function NoVehiclesAvailable({
                         setNewReturnDate(addDays(date, 1));
                       }
                     }}
-                    disabled={(date) => isBefore(date, today)}
+                    disabled={(date) => false}
                     initialFocus
                   />
                 </PopoverContent>
@@ -554,7 +554,6 @@ function NoVehiclesAvailable({
                     selected={newReturnDate}
                     onSelect={setNewReturnDate}
                     disabled={(date) => 
-                      isBefore(date, today) || 
                       (newPickupDate ? isBefore(date, newPickupDate) : false)
                     }
                     initialFocus

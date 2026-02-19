@@ -235,7 +235,7 @@ export function CustomerForm({ onSubmit, defaultValues, children }: CustomerForm
                         mode="single"
                         selected={field.value ?? undefined}
                         onSelect={field.onChange}
-                        disabled={(date) => date < new Date()}
+                        disabled={(date) => false}
                         initialFocus
                         className={cn("p-3 pointer-events-auto")}
                       />
