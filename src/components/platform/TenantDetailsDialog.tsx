@@ -1,12 +1,13 @@
 import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useUpdateTenant } from "@/hooks/use-tenants";
-import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn, FileText, Download, Shield, Send } from "lucide-react";
+import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn, FileText, Download, Shield, Send, Eye } from "lucide-react";
 import { format } from "date-fns";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useNavigate } from "react-router-dom";
@@ -47,6 +48,23 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
   const [billingCurrency, setBillingCurrency] = useState("USD");
   const [subscriptionStatus, setSubscriptionStatus] = useState("trial");
   const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [pdfViewerOpen, setPdfViewerOpen] = useState(false);
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [isLoadingPdf, setIsLoadingPdf] = useState(false);
+
+  const handleViewAgreement = async () => {
+    if (!agreement?.signature_url) return;
+    setIsLoadingPdf(true);
+    try {
+      const url = await getAgreementSignedUrl(agreement.signature_url);
+      setPdfUrl(url);
+      setPdfViewerOpen(true);
+    } catch {
+      toast.error("Could not load the agreement PDF.");
+    } finally {
+      setIsLoadingPdf(false);
+    }
+  };
 
   const handleResendAgreementEmail = async () => {
     if (!agreement || !tenant) return;
@@ -275,6 +293,22 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
                     variant="outline"
                     size="sm"
                     className="flex-1"
+                    onClick={handleViewAgreement}
+                    disabled={isLoadingPdf}
+                  >
+                    {isLoadingPdf ? (
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Eye className="mr-1.5 h-3.5 w-3.5" />
+                    )}
+                    View Agreement
+                  </Button>
+                )}
+                {agreement.signature_url && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1"
                     onClick={async () => {
                       try {
                         const url = await getAgreementSignedUrl(agreement.signature_url!);
@@ -285,7 +319,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
                     }}
                   >
                     <Download className="mr-1.5 h-3.5 w-3.5" />
-                    Download PDF
+                    Download
                   </Button>
                 )}
                 <Button
@@ -300,7 +334,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
                   ) : (
                     <Send className="mr-1.5 h-3.5 w-3.5" />
                   )}
-                  {isSendingEmail ? "Sending…" : "Resend Email"}
+                  {isSendingEmail ? "Sending…" : "Resend"}
                 </Button>
               </div>
             </div>
@@ -340,6 +374,28 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
           </div>
         </div>
       </DialogContent>
+
+      {/* PDF Viewer Sheet */}
+      <Sheet open={pdfViewerOpen} onOpenChange={setPdfViewerOpen}>
+        <SheetContent side="right" className="w-full sm:max-w-3xl p-0 flex flex-col">
+          <SheetHeader className="px-6 py-4 border-b flex-shrink-0">
+            <SheetTitle className="flex items-center gap-2">
+              <FileText className="h-4 w-4" />
+              Service Agreement — {agreement?.business_name}
+            </SheetTitle>
+          </SheetHeader>
+          <div className="flex-1 overflow-hidden">
+            {pdfUrl && (
+              <iframe
+                src={pdfUrl}
+                className="w-full h-full border-0"
+                title="Service Agreement PDF"
+              />
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
     </Dialog>
   );
 }
+
