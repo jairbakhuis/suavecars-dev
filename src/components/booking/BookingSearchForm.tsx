@@ -82,7 +82,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
                 mode="single"
                 selected={pickupDate}
                 onSelect={setPickupDate}
-                disabled={(date) => false}
+                disabled={(date) => date < new Date()}
                 initialFocus
                 className="p-3 pointer-events-auto"
               />

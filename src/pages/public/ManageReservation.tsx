@@ -340,7 +340,7 @@ export default function ManageReservation() {
                                 mode="single"
                                 selected={newStartDate}
                                 onSelect={setNewStartDate}
-                                disabled={(date) => false}
+                                disabled={(date) => date < new Date()}
                               />
                             </PopoverContent>
                           </Popover>
