@@ -562,9 +562,6 @@ export default function Checkout() {
                         <p className="text-sm text-muted-foreground">
                           {vehicle.car_model?.year}
                         </p>
-                        <p className="text-sm text-muted-foreground">
-                          {t("public.checkout.license")}: {vehicle.license_plate}
-                        </p>
                       </div>
                     </div>
 
