@@ -12,6 +12,9 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import suavecarLogo from "@/assets/suavecars-logo.png";
 import { useMemo } from "react";
+import { TenantAgreementDialog } from "@/components/platform/TenantAgreementDialog";
+import { useMyAgreement } from "@/hooks/use-tenant-agreement";
+
 
 function generateSlug(name: string): string {
   return name
@@ -29,6 +32,10 @@ export default function LoginRedirect() {
   const navigate = useNavigate();
   const { user, isSuperAdmin, isAdmin, tenantMemberships, isLoading } = useAuth();
   const [resolving, setResolving] = useState(false);
+  const [resolvedTenantId, setResolvedTenantId] = useState<string | null>(null);
+  const [resolvedTenantName, setResolvedTenantName] = useState<string>("");
+  const [resolvedSlug, setResolvedSlug] = useState<string | null>(null);
+  const [showAgreement, setShowAgreement] = useState(false);
 
   const [showCompanySetup, setShowCompanySetup] = useState(false);
   const [companyName, setCompanyName] = useState("");
@@ -39,6 +46,9 @@ export default function LoginRedirect() {
 
   const autoSlug = useMemo(() => generateSlug(companyName), [companyName]);
   const displaySlug = slugEdited ? companySlug : autoSlug;
+
+  // Check agreement status once we have a tenantId
+  const { data: myAgreement, isLoading: agreementLoading } = useMyAgreement(resolvedTenantId);
 
   useEffect(() => {
     if (isLoading || !user) return;
@@ -61,12 +71,15 @@ export default function LoginRedirect() {
       const tenantId = tenantMemberships[0].tenant_id;
       supabase
         .from("tenants")
-        .select("slug")
+        .select("slug, name")
         .eq("id", tenantId)
         .single()
         .then(({ data }) => {
           if (data?.slug) {
-            navigate(`/${data.slug}/admin`, { replace: true });
+            setResolvedTenantId(tenantId);
+            setResolvedSlug(data.slug);
+            setResolvedTenantName(data.name || "");
+            // Agreement check happens via useMyAgreement hook
           } else if (isSuperAdmin) {
             navigate("/admin", { replace: true });
           }
@@ -80,6 +93,20 @@ export default function LoginRedirect() {
       return;
     }
   }, [user, isSuperAdmin, isAdmin, tenantMemberships, isLoading, navigate]);
+
+  // Once agreement status is known, either show dialog or navigate
+  useEffect(() => {
+    if (!resolvedTenantId || !resolvedSlug || agreementLoading) return;
+    if (myAgreement === undefined) return; // still loading
+
+    if (myAgreement === null) {
+      // No agreement signed yet — show the dialog
+      setShowAgreement(true);
+    } else {
+      // Already signed — proceed to dashboard
+      navigate(`/${resolvedSlug}/admin`, { replace: true });
+    }
+  }, [resolvedTenantId, resolvedSlug, myAgreement, agreementLoading, navigate]);
 
   const handleSlugChange = (value: string) => {
     setSlugEdited(true);
@@ -129,7 +156,7 @@ export default function LoginRedirect() {
     setSetupSubmitting(false);
   };
 
-  if (isLoading || resolving) {
+  if (isLoading || resolving || (resolvedTenantId && agreementLoading)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -139,7 +166,19 @@ export default function LoginRedirect() {
 
   if (!user) return <Auth />;
 
+  // Blocking agreement dialog for tenants that haven't signed yet
+  if (showAgreement && resolvedTenantId && resolvedSlug) {
+    return (
+      <TenantAgreementDialog
+        tenantId={resolvedTenantId}
+        businessName={resolvedTenantName}
+        onSigned={() => navigate(`/${resolvedSlug}/admin`, { replace: true })}
+      />
+    );
+  }
+
   if (showCompanySetup) {
+
     return (
       <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
         <Card className="w-full max-w-md">

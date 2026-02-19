@@ -7,9 +7,12 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { CreateTenantDialog } from "@/components/platform/CreateTenantDialog";
 import { TenantDetailsDialog } from "@/components/platform/TenantDetailsDialog";
 import { useTenantWithVehicleCount, useDeleteTenant, useUpdateTenant } from "@/hooks/use-tenants";
-import { Plus, Building2, Globe, Trash2, Pencil, Check, X, LogIn, Info } from "lucide-react";
+import { Plus, Building2, Globe, Trash2, Pencil, Check, X, LogIn, Info, FileText, Download } from "lucide-react";
 import { format } from "date-fns";
 import { useNavigate } from "react-router-dom";
+import { useAllTenantAgreements, getAgreementSignedUrl } from "@/hooks/use-tenant-agreement";
+import type { TenantAgreement } from "@/hooks/use-tenant-agreement";
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,6 +42,19 @@ export default function TenantManagement() {
   const deleteTenant = useDeleteTenant();
   const updateTenant = useUpdateTenant();
   const navigate = useNavigate();
+  const tenantIds = tenants.map((t) => t.id);
+  const { data: agreements = [] } = useAllTenantAgreements(tenantIds);
+  const agreementMap = new Map(agreements.map((a) => [a.tenant_id, a]));
+
+  const handleDownloadAgreement = async (agreement: TenantAgreement) => {
+    if (!agreement.signature_url) return;
+    try {
+      const url = await getAgreementSignedUrl(agreement.signature_url);
+      window.open(url, "_blank");
+    } catch {
+      // silently fail
+    }
+  };
 
   const getStatusVariant = (status: string) => {
     switch (status) {
@@ -80,15 +96,16 @@ export default function TenantManagement() {
                 <th className="p-4 font-medium">Vehicles</th>
                 <th className="p-4 font-medium">Currency</th>
                 <th className="p-4 font-medium">Status</th>
+                <th className="p-4 font-medium">Agreement</th>
                 <th className="p-4 font-medium">Created</th>
                 <th className="p-4 font-medium w-24"></th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
-                <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">Loading...</td></tr>
+                <tr><td colSpan={9} className="p-8 text-center text-muted-foreground">Loading...</td></tr>
               ) : tenants.length === 0 ? (
-                <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">No tenants yet</td></tr>
+                <tr><td colSpan={9} className="p-8 text-center text-muted-foreground">No tenants yet</td></tr>
               ) : (
                 tenants.map((t) => (
                   <tr key={t.id} className="border-b last:border-0 hover:bg-muted/50">
@@ -181,13 +198,35 @@ export default function TenantManagement() {
                       </Select>
                     </td>
                     <td className="p-4">
-                      <StatusBadge variant={getStatusVariant(t.subscription_status)}>
-                        {t.subscription_status}
-                      </StatusBadge>
-                    </td>
-                    <td className="p-4 text-sm text-muted-foreground">
-                      {format(new Date(t.created_at), "MMM d, yyyy")}
-                    </td>
+                       <StatusBadge variant={getStatusVariant(t.subscription_status)}>
+                         {t.subscription_status}
+                       </StatusBadge>
+                     </td>
+                     <td className="p-4">
+                       {(() => {
+                         const agreement = agreementMap.get(t.id);
+                         if (agreement) {
+                           return (
+                             <button
+                               onClick={() => handleDownloadAgreement(agreement)}
+                               className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium bg-green-100 text-green-800 hover:bg-green-200 transition-colors"
+                             >
+                               <FileText className="h-3 w-3" />
+                               Signed {format(new Date(agreement.signed_at), "MMM d")}
+                               <Download className="h-3 w-3" />
+                             </button>
+                           );
+                         }
+                         return (
+                           <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium bg-amber-100 text-amber-800">
+                             Pending
+                           </span>
+                         );
+                       })()}
+                     </td>
+                     <td className="p-4 text-sm text-muted-foreground">
+                       {format(new Date(t.created_at), "MMM d, yyyy")}
+                     </td>
                     <td className="p-4">
                       <div className="flex items-center gap-1">
                         <TooltipProvider>

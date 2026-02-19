@@ -6,10 +6,12 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useUpdateTenant } from "@/hooks/use-tenants";
-import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn } from "lucide-react";
+import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn, FileText, Download, Shield } from "lucide-react";
 import { format } from "date-fns";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useNavigate } from "react-router-dom";
+import { useTenantAgreement, getAgreementSignedUrl } from "@/hooks/use-tenant-agreement";
+
 
 interface Tenant {
   id: string;
@@ -33,6 +35,8 @@ interface TenantDetailsDialogProps {
 export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetailsDialogProps) {
   const updateTenant = useUpdateTenant();
   const navigate = useNavigate();
+  const { data: agreement } = useTenantAgreement(tenant?.id);
+
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -209,6 +213,61 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
               </Select>
             </div>
           </div>
+        </div>
+
+        <Separator />
+
+        {/* Service Agreement Section */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Shield className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm font-medium">Service Agreement</span>
+          </div>
+          {agreement ? (
+            <div className="rounded-lg border bg-green-50 dark:bg-green-950/20 p-3 space-y-2">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                <span className="text-muted-foreground">Signed by</span>
+                <span className="font-medium">{agreement.signed_by_name}</span>
+                <span className="text-muted-foreground">Business name</span>
+                <span className="font-medium">{agreement.business_name}</span>
+                <span className="text-muted-foreground">Signed at</span>
+                <span className="font-medium">{format(new Date(agreement.signed_at), "MMM d, yyyy HH:mm")}</span>
+                {agreement.ip_address && (
+                  <>
+                    <span className="text-muted-foreground">IP address</span>
+                    <span className="font-medium font-mono">{agreement.ip_address}</span>
+                  </>
+                )}
+                <span className="text-muted-foreground">Terms version</span>
+                <span className="font-medium">{agreement.terms_version}</span>
+              </div>
+              {agreement.signature_url && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={async () => {
+                    try {
+                      const url = await getAgreementSignedUrl(agreement.signature_url!);
+                      window.open(url, "_blank");
+                    } catch {
+                      // silently fail
+                    }
+                  }}
+                >
+                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  Download Signed PDF
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-lg border bg-amber-50 dark:bg-amber-950/20 p-3">
+              <p className="text-xs text-amber-800 dark:text-amber-400 flex items-center gap-1.5">
+                <FileText className="h-3.5 w-3.5" />
+                No service agreement signed yet. The tenant will be prompted upon next login.
+              </p>
+            </div>
+          )}
         </div>
 
         <Separator />
