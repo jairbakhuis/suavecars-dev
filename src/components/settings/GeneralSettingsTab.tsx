@@ -1,9 +1,8 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import {
   Select,
@@ -12,10 +11,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
 import { languages } from "@/i18n/config";
 import { toast } from "sonner";
-import { Loader2, Save, Percent, Banknote, Globe, Coins, MessageCircle, Upload, X, ImageIcon, Clock, Fuel } from "lucide-react";
+import { Loader2, Percent, Banknote, Globe, Coins, MessageCircle, Upload, X, ImageIcon, Clock, Fuel } from "lucide-react";
 import { SUPPORTED_CURRENCIES, formatCurrencySimple } from "@/hooks/use-currency";
 import { EmailSettingsCard } from "./EmailSettingsCard";
 import { supabase } from "@/integrations/supabase/client";
@@ -41,69 +41,45 @@ export function GeneralSettingsTab() {
   const [exchangeRates, setExchangeRates] = useState<Record<string, string>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Track initial values to avoid saving on first render
+  const initializedRef = useRef(false);
+
   useEffect(() => {
     const taxSetting = settings?.find((s) => s.key === "tax_rate");
-    if (taxSetting) {
-      setTaxRate(taxSetting.value);
-    }
+    if (taxSetting) setTaxRate(taxSetting.value);
     
     const depositEnabledSetting = settings?.find((s) => s.key === "deposit_enabled");
-    if (depositEnabledSetting) {
-      setDepositEnabled(depositEnabledSetting.value === "true");
-    }
+    if (depositEnabledSetting) setDepositEnabled(depositEnabledSetting.value === "true");
     
     const depositAmountSetting = settings?.find((s) => s.key === "deposit_amount");
-    if (depositAmountSetting) {
-      setDepositAmount(depositAmountSetting.value);
-    }
+    if (depositAmountSetting) setDepositAmount(depositAmountSetting.value);
 
     const currencySetting = settings?.find((s) => s.key === "currency");
-    if (currencySetting) {
-      setCurrency(currencySetting.value);
-    }
+    if (currencySetting) setCurrency(currencySetting.value);
 
     const whatsappSetting = settings?.find((s) => s.key === "whatsapp_number");
-    if (whatsappSetting) {
-      setWhatsappNumber(whatsappSetting.value);
-    }
+    if (whatsappSetting) setWhatsappNumber(whatsappSetting.value);
 
     const logoSetting = settings?.find((s) => s.key === "website_logo_url");
-    if (logoSetting) {
-      setLogoUrl(logoSetting.value);
-    }
+    if (logoSetting) setLogoUrl(logoSetting.value);
 
     const cutoffSetting = settings?.find((s) => s.key === "modification_cutoff_hours");
-    if (cutoffSetting) {
-      setModificationCutoff(cutoffSetting.value);
-    }
+    if (cutoffSetting) setModificationCutoff(cutoffSetting.value);
 
     const dpEnabledSetting = settings?.find((s) => s.key === "downpayment_enabled");
-    if (dpEnabledSetting) {
-      setDownpaymentEnabled(dpEnabledSetting.value === "true");
-    }
+    if (dpEnabledSetting) setDownpaymentEnabled(dpEnabledSetting.value === "true");
     const dpBankSetting = settings?.find((s) => s.key === "downpayment_bank_account");
-    if (dpBankSetting) {
-      setDownpaymentBankAccount(dpBankSetting.value);
-    }
+    if (dpBankSetting) setDownpaymentBankAccount(dpBankSetting.value);
     const dpBankNameSetting = settings?.find((s) => s.key === "downpayment_bank_name");
-    if (dpBankNameSetting) {
-      setDownpaymentBankName(dpBankNameSetting.value);
-    }
+    if (dpBankNameSetting) setDownpaymentBankName(dpBankNameSetting.value);
     const dpBicSetting = settings?.find((s) => s.key === "downpayment_bic_swift");
-    if (dpBicSetting) {
-      setDownpaymentBicSwift(dpBicSetting.value);
-    }
+    if (dpBicSetting) setDownpaymentBicSwift(dpBicSetting.value);
     const dpAmountSetting = settings?.find((s) => s.key === "downpayment_amount");
-    if (dpAmountSetting) {
-      setDownpaymentAmount(dpAmountSetting.value);
-    }
+    if (dpAmountSetting) setDownpaymentAmount(dpAmountSetting.value);
 
     const fuelPriceSetting = settings?.find((s) => s.key === "fuel_price_per_eighth");
-    if (fuelPriceSetting) {
-      setFuelPricePerEighth(fuelPriceSetting.value);
-    }
+    if (fuelPriceSetting) setFuelPricePerEighth(fuelPriceSetting.value);
 
-    // Load exchange rates
     const rates: Record<string, string> = {};
     SUPPORTED_CURRENCIES.forEach((c) => {
       const rateSetting = settings?.find((s) => s.key === `exchange_rate_${c.code}`);
@@ -111,20 +87,26 @@ export function GeneralSettingsTab() {
     });
     setExchangeRates(rates);
 
-    // Apply saved language from database
     const langSetting = settings?.find((s) => s.key === "website_language");
     if (langSetting?.value && langSetting.value !== i18n.language) {
       i18n.changeLanguage(langSetting.value);
     }
+
+    initializedRef.current = true;
   }, [settings]);
+
+  const autoSave = useCallback(async (key: string, value: string, options?: { is_public?: boolean }) => {
+    try {
+      await updateSetting.mutateAsync({ key, value, ...options });
+      toast.success(t("settings.saved"));
+    } catch (error) {
+      toast.error(t("settings.saveFailed"));
+    }
+  }, [updateSetting, t]);
 
   const handleLanguageChange = (langCode: string) => {
     i18n.changeLanguage(langCode);
-    // Persist language to database so public website picks it up
-    updateSetting.mutate(
-      { key: "website_language", value: langCode, is_public: true },
-      { onSuccess: () => toast.success(t("settings.saved")) }
-    );
+    autoSave("website_language", langCode, { is_public: true });
   };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -179,21 +161,6 @@ export function GeneralSettingsTab() {
     }
   };
 
-  const handleSaveTaxRate = async () => {
-    const rate = parseFloat(taxRate);
-    if (isNaN(rate) || rate < 0 || rate > 100) {
-      toast.error(t("settings.taxRateInvalid"));
-      return;
-    }
-
-    try {
-      await updateSetting.mutateAsync({ key: "tax_rate", value: taxRate });
-      toast.success(t("settings.saved"));
-    } catch (error) {
-      toast.error(t("settings.saveFailed"));
-    }
-  };
-
   const handleToggleDeposit = async (enabled: boolean) => {
     setDepositEnabled(enabled);
     try {
@@ -202,21 +169,6 @@ export function GeneralSettingsTab() {
     } catch (error) {
       toast.error(t("settings.saveFailed"));
       setDepositEnabled(!enabled);
-    }
-  };
-
-  const handleSaveDepositAmount = async () => {
-    const amount = parseFloat(depositAmount);
-    if (isNaN(amount) || amount < 0) {
-      toast.error(t("settings.depositAmountInvalid"));
-      return;
-    }
-
-    try {
-      await updateSetting.mutateAsync({ key: "deposit_amount", value: depositAmount });
-      toast.success(t("settings.saved"));
-    } catch (error) {
-      toast.error(t("settings.saveFailed"));
     }
   };
 
@@ -230,6 +182,64 @@ export function GeneralSettingsTab() {
       toast.error(t("settings.saveFailed"));
       setCurrency(previousCurrency);
     }
+  };
+
+  // Auto-save handlers for blur events
+  const handleTaxRateBlur = () => {
+    const rate = parseFloat(taxRate);
+    if (isNaN(rate) || rate < 0 || rate > 100) {
+      toast.error(t("settings.taxRateInvalid"));
+      return;
+    }
+    autoSave("tax_rate", taxRate);
+  };
+
+  const handleDepositAmountBlur = () => {
+    const amount = parseFloat(depositAmount);
+    if (isNaN(amount) || amount < 0) {
+      toast.error(t("settings.depositAmountInvalid"));
+      return;
+    }
+    autoSave("deposit_amount", depositAmount);
+  };
+
+  const handleExchangeRateBlur = (currCode: string) => {
+    const val = exchangeRates[currCode];
+    if (!val || isNaN(parseFloat(val)) || parseFloat(val) <= 0) return;
+    autoSave(`exchange_rate_${currCode}`, val, { is_public: true });
+  };
+
+  const handleWhatsappBlur = () => {
+    if (whatsappNumber) autoSave("whatsapp_number", whatsappNumber);
+  };
+
+  const handleDownpaymentFieldBlur = (key: string, value: string) => {
+    if (key === "downpayment_amount") {
+      const amount = parseFloat(value);
+      if (isNaN(amount) || amount < 0) {
+        toast.error(t("settings.downpaymentAmountInvalid"));
+        return;
+      }
+    }
+    if (value) autoSave(key, value);
+  };
+
+  const handleFuelPriceBlur = () => {
+    const price = parseFloat(fuelPricePerEighth);
+    if (isNaN(price) || price < 0) {
+      toast.error(t("settings.fuelPriceInvalid", "Please enter a valid fuel price"));
+      return;
+    }
+    autoSave("fuel_price_per_eighth", fuelPricePerEighth);
+  };
+
+  const handleModificationCutoffBlur = () => {
+    const hours = parseInt(modificationCutoff);
+    if (isNaN(hours) || hours < 0) {
+      toast.error(t("settings.cutoffInvalid"));
+      return;
+    }
+    autoSave("modification_cutoff_hours", modificationCutoff);
   };
 
   if (isLoading) {
@@ -388,46 +398,18 @@ export function GeneralSettingsTab() {
                   <Label htmlFor={`rate-${targetCurr.code}`} className="text-sm">
                     1 {currency} = ? {targetCurr.code} ({targetCurr.symbol})
                   </Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id={`rate-${targetCurr.code}`}
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={exchangeRates[targetCurr.code] || ""}
-                      onChange={(e) =>
-                        setExchangeRates((prev) => ({ ...prev, [targetCurr.code]: e.target.value }))
-                      }
-                      placeholder="0.00"
-                    />
-                    <Button
-                      onClick={async () => {
-                        const val = exchangeRates[targetCurr.code];
-                        if (!val || isNaN(parseFloat(val)) || parseFloat(val) <= 0) {
-                          toast.error(t("settings.invalidRate", "Please enter a valid rate"));
-                          return;
-                        }
-                        try {
-                          await updateSetting.mutateAsync({
-                            key: `exchange_rate_${targetCurr.code}`,
-                            value: val,
-                            is_public: true,
-                          });
-                          toast.success(t("settings.saved"));
-                        } catch {
-                          toast.error(t("settings.saveFailed"));
-                        }
-                      }}
-                      disabled={updateSetting.isPending}
-                      size="icon"
-                    >
-                      {updateSetting.isPending ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Save className="h-4 w-4" />
-                      )}
-                    </Button>
-                  </div>
+                  <Input
+                    id={`rate-${targetCurr.code}`}
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={exchangeRates[targetCurr.code] || ""}
+                    onChange={(e) =>
+                      setExchangeRates((prev) => ({ ...prev, [targetCurr.code]: e.target.value }))
+                    }
+                    onBlur={() => handleExchangeRateBlur(targetCurr.code)}
+                    placeholder="0.00"
+                  />
                 </div>
               ))}
             </div>
@@ -450,25 +432,17 @@ export function GeneralSettingsTab() {
           <div className="grid gap-4 max-w-sm">
             <div className="space-y-2">
               <Label htmlFor="tax-rate">{t("settings.taxRate")} (%)</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="tax-rate"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.01"
-                  value={taxRate}
-                  onChange={(e) => setTaxRate(e.target.value)}
-                  placeholder="0"
-                />
-                <Button onClick={handleSaveTaxRate} disabled={updateSetting.isPending}>
-                  {updateSetting.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Save className="h-4 w-4" />
-                  )}
-                </Button>
-              </div>
+              <Input
+                id="tax-rate"
+                type="number"
+                min="0"
+                max="100"
+                step="0.01"
+                value={taxRate}
+                onChange={(e) => setTaxRate(e.target.value)}
+                onBlur={handleTaxRateBlur}
+                placeholder="0"
+              />
             </div>
           </div>
 
@@ -512,32 +486,14 @@ export function GeneralSettingsTab() {
           <div className="grid gap-4 max-w-sm">
             <div className="space-y-2">
               <Label htmlFor="whatsapp-number">{t("settings.phoneNumber")}</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="whatsapp-number"
-                  type="tel"
-                  value={whatsappNumber}
-                  onChange={(e) => setWhatsappNumber(e.target.value)}
-                  placeholder="+31612345678"
-                />
-                <Button
-                  onClick={async () => {
-                    try {
-                      await updateSetting.mutateAsync({ key: "whatsapp_number", value: whatsappNumber });
-                      toast.success(t("settings.saved"));
-                    } catch (error) {
-                      toast.error(t("settings.saveFailed"));
-                    }
-                  }}
-                  disabled={updateSetting.isPending}
-                >
-                  {updateSetting.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Save className="h-4 w-4" />
-                  )}
-                </Button>
-              </div>
+              <Input
+                id="whatsapp-number"
+                type="tel"
+                value={whatsappNumber}
+                onChange={(e) => setWhatsappNumber(e.target.value)}
+                onBlur={handleWhatsappBlur}
+                placeholder="+31612345678"
+              />
             </div>
           </div>
         </CardContent>
@@ -567,24 +523,16 @@ export function GeneralSettingsTab() {
             <div className="grid gap-4 max-w-sm">
               <div className="space-y-2">
                 <Label htmlFor="deposit-amount">{t("settings.depositAmountLabel")} ({formatCurrencySimple(0, currency).charAt(0)})</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="deposit-amount"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={depositAmount}
-                    onChange={(e) => setDepositAmount(e.target.value)}
-                    placeholder="300"
-                  />
-                  <Button onClick={handleSaveDepositAmount} disabled={updateSetting.isPending}>
-                    {updateSetting.isPending ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Save className="h-4 w-4" />
-                    )}
-                  </Button>
-                </div>
+                <Input
+                  id="deposit-amount"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={depositAmount}
+                  onChange={(e) => setDepositAmount(e.target.value)}
+                  onBlur={handleDepositAmountBlur}
+                  placeholder="300"
+                />
               </div>
             </div>
           )}
@@ -624,107 +572,46 @@ export function GeneralSettingsTab() {
             <div className="grid gap-4 max-w-sm">
               <div className="space-y-2">
                 <Label htmlFor="downpayment-bank-name">{t("settings.bankName")}</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="downpayment-bank-name"
-                    value={downpaymentBankName}
-                    onChange={(e) => setDownpaymentBankName(e.target.value)}
-                    placeholder="e.g. ING Bank"
-                  />
-                  <Button
-                    onClick={async () => {
-                      try {
-                        await updateSetting.mutateAsync({ key: "downpayment_bank_name", value: downpaymentBankName });
-                        toast.success(t("settings.saved"));
-                      } catch (error) {
-                        toast.error(t("settings.saveFailed"));
-                      }
-                    }}
-                    disabled={updateSetting.isPending}
-                  >
-                    {updateSetting.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  </Button>
-                </div>
+                <Input
+                  id="downpayment-bank-name"
+                  value={downpaymentBankName}
+                  onChange={(e) => setDownpaymentBankName(e.target.value)}
+                  onBlur={() => handleDownpaymentFieldBlur("downpayment_bank_name", downpaymentBankName)}
+                  placeholder="e.g. ING Bank"
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="downpayment-bank">{t("settings.bankAccount")}</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="downpayment-bank"
-                    value={downpaymentBankAccount}
-                    onChange={(e) => setDownpaymentBankAccount(e.target.value)}
-                    placeholder="NL00 BANK 0000 0000 00"
-                  />
-                  <Button
-                    onClick={async () => {
-                      try {
-                        await updateSetting.mutateAsync({ key: "downpayment_bank_account", value: downpaymentBankAccount });
-                        toast.success(t("settings.saved"));
-                      } catch (error) {
-                        toast.error(t("settings.saveFailed"));
-                      }
-                    }}
-                    disabled={updateSetting.isPending}
-                  >
-                    {updateSetting.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  </Button>
-                </div>
+                <Input
+                  id="downpayment-bank"
+                  value={downpaymentBankAccount}
+                  onChange={(e) => setDownpaymentBankAccount(e.target.value)}
+                  onBlur={() => handleDownpaymentFieldBlur("downpayment_bank_account", downpaymentBankAccount)}
+                  placeholder="NL00 BANK 0000 0000 00"
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="downpayment-bic">{t("settings.bicSwift")}</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="downpayment-bic"
-                    value={downpaymentBicSwift}
-                    onChange={(e) => setDownpaymentBicSwift(e.target.value)}
-                    placeholder="BANKXX2X"
-                  />
-                  <Button
-                    onClick={async () => {
-                      try {
-                        await updateSetting.mutateAsync({ key: "downpayment_bic_swift", value: downpaymentBicSwift });
-                        toast.success(t("settings.saved"));
-                      } catch (error) {
-                        toast.error(t("settings.saveFailed"));
-                      }
-                    }}
-                    disabled={updateSetting.isPending}
-                  >
-                    {updateSetting.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  </Button>
-                </div>
+                <Input
+                  id="downpayment-bic"
+                  value={downpaymentBicSwift}
+                  onChange={(e) => setDownpaymentBicSwift(e.target.value)}
+                  onBlur={() => handleDownpaymentFieldBlur("downpayment_bic_swift", downpaymentBicSwift)}
+                  placeholder="BANKXX2X"
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="downpayment-amount">{t("settings.downpaymentAmount")} ({formatCurrencySimple(0, currency).charAt(0)})</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="downpayment-amount"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={downpaymentAmount}
-                    onChange={(e) => setDownpaymentAmount(e.target.value)}
-                    placeholder="100"
-                  />
-                  <Button
-                    onClick={async () => {
-                      const amount = parseFloat(downpaymentAmount);
-                      if (isNaN(amount) || amount < 0) {
-                        toast.error(t("settings.downpaymentAmountInvalid"));
-                        return;
-                      }
-                      try {
-                        await updateSetting.mutateAsync({ key: "downpayment_amount", value: downpaymentAmount });
-                        toast.success(t("settings.saved"));
-                      } catch (error) {
-                        toast.error(t("settings.saveFailed"));
-                      }
-                    }}
-                    disabled={updateSetting.isPending}
-                  >
-                    {updateSetting.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  </Button>
-                </div>
+                <Input
+                  id="downpayment-amount"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={downpaymentAmount}
+                  onChange={(e) => setDownpaymentAmount(e.target.value)}
+                  onBlur={() => handleDownpaymentFieldBlur("downpayment_amount", downpaymentAmount)}
+                  placeholder="100"
+                />
               </div>
             </div>
           )}
@@ -746,35 +633,16 @@ export function GeneralSettingsTab() {
           <div className="grid gap-4 max-w-sm">
             <div className="space-y-2">
               <Label htmlFor="fuel-price">{t("settings.fuelPricePerEighth", "Price per 1/8 tank")} ({formatCurrencySimple(0, currency).charAt(0)})</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="fuel-price"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={fuelPricePerEighth}
-                  onChange={(e) => setFuelPricePerEighth(e.target.value)}
-                  placeholder="25"
-                />
-                <Button
-                  onClick={async () => {
-                    const price = parseFloat(fuelPricePerEighth);
-                    if (isNaN(price) || price < 0) {
-                      toast.error(t("settings.fuelPriceInvalid", "Please enter a valid fuel price"));
-                      return;
-                    }
-                    try {
-                      await updateSetting.mutateAsync({ key: "fuel_price_per_eighth", value: fuelPricePerEighth });
-                      toast.success(t("settings.saved"));
-                    } catch (error) {
-                      toast.error(t("settings.saveFailed"));
-                    }
-                  }}
-                  disabled={updateSetting.isPending}
-                >
-                  {updateSetting.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                </Button>
-              </div>
+              <Input
+                id="fuel-price"
+                type="number"
+                min="0"
+                step="0.01"
+                value={fuelPricePerEighth}
+                onChange={(e) => setFuelPricePerEighth(e.target.value)}
+                onBlur={handleFuelPriceBlur}
+                placeholder="25"
+              />
               <p className="text-sm text-muted-foreground">
                 {t("settings.fuelChargeHint", "When a vehicle is returned with less fuel than at pickup, this amount is charged for each 1/8 tank difference.")}
               </p>
@@ -808,39 +676,16 @@ export function GeneralSettingsTab() {
           <div className="grid gap-4 max-w-sm">
             <div className="space-y-2">
               <Label htmlFor="modification-cutoff">{t("settings.cutoffHours")}</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="modification-cutoff"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={modificationCutoff}
-                  onChange={(e) => setModificationCutoff(e.target.value)}
-                  placeholder="24"
-                />
-                <Button
-                  onClick={async () => {
-                    const hours = parseInt(modificationCutoff);
-                    if (isNaN(hours) || hours < 0) {
-                      toast.error(t("settings.cutoffInvalid"));
-                      return;
-                    }
-                    try {
-                      await updateSetting.mutateAsync({ key: "modification_cutoff_hours", value: modificationCutoff });
-                      toast.success(t("settings.saved"));
-                    } catch (error) {
-                      toast.error(t("settings.saveFailed"));
-                    }
-                  }}
-                  disabled={updateSetting.isPending}
-                >
-                  {updateSetting.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Save className="h-4 w-4" />
-                  )}
-                </Button>
-              </div>
+              <Input
+                id="modification-cutoff"
+                type="number"
+                min="0"
+                step="1"
+                value={modificationCutoff}
+                onChange={(e) => setModificationCutoff(e.target.value)}
+                onBlur={handleModificationCutoffBlur}
+                placeholder="24"
+              />
               <p className="text-sm text-muted-foreground">
                 {t("settings.cutoffZeroHint")}
               </p>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
 import { toast } from "sonner";
-import { Save, RotateCcw, Eye } from "lucide-react";
+import { RotateCcw, Eye } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -91,44 +91,60 @@ export function ContractTemplateTab() {
   const updateSetting = useUpdateBusinessSetting();
   
   const [template, setTemplate] = useState("");
-  const [hasChanges, setHasChanges] = useState(false);
+  const debounceRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Load current template from settings
   useEffect(() => {
     const contractSetting = settings.find((s) => s.key === "contract_template");
     if (contractSetting) {
       setTemplate(contractSetting.value);
     } else if (settings.length > 0) {
-      // If no template exists yet, use default
       setTemplate(DEFAULT_TEMPLATE);
     }
   }, [settings]);
 
-  const handleSave = async () => {
+  const saveTemplate = useCallback(async (value: string) => {
     try {
       await updateSetting.mutateAsync({
         key: "contract_template",
-        value: template,
+        value,
       });
       toast.success(t("settings.contractTemplateSaved"));
-      setHasChanges(false);
     } catch (error) {
       toast.error(t("settings.contractTemplateFailed"));
     }
+  }, [updateSetting, t]);
+
+  const handleTemplateChange = (value: string) => {
+    setTemplate(value);
+    // Debounce auto-save for textarea (1.5s after last keystroke)
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      saveTemplate(value);
+    }, 1500);
+  };
+
+  const handleTemplateBlur = () => {
+    // Save immediately on blur, cancel any pending debounce
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    saveTemplate(template);
   };
 
   const handleReset = () => {
     setTemplate(DEFAULT_TEMPLATE);
-    setHasChanges(true);
+    saveTemplate(DEFAULT_TEMPLATE);
   };
 
   const insertPlaceholder = (placeholder: string) => {
-    setTemplate((prev) => prev + placeholder);
-    setHasChanges(true);
+    const newTemplate = template + placeholder;
+    setTemplate(newTemplate);
+    // Debounce save after inserting placeholder
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      saveTemplate(newTemplate);
+    }, 1500);
   };
 
   const getPreviewText = () => {
-    // Replace placeholders with sample data for preview
     const sampleData: Record<string, string> = {
       "{customer_name}": "John Doe",
       "{customer_phone}": "+1 555-0123",
@@ -202,24 +218,14 @@ export function ContractTemplateTab() {
                 <RotateCcw className="mr-2 h-4 w-4" />
                 {t("settings.resetToDefault")}
               </Button>
-              <Button
-                size="sm"
-                onClick={handleSave}
-                disabled={updateSetting.isPending || !hasChanges}
-              >
-                <Save className="mr-2 h-4 w-4" />
-                {updateSetting.isPending ? t("settings.saving") : t("settings.saveTemplate")}
-              </Button>
             </div>
           </div>
         </CardHeader>
         <CardContent>
           <Textarea
             value={template}
-            onChange={(e) => {
-              setTemplate(e.target.value);
-              setHasChanges(true);
-            }}
+            onChange={(e) => handleTemplateChange(e.target.value)}
+            onBlur={handleTemplateBlur}
             className="min-h-[500px] font-mono text-sm"
             placeholder="Enter your contract template here..."
           />

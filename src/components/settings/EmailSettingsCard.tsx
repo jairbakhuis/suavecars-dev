@@ -3,10 +3,9 @@ import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
+import { useUpdateBusinessSetting } from "@/hooks/use-settings";
 import { toast } from "sonner";
-import { Loader2, Save, Mail, Info } from "lucide-react";
+import { Mail, Info } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface EmailSettingsCardProps {
@@ -21,22 +20,14 @@ export function EmailSettingsCard({ settings }: EmailSettingsCardProps) {
 
   useEffect(() => {
     const senderNameSetting = settings?.find((s) => s.key === "email_sender_name");
-    if (senderNameSetting) {
-      setSenderName(senderNameSetting.value);
-    }
+    if (senderNameSetting) setSenderName(senderNameSetting.value);
 
     const replyToSetting = settings?.find((s) => s.key === "email_reply_to");
-    if (replyToSetting) {
-      setReplyToEmail(replyToSetting.value);
-    }
+    if (replyToSetting) setReplyToEmail(replyToSetting.value);
   }, [settings]);
 
-  const handleSaveSenderName = async () => {
-    if (!senderName.trim()) {
-      toast.error(t("settings.emailSenderNameRequired"));
-      return;
-    }
-
+  const handleSenderNameBlur = async () => {
+    if (!senderName.trim()) return;
     try {
       await updateSetting.mutateAsync({ key: "email_sender_name", value: senderName.trim() });
       toast.success(t("settings.saved"));
@@ -45,19 +36,13 @@ export function EmailSettingsCard({ settings }: EmailSettingsCardProps) {
     }
   };
 
-  const handleSaveReplyTo = async () => {
-    if (!replyToEmail.trim()) {
-      toast.error(t("settings.emailReplyToRequired"));
-      return;
-    }
-
-    // Basic email validation
+  const handleReplyToBlur = async () => {
+    if (!replyToEmail.trim()) return;
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(replyToEmail.trim())) {
       toast.error(t("validation.invalidEmail"));
       return;
     }
-
     try {
       await updateSetting.mutateAsync({ key: "email_reply_to", value: replyToEmail.trim() });
       toast.success(t("settings.saved"));
@@ -91,21 +76,13 @@ export function EmailSettingsCard({ settings }: EmailSettingsCardProps) {
             <p className="text-sm text-muted-foreground">
               {t("settings.emailSenderNameHint")}
             </p>
-            <div className="flex gap-2">
-              <Input
-                id="sender-name"
-                value={senderName}
-                onChange={(e) => setSenderName(e.target.value)}
-                placeholder="My Rental Company"
-              />
-              <Button onClick={handleSaveSenderName} disabled={updateSetting.isPending}>
-                {updateSetting.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
+            <Input
+              id="sender-name"
+              value={senderName}
+              onChange={(e) => setSenderName(e.target.value)}
+              onBlur={handleSenderNameBlur}
+              placeholder="My Rental Company"
+            />
           </div>
 
           <div className="space-y-2">
@@ -113,22 +90,14 @@ export function EmailSettingsCard({ settings }: EmailSettingsCardProps) {
             <p className="text-sm text-muted-foreground">
               {t("settings.emailReplyToDescription")}
             </p>
-            <div className="flex gap-2">
-              <Input
-                id="reply-to-email"
-                type="email"
-                value={replyToEmail}
-                onChange={(e) => setReplyToEmail(e.target.value)}
-                placeholder="reservations@yourcompany.com"
-              />
-              <Button onClick={handleSaveReplyTo} disabled={updateSetting.isPending}>
-                {updateSetting.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
+            <Input
+              id="reply-to-email"
+              type="email"
+              value={replyToEmail}
+              onChange={(e) => setReplyToEmail(e.target.value)}
+              onBlur={handleReplyToBlur}
+              placeholder="reservations@yourcompany.com"
+            />
           </div>
         </div>
 
