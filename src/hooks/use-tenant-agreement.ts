@@ -111,6 +111,26 @@ export function useSignAgreement() {
         .single();
 
       if (error) throw error;
+
+      // Send signed PDF via email (best-effort, don't block on failure)
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.access_token) {
+          await supabase.functions.invoke("send-agreement-email", {
+            body: {
+              tenantId,
+              businessName,
+              signedByName,
+              signedAt: signedAt.toISOString(),
+              ipAddress,
+              storagePath,
+            },
+          });
+        }
+      } catch (emailErr) {
+        console.warn("Agreement email notification failed (non-blocking):", emailErr);
+      }
+
       return (data as unknown) as TenantAgreement;
     },
     onSuccess: (data) => {
