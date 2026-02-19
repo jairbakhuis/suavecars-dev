@@ -13,7 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TableFilters, FilterConfig } from "@/components/ui/table-filters";
-import { Calendar as CalendarIcon, Clock, CheckCircle, ArrowUp, ArrowDown, Play } from "lucide-react";
+import { Calendar as CalendarIcon, Clock, CheckCircle, ArrowUp, ArrowDown, PlayCircle, StopCircle } from "lucide-react";
 import { format, isToday, isFuture, parseISO, startOfDay, addDays, addMonths, isBefore } from "date-fns";
 
 interface Reservation {
@@ -177,14 +177,18 @@ export function DashboardReservations({
         return (
           <Button
             size="sm"
-            variant={canPickup ? "default" : "secondary"}
+            variant="ghost"
             className="flex items-center gap-1"
             onClick={(e) => {
               e.stopPropagation();
               handleStartProcess(row, canPickup ? "pickup" : "return");
             }}
           >
-            <Play className="h-3 w-3" />
+            {canPickup ? (
+              <PlayCircle className="h-4 w-4 text-green-500" />
+            ) : (
+              <StopCircle className="h-4 w-4 text-orange-500" />
+            )}
             {canPickup ? t("reservations.pickup") : t("reservations.return")}
           </Button>
         );
