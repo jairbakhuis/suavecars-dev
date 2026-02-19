@@ -82,9 +82,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // Convert PDF blob to base64
+    // Convert PDF blob to base64 (chunked to avoid call stack overflow)
     const pdfBuffer = await pdfData.arrayBuffer();
-    const pdfBase64 = btoa(String.fromCharCode(...new Uint8Array(pdfBuffer)));
+    const uint8Array = new Uint8Array(pdfBuffer);
+    let binary = "";
+    const chunkSize = 8192;
+    for (let i = 0; i < uint8Array.length; i += chunkSize) {
+      binary += String.fromCharCode(...uint8Array.subarray(i, i + chunkSize));
+    }
+    const pdfBase64 = btoa(binary);
 
     const formattedDate = new Date(signedAt).toLocaleString("en-US", {
       year: "numeric", month: "long", day: "numeric",
