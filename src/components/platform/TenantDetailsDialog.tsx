@@ -6,11 +6,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useUpdateTenant } from "@/hooks/use-tenants";
-import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn, FileText, Download, Shield } from "lucide-react";
+import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn, FileText, Download, Shield, Send } from "lucide-react";
 import { format } from "date-fns";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useNavigate } from "react-router-dom";
 import { useTenantAgreement, getAgreementSignedUrl } from "@/hooks/use-tenant-agreement";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 
 interface Tenant {
@@ -44,6 +46,31 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
   const [billingEmail, setBillingEmail] = useState("");
   const [billingCurrency, setBillingCurrency] = useState("USD");
   const [subscriptionStatus, setSubscriptionStatus] = useState("trial");
+  const [isSendingEmail, setIsSendingEmail] = useState(false);
+
+  const handleResendAgreementEmail = async () => {
+    if (!agreement || !tenant) return;
+    setIsSendingEmail(true);
+    try {
+      const storagePath = agreement.signature_url?.replace(/^.*tenant-agreements\//, "") ?? "";
+      const { data, error } = await supabase.functions.invoke("send-agreement-email", {
+        body: {
+          tenantId: tenant.id,
+          businessName: agreement.business_name,
+          signedByName: agreement.signed_by_name,
+          signedAt: agreement.signed_at,
+          ipAddress: agreement.ip_address,
+          storagePath,
+        },
+      });
+      if (error) throw error;
+      toast.success(`Agreement email sent to ${data?.sentTo}`);
+    } catch (err) {
+      toast.error("Failed to send email: " + (err instanceof Error ? err.message : "Unknown error"));
+    } finally {
+      setIsSendingEmail(false);
+    }
+  };
 
   useEffect(() => {
     if (tenant) {
@@ -242,24 +269,40 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
                 <span className="text-muted-foreground">Terms version</span>
                 <span className="font-medium">{agreement.terms_version}</span>
               </div>
-              {agreement.signature_url && (
+              <div className="flex gap-2">
+                {agreement.signature_url && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1"
+                    onClick={async () => {
+                      try {
+                        const url = await getAgreementSignedUrl(agreement.signature_url!);
+                        window.open(url, "_blank");
+                      } catch {
+                        // silently fail
+                      }
+                    }}
+                  >
+                    <Download className="mr-1.5 h-3.5 w-3.5" />
+                    Download PDF
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   size="sm"
-                  className="w-full"
-                  onClick={async () => {
-                    try {
-                      const url = await getAgreementSignedUrl(agreement.signature_url!);
-                      window.open(url, "_blank");
-                    } catch {
-                      // silently fail
-                    }
-                  }}
+                  className="flex-1"
+                  onClick={handleResendAgreementEmail}
+                  disabled={isSendingEmail}
                 >
-                  <Download className="mr-1.5 h-3.5 w-3.5" />
-                  Download Signed PDF
+                  {isSendingEmail ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  {isSendingEmail ? "Sending…" : "Resend Email"}
                 </Button>
-              )}
+              </div>
             </div>
           ) : (
             <div className="rounded-lg border bg-warning/10 p-3">
