@@ -224,7 +224,7 @@ export function GeneralSettingsTab() {
     const previousCurrency = currency;
     setCurrency(newCurrency);
     try {
-      await updateSetting.mutateAsync({ key: "currency", value: newCurrency });
+      await updateSetting.mutateAsync({ key: "currency", value: newCurrency, is_public: true });
       toast.success(t("settings.saved"));
     } catch (error) {
       toast.error(t("settings.saveFailed"));
