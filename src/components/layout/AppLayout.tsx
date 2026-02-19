@@ -19,6 +19,7 @@ import {
   ShieldAlert,
   ArrowLeft,
   Ban,
+  LifeBuoy,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -309,6 +310,18 @@ export function AppLayout({ children }: AppLayoutProps) {
         </header>
         <div className="p-3 md:p-4 lg:p-6">{children}</div>
         <OnboardingGuide />
+
+        {/* Floating Support Button */}
+        <a
+          href="https://bakhuismc.atlassian.net/servicedesk/customer/portal/34"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="fixed bottom-6 right-6 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 transition-colors"
+          aria-label="Support"
+          title="Need help? Raise a ticket"
+        >
+          <LifeBuoy className="h-5 w-5" />
+        </a>
       </main>
     </div>
   );
