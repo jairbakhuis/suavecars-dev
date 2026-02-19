@@ -198,10 +198,41 @@ export default function TenantManagement() {
                       </Select>
                     </td>
                     <td className="p-4">
-                       <StatusBadge variant={getStatusVariant(t.subscription_status)}>
-                         {t.subscription_status}
-                       </StatusBadge>
-                     </td>
+                      <Select
+                        value={t.subscription_status}
+                        onValueChange={(val) =>
+                          updateTenant.mutate({ id: t.id, subscription_status: val as "active" | "trial" | "suspended" | "cancelled" })
+                        }
+                      >
+                        <SelectTrigger className="h-8 w-28 text-xs">
+                          <SelectValue>
+                            <StatusBadge variant={getStatusVariant(t.subscription_status)}>
+                              {t.subscription_status === "suspended" ? "Blocked" : t.subscription_status.charAt(0).toUpperCase() + t.subscription_status.slice(1)}
+                            </StatusBadge>
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="trial">
+                            <span className="flex items-center gap-2">
+                              <span className="h-2 w-2 rounded-full bg-status-reserved inline-block" />
+                              Trial
+                            </span>
+                          </SelectItem>
+                          <SelectItem value="active">
+                            <span className="flex items-center gap-2">
+                              <span className="h-2 w-2 rounded-full bg-status-available inline-block" />
+                              Active
+                            </span>
+                          </SelectItem>
+                          <SelectItem value="suspended">
+                            <span className="flex items-center gap-2">
+                              <span className="h-2 w-2 rounded-full bg-destructive inline-block" />
+                              Blocked
+                            </span>
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </td>
                      <td className="p-4">
                        {(() => {
                          const agreement = agreementMap.get(t.id);

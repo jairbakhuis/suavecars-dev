@@ -8,19 +8,23 @@ interface TenantContextType {
   tenantName: string | null;
   tenantLogoUrl: string | null;
   tenantCustomDomain: string | null;
+  subscriptionStatus: string | null;
   isLoading: boolean;
   error: string | null;
 }
 
-const TenantContext = createContext<TenantContextType>({
+const defaultState: TenantContextType = {
   tenantId: null,
   tenantSlug: null,
   tenantName: null,
   tenantLogoUrl: null,
   tenantCustomDomain: null,
+  subscriptionStatus: null,
   isLoading: true,
   error: null,
-});
+};
+
+const TenantContext = createContext<TenantContextType>(defaultState);
 
 export function useTenant() {
   return useContext(TenantContext);
@@ -33,15 +37,7 @@ export function useTenant() {
  */
 export function TenantProvider({ children }: { children: ReactNode }) {
   const { slug } = useParams<{ slug: string }>();
-  const [state, setState] = useState<TenantContextType>({
-    tenantId: null,
-    tenantSlug: null,
-    tenantName: null,
-    tenantLogoUrl: null,
-    tenantCustomDomain: null,
-    isLoading: true,
-    error: null,
-  });
+  const [state, setState] = useState<TenantContextType>(defaultState);
 
   useEffect(() => {
     resolveTenant();
@@ -51,22 +47,22 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, isLoading: true, error: null }));
 
     try {
-      let query = supabase.from("tenants_public").select("id, name, slug, logo_url, custom_domain");
+      // Need subscription_status — query tenants table (public SELECT policy allows this)
+      let query = supabase
+        .from("tenants")
+        .select("id, name, slug, logo_url, custom_domain, subscription_status");
 
       if (slug) {
-        // Resolve by URL slug
         query = query.eq("slug", slug);
       } else {
-        // Resolve by custom domain
         const hostname = window.location.hostname;
-        // Skip domain resolution for localhost and preview domains
-        if (hostname === "localhost" || hostname.includes("lovable.app") || hostname.includes("lovableproject.com")) {
+        if (
+          hostname === "localhost" ||
+          hostname.includes("lovable.app") ||
+          hostname.includes("lovableproject.com")
+        ) {
           setState({
-            tenantId: null,
-            tenantSlug: null,
-            tenantName: null,
-            tenantLogoUrl: null,
-            tenantCustomDomain: null,
+            ...defaultState,
             isLoading: false,
             error: "No tenant context",
           });
@@ -79,40 +75,30 @@ export function TenantProvider({ children }: { children: ReactNode }) {
 
       if (error || !data) {
         setState({
-          tenantId: null,
-          tenantSlug: null,
-          tenantName: null,
-          tenantLogoUrl: null,
-          tenantCustomDomain: null,
+          ...defaultState,
           isLoading: false,
           error: "Tenant not found",
         });
         return;
       }
 
-      const tenantName = data.name;
-      
-      // Update browser tab title with tenant name
-      if (tenantName) {
-        document.title = `${tenantName} — Admin`;
+      if (data.name) {
+        document.title = `${data.name} — Admin`;
       }
 
       setState({
         tenantId: data.id,
         tenantSlug: data.slug,
-        tenantName,
+        tenantName: data.name,
         tenantLogoUrl: data.logo_url,
         tenantCustomDomain: data.custom_domain || null,
+        subscriptionStatus: data.subscription_status,
         isLoading: false,
         error: null,
       });
-    } catch (err) {
+    } catch {
       setState({
-        tenantId: null,
-        tenantSlug: null,
-        tenantName: null,
-        tenantLogoUrl: null,
-        tenantCustomDomain: null,
+        ...defaultState,
         isLoading: false,
         error: "Failed to resolve tenant",
       });
