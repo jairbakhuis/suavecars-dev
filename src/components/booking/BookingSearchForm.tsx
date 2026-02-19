@@ -82,7 +82,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
                 mode="single"
                 selected={pickupDate}
                 onSelect={setPickupDate}
-                disabled={(date) => date < new Date()}
+                disabled={(date) => false}
                 initialFocus
                 className="p-3 pointer-events-auto"
               />
@@ -115,7 +115,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
                 mode="single"
                 selected={returnDate}
                 onSelect={setReturnDate}
-                disabled={(date) => date < (pickupDate || new Date())}
+                disabled={(date) => (pickupDate ? date < pickupDate : false)}
                 initialFocus
                 className="p-3 pointer-events-auto"
               />
