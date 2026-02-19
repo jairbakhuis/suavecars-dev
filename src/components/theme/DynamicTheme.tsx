@@ -50,7 +50,11 @@ export function DynamicTheme({ children }: DynamicThemeProps) {
     const root = document.documentElement;
     
     const toHSL = (color: ColorValue) => `${color.h} ${color.s}% ${color.l}%`;
-    const getForeground = (color: ColorValue) => color.l > 50 ? "0 0% 0%" : "0 0% 100%";
+    const getForeground = (color: ColorValue) => {
+      // Ensure enough contrast: use white for dark colors, dark for light colors
+      // Use a more conservative threshold for better readability
+      return color.l > 55 ? "0 0% 10%" : "0 0% 100%";
+    };
     
     root.style.setProperty("--dynamic-primary", toHSL(colors.primary));
     root.style.setProperty("--dynamic-primary-foreground", getForeground(colors.primary));
@@ -84,6 +88,8 @@ export function DynamicTheme({ children }: DynamicThemeProps) {
       root.style.setProperty("--foreground", "210 40% 98%");
       root.style.setProperty("--card", "222 47% 14%");
       root.style.setProperty("--card-foreground", "210 40% 98%");
+      root.style.setProperty("--popover", "222 47% 14%");
+      root.style.setProperty("--popover-foreground", "210 40% 98%");
       root.style.setProperty("--muted", "217 33% 17%");
       root.style.setProperty("--muted-foreground", "215 20% 65%");
       root.style.setProperty("--border", "217 33% 20%");
@@ -101,6 +107,8 @@ export function DynamicTheme({ children }: DynamicThemeProps) {
       root.style.setProperty("--foreground", "222 47% 11%");
       root.style.setProperty("--card", "0 0% 100%");
       root.style.setProperty("--card-foreground", "222 47% 11%");
+      root.style.setProperty("--popover", "0 0% 100%");
+      root.style.setProperty("--popover-foreground", "222 47% 11%");
       root.style.setProperty("--muted", `${colors.secondary.h} ${Math.max(colors.secondary.s - 20, 10)}% ${Math.min(colors.secondary.l + 2, 98)}%`);
       root.style.setProperty("--muted-foreground", "215 16% 47%");
       root.style.setProperty("--border", `${colors.secondary.h} ${Math.max(colors.secondary.s - 10, 10)}% ${colors.secondary.l - 6}%`);
@@ -124,6 +132,7 @@ export function DynamicTheme({ children }: DynamicThemeProps) {
         "--ring",
         "--background", "--foreground",
         "--card", "--card-foreground",
+        "--popover", "--popover-foreground",
         "--muted", "--muted-foreground",
         "--border", "--input",
       ];
