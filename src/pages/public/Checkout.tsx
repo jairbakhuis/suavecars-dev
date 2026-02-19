@@ -146,6 +146,11 @@ export default function Checkout() {
 
   const handleConfirmBooking = async () => {
     if (!customerData || !vehicle || !pickupDate || !returnDate) return;
+
+    if (returnDate <= pickupDate) {
+      toast.error(t("public.checkout.returnAfterPickup", "Return date must be after pickup date."));
+      return;
+    }
     if (locationAddressMissing) {
       toast.error(t("public.checkout.locationDetailsRequired", "Please enter your address or hotel name for the selected pickup location."));
       return;
