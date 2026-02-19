@@ -5,7 +5,6 @@ import { predefinedSchemes, darkPredefinedSchemes } from "./color-scheme/schemes
 import { SchemeCard } from "./color-scheme/SchemeCard";
 import { ThemeModeToggle } from "./color-scheme/ThemeModeToggle";
 import { ColorPreview } from "./color-scheme/ColorPreview";
-import { LogoColorExtractor } from "./color-scheme/LogoColorExtractor";
 import type { ColorScheme, ColorSchemeSelectorProps } from "./color-scheme/types";
 
 // Re-export types for backward compatibility
@@ -50,14 +49,6 @@ export function ColorSchemeSelector({
       </CardHeader>
       <CardContent className="space-y-6">
         <ThemeModeToggle isDarkMode={isDarkMode} onDarkModeChange={onDarkModeChange} />
-
-        {logoUrl && (
-          <LogoColorExtractor
-            logoUrl={logoUrl}
-            selectedScheme={selectedScheme}
-            onSchemeSelect={onSchemeSelect}
-          />
-        )}
 
         <div className="space-y-3">
           <p className="text-sm font-medium">
