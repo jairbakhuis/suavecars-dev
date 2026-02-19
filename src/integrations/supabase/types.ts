@@ -444,6 +444,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "contracts_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations_public"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "contracts_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
@@ -526,6 +533,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "damage_reports_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations_public"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "damage_reports_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
@@ -544,6 +558,13 @@ export type Database = {
             columns: ["vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "damage_reports_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles_public"
             referencedColumns: ["id"]
           },
         ]
@@ -675,10 +696,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "invoices_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_public"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "invoices_reservation_id_fkey"
             columns: ["reservation_id"]
             isOneToOne: false
             referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations_public"
             referencedColumns: ["id"]
           },
           {
@@ -1019,6 +1054,13 @@ export type Database = {
             referencedRelation: "reservations"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "reservation_extras_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations_public"
+            referencedColumns: ["id"]
+          },
         ]
       }
       reservations: {
@@ -1100,6 +1142,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "reservations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_public"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "reservations_pickup_location_id_fkey"
             columns: ["pickup_location_id"]
             isOneToOne: false
@@ -1132,6 +1181,13 @@ export type Database = {
             columns: ["vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles_public"
             referencedColumns: ["id"]
           },
         ]
@@ -1455,6 +1511,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "vehicle_inspections_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations_public"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "vehicle_inspections_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
@@ -1473,6 +1536,13 @@ export type Database = {
             columns: ["vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_inspections_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles_public"
             referencedColumns: ["id"]
           },
         ]
@@ -1543,6 +1613,13 @@ export type Database = {
             columns: ["vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_insurance_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles_public"
             referencedColumns: ["id"]
           },
         ]
@@ -1625,6 +1702,13 @@ export type Database = {
             referencedRelation: "vehicles"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "vehicle_maintenance_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles_public"
+            referencedColumns: ["id"]
+          },
         ]
       }
       vehicle_periodic_inspections: {
@@ -1695,6 +1779,13 @@ export type Database = {
             referencedRelation: "vehicles"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "vehicle_periodic_inspections_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles_public"
+            referencedColumns: ["id"]
+          },
         ]
       }
       vehicle_road_tax: {
@@ -1757,6 +1848,13 @@ export type Database = {
             columns: ["vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_road_tax_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles_public"
             referencedColumns: ["id"]
           },
         ]
@@ -1836,6 +1934,173 @@ export type Database = {
       }
     }
     Views: {
+      clients_public: {
+        Row: {
+          address: string | null
+          city: string | null
+          communication_preference: string | null
+          country: string | null
+          created_at: string | null
+          date_of_birth: string | null
+          email: string | null
+          first_name: string | null
+          id: string | null
+          last_name: string | null
+          phone: string | null
+          tenant_id: string | null
+        }
+        Insert: {
+          address?: string | null
+          city?: string | null
+          communication_preference?: string | null
+          country?: string | null
+          created_at?: string | null
+          date_of_birth?: string | null
+          email?: string | null
+          first_name?: string | null
+          id?: string | null
+          last_name?: string | null
+          phone?: string | null
+          tenant_id?: string | null
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          communication_preference?: string | null
+          country?: string | null
+          created_at?: string | null
+          date_of_birth?: string | null
+          email?: string | null
+          first_name?: string | null
+          id?: string | null
+          last_name?: string | null
+          phone?: string | null
+          tenant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clients_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clients_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reservations_public: {
+        Row: {
+          client_id: string | null
+          communication_preference: string | null
+          created_at: string | null
+          daily_rate: number | null
+          deposit_amount: number | null
+          end_date: string | null
+          id: string | null
+          notes: string | null
+          pickup_location_details: string | null
+          pickup_location_id: string | null
+          reservation_number: string | null
+          start_date: string | null
+          status: Database["public"]["Enums"]["reservation_status"] | null
+          tenant_id: string | null
+          total_amount: number | null
+          vehicle_id: string | null
+        }
+        Insert: {
+          client_id?: string | null
+          communication_preference?: string | null
+          created_at?: string | null
+          daily_rate?: number | null
+          deposit_amount?: number | null
+          end_date?: string | null
+          id?: string | null
+          notes?: string | null
+          pickup_location_details?: string | null
+          pickup_location_id?: string | null
+          reservation_number?: string | null
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["reservation_status"] | null
+          tenant_id?: string | null
+          total_amount?: number | null
+          vehicle_id?: string | null
+        }
+        Update: {
+          client_id?: string | null
+          communication_preference?: string | null
+          created_at?: string | null
+          daily_rate?: number | null
+          deposit_amount?: number | null
+          end_date?: string | null
+          id?: string | null
+          notes?: string | null
+          pickup_location_details?: string | null
+          pickup_location_id?: string | null
+          reservation_number?: string | null
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["reservation_status"] | null
+          tenant_id?: string | null
+          total_amount?: number | null
+          vehicle_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_pickup_location_id_fkey"
+            columns: ["pickup_location_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tenants_public: {
         Row: {
           custom_domain: string | null
@@ -1865,6 +2130,55 @@ export type Database = {
           slug?: string | null
         }
         Relationships: []
+      }
+      vehicles_public: {
+        Row: {
+          car_model_id: string | null
+          color: string | null
+          created_at: string | null
+          id: string | null
+          status: Database["public"]["Enums"]["vehicle_status"] | null
+          tenant_id: string | null
+        }
+        Insert: {
+          car_model_id?: string | null
+          color?: string | null
+          created_at?: string | null
+          id?: string | null
+          status?: Database["public"]["Enums"]["vehicle_status"] | null
+          tenant_id?: string | null
+        }
+        Update: {
+          car_model_id?: string | null
+          color?: string | null
+          created_at?: string | null
+          id?: string | null
+          status?: Database["public"]["Enums"]["vehicle_status"] | null
+          tenant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vehicles_car_model_id_fkey"
+            columns: ["car_model_id"]
+            isOneToOne: false
+            referencedRelation: "car_models"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicles_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicles_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Functions: {

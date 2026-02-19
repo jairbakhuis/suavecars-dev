@@ -1,6 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
+import type { Tables } from "@/integrations/supabase/types";
+
+// Type for vehicle with joined car model (used by public views)
+type PublicVehicle = {
+  id: string;
+  status: string;
+  tenant_id: string | null;
+  car_model_id?: string;
+  car_model?: Tables<"car_models"> | null;
+};
 
 // Fetch car models with public read access
 export function usePublicCarModels() {
@@ -17,23 +27,23 @@ export function usePublicCarModels() {
   });
 }
 
-// Fetch available vehicles with their car models
+// Fetch available vehicles with their car models (uses restricted view to hide VIN/license plate)
 export function usePublicVehicles() {
   const { tenantId } = useTenant();
-  return useQuery({
+  return useQuery<PublicVehicle[]>({
     queryKey: ["public-vehicles", tenantId],
     queryFn: async () => {
       let query = supabase
-        .from("vehicles")
+        .from("vehicles_public" as any)
         .select(`
-          id, license_plate, status, car_model_id, tenant_id,
+          id, status, car_model_id, tenant_id,
           car_model:car_models(id, brand, model, category, daily_rate, image_url, seats, transmission, fuel_type, features, deposit_amount)
         `)
         .neq("status", "maintenance");
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
       if (error) throw error;
-      return data;
+      return (data || []) as unknown as PublicVehicle[];
     },
   });
 }
@@ -168,7 +178,7 @@ export function useCarModelAvailability(
     queryFn: async () => {
       if (!modelId || !startDate || !endDate) return { available: true, availableVehicleId: null };
 
-      let vehicleQuery = supabase.from("vehicles").select("id").eq("car_model_id", modelId).neq("status", "maintenance");
+      let vehicleQuery = supabase.from("vehicles_public" as any).select("id").eq("car_model_id", modelId).neq("status", "maintenance");
       if (tenantId) vehicleQuery = vehicleQuery.eq("tenant_id", tenantId);
       const { data: vehicles, error: vehiclesError } = await vehicleQuery;
       if (vehiclesError) throw vehiclesError;
@@ -179,7 +189,7 @@ export function useCarModelAvailability(
       const end = new Date(endDate);
       end.setHours(23, 59, 59, 999);
 
-      const vehicleIds = vehicles.map(v => v.id);
+      const vehicleIds = (vehicles as any[]).map(v => v.id);
       const { data: reservations, error: resError } = await supabase
         .from("reservations")
         .select("vehicle_id")
@@ -190,7 +200,7 @@ export function useCarModelAvailability(
       if (resError) throw resError;
 
       const reservedVehicleIds = new Set(reservations?.map(r => r.vehicle_id) || []);
-      const availableVehicle = vehicles.find(v => !reservedVehicleIds.has(v.id));
+      const availableVehicle = (vehicles as any[]).find(v => !reservedVehicleIds.has(v.id));
 
       return {
         available: !!availableVehicle,
@@ -201,22 +211,22 @@ export function useCarModelAvailability(
   });
 }
 
-// Fetch a single vehicle with its car model details
+// Fetch a single vehicle with its car model details (uses restricted view)
 export function usePublicVehicle(vehicleId: string | undefined) {
-  return useQuery({
+  return useQuery<PublicVehicle | null>({
     queryKey: ["public-vehicle", vehicleId],
     queryFn: async () => {
       if (!vehicleId) return null;
       const { data, error } = await supabase
-        .from("vehicles")
+        .from("vehicles_public" as any)
         .select(`
-          id, license_plate, status, tenant_id,
+          id, status, tenant_id,
           car_model:car_models(id, brand, model, category, daily_rate, weekly_rate, monthly_rate, deposit_amount, image_url, seats, transmission, fuel_type, features, year)
         `)
         .eq("id", vehicleId)
         .single();
       if (error) throw error;
-      return data;
+      return data as unknown as PublicVehicle;
     },
     enabled: !!vehicleId,
   });
@@ -264,7 +274,7 @@ export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
       const end = new Date(endDate);
       end.setHours(23, 59, 59, 999);
 
-      let vehiclesQuery = supabase.from("vehicles").select("id, car_model_id").neq("status", "maintenance");
+      let vehiclesQuery = supabase.from("vehicles_public" as any).select("id, car_model_id").neq("status", "maintenance");
       if (tenantId) vehiclesQuery = vehiclesQuery.eq("tenant_id", tenantId);
       const { data: vehicles, error: vehiclesError } = await vehiclesQuery;
       if (vehiclesError) throw vehiclesError;
@@ -280,7 +290,7 @@ export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
 
       const reservedVehicleIds = new Set(reservations?.map(r => r.vehicle_id) || []);
       const modelsWithAvailableVehicles = new Set<string>();
-      vehicles.forEach(vehicle => {
+      (vehicles as any[]).forEach(vehicle => {
         if (!reservedVehicleIds.has(vehicle.id)) {
           modelsWithAvailableVehicles.add(vehicle.car_model_id);
         }
