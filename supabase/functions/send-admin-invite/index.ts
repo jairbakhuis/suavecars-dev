@@ -73,11 +73,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // Determine the login URL for this tenant
-    const origin = req.headers.get("origin") || "https://suavecarssaas.lovable.app";
-    const loginUrl = tenantSlug 
-      ? `${origin}/admin/auth`
-      : `${origin}/admin/auth`;
+    // Always use the production domain for invite links.
+    // supabase.functions.invoke() does not send an 'origin' header,
+    // so we cannot rely on req.headers.get("origin") here.
+    const PLATFORM_URL = "https://saas.suavecars.com";
+    const loginUrl = `${PLATFORM_URL}/admin/auth`;
 
     // Generate invite link using Supabase Admin API
     const inviteResponse = await fetch(`${supabaseUrl}/auth/v1/admin/generate_link`, {
@@ -91,7 +91,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         type: "invite",
         email: email,
         data: {},
-        redirect_to: `${origin}/admin/set-password`,
+        redirect_to: `${PLATFORM_URL}/admin/set-password`,
       }),
     });
 
