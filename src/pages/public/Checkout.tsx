@@ -8,6 +8,7 @@ import { BookingSteps } from "@/components/booking/BookingSteps";
 import { CustomerForm, CustomerFormData } from "@/components/booking/CustomerForm";
 import { ExtrasSelector } from "@/components/booking/ExtrasSelector";
 import { PriceSummary } from "@/components/booking/PriceSummary";
+import { useDisplayCurrency } from "@/contexts/DisplayCurrencyContext";
 import { 
   usePublicVehicle, 
   usePublicExtras, 
@@ -81,6 +82,8 @@ export default function Checkout() {
     ? parseFloat(settings.find((s) => s.key === "deposit_amount")?.value || "0")
     : 0;
   const downpaymentEnabled = settings.find((s) => s.key === "downpayment_enabled")?.value === "true";
+  const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
+  const displayCtx = useDisplayCurrency();
 
   const days = pickupDate && returnDate ? differenceInDays(returnDate, pickupDate) || 1 : 1;
   const selectedLocation = locations?.find((l) => l.id === locationId);
@@ -283,7 +286,9 @@ export default function Checkout() {
       const rentalTotal = dailyRate * days;
       const extrasTotal = extrasWithPrices.reduce((sum, e) => sum + e.price, 0);
       const pickupFee = selectedLocation?.pickup_fee || 0;
-      const totalAmount = rentalTotal + extrasTotal + pickupFee;
+      const subtotalAmount = rentalTotal + extrasTotal + pickupFee;
+      const taxAmount = taxRate > 0 ? subtotalAmount * (taxRate / 100) : 0;
+      const totalAmount = subtotalAmount + taxAmount;
 
       const reservationId = createId();
       const reservationNumber = generateReservationNumber();
@@ -345,7 +350,8 @@ export default function Checkout() {
         reservation_id: reservationId,
         client_id: clientId,
         invoice_type: "rental",
-        subtotal: totalAmount,
+        subtotal: subtotalAmount,
+        tax_amount: taxAmount,
         total_amount: totalAmount,
         payment_status: "pending",
         ...(tenantId ? { tenant_id: tenantId } : {}),
@@ -359,6 +365,7 @@ export default function Checkout() {
             reservationId: reservationId,
             contractId: contractId,
             recipientEmail: customerData.email,
+            displayCurrency: displayCtx?.displayCurrency || undefined,
           },
         });
 

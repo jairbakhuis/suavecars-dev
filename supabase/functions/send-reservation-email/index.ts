@@ -19,6 +19,7 @@ interface EmailRequest {
   contractId?: string;
   recipientEmail?: string;
   customEmail?: CustomEmail;
+  displayCurrency?: string;
 }
 
 const DEFAULT_TERMS_AND_CONDITIONS = `Contract/Agreement
@@ -521,7 +522,7 @@ serve(async (req) => {
   }
 
   try {
-    const { reservationId, contractId, recipientEmail, customEmail }: EmailRequest = await req.json();
+    const { reservationId, contractId, recipientEmail, customEmail, displayCurrency }: EmailRequest = await req.json();
 
     if (!reservationId) {
       throw new Error("Missing required field: reservationId");
@@ -730,10 +731,30 @@ serve(async (req) => {
     const taxRate = parseFloat(getSetting("tax_rate", "0"));
     const depositEnabled = getSetting("deposit_enabled") === "true";
     const depositAmount = depositEnabled ? parseFloat(getSetting("deposit_amount", "0")) : 0;
-    const currencyCode = getSetting("currency", "EUR");
+    const baseCurrencyCode = getSetting("currency", "EUR");
+    // Use the customer's display currency if provided, otherwise use base currency
+    const currencyCode = displayCurrency || baseCurrencyCode;
     const currencySymbols: Record<string, string> = { EUR: "€", USD: "$", XCG: "cg" };
     const cs = currencySymbols[currencyCode] || currencyCode + " ";
-    const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
+
+    // Calculate exchange rate from base currency to display currency
+    const DEFAULT_RATES_TO_USD: Record<string, number> = { USD: 1, EUR: 0.92, XCG: 1.79 };
+    let exchangeRate = 1;
+    if (currencyCode !== baseCurrencyCode) {
+      // Check if tenant configured a rate
+      const rateSetting = getSetting(`exchange_rate_${currencyCode}`);
+      if (rateSetting) {
+        const rate = parseFloat(rateSetting);
+        if (!isNaN(rate) && rate > 0) exchangeRate = rate;
+      } else {
+        // Use default rates
+        const fromToUsd = DEFAULT_RATES_TO_USD[baseCurrencyCode] || 1;
+        const toToUsd = DEFAULT_RATES_TO_USD[currencyCode] || 1;
+        exchangeRate = toToUsd / fromToUsd;
+      }
+    }
+    const convert = (amount: number) => amount * exchangeRate;
+    const fmt = (amount: number) => `${cs}${convert(amount).toFixed(2)}`;
     
     // Downpayment settings
     const downpaymentEnabled = getSetting("downpayment_enabled") === "true";
@@ -768,6 +789,7 @@ serve(async (req) => {
     const rentalSubtotal = days * (reservation.daily_rate || 0);
     const subtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal;
     const taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
+    const totalWithTax = subtotal + taxAmount;
 
     // Get contract template from settings (or use default)
     const contractTemplate = getSetting("contract_template", DEFAULT_TERMS_AND_CONDITIONS);
@@ -780,7 +802,7 @@ serve(async (req) => {
       startDate: reservation.start_date,
       endDate: reservation.end_date,
       dailyRate: reservation.daily_rate || 0,
-      totalAmount: reservation.total_amount || 0,
+      totalAmount: totalWithTax,
       depositAmount,
       contractNumber: contract.contract_number,
       reservationNumber: reservation.reservation_number,
@@ -809,30 +831,34 @@ serve(async (req) => {
       returnLocation,
       startDate: reservation.start_date,
       endDate: reservation.end_date,
-      dailyRate: reservation.daily_rate || 0,
-      totalAmount: reservation.total_amount || 0,
-      extras,
-      pickupFee,
-      dropoffFee,
+      dailyRate: convert(reservation.daily_rate || 0),
+      totalAmount: convert(totalWithTax),
+      extras: extras.map((e: any) => ({
+        ...e,
+        unit_price: convert(e.unit_price || 0),
+        total_price: convert(e.total_price || 0),
+      })),
+      pickupFee: convert(pickupFee),
+      dropoffFee: convert(dropoffFee),
       companyName,
       companyAddress,
       companyPhone,
       companyEmail,
       taxRate,
-      taxAmount,
-      subtotal,
+      taxAmount: convert(taxAmount),
+      subtotal: convert(subtotal),
       depositEnabled,
-      depositAmount,
+      depositAmount: convert(depositAmount),
       currencySymbol: cs,
       downpaymentEnabled,
-      downpaymentAmount,
+      downpaymentAmount: convert(downpaymentAmount),
       downpaymentBankName,
       downpaymentBankAccount,
       downpaymentBicSwift,
       reservationStatus: reservation.status,
       contractTemplateText,
       paymentStatus: invoice?.payment_status || "pending",
-      amountPaid: invoice?.amount_paid || 0,
+      amountPaid: convert(invoice?.amount_paid || 0),
     });
     console.log("PDF document package generated successfully");
 
@@ -921,9 +947,19 @@ serve(async (req) => {
         <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">—</td>
       </tr>
       ${extrasHtml}
+      ${taxRate > 0 ? `
+      <tr>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; color: #64748b;">Subtotal</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(subtotal)}</td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; color: #64748b;">Tax (${taxRate}%)</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(taxAmount)}</td>
+      </tr>
+      ` : ''}
       <tr>
         <td style="padding: 12px 0; font-size: 18px; font-weight: bold;">TOTAL</td>
-        <td style="padding: 12px 0; font-size: 18px; font-weight: bold; text-align: right;">${fmt(reservation.total_amount || 0)}</td>
+        <td style="padding: 12px 0; font-size: 18px; font-weight: bold; text-align: right;">${fmt(totalWithTax)}</td>
       </tr>
       ${invoice?.payment_status === "paid" ? `
       <tr>
