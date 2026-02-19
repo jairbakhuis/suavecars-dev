@@ -202,13 +202,14 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
               <Label>Subscription Status</Label>
               <Select value={subscriptionStatus} onValueChange={setSubscriptionStatus}>
                 <SelectTrigger>
-                  <SelectValue />
+                  <SelectValue>
+                    {subscriptionStatus === "suspended" ? "Blocked" : subscriptionStatus.charAt(0).toUpperCase() + subscriptionStatus.slice(1)}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="trial">Trial</SelectItem>
                   <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="suspended">Suspended</SelectItem>
-                  <SelectItem value="cancelled">Cancelled</SelectItem>
+                  <SelectItem value="suspended">Blocked</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -224,7 +225,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
             <span className="text-sm font-medium">Service Agreement</span>
           </div>
           {agreement ? (
-            <div className="rounded-lg border bg-green-50 dark:bg-green-950/20 p-3 space-y-2">
+            <div className="rounded-lg border bg-status-available/10 p-3 space-y-2">
               <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
                 <span className="text-muted-foreground">Signed by</span>
                 <span className="font-medium">{agreement.signed_by_name}</span>
@@ -261,8 +262,8 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
               )}
             </div>
           ) : (
-            <div className="rounded-lg border bg-amber-50 dark:bg-amber-950/20 p-3">
-              <p className="text-xs text-amber-800 dark:text-amber-400 flex items-center gap-1.5">
+            <div className="rounded-lg border bg-warning/10 p-3">
+              <p className="text-xs text-warning-foreground flex items-center gap-1.5">
                 <FileText className="h-3.5 w-3.5" />
                 No service agreement signed yet. The tenant will be prompted upon next login.
               </p>

@@ -18,6 +18,7 @@ import {
   Globe,
   ShieldAlert,
   ArrowLeft,
+  Ban,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -63,7 +64,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const isMobile = useIsMobile();
   const { user, profile, signOut, isSuperAdmin } = useAuth();
   const { data: settings = [] } = useBusinessSettings();
-  const { tenantSlug, tenantName, tenantLogoUrl } = useTenant();
+  const { tenantSlug, tenantName, tenantLogoUrl, subscriptionStatus } = useTenant();
 
   const getSetting = (key: string, defaultValue: string = "") => 
     settings.find((s) => s.key === key)?.value || defaultValue;
@@ -102,11 +103,43 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   const showGodModeBanner = isSuperAdmin && !godModeBannerDismissed;
 
+  // Block suspended tenants from accessing the admin panel (super admins bypass this)
+  if (!isSuperAdmin && subscriptionStatus === "suspended") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
+        <div className="max-w-md w-full text-center space-y-6">
+          <div className="flex justify-center">
+            <div className="rounded-full bg-destructive/10 p-5">
+              <Ban className="h-12 w-12 text-destructive" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold text-foreground">Account Suspended</h1>
+            <p className="text-muted-foreground">
+              Your account has been suspended. Please contact{" "}
+              <a href="mailto:support@suavecars.com" className="text-primary underline underline-offset-2">
+                support@suavecars.com
+              </a>{" "}
+              to resolve any outstanding issues and restore access.
+            </p>
+          </div>
+          <button
+            onClick={signOut}
+            className="inline-flex items-center gap-2 rounded-md border border-border bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-muted transition-colors"
+          >
+            <LogOut className="h-4 w-4" />
+            Sign Out
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background">
       {/* God Mode Banner */}
       {showGodModeBanner && (
-        <div className="fixed top-0 left-0 right-0 z-[100] flex items-center justify-between gap-3 bg-yellow-500 px-4 py-2 text-yellow-950 shadow-md">
+        <div className="fixed top-0 left-0 right-0 z-[100] flex items-center justify-between gap-3 bg-warning px-4 py-2 text-warning-foreground shadow-md">
           <div className="flex items-center gap-2 text-sm font-medium">
             <ShieldAlert className="h-4 w-4 shrink-0" />
             <span>You are viewing this tenant as <strong>Platform Admin</strong> (God Mode)</span>
@@ -114,14 +147,14 @@ export function AppLayout({ children }: AppLayoutProps) {
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate("/admin")}
-              className="flex items-center gap-1 rounded bg-yellow-950/10 px-3 py-1 text-xs font-semibold hover:bg-yellow-950/20 transition-colors"
+              className="flex items-center gap-1 rounded bg-warning-foreground/10 px-3 py-1 text-xs font-semibold hover:bg-warning-foreground/20 transition-colors"
             >
               <ArrowLeft className="h-3 w-3" />
               Back to Platform
             </button>
             <button
               onClick={() => setGodModeBannerDismissed(true)}
-              className="rounded p-1 hover:bg-yellow-950/10 transition-colors"
+              className="rounded p-1 hover:bg-warning-foreground/10 transition-colors"
               aria-label="Dismiss"
             >
               <X className="h-4 w-4" />
