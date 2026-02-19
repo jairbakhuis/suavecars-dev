@@ -367,25 +367,30 @@ export function VehiclePickupReturn({
           }
 
           // Create damage invoice if damages were reported
+          // Get tax rate from settings
+          const returnTaxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
+
           if (damageMarkers.length > 0) {
             const totalDamageCost = damageMarkers.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
             const depositApplied = returnPaymentForm.applyDepositToDamages ? returnPaymentForm.depositAppliedAmount : 0;
             const damagePaymentReceived = returnPaymentForm.collectDamagePayment ? returnPaymentForm.damagePaymentAmount : 0;
-            const damageAmountDue = Math.max(0, totalDamageCost - depositApplied);
+            const damageSubtotal = Math.max(0, totalDamageCost - depositApplied);
+            const damageTaxAmount = returnTaxRate > 0 ? damageSubtotal * (returnTaxRate / 100) : 0;
+            const damageTotal = damageSubtotal + damageTaxAmount;
             
             await createInvoice.mutateAsync({
               reservation_id: reservation.id,
               client_id: reservation.client_id,
-              subtotal: totalDamageCost,
-              tax_amount: 0,
+              subtotal: damageSubtotal,
+              tax_amount: damageTaxAmount,
               discount_amount: 0,
-              total_amount: damageAmountDue,
+              total_amount: damageTotal,
               amount_paid: damagePaymentReceived,
-              payment_status: damagePaymentReceived >= damageAmountDue ? "paid" : damagePaymentReceived > 0 ? "partial" : "pending",
+              payment_status: damagePaymentReceived >= damageTotal ? "paid" : damagePaymentReceived > 0 ? "partial" : "pending",
               due_date: null,
-              paid_at: damagePaymentReceived >= damageAmountDue ? new Date().toISOString() : null,
+              paid_at: damagePaymentReceived >= damageTotal ? new Date().toISOString() : null,
               payment_method: returnPaymentForm.paymentMethod || null,
-              notes: `Damage charges from return inspection. ${damageMarkers.length} damage(s) reported.${depositApplied > 0 ? ` Deposit of $${depositApplied} applied.` : ""}`,
+              notes: `Damage charges from return inspection. ${damageMarkers.length} damage(s) reported.${depositApplied > 0 ? ` Deposit of ${depositApplied} applied.` : ""}`,
               invoice_type: "damage",
               deposit_received: 0,
               deposit_applied: depositApplied,
@@ -396,19 +401,21 @@ export function VehiclePickupReturn({
           if (fuelCharge > 0) {
             const fuelDepositApplied = returnPaymentForm.applyDepositToFuel ? returnPaymentForm.depositAppliedToFuel : 0;
             const fuelPaymentReceived = returnPaymentForm.collectFuelPayment ? returnPaymentForm.fuelPaymentAmount : 0;
-            const fuelAmountDue = Math.max(0, fuelCharge - fuelDepositApplied);
+            const fuelSubtotal = Math.max(0, fuelCharge - fuelDepositApplied);
+            const fuelTaxAmount = returnTaxRate > 0 ? fuelSubtotal * (returnTaxRate / 100) : 0;
+            const fuelTotal = fuelSubtotal + fuelTaxAmount;
             
             await createInvoice.mutateAsync({
               reservation_id: reservation.id,
               client_id: reservation.client_id,
-              subtotal: fuelCharge,
-              tax_amount: 0,
+              subtotal: fuelSubtotal,
+              tax_amount: fuelTaxAmount,
               discount_amount: 0,
-              total_amount: fuelAmountDue,
+              total_amount: fuelTotal,
               amount_paid: fuelPaymentReceived,
-              payment_status: fuelPaymentReceived >= fuelAmountDue ? "paid" : fuelPaymentReceived > 0 ? "partial" : "pending",
+              payment_status: fuelPaymentReceived >= fuelTotal ? "paid" : fuelPaymentReceived > 0 ? "partial" : "pending",
               due_date: null,
-              paid_at: fuelPaymentReceived >= fuelAmountDue ? new Date().toISOString() : null,
+              paid_at: fuelPaymentReceived >= fuelTotal ? new Date().toISOString() : null,
               payment_method: returnPaymentForm.paymentMethod || null,
               notes: `Fuel charge: ${pickupFuelLabel} → ${returnFuelLabel} (${fuelDifferenceEighths} × 1/8 tank).${fuelDepositApplied > 0 ? ` Deposit of ${fuelDepositApplied} applied.` : ""}`,
               invoice_type: "fuel" as any,
@@ -453,18 +460,25 @@ export function VehiclePickupReturn({
             payment_method:
               computedPaymentStatus === "pending" ? null : paymentForm.paymentMethod || null,
             notes: paymentForm.depositReceived 
-              ? `Deposit of $${paymentForm.depositAmount.toLocaleString()} received.` 
+              ? `Deposit of ${paymentForm.depositAmount.toLocaleString()} received.` 
               : null,
             deposit_received: paymentForm.depositReceived ? paymentForm.depositAmount : 0,
           });
         } else {
+          // Calculate proper subtotal/tax split for the fallback invoice
+          const pickupTaxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
+          const pickupTotal = reservation.total_amount;
+          // Reverse-calculate subtotal from total (total = subtotal * (1 + taxRate/100))
+          const pickupSubtotal = pickupTaxRate > 0 ? pickupTotal / (1 + pickupTaxRate / 100) : pickupTotal;
+          const pickupTaxAmount = pickupTotal - pickupSubtotal;
+
           await createInvoice.mutateAsync({
             reservation_id: reservation.id,
             client_id: reservation.client_id,
-            subtotal: reservation.total_amount,
-            tax_amount: 0,
+            subtotal: Math.round(pickupSubtotal * 100) / 100,
+            tax_amount: Math.round(pickupTaxAmount * 100) / 100,
             discount_amount: 0,
-            total_amount: reservation.total_amount,
+            total_amount: pickupTotal,
             amount_paid: amountPaidValue,
             payment_status: computedPaymentStatus,
             due_date: null,
@@ -472,7 +486,7 @@ export function VehiclePickupReturn({
             payment_method:
               computedPaymentStatus === "pending" ? null : paymentForm.paymentMethod || null,
             notes: paymentForm.depositReceived 
-              ? `Deposit of $${paymentForm.depositAmount.toLocaleString()} received.` 
+              ? `Deposit of ${paymentForm.depositAmount.toLocaleString()} received.` 
               : null,
             invoice_type: "rental",
             deposit_received: paymentForm.depositReceived ? paymentForm.depositAmount : 0,

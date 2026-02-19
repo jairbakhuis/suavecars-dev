@@ -6,6 +6,8 @@ import { Separator } from "@/components/ui/separator";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DamageReport } from "@/hooks/use-damage-reports";
+import { useCurrency } from "@/hooks/use-currency";
+import { useBusinessSettings } from "@/hooks/use-settings";
 import { AlertTriangle, DollarSign, ArrowDown } from "lucide-react";
 
 interface DamageInvoiceFormProps {
@@ -27,6 +29,10 @@ export function DamageInvoiceForm({
   depositAmount: initialDepositAmount,
   onValuesChange,
 }: DamageInvoiceFormProps) {
+  const { format: formatCurrency } = useCurrency();
+  const { data: settings = [] } = useBusinessSettings();
+  const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
+
   const [damageCosts, setDamageCosts] = useState<{ id: string; repair_cost: number }[]>(
     damages.map((d) => ({ id: d.id, repair_cost: d.repair_cost || 0 }))
   );
@@ -35,8 +41,15 @@ export function DamageInvoiceForm({
 
   const totalDamages = damageCosts.reduce((sum, d) => sum + d.repair_cost, 0);
   const depositApplied = depositReceived ? Math.min(depositAmount, totalDamages) : 0;
-  const amountDue = Math.max(0, totalDamages - depositApplied);
+  const subtotalAfterDeposit = Math.max(0, totalDamages - depositApplied);
+  const taxAmount = taxRate > 0 ? subtotalAfterDeposit * (taxRate / 100) : 0;
+  const amountDue = subtotalAfterDeposit + taxAmount;
   const refundAmount = depositReceived ? Math.max(0, depositAmount - totalDamages) : 0;
+
+  const calcAmountDue = (subtotalAfterDep: number) => {
+    const tax = taxRate > 0 ? subtotalAfterDep * (taxRate / 100) : 0;
+    return subtotalAfterDep + tax;
+  };
 
   const updateCost = (id: string, cost: number) => {
     const updated = damageCosts.map((d) =>
@@ -45,13 +58,14 @@ export function DamageInvoiceForm({
     setDamageCosts(updated);
     const newTotal = updated.reduce((sum, d) => sum + d.repair_cost, 0);
     const newDepositApplied = depositReceived ? Math.min(depositAmount, newTotal) : 0;
+    const newSubAfterDep = Math.max(0, newTotal - newDepositApplied);
     onValuesChange({
       damages: updated,
       depositReceived,
       depositAmount,
       totalDamages: newTotal,
       depositApplied: newDepositApplied,
-      amountDue: Math.max(0, newTotal - newDepositApplied),
+      amountDue: calcAmountDue(newSubAfterDep),
       refundAmount: depositReceived ? Math.max(0, depositAmount - newTotal) : 0,
     });
   };
@@ -59,13 +73,14 @@ export function DamageInvoiceForm({
   const handleDepositToggle = (checked: boolean) => {
     setDepositReceived(checked);
     const newDepositApplied = checked ? Math.min(depositAmount, totalDamages) : 0;
+    const newSubAfterDep = Math.max(0, totalDamages - newDepositApplied);
     onValuesChange({
       damages: damageCosts,
       depositReceived: checked,
       depositAmount,
       totalDamages,
       depositApplied: newDepositApplied,
-      amountDue: Math.max(0, totalDamages - newDepositApplied),
+      amountDue: calcAmountDue(newSubAfterDep),
       refundAmount: checked ? Math.max(0, depositAmount - totalDamages) : 0,
     });
   };
@@ -73,13 +88,14 @@ export function DamageInvoiceForm({
   const handleDepositAmountChange = (amount: number) => {
     setDepositAmount(amount);
     const newDepositApplied = depositReceived ? Math.min(amount, totalDamages) : 0;
+    const newSubAfterDep = Math.max(0, totalDamages - newDepositApplied);
     onValuesChange({
       damages: damageCosts,
       depositReceived,
       depositAmount: amount,
       totalDamages,
       depositApplied: newDepositApplied,
-      amountDue: Math.max(0, totalDamages - newDepositApplied),
+      amountDue: calcAmountDue(newSubAfterDep),
       refundAmount: depositReceived ? Math.max(0, amount - totalDamages) : 0,
     });
   };
@@ -113,7 +129,7 @@ export function DamageInvoiceForm({
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">$</span>
+                <span className="text-sm text-muted-foreground"></span>
                 <Input
                   type="number"
                   min="0"
@@ -130,7 +146,7 @@ export function DamageInvoiceForm({
         </div>
         <div className="flex justify-between items-center py-2 px-3 bg-destructive/10 rounded-lg">
           <span className="font-medium text-destructive">Total Damage Costs</span>
-          <span className="font-bold text-destructive">${totalDamages.toFixed(2)}</span>
+          <span className="font-bold text-destructive">{formatCurrency(totalDamages)}</span>
         </div>
       </div>
 
@@ -170,35 +186,48 @@ export function DamageInvoiceForm({
         <CardContent className="pt-4 space-y-2">
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">Damage Costs</span>
-            <span>${totalDamages.toFixed(2)}</span>
+            <span>{formatCurrency(totalDamages)}</span>
           </div>
           {depositReceived && (
             <>
               <div className="flex justify-between text-sm text-green-600">
                 <span>Deposit Applied</span>
                 <span className="flex items-center gap-1">
-                  <ArrowDown className="h-3 w-3" />-${depositApplied.toFixed(2)}
+                  <ArrowDown className="h-3 w-3" />-{formatCurrency(depositApplied)}
                 </span>
               </div>
               {refundAmount > 0 && (
                 <div className="flex justify-between text-sm text-blue-600">
                   <span>Refund to Customer</span>
-                  <span>${refundAmount.toFixed(2)}</span>
+                  <span>{formatCurrency(refundAmount)}</span>
                 </div>
               )}
+            </>
+          )}
+          {taxRate > 0 && (
+            <>
+              <Separator className="my-2" />
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Subtotal</span>
+                <span>{formatCurrency(subtotalAfterDeposit)}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                <span>{formatCurrency(taxAmount)}</span>
+              </div>
             </>
           )}
           <Separator className="my-2" />
           <div className="flex justify-between font-bold text-lg">
             <span>Amount Due</span>
             <span className={amountDue === 0 ? "text-green-600" : "text-destructive"}>
-              ${amountDue.toFixed(2)}
+              {formatCurrency(amountDue)}
             </span>
           </div>
           {amountDue === 0 && depositReceived && (
             <p className="text-sm text-green-600 text-center mt-2">
               ✓ Deposit covers all damage costs
-              {refundAmount > 0 && ` - ${refundAmount.toFixed(2)} to refund`}
+              {refundAmount > 0 && ` - ${formatCurrency(refundAmount)} to refund`}
             </p>
           )}
         </CardContent>
