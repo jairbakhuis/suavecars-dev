@@ -768,7 +768,7 @@ serve(async (req) => {
     const emailReplyTo = getSetting("email_reply_to", companyEmail);
 
     // Build manage reservation URL dynamically based on tenant
-    const siteUrl = Deno.env.get("SITE_URL") || getSetting("site_url", "https://id-preview--6b175862-eb6c-4965-b9a5-28f28fb3caf9.lovable.app");
+    const siteUrl = Deno.env.get("SITE_URL") || getSetting("site_url", "https://suavecarssaas.lovable.app");
     const hasValidCustomDomain = tenantData?.custom_domain && tenantData.custom_domain.includes(".");
     const baseUrl = hasValidCustomDomain
       ? `https://${tenantData.custom_domain}`
