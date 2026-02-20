@@ -5,10 +5,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Upload, X, Building2, Phone, Mail, MapPin, Clock, Type, Layout, MessageSquare, Globe, FileText, Star, Megaphone, Image } from "lucide-react";
+import { Upload, X, Building2, Phone, Mail, MapPin, Clock, Type, Layout, MessageSquare, Globe, FileText, Star, Megaphone, Image, ExternalLink, Info } from "lucide-react";
+import { useAdminBasePath } from "@/hooks/use-base-path";
 
 import { ColorSchemeSelector, ColorScheme } from "./ColorSchemeSelector";
 
@@ -178,9 +180,86 @@ export function WebsiteSettingsTab() {
   const customColorsRaw = getSetting("custom_colors");
   const customColors: ColorScheme | null = customColorsRaw ? JSON.parse(customColorsRaw) : null;
   const isDarkMode = getSetting("website_dark_mode") === "true";
+  const websiteMode = getSetting("website_mode") || "built-in";
+  const externalWebsiteUrl = getSetting("external_website_url");
+  const basePath = useAdminBasePath();
 
   return (
     <div className="space-y-6">
+      {/* Website Mode Selection */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Globe className="h-5 w-5" />
+            {t("settings.websiteMode")}
+          </CardTitle>
+          <CardDescription>{t("settings.websiteModeDescription")}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <RadioGroup
+            value={websiteMode}
+            onValueChange={(value) => handleUpdateSetting("website_mode", value)}
+            className="grid gap-4 sm:grid-cols-2"
+          >
+            <Label
+              htmlFor="mode-builtin"
+              className={`flex flex-col gap-1 rounded-lg border-2 p-4 cursor-pointer transition-colors ${
+                websiteMode === "built-in" ? "border-primary bg-primary/5" : "border-border hover:border-muted-foreground/30"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <RadioGroupItem value="built-in" id="mode-builtin" />
+                <span className="font-medium">{t("settings.builtInWebsite")}</span>
+              </div>
+              <p className="text-sm text-muted-foreground pl-6">{t("settings.builtInWebsiteDescription")}</p>
+            </Label>
+            <Label
+              htmlFor="mode-external"
+              className={`flex flex-col gap-1 rounded-lg border-2 p-4 cursor-pointer transition-colors ${
+                websiteMode === "external" ? "border-primary bg-primary/5" : "border-border hover:border-muted-foreground/30"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <RadioGroupItem value="external" id="mode-external" />
+                <span className="font-medium">{t("settings.externalWebsite")}</span>
+              </div>
+              <p className="text-sm text-muted-foreground pl-6">{t("settings.externalWebsiteDescription")}</p>
+            </Label>
+          </RadioGroup>
+
+          {websiteMode === "external" && (
+            <div className="space-y-4 pt-2">
+              <div className="space-y-2">
+                <Label htmlFor="external_website_url">{t("settings.externalWebsiteUrl")}</Label>
+                <Input
+                  id="external_website_url"
+                  type="url"
+                  defaultValue={externalWebsiteUrl}
+                  onBlur={(e) => handleUpdateSetting("external_website_url", e.target.value)}
+                  placeholder={t("settings.externalWebsiteUrlPlaceholder")}
+                />
+              </div>
+              <div className="flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-800 dark:bg-blue-950/30">
+                <Info className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
+                <div className="space-y-1">
+                  <p className="text-sm text-blue-800 dark:text-blue-300">{t("settings.externalWebsiteApiInfo")}</p>
+                  <a
+                    href={`${basePath.replace(/\/admin.*/, '')}/api-docs`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+                  >
+                    {t("settings.viewApiDocs")}
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {websiteMode !== "external" && (<>
       {/* Logo Section */}
       <Card>
         <CardHeader>
@@ -888,6 +967,7 @@ export function WebsiteSettingsTab() {
         </CardContent>
       </Card>
 
+      </>)}
     </div>
   );
 }
