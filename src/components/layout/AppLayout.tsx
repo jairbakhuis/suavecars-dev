@@ -170,6 +170,11 @@ export function AppLayout({ children }: AppLayoutProps) {
   const basePath = useAdminBasePath();
   const publicPath = usePublicSiteUrl();
 
+  // Determine "View Website" URL based on website mode
+  const websiteMode = getSetting("website_mode");
+  const externalWebsiteUrl = getSetting("external_website_url");
+  const viewWebsiteHref = websiteMode === "external" && externalWebsiteUrl ? externalWebsiteUrl : publicPath;
+
   const navItems: NavItem[] = [
     { titleKey: "nav.dashboard", href: basePath, icon: LayoutDashboard },
     { titleKey: "nav.fleet", href: `${basePath}/fleet`, icon: Car },
@@ -178,7 +183,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     { titleKey: "nav.invoices", href: `${basePath}/invoices`, icon: Receipt },
     { titleKey: "nav.damageReports", href: `${basePath}/damage-reports`, icon: AlertTriangle },
     { titleKey: "nav.settings", href: `${basePath}/settings`, icon: Settings },
-    { titleKey: "nav.website", href: publicPath, icon: Globe, external: true },
+    { titleKey: "nav.website", href: viewWebsiteHref, icon: Globe, external: true },
   ];
 
   const handleNavClick = (href: string) => {
