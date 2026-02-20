@@ -499,6 +499,9 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
       first_name: sanitize(customer.first_name, 100),
       last_name: sanitize(customer.last_name, 100),
       email: sanitize(customer.email, 255),
+      date_of_birth: sanitize(customer.date_of_birth, 10) || null,
+      driver_license_number: sanitize(customer.driver_license_number, 50) || null,
+      driver_license_expiry: sanitize(customer.driver_license_expiry, 10) || null,
       address: sanitize(customer.address, 500),
       city: sanitize(customer.city, 100),
       country: sanitize(customer.country, 100),
@@ -512,6 +515,9 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
         last_name: sanitize(customer.last_name, 100),
         phone: sanitize(customer.phone, 30),
         email: sanitize(customer.email, 255),
+        date_of_birth: sanitize(customer.date_of_birth, 10) || null,
+        driver_license_number: sanitize(customer.driver_license_number, 50) || null,
+        driver_license_expiry: sanitize(customer.driver_license_expiry, 10) || null,
         address: sanitize(customer.address, 500),
         city: sanitize(customer.city, 100),
         country: sanitize(customer.country, 100),
@@ -1529,7 +1535,7 @@ function handleGetEmbedScript(body: any) {
       var extras = (extrasData.extras || []).filter(function(e){return e.is_active !== false});
       var locations = (locationsData.locations || []).filter(function(l){return l.is_active !== false});
 
-      var state = {step:1,pickup:'',returnD:'',pickupTime:'09:00',returnTime:'09:00',selectedCar:null,selectedExtras:[],pickupLoc:'',returnLoc:'',customer:{first_name:'',last_name:'',email:'',phone:'',address:'',city:'',country:''}};
+      var state = {step:1,pickup:'',returnD:'',pickupTime:'09:00',returnTime:'09:00',selectedCar:null,selectedExtras:[],pickupLoc:'',returnLoc:'',customer:{first_name:'',last_name:'',email:'',phone:'',date_of_birth:'',driver_license_number:'',driver_license_expiry:'',address:'',city:'',country:''}};
 
       function render(){
         var html = '<style>'
@@ -1609,6 +1615,8 @@ function handleGetEmbedScript(body: any) {
           html+='<h3 style="font-size:1rem;margin-bottom:12px">Your Information</h3>';
           html+='<div class="bw-row"><div><label>First Name *</label><input id="bw-fn" value="'+escHtml(state.customer.first_name)+'"></div><div><label>Last Name *</label><input id="bw-ln" value="'+escHtml(state.customer.last_name)+'"></div></div>';
           html+='<div class="bw-row"><div><label>Email *</label><input type="email" id="bw-email" value="'+escHtml(state.customer.email)+'"></div><div><label>Phone *</label><input type="tel" id="bw-phone" value="'+escHtml(state.customer.phone)+'"></div></div>';
+          html+='<div class="bw-row"><div><label>Date of Birth *</label><input type="date" id="bw-dob" value="'+escHtml(state.customer.date_of_birth)+'"></div><div><label>Driver License # *</label><input id="bw-license" value="'+escHtml(state.customer.driver_license_number)+'"></div></div>';
+          html+='<div class="bw-row"><div><label>License Expiry *</label><input type="date" id="bw-license-exp" value="'+escHtml(state.customer.driver_license_expiry)+'"></div><div><label>Country</label><input id="bw-country" value="'+escHtml(state.customer.country||"")+'"></div></div>';
           html+='<div class="bw-row"><div><label>Address</label><input id="bw-addr" value="'+escHtml(state.customer.address)+'"></div><div><label>City</label><input id="bw-city" value="'+escHtml(state.customer.city)+'"></div></div>';
 
           // Summary
@@ -1682,6 +1690,10 @@ function handleGetEmbedScript(body: any) {
               var ln=el.querySelector('#bw-ln');if(ln)state.customer.last_name=ln.value;
               var em=el.querySelector('#bw-email');if(em)state.customer.email=em.value;
               var ph=el.querySelector('#bw-phone');if(ph)state.customer.phone=ph.value;
+              var dob=el.querySelector('#bw-dob');if(dob)state.customer.date_of_birth=dob.value;
+              var lic=el.querySelector('#bw-license');if(lic)state.customer.driver_license_number=lic.value;
+              var licExp=el.querySelector('#bw-license-exp');if(licExp)state.customer.driver_license_expiry=licExp.value;
+              var co=el.querySelector('#bw-country');if(co)state.customer.country=co.value;
               var ad=el.querySelector('#bw-addr');if(ad)state.customer.address=ad.value;
               var ci=el.querySelector('#bw-city');if(ci)state.customer.city=ci.value;
               render();
@@ -1693,9 +1705,13 @@ function handleGetEmbedScript(body: any) {
             state.customer.last_name=el.querySelector('#bw-ln').value;
             state.customer.email=el.querySelector('#bw-email').value;
             state.customer.phone=el.querySelector('#bw-phone').value;
+            state.customer.date_of_birth=(el.querySelector('#bw-dob')||{}).value||'';
+            state.customer.driver_license_number=(el.querySelector('#bw-license')||{}).value||'';
+            state.customer.driver_license_expiry=(el.querySelector('#bw-license-exp')||{}).value||'';
+            state.customer.country=(el.querySelector('#bw-country')||{}).value||'';
             state.customer.address=(el.querySelector('#bw-addr')||{}).value||'';
             state.customer.city=(el.querySelector('#bw-city')||{}).value||'';
-            if(!state.customer.first_name||!state.customer.last_name||!state.customer.email||!state.customer.phone){alert('Please fill in all required fields');return;}
+            if(!state.customer.first_name||!state.customer.last_name||!state.customer.email||!state.customer.phone||!state.customer.date_of_birth||!state.customer.driver_license_number||!state.customer.driver_license_expiry){alert('Please fill in all required fields');return;}
             bookBtn.disabled=true;bookBtn.textContent='Creating booking...';
             var payload = {
               action:'create_booking',tenant_slug:slug,car_model_id:state.selectedCar.id,
@@ -1717,6 +1733,10 @@ function handleGetEmbedScript(body: any) {
             state.customer.last_name=(el.querySelector('#bw-ln')||{}).value||'';
             state.customer.email=(el.querySelector('#bw-email')||{}).value||'';
             state.customer.phone=(el.querySelector('#bw-phone')||{}).value||'';
+            state.customer.date_of_birth=(el.querySelector('#bw-dob')||{}).value||'';
+            state.customer.driver_license_number=(el.querySelector('#bw-license')||{}).value||'';
+            state.customer.driver_license_expiry=(el.querySelector('#bw-license-exp')||{}).value||'';
+            state.customer.country=(el.querySelector('#bw-country')||{}).value||'';
             state.step=2;render();
           });
         }
