@@ -34,8 +34,8 @@ const customerSchema = z.object({
   city: z.string().optional(),
   notes: z.string().optional(),
   communicationPreference: z.enum(["email", "whatsapp", "both"]).default("email"),
-  driverLicenseNumber: z.string().optional(),
-  driverLicenseExpiry: z.date().optional().nullable(),
+  driverLicenseNumber: z.string().min(1, "booking.customerForm.licenseNumberRequired"),
+  driverLicenseExpiry: z.date({ required_error: "booking.customerForm.licenseExpiryRequired" }),
 });
 
 export type CustomerFormData = z.infer<typeof customerSchema> & {
@@ -65,7 +65,7 @@ export function CustomerForm({ onSubmit, defaultValues, children }: CustomerForm
       notes: "",
       communicationPreference: "email",
       driverLicenseNumber: "",
-      driverLicenseExpiry: null,
+      driverLicenseExpiry: undefined,
       ...defaultValues,
     },
   });
@@ -196,7 +196,7 @@ export function CustomerForm({ onSubmit, defaultValues, children }: CustomerForm
               name="driverLicenseNumber"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("booking.customerForm.licenseNumber", "License Number")}</FormLabel>
+                  <FormLabel>{t("booking.customerForm.licenseNumber", "License Number")} *</FormLabel>
                   <FormControl>
                     <Input placeholder="e.g. 1234567890" {...field} />
                   </FormControl>
@@ -210,7 +210,7 @@ export function CustomerForm({ onSubmit, defaultValues, children }: CustomerForm
               name="driverLicenseExpiry"
               render={({ field }) => (
                 <FormItem className="flex flex-col">
-                  <FormLabel>{t("booking.customerForm.licenseExpiry", "Expiration Date")}</FormLabel>
+                  <FormLabel>{t("booking.customerForm.licenseExpiry", "Expiration Date")} *</FormLabel>
                   <Popover>
                     <PopoverTrigger asChild>
                       <FormControl>
