@@ -494,12 +494,29 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
 
   // Create or find client
   let clientId: string;
-  const { data: existingClient } = await supabase
-    .from("clients")
-    .select("id")
-    .eq("tenant_id", tenantId)
-    .eq("phone", sanitize(customer.phone, 30))
-    .maybeSingle();
+  const customerEmail = sanitize(customer.email, 255) || null; // Use null instead of empty string
+  const customerPhone = sanitize(customer.phone, 30);
+  
+  // Try to find existing client by email first (if provided), then by phone
+  let existingClient = null;
+  if (customerEmail) {
+    const { data: byEmail } = await supabase
+      .from("clients")
+      .select("id")
+      .eq("tenant_id", tenantId)
+      .eq("email", customerEmail)
+      .maybeSingle();
+    existingClient = byEmail;
+  }
+  if (!existingClient) {
+    const { data: byPhone } = await supabase
+      .from("clients")
+      .select("id")
+      .eq("tenant_id", tenantId)
+      .eq("phone", customerPhone)
+      .maybeSingle();
+    existingClient = byPhone;
+  }
 
   if (existingClient) {
     clientId = existingClient.id;
@@ -507,13 +524,13 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
     await supabase.from("clients").update({
       first_name: sanitize(customer.first_name, 100),
       last_name: sanitize(customer.last_name, 100),
-      email: sanitize(customer.email, 255),
+      email: customerEmail,
       date_of_birth: sanitize(customer.date_of_birth, 10) || null,
       driver_license_number: sanitize(customer.driver_license_number, 50) || null,
       driver_license_expiry: sanitize(customer.driver_license_expiry, 10) || null,
-      address: sanitize(customer.address, 500),
-      city: sanitize(customer.city, 100),
-      country: sanitize(customer.country, 100),
+      address: sanitize(customer.address, 500) || null,
+      city: sanitize(customer.city, 100) || null,
+      country: sanitize(customer.country, 100) || null,
     }).eq("id", clientId);
   } else {
     const { data: newClient, error: clientErr } = await supabase
@@ -522,20 +539,23 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
         tenant_id: tenantId,
         first_name: sanitize(customer.first_name, 100),
         last_name: sanitize(customer.last_name, 100),
-        phone: sanitize(customer.phone, 30),
-        email: sanitize(customer.email, 255),
+        phone: customerPhone,
+        email: customerEmail,
         date_of_birth: sanitize(customer.date_of_birth, 10) || null,
         driver_license_number: sanitize(customer.driver_license_number, 50) || null,
         driver_license_expiry: sanitize(customer.driver_license_expiry, 10) || null,
-        address: sanitize(customer.address, 500),
-        city: sanitize(customer.city, 100),
-        country: sanitize(customer.country, 100),
+        address: sanitize(customer.address, 500) || null,
+        city: sanitize(customer.city, 100) || null,
+        country: sanitize(customer.country, 100) || null,
         communication_preference: customer.communication_preference || "email",
       })
       .select("id")
       .single();
 
-    if (clientErr || !newClient) return errorResponse("Failed to create client record", 500);
+    if (clientErr || !newClient) {
+      console.error("Client creation error:", clientErr);
+      return errorResponse("Failed to create client record: " + (clientErr?.message || "unknown error"), 500);
+    }
     clientId = newClient.id;
   }
 
