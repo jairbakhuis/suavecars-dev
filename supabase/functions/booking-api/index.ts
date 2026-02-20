@@ -559,12 +559,12 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
     clientId = newClient.id;
   }
 
-  // Generate numbers
+  // Generate numbers (format matches admin: PREFIX-TIMESTAMP-RANDOM)
   const ts = Date.now().toString(36).toUpperCase();
-  const rand = Math.random().toString(36).substring(2, 5).toUpperCase();
-  const reservationNumber = `RES-${ts}${rand}`;
-  const contractNumber = `CON-${ts}${rand}`;
-  const invoiceNumber = `INV-${ts}${rand}`;
+  const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
+  const reservationNumber = `RES-${ts}-${rand}`;
+  const contractNumber = `CON-${ts}-${rand}`;
+  const invoiceNumber = `INV-${ts}-${rand}`;
 
   // Create reservation
   const { data: reservation, error: resErr } = await supabase
@@ -583,6 +583,7 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
       notes: sanitize(notes, 1000),
       pickup_location_id: pickup_location_id || null,
       return_location_id: return_location_id || null,
+      pickup_location_details: sanitize(body.pickup_location_details, 500) || null,
       communication_preference: customer.communication_preference || "email",
     })
     .select("id")
@@ -1621,7 +1622,9 @@ function handleGetEmbedScript(body: any) {
       return fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_settings',tenant_slug:slug})})
       .then(function(r){return r.json()})
       .then(function(settings){
-        var currency = (settings.settings && settings.settings.currency_symbol) || '€';
+        var currencyMap = {'EUR':'€','USD':'$','GBP':'£','XCG':'ƒ','ANG':'ƒ','AWG':'ƒ'};
+        var currCode = (settings.settings && settings.settings.currency) || 'EUR';
+        var currency = (settings.settings && settings.settings.currency_symbol) || currencyMap[currCode] || currCode+' ';
         var vehicles = data.vehicles || [];
         if(!vehicles.length){el.innerHTML='<div style="text-align:center;padding:40px;color:#64748b">No vehicles available.</div>';return;}
 
@@ -1693,14 +1696,16 @@ function handleGetEmbedScript(body: any) {
     ]).then(function(results){
       var settings = results[0], vehiclesData = results[1], extrasData = results[2], locationsData = results[3];
       if(!vehiclesData.success){el.innerHTML='<p style="color:red">'+escHtml(vehiclesData.error)+'</p>';return;}
-      var currency = (settings.settings && settings.settings.currency_symbol) || '€';
+      var currencyMap = {'EUR':'€','USD':'$','GBP':'£','XCG':'ƒ','ANG':'ƒ','AWG':'ƒ'};
+      var currCode = (settings.settings && settings.settings.currency) || 'EUR';
+      var currency = (settings.settings && settings.settings.currency_symbol) || currencyMap[currCode] || currCode+' ';
       var taxRate = parseFloat((settings.settings && settings.settings.tax_rate) || '0');
       var vehicles = vehiclesData.vehicles || [];
       var extras = (extrasData.extras || []).filter(function(e){return e.is_active !== false});
       var locations = (locationsData.locations || []).filter(function(l){return l.is_active !== false});
       var today = new Date().toISOString().split('T')[0];
 
-      var state = {step:1,pickup:'',returnD:'',pickupTime:'09:00',returnTime:'18:00',selectedCar:null,selectedExtras:[],pickupLoc:'',returnLoc:'',termsAccepted:false,licenseImageData:null,licenseFileName:null,customer:{first_name:'',last_name:'',email:'',phone:'',date_of_birth:'',driver_license_number:'',driver_license_expiry:'',address:'',city:'',country:''},_error:''};
+      var state = {step:1,pickup:'',returnD:'',pickupTime:'09:00',returnTime:'18:00',selectedCar:null,selectedExtras:[],pickupLoc:'',returnLoc:'',pickupLocDetails:'',termsAccepted:false,licenseImageData:null,licenseFileName:null,customer:{first_name:'',last_name:'',email:'',phone:'',date_of_birth:'',driver_license_number:'',driver_license_expiry:'',address:'',city:'',country:''},_error:''};
 
       function render(){
         var pc = '#3B82F6'; // Will be overridden by tenant color
@@ -1809,6 +1814,11 @@ function handleGetEmbedScript(body: any) {
             html += '</select></div><div><label>Return Location</label><select id="bw-rloc"><option value="">Same as pickup</option>';
             locations.forEach(function(l){html+='<option value="'+l.id+'"'+(state.returnLoc===l.id?' selected':'')+'>'+escHtml(l.name)+(l.dropoff_fee?' (+'+currency+l.dropoff_fee+')':'')+'</option>';});
             html += '</select></div></div>';
+            // Show pickup location details field if selected location requires it
+            var selLoc = state.pickupLoc ? locations.find(function(l){return l.id===state.pickupLoc}) : null;
+            if(selLoc && selLoc.requires_customer_address){
+              html += '<div class="bw-field"><label>Pickup Address / Hotel Name *</label><input id="bw-ploc-details" value="'+escHtml(state.pickupLocDetails)+'" placeholder="e.g. Hotel Marriott, Room 302"></div>';
+            }
           }
           html += '<div class="bw-actions"><div></div><button class="bw-btn" id="bw-next1">Search Available Vehicles →</button></div>';
           html += '</div>';
@@ -1913,6 +1923,18 @@ function handleGetEmbedScript(body: any) {
           var returnInput = el.querySelector('#bw-return');
           // Auto-update return min when pickup changes
           if(pickupInput) pickupInput.addEventListener('change',function(){ if(returnInput){ returnInput.min=pickupInput.value; if(returnInput.value<pickupInput.value) returnInput.value=pickupInput.value; }});
+          // Re-render when pickup location changes (to show/hide details field)
+          var plocSel = el.querySelector('#bw-ploc');
+          if(plocSel) plocSel.addEventListener('change',function(){
+            state.pickup = pickupInput ? pickupInput.value : state.pickup;
+            state.returnD = returnInput ? returnInput.value : state.returnD;
+            state.pickupTime = el.querySelector('#bw-pickuptime').value;
+            state.returnTime = el.querySelector('#bw-returntime').value;
+            state.pickupLoc = plocSel.value;
+            var rloc = el.querySelector('#bw-rloc'); if(rloc) state.returnLoc = rloc.value;
+            var plocDet = el.querySelector('#bw-ploc-details'); if(plocDet) state.pickupLocDetails = plocDet.value;
+            render();
+          });
           if(nextBtn) nextBtn.addEventListener('click',function(){
             state.pickup = pickupInput.value;
             state.returnD = returnInput.value;
@@ -1920,6 +1942,14 @@ function handleGetEmbedScript(body: any) {
             state.returnTime = el.querySelector('#bw-returntime').value;
             var ploc = el.querySelector('#bw-ploc'); if(ploc) state.pickupLoc = ploc.value;
             var rloc = el.querySelector('#bw-rloc'); if(rloc) state.returnLoc = rloc.value;
+            var plocDet = el.querySelector('#bw-ploc-details'); if(plocDet) state.pickupLocDetails = plocDet.value;
+            // Validate pickup location details if required
+            if(state.pickupLoc){
+              var reqLoc = locations.find(function(l){return l.id===state.pickupLoc});
+              if(reqLoc && reqLoc.requires_customer_address && !state.pickupLocDetails.trim()){
+                state._error='Please enter your pickup address/hotel name.';render();return;
+              }
+            }
             if(!state.pickup||!state.returnD){state._error='Please select pickup and return dates.';render();return;}
             if(state.returnD<state.pickup){state._error='Return date must be after pickup date.';render();return;}
             state._error='';
@@ -1998,12 +2028,14 @@ function handleGetEmbedScript(body: any) {
             };
             if(state.pickupLoc) payload.pickup_location_id=state.pickupLoc;
             if(state.returnLoc) payload.return_location_id=state.returnLoc;
+            if(state.pickupLocDetails) payload.pickup_location_details=state.pickupLocDetails;
             fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
             .then(function(r){return r.json()}).then(function(d){
               if(!d.success){state._error=d.error||'Booking failed. Please try again.';render();return;}
               // Upload license image if present (best-effort, using client_id from response)
               if(state.licenseImageData && d.client_id){
-                fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'upload_license_image',tenant_slug:slug,client_id:d.client_id,image_data:state.licenseImageData,file_name:state.licenseFileName||'license.jpg'})}).catch(function(){});
+                fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'upload_license_image',tenant_slug:slug,client_id:d.client_id,image_data:state.licenseImageData,file_name:state.licenseFileName||'license.jpg'})})
+                .then(function(r2){return r2.json()}).then(function(d2){if(!d2.success)console.error('License upload failed:',d2.error);}).catch(function(e){console.error('License upload error:',e);});
               }
               state._result=d;state.step=4;render();
             }).catch(function(){state._error='Network error. Please try again.';render();});
