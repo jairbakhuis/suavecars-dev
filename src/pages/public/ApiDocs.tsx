@@ -468,6 +468,54 @@ console.log(booking.reservation_number); // "RES-ABC123"`} language="javascript"
                   <li>Remove the <code className="bg-muted px-1 rounded text-xs">data-booking-url</code> attribute on the vehicles widget to open the full booking flow inline</li>
                 </ul>
               </div>
+
+              <div>
+                <h4 className="text-sm font-semibold mb-2">🎨 Widget Styling (Advanced)</h4>
+                <p className="text-sm text-muted-foreground mb-2">
+                  Widgets inherit styling from your settings automatically. For per-instance overrides, use <code className="bg-muted px-1.5 py-0.5 rounded text-xs">data-*</code> attributes:
+                </p>
+                <CodeBlock code={`<div data-suavefleet
+     data-tenant="your-slug"
+     data-widget="hero"
+     data-primary-color="#E63946"
+     data-secondary-color="#f1faee"
+     data-text-color="#1d3557"
+     data-border-radius="8"
+     data-font="Poppins"
+     data-button-style="pill">
+</div>`} language="html" />
+                <div className="mt-3 border rounded-lg overflow-hidden">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-muted/50">
+                        <th className="text-left p-3 font-medium">Attribute</th>
+                        <th className="text-left p-3 font-medium">Description</th>
+                        <th className="text-left p-3 font-medium">Default</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[
+                        { attr: "data-primary-color", desc: "Button & accent color (hex)", def: "Your saved setting or brand color" },
+                        { attr: "data-secondary-color", desc: "Background tint (hex)", def: "#f8fafc" },
+                        { attr: "data-text-color", desc: "Body text color (hex)", def: "#1e293b" },
+                        { attr: "data-border-radius", desc: "Corner rounding (0–24 px)", def: "12" },
+                        { attr: "data-font", desc: "Font family (Inter, Roboto, Poppins, Open Sans)", def: "System default" },
+                        { attr: "data-button-style", desc: "rounded | square | pill", def: "rounded" },
+                        { attr: "data-show-logo", desc: "true | false", def: "true" },
+                      ].map((row, i) => (
+                        <tr key={row.attr} className={i % 2 === 0 ? "" : "bg-muted/20"}>
+                          <td className="p-3 font-mono text-xs">{row.attr}</td>
+                          <td className="p-3 text-muted-foreground">{row.desc}</td>
+                          <td className="p-3 text-muted-foreground">{row.def}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-xs text-muted-foreground mt-2">
+                  Data attributes override saved settings from your dashboard. Configure defaults in <strong>Settings → Website → Widget Appearance</strong>.
+                </p>
+              </div>
             </CardContent>
           </Card>
         </section>

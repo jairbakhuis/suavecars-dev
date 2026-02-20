@@ -6,10 +6,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
+import { Slider } from "@/components/ui/slider";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Upload, X, Building2, Phone, Mail, MapPin, Clock, Type, Layout, MessageSquare, Globe, FileText, Star, Megaphone, Image, ExternalLink, Info } from "lucide-react";
+import { Upload, X, Building2, Phone, Mail, MapPin, Clock, Type, Layout, MessageSquare, Globe, FileText, Star, Megaphone, Image, ExternalLink, Info, Palette } from "lucide-react";
 import { useAdminBasePath } from "@/hooks/use-base-path";
 
 import { ColorSchemeSelector, ColorScheme } from "./ColorSchemeSelector";
@@ -228,6 +231,7 @@ export function WebsiteSettingsTab() {
           </RadioGroup>
 
           {websiteMode === "external" && (
+            <>
             <div className="space-y-4 pt-2">
               <div className="space-y-2">
                 <Label htmlFor="external_website_url">{t("settings.externalWebsiteUrl")}</Label>
@@ -255,6 +259,174 @@ export function WebsiteSettingsTab() {
                 </div>
               </div>
             </div>
+
+              {/* Widget Appearance Card */}
+              <Card className="mt-4">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Palette className="h-5 w-5" />
+                    {t("settings.widgetAppearance")}
+                  </CardTitle>
+                  <CardDescription>{t("settings.widgetAppearanceDescription")}</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  {/* Colors */}
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="space-y-2">
+                      <Label>{t("settings.widgetPrimaryColor")}</Label>
+                      <div className="flex gap-2">
+                        <input
+                          type="color"
+                          value={getSetting("widget_primary_color") || "#3B82F6"}
+                          onChange={(e) => handleUpdateSetting("widget_primary_color", e.target.value)}
+                          className="h-10 w-12 rounded border border-input cursor-pointer"
+                        />
+                        <Input
+                          defaultValue={getSetting("widget_primary_color") || "#3B82F6"}
+                          onBlur={(e) => {
+                            if (/^#[0-9A-Fa-f]{6}$/.test(e.target.value)) {
+                              handleUpdateSetting("widget_primary_color", e.target.value);
+                            }
+                          }}
+                          placeholder="#3B82F6"
+                          className="font-mono text-sm"
+                        />
+                      </div>
+                      <p className="text-xs text-muted-foreground">{t("settings.widgetPrimaryColorHint")}</p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>{t("settings.widgetSecondaryColor")}</Label>
+                      <div className="flex gap-2">
+                        <input
+                          type="color"
+                          value={getSetting("widget_secondary_color") || "#f8fafc"}
+                          onChange={(e) => handleUpdateSetting("widget_secondary_color", e.target.value)}
+                          className="h-10 w-12 rounded border border-input cursor-pointer"
+                        />
+                        <Input
+                          defaultValue={getSetting("widget_secondary_color") || "#f8fafc"}
+                          onBlur={(e) => {
+                            if (/^#[0-9A-Fa-f]{6}$/.test(e.target.value)) {
+                              handleUpdateSetting("widget_secondary_color", e.target.value);
+                            }
+                          }}
+                          placeholder="#f8fafc"
+                          className="font-mono text-sm"
+                        />
+                      </div>
+                      <p className="text-xs text-muted-foreground">{t("settings.widgetSecondaryColorHint")}</p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>{t("settings.widgetTextColor")}</Label>
+                      <div className="flex gap-2">
+                        <input
+                          type="color"
+                          value={getSetting("widget_text_color") || "#1e293b"}
+                          onChange={(e) => handleUpdateSetting("widget_text_color", e.target.value)}
+                          className="h-10 w-12 rounded border border-input cursor-pointer"
+                        />
+                        <Input
+                          defaultValue={getSetting("widget_text_color") || "#1e293b"}
+                          onBlur={(e) => {
+                            if (/^#[0-9A-Fa-f]{6}$/.test(e.target.value)) {
+                              handleUpdateSetting("widget_text_color", e.target.value);
+                            }
+                          }}
+                          placeholder="#1e293b"
+                          className="font-mono text-sm"
+                        />
+                      </div>
+                      <p className="text-xs text-muted-foreground">{t("settings.widgetTextColorHint")}</p>
+                    </div>
+                  </div>
+
+                  {/* Border Radius */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label>{t("settings.widgetBorderRadius")}</Label>
+                      <span className="text-sm text-muted-foreground font-mono">{getSetting("widget_border_radius") || "12"}px</span>
+                    </div>
+                    <Slider
+                      value={[parseInt(getSetting("widget_border_radius") || "12")]}
+                      min={0}
+                      max={24}
+                      step={1}
+                      onValueCommit={(value) => handleUpdateSetting("widget_border_radius", String(value[0]))}
+                    />
+                    <p className="text-xs text-muted-foreground">{t("settings.widgetBorderRadiusHint")}</p>
+                  </div>
+
+                  {/* Font Family */}
+                  <div className="space-y-2">
+                    <Label>{t("settings.widgetFontFamily")}</Label>
+                    <Select
+                      value={getSetting("widget_font_family") || "system"}
+                      onValueChange={(value) => handleUpdateSetting("widget_font_family", value)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="system">{t("settings.systemDefault")}</SelectItem>
+                        <SelectItem value="Inter">Inter</SelectItem>
+                        <SelectItem value="Roboto">Roboto</SelectItem>
+                        <SelectItem value="Open Sans">Open Sans</SelectItem>
+                        <SelectItem value="Poppins">Poppins</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Show Logo */}
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label>{t("settings.widgetShowLogo")}</Label>
+                      <p className="text-xs text-muted-foreground">{t("settings.widgetShowLogoHint")}</p>
+                    </div>
+                    <Switch
+                      checked={(getSetting("widget_show_logo") || "true") === "true"}
+                      onCheckedChange={(checked) => handleUpdateSetting("widget_show_logo", checked ? "true" : "false")}
+                    />
+                  </div>
+
+                  {/* Button Style */}
+                  <div className="space-y-2">
+                    <Label>{t("settings.widgetButtonStyle")}</Label>
+                    <RadioGroup
+                      value={getSetting("widget_button_style") || "rounded"}
+                      onValueChange={(value) => handleUpdateSetting("widget_button_style", value)}
+                      className="flex gap-4"
+                    >
+                      <div className="flex items-center gap-2">
+                        <RadioGroupItem value="rounded" id="btn-rounded" />
+                        <Label htmlFor="btn-rounded" className="cursor-pointer">{t("settings.widgetButtonRounded")}</Label>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <RadioGroupItem value="square" id="btn-square" />
+                        <Label htmlFor="btn-square" className="cursor-pointer">{t("settings.widgetButtonSquare")}</Label>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <RadioGroupItem value="pill" id="btn-pill" />
+                        <Label htmlFor="btn-pill" className="cursor-pointer">{t("settings.widgetButtonPill")}</Label>
+                      </div>
+                    </RadioGroup>
+                  </div>
+
+                  {/* Live Preview */}
+                  <div className="space-y-2">
+                    <Label>{t("settings.widgetPreview")}</Label>
+                    <WidgetPreview
+                      primaryColor={getSetting("widget_primary_color") || "#3B82F6"}
+                      secondaryColor={getSetting("widget_secondary_color") || "#f8fafc"}
+                      textColor={getSetting("widget_text_color") || "#1e293b"}
+                      borderRadius={parseInt(getSetting("widget_border_radius") || "12")}
+                      fontFamily={getSetting("widget_font_family") || "system"}
+                      buttonStyle={getSetting("widget_button_style") || "rounded"}
+                      t={t}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            </>
           )}
         </CardContent>
       </Card>
@@ -968,6 +1140,67 @@ export function WebsiteSettingsTab() {
       </Card>
 
       </>)}
+    </div>
+  );
+}
+
+// Live preview mock for widget styling
+function WidgetPreview({ primaryColor, secondaryColor, textColor, borderRadius, fontFamily, buttonStyle, t }: {
+  primaryColor: string;
+  secondaryColor: string;
+  textColor: string;
+  borderRadius: number;
+  fontFamily: string;
+  buttonStyle: string;
+  t: (key: string) => string;
+}) {
+  const fontStack = fontFamily === "system"
+    ? "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+    : `'${fontFamily}', sans-serif`;
+
+  const btnRadius = buttonStyle === "pill" ? "9999px" : buttonStyle === "square" ? "4px" : `${borderRadius}px`;
+
+  return (
+    <div
+      className="border rounded-lg p-6 space-y-4"
+      style={{ backgroundColor: secondaryColor, fontFamily: fontStack, color: textColor }}
+    >
+      {/* Mock vehicle card */}
+      <div
+        className="bg-white overflow-hidden shadow-sm"
+        style={{ borderRadius: `${borderRadius}px` }}
+      >
+        <div className="h-24 bg-gradient-to-r from-slate-200 to-slate-300" />
+        <div className="p-3 space-y-2">
+          <div className="font-bold text-sm" style={{ color: textColor }}>Toyota Corolla</div>
+          <div className="flex gap-2">
+            <span className="text-xs px-2 py-0.5 rounded" style={{ backgroundColor: secondaryColor, color: textColor }}>👤 5 seats</span>
+            <span className="text-xs px-2 py-0.5 rounded" style={{ backgroundColor: secondaryColor, color: textColor }}>⚙️ Automatic</span>
+          </div>
+          <div className="text-lg font-extrabold" style={{ color: primaryColor }}>€75.00 <span className="text-xs font-normal" style={{ color: textColor, opacity: 0.6 }}>/ day</span></div>
+          <button
+            className="w-full py-2 text-white text-sm font-semibold transition-opacity hover:opacity-90"
+            style={{ backgroundColor: primaryColor, borderRadius: btnRadius, border: "none" }}
+          >
+            {t("settings.widgetPreviewBookNow")}
+          </button>
+        </div>
+      </div>
+
+      {/* Mock search bar */}
+      <div
+        className="bg-white p-3 flex items-center gap-2 flex-wrap shadow-sm"
+        style={{ borderRadius: `${borderRadius}px` }}
+      >
+        <div className="flex-1 min-w-[100px] h-8 rounded" style={{ backgroundColor: secondaryColor, border: `1.5px solid ${primaryColor}30` }} />
+        <div className="flex-1 min-w-[100px] h-8 rounded" style={{ backgroundColor: secondaryColor, border: `1.5px solid ${primaryColor}30` }} />
+        <button
+          className="px-4 py-1.5 text-white text-sm font-semibold"
+          style={{ backgroundColor: primaryColor, borderRadius: btnRadius, border: "none" }}
+        >
+          🔍 {t("settings.widgetPreviewSearchCars")}
+        </button>
+      </div>
     </div>
   );
 }
