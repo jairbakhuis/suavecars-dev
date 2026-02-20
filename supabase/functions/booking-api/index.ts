@@ -148,8 +148,10 @@ serve(async (req) => {
         return await handleGetVehiclesWidget(supabase, tenantId, body);
       case "get_booking_widget":
         return await handleGetBookingWidget(supabase, tenantId, body);
+      case "get_embed_script":
+        return handleGetEmbedScript(body);
       default:
-        return errorResponse(`Unknown action: '${action}'. Valid actions: get_vehicles, get_vehicle, check_availability, get_extras, get_locations, get_settings, create_booking, get_booking, modify_booking, cancel_booking, get_vehicles_widget, get_booking_widget`);
+        return errorResponse(`Unknown action: '${action}'. Valid actions: get_vehicles, get_vehicle, check_availability, get_extras, get_locations, get_settings, create_booking, get_booking, modify_booking, cancel_booking, get_vehicles_widget, get_booking_widget, get_embed_script`);
     }
   } catch (err: any) {
     console.error("Booking API error:", err);
@@ -901,7 +903,11 @@ ${noVehicles}
 
   return new Response(html, {
     status: 200,
-    headers: { "Content-Type": "text/html; charset=utf-8", ...corsHeaders },
+    headers: { 
+      "Content-Type": "text/html; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      ...corsHeaders,
+    },
   });
 }
 
@@ -1411,6 +1417,322 @@ loadLocations();
 
   return new Response(html, {
     status: 200,
-    headers: { "Content-Type": "text/html; charset=utf-8", ...corsHeaders },
+    headers: { 
+      "Content-Type": "text/html; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      ...corsHeaders,
+    },
+  });
+}
+
+// ─── EMBED SCRIPT (JavaScript snippet for WordPress/any site) ──────────────
+function handleGetEmbedScript(body: any) {
+  const apiBase = Deno.env.get("SUPABASE_URL") + "/functions/v1/booking-api";
+  const widgetType = sanitize(body.widget || "vehicles", 20);
+
+  const script = `(function(){
+  var containers = document.querySelectorAll('[data-suavefleet]');
+  if(!containers.length) return;
+
+  var API = "${apiBase}";
+
+  function escHtml(s){
+    var d=document.createElement('div');d.textContent=s||'';return d.innerHTML;
+  }
+
+  containers.forEach(function(el){
+    var slug = el.getAttribute('data-tenant');
+    var widget = el.getAttribute('data-widget') || 'vehicles';
+    var bookingUrl = el.getAttribute('data-booking-url') || '';
+    if(!slug){el.innerHTML='<p style="color:red">Missing data-tenant attribute</p>';return;}
+
+    if(widget === 'vehicles') renderVehicles(el, slug, bookingUrl);
+    else if(widget === 'booking') renderBookingWidget(el, slug);
+    else el.innerHTML='<p style="color:red">Unknown widget: '+widget+'</p>';
+  });
+
+  function renderVehicles(el, slug, bookingUrl){
+    el.innerHTML='<div style="text-align:center;padding:40px;color:#64748b">Loading vehicles...</div>';
+    fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_vehicles',tenant_slug:slug})})
+    .then(function(r){return r.json()})
+    .then(function(data){
+      if(!data.success){el.innerHTML='<p style="color:red">'+escHtml(data.error)+'</p>';return;}
+      // Fetch branding
+      return fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_settings',tenant_slug:slug})})
+      .then(function(r){return r.json()})
+      .then(function(settings){
+        var currency = (settings.settings && settings.settings.currency_symbol) || '€';
+        var vehicles = data.vehicles || [];
+        if(!vehicles.length){el.innerHTML='<div style="text-align:center;padding:40px;color:#64748b">No vehicles available.</div>';return;}
+
+        var css = '<style>.sf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px;padding:16px 0;font-family:-apple-system,BlinkMacSystemFont,\\'Segoe UI\\',Roboto,sans-serif}'
+          +'.sf-card{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.1);transition:box-shadow .2s,transform .2s}'
+          +'.sf-card:hover{box-shadow:0 10px 25px rgba(0,0,0,.1);transform:translateY(-2px)}'
+          +'.sf-img{width:100%;height:200px;object-fit:cover;background:#f1f5f9}'
+          +'.sf-info{padding:16px}'
+          +'.sf-name{font-size:1.2rem;font-weight:700;margin-bottom:8px;color:#1e293b}'
+          +'.sf-year{font-weight:400;color:#64748b;font-size:.9rem}'
+          +'.sf-specs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}'
+          +'.sf-spec{font-size:.85rem;color:#475569;background:#f1f5f9;padding:3px 8px;border-radius:6px}'
+          +'.sf-features{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}'
+          +'.sf-feat{font-size:.78rem;color:#334155;background:#e0f2fe;padding:2px 8px;border-radius:20px}'
+          +'.sf-price-row{display:flex;align-items:baseline;gap:4px;margin-bottom:4px}'
+          +'.sf-price{font-size:1.4rem;font-weight:800;color:#3B82F6}'
+          +'.sf-per{font-size:.9rem;color:#64748b}'
+          +'.sf-deposit{font-size:.8rem;color:#94a3b8;margin-bottom:12px}'
+          +'.sf-btn{display:block;text-align:center;background:#3B82F6;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600;font-size:.95rem;transition:opacity .2s}'
+          +'.sf-btn:hover{opacity:.9}'
+          +'@media(max-width:640px){.sf-grid{grid-template-columns:1fr;gap:16px}}'
+          +'</style>';
+
+        var cards = vehicles.map(function(v){
+          var img = v.image_url || 'https://placehold.co/400x250/e2e8f0/64748b?text=No+Image';
+          var feats = (v.features||[]).slice(0,4).map(function(f){return '<span class="sf-feat">'+escHtml(f)+'</span>';}).join('');
+          var btn = bookingUrl ? '<a href="'+escHtml(bookingUrl)+'?car_model_id='+v.id+'" class="sf-btn">Book Now</a>' : '';
+          return '<div class="sf-card">'
+            +'<img src="'+escHtml(img)+'" alt="'+escHtml(v.brand+' '+v.model)+'" class="sf-img" loading="lazy"/>'
+            +'<div class="sf-info">'
+            +'<h3 class="sf-name">'+escHtml(v.brand)+' '+escHtml(v.model)+(v.year?' <span class="sf-year">('+v.year+')</span>':'')+'</h3>'
+            +'<div class="sf-specs">'
+            +(v.seats?'<span class="sf-spec">👤 '+v.seats+' seats</span>':'')
+            +(v.transmission?'<span class="sf-spec">⚙️ '+escHtml(v.transmission)+'</span>':'')
+            +(v.fuel_type?'<span class="sf-spec">⛽ '+escHtml(v.fuel_type)+'</span>':'')
+            +(v.category?'<span class="sf-spec">🏷️ '+escHtml(v.category)+'</span>':'')
+            +'</div>'
+            +(feats?'<div class="sf-features">'+feats+'</div>':'')
+            +'<div class="sf-price-row"><span class="sf-price">'+escHtml(currency)+Number(v.daily_rate).toFixed(2)+'</span><span class="sf-per">/ day</span></div>'
+            +(v.deposit_amount?'<div class="sf-deposit">Deposit: '+escHtml(currency)+Number(v.deposit_amount).toFixed(2)+'</div>':'')
+            +btn
+            +'</div></div>';
+        }).join('');
+
+        el.innerHTML = css + '<div class="sf-grid">' + cards + '</div>';
+      });
+    })
+    .catch(function(err){el.innerHTML='<p style="color:red">Failed to load vehicles</p>';});
+  }
+
+  function renderBookingWidget(el, slug){
+    el.innerHTML='<div style="text-align:center;padding:40px;color:#64748b">Loading booking widget...</div>';
+    // Fetch settings + vehicles for the full booking flow
+    Promise.all([
+      fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_settings',tenant_slug:slug})}).then(function(r){return r.json()}),
+      fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_vehicles',tenant_slug:slug})}).then(function(r){return r.json()}),
+      fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_extras',tenant_slug:slug})}).then(function(r){return r.json()}),
+      fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_locations',tenant_slug:slug})}).then(function(r){return r.json()})
+    ]).then(function(results){
+      var settings = results[0], vehiclesData = results[1], extrasData = results[2], locationsData = results[3];
+      if(!vehiclesData.success){el.innerHTML='<p style="color:red">'+escHtml(vehiclesData.error)+'</p>';return;}
+      var currency = (settings.settings && settings.settings.currency_symbol) || '€';
+      var taxRate = parseFloat((settings.settings && settings.settings.tax_rate) || '0');
+      var vehicles = vehiclesData.vehicles || [];
+      var extras = (extrasData.extras || []).filter(function(e){return e.is_active !== false});
+      var locations = (locationsData.locations || []).filter(function(l){return l.is_active !== false});
+
+      var state = {step:1,pickup:'',returnD:'',pickupTime:'09:00',returnTime:'09:00',selectedCar:null,selectedExtras:[],pickupLoc:'',returnLoc:'',customer:{first_name:'',last_name:'',email:'',phone:'',address:'',city:'',country:''}};
+
+      function render(){
+        var html = '<style>'
+          +'.bw{font-family:-apple-system,BlinkMacSystemFont,\\'Segoe UI\\',Roboto,sans-serif;max-width:800px;margin:0 auto;color:#1e293b}'
+          +'.bw-steps{display:flex;gap:4px;margin-bottom:24px}.bw-dot{flex:1;height:4px;border-radius:2px;background:#e2e8f0;transition:background .3s}.bw-dot.active{background:#3B82F6}.bw-dot.done{background:#3B82F6;opacity:.5}'
+          +'.bw h2{font-size:1.3rem;font-weight:700;margin-bottom:16px}'
+          +'.bw-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}@media(max-width:500px){.bw-row{grid-template-columns:1fr}}'
+          +'.bw label{display:block;font-size:.85rem;font-weight:600;margin-bottom:4px}'
+          +'.bw input,.bw select{width:100%;padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:.95rem;outline:none;transition:border .2s}.bw input:focus,.bw select:focus{border-color:#3B82F6}'
+          +'.bw-btn{background:#3B82F6;color:#fff;border:none;padding:12px 24px;border-radius:8px;font-weight:600;font-size:1rem;cursor:pointer;transition:opacity .2s;width:100%;margin-top:16px}.bw-btn:hover{opacity:.9}.bw-btn:disabled{opacity:.5;cursor:not-allowed}'
+          +'.bw-btn-outline{background:transparent;color:#3B82F6;border:1px solid #3B82F6;padding:12px 24px;border-radius:8px;font-weight:600;font-size:1rem;cursor:pointer;width:100%;margin-top:8px}'
+          +'.bw-car{background:#fff;border:2px solid #e2e8f0;border-radius:12px;overflow:hidden;cursor:pointer;transition:border-color .2s;margin-bottom:12px}.bw-car.selected{border-color:#3B82F6}'
+          +'.bw-car-img{width:100%;height:180px;object-fit:cover;background:#f1f5f9}'
+          +'.bw-car-info{padding:12px}'
+          +'.bw-car-name{font-weight:700;font-size:1.1rem;margin-bottom:4px}'
+          +'.bw-car-price{font-weight:800;color:#3B82F6;font-size:1.2rem}'
+          +'.bw-extra{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;cursor:pointer;transition:border-color .2s}.bw-extra.selected{border-color:#3B82F6;background:#eff6ff}'
+          +'.bw-extra-check{width:20px;height:20px;border:2px solid #cbd5e1;border-radius:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}.bw-extra.selected .bw-extra-check{background:#3B82F6;border-color:#3B82F6;color:#fff}'
+          +'.bw-summary{background:#f8fafc;border-radius:12px;padding:16px;margin-top:16px}'
+          +'.bw-summary-row{display:flex;justify-content:space-between;padding:4px 0;font-size:.9rem}'
+          +'.bw-summary-total{display:flex;justify-content:space-between;padding:8px 0;font-weight:700;font-size:1.1rem;border-top:2px solid #e2e8f0;margin-top:8px}'
+          +'.bw-success{text-align:center;padding:40px}.bw-success h2{color:#16a34a}.bw-ref{font-size:1.5rem;font-weight:800;color:#3B82F6;margin:16px 0}'
+          +'</style>';
+
+        html += '<div class="bw">';
+        // Steps
+        html += '<div class="bw-steps">';
+        for(var i=1;i<=4;i++){
+          html+='<div class="bw-dot'+(i===state.step?' active':'')+(i<state.step?' done':'')+'"></div>';
+        }
+        html += '</div>';
+
+        if(state.step===1){
+          html += '<h2>Select Dates</h2>';
+          html += '<div class="bw-row"><div><label>Pickup Date</label><input type="date" id="bw-pickup" value="'+state.pickup+'"></div><div><label>Pickup Time</label><input type="time" id="bw-pickuptime" value="'+state.pickupTime+'"></div></div>';
+          html += '<div class="bw-row"><div><label>Return Date</label><input type="date" id="bw-return" value="'+state.returnD+'"></div><div><label>Return Time</label><input type="time" id="bw-returntime" value="'+state.returnTime+'"></div></div>';
+          if(locations.length>0){
+            html += '<div class="bw-row"><div><label>Pickup Location</label><select id="bw-ploc"><option value="">Select...</option>';
+            locations.forEach(function(l){html+='<option value="'+l.id+'"'+(state.pickupLoc===l.id?' selected':'')+'>'+escHtml(l.name)+(l.pickup_fee?' (+'+currency+l.pickup_fee+')':'')+'</option>';});
+            html += '</select></div><div><label>Return Location</label><select id="bw-rloc"><option value="">Same as pickup</option>';
+            locations.forEach(function(l){html+='<option value="'+l.id+'"'+(state.returnLoc===l.id?' selected':'')+'>'+escHtml(l.name)+(l.dropoff_fee?' (+'+currency+l.dropoff_fee+')':'')+'</option>';});
+            html += '</select></div></div>';
+          }
+          html += '<button class="bw-btn" id="bw-next1">Search Available Vehicles</button>';
+        }
+        else if(state.step===2){
+          html += '<h2>Choose a Vehicle</h2>';
+          if(!state._cars||!state._cars.length){
+            html+='<p style="color:#64748b;text-align:center;padding:20px">No vehicles available for the selected dates.</p>';
+          } else {
+            state._cars.forEach(function(v,idx){
+              var img = v.image_url||'https://placehold.co/400x180/e2e8f0/64748b?text=No+Image';
+              html+='<div class="bw-car'+(state.selectedCar&&state.selectedCar.id===v.id?' selected':'')+'" data-caridx="'+idx+'">'
+                +'<img src="'+escHtml(img)+'" class="bw-car-img" loading="lazy"/>'
+                +'<div class="bw-car-info"><div class="bw-car-name">'+escHtml(v.brand)+' '+escHtml(v.model)+(v.year?' ('+v.year+')':'')+'</div>'
+                +'<div style="font-size:.85rem;color:#64748b;margin-bottom:4px">'+(v.seats?v.seats+' seats':'')+' • '+(v.transmission||'')+' • '+(v.fuel_type||'')+'</div>'
+                +'<div class="bw-car-price">'+currency+Number(v.daily_rate).toFixed(2)+' / day</div>'
+                +'</div></div>';
+            });
+          }
+          html += '<button class="bw-btn-outline" id="bw-back2">← Back</button>';
+        }
+        else if(state.step===3){
+          html += '<h2>Extras & Your Details</h2>';
+          if(extras.length>0){
+            html+='<h3 style="font-size:1rem;margin-bottom:12px">Optional Extras</h3>';
+            extras.forEach(function(ex,idx){
+              var sel = state.selectedExtras.indexOf(ex.id)!==-1;
+              html+='<div class="bw-extra'+(sel?' selected':'')+'" data-extidx="'+idx+'">'
+                +'<div class="bw-extra-check">'+(sel?'✓':'')+'</div>'
+                +'<div style="flex:1"><div style="font-weight:600">'+escHtml(ex.name)+'</div>'
+                +(ex.description?'<div style="font-size:.8rem;color:#64748b">'+escHtml(ex.description)+'</div>':'')
+                +'</div><div style="font-weight:700;color:#3B82F6">'+(ex.flat_fee?currency+Number(ex.flat_fee).toFixed(2):currency+Number(ex.daily_rate).toFixed(2)+'/day')+'</div></div>';
+            });
+            html+='<div style="height:16px"></div>';
+          }
+          html+='<h3 style="font-size:1rem;margin-bottom:12px">Your Information</h3>';
+          html+='<div class="bw-row"><div><label>First Name *</label><input id="bw-fn" value="'+escHtml(state.customer.first_name)+'"></div><div><label>Last Name *</label><input id="bw-ln" value="'+escHtml(state.customer.last_name)+'"></div></div>';
+          html+='<div class="bw-row"><div><label>Email *</label><input type="email" id="bw-email" value="'+escHtml(state.customer.email)+'"></div><div><label>Phone *</label><input type="tel" id="bw-phone" value="'+escHtml(state.customer.phone)+'"></div></div>';
+          html+='<div class="bw-row"><div><label>Address</label><input id="bw-addr" value="'+escHtml(state.customer.address)+'"></div><div><label>City</label><input id="bw-city" value="'+escHtml(state.customer.city)+'"></div></div>';
+
+          // Summary
+          var days = Math.max(1,Math.ceil((new Date(state.returnD)-new Date(state.pickup))/86400000));
+          var subtotal = days * (state.selectedCar?state.selectedCar.daily_rate:0);
+          var extrasTotal = 0;
+          state.selectedExtras.forEach(function(eid){
+            var ex = extras.find(function(e){return e.id===eid});
+            if(ex) extrasTotal += ex.flat_fee ? Number(ex.flat_fee) : Number(ex.daily_rate)*days;
+          });
+          var tax = (subtotal+extrasTotal)*taxRate/100;
+          var total = subtotal+extrasTotal+tax;
+          html+='<div class="bw-summary">';
+          html+='<div class="bw-summary-row"><span>'+escHtml((state.selectedCar?state.selectedCar.brand+' '+state.selectedCar.model:''))+' × '+days+' days</span><span>'+currency+subtotal.toFixed(2)+'</span></div>';
+          if(extrasTotal>0) html+='<div class="bw-summary-row"><span>Extras</span><span>'+currency+extrasTotal.toFixed(2)+'</span></div>';
+          if(tax>0) html+='<div class="bw-summary-row"><span>Tax ('+taxRate+'%)</span><span>'+currency+tax.toFixed(2)+'</span></div>';
+          html+='<div class="bw-summary-total"><span>Total</span><span>'+currency+total.toFixed(2)+'</span></div>';
+          html+='</div>';
+
+          html+='<button class="bw-btn" id="bw-book">Confirm Booking</button>';
+          html+='<button class="bw-btn-outline" id="bw-back3">← Back</button>';
+        }
+        else if(state.step===4){
+          html+='<div class="bw-success"><h2>✓ Booking Confirmed!</h2>';
+          html+='<p style="margin-top:8px;color:#64748b">Your reservation has been created.</p>';
+          html+='<div class="bw-ref">'+escHtml(state._result.reservation_number||'')+'</div>';
+          html+='<p style="font-size:.9rem;color:#64748b">Total: '+currency+Number(state._result.total_amount||0).toFixed(2)+'</p>';
+          html+='</div>';
+        }
+
+        html += '</div>';
+        el.innerHTML = html;
+
+        // Bind events
+        if(state.step===1){
+          var nextBtn = el.querySelector('#bw-next1');
+          if(nextBtn) nextBtn.addEventListener('click',function(){
+            state.pickup = el.querySelector('#bw-pickup').value;
+            state.returnD = el.querySelector('#bw-return').value;
+            state.pickupTime = el.querySelector('#bw-pickuptime').value;
+            state.returnTime = el.querySelector('#bw-returntime').value;
+            var ploc = el.querySelector('#bw-ploc'); if(ploc) state.pickupLoc = ploc.value;
+            var rloc = el.querySelector('#bw-rloc'); if(rloc) state.returnLoc = rloc.value;
+            if(!state.pickup||!state.returnD){alert('Please select pickup and return dates');return;}
+            // Fetch available
+            nextBtn.disabled=true;nextBtn.textContent='Searching...';
+            fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_vehicles',tenant_slug:slug,pickup_date:state.pickup,return_date:state.returnD})})
+            .then(function(r){return r.json()}).then(function(d){
+              state._cars=d.vehicles||[];state.step=2;render();
+            }).catch(function(){alert('Failed to fetch vehicles');nextBtn.disabled=false;nextBtn.textContent='Search Available Vehicles';});
+          });
+        }
+        else if(state.step===2){
+          el.querySelectorAll('.bw-car').forEach(function(c){
+            c.addEventListener('click',function(){
+              var idx=parseInt(c.getAttribute('data-caridx'));
+              state.selectedCar=state._cars[idx];state.step=3;render();
+            });
+          });
+          var backBtn=el.querySelector('#bw-back2');if(backBtn)backBtn.addEventListener('click',function(){state.step=1;render();});
+        }
+        else if(state.step===3){
+          el.querySelectorAll('.bw-extra').forEach(function(e){
+            e.addEventListener('click',function(){
+              var idx=parseInt(e.getAttribute('data-extidx'));
+              var eid=extras[idx].id;
+              var i=state.selectedExtras.indexOf(eid);
+              if(i===-1) state.selectedExtras.push(eid); else state.selectedExtras.splice(i,1);
+              // Save form values before re-render
+              var fn=el.querySelector('#bw-fn');if(fn)state.customer.first_name=fn.value;
+              var ln=el.querySelector('#bw-ln');if(ln)state.customer.last_name=ln.value;
+              var em=el.querySelector('#bw-email');if(em)state.customer.email=em.value;
+              var ph=el.querySelector('#bw-phone');if(ph)state.customer.phone=ph.value;
+              var ad=el.querySelector('#bw-addr');if(ad)state.customer.address=ad.value;
+              var ci=el.querySelector('#bw-city');if(ci)state.customer.city=ci.value;
+              render();
+            });
+          });
+          var bookBtn=el.querySelector('#bw-book');
+          if(bookBtn)bookBtn.addEventListener('click',function(){
+            state.customer.first_name=el.querySelector('#bw-fn').value;
+            state.customer.last_name=el.querySelector('#bw-ln').value;
+            state.customer.email=el.querySelector('#bw-email').value;
+            state.customer.phone=el.querySelector('#bw-phone').value;
+            state.customer.address=(el.querySelector('#bw-addr')||{}).value||'';
+            state.customer.city=(el.querySelector('#bw-city')||{}).value||'';
+            if(!state.customer.first_name||!state.customer.last_name||!state.customer.email||!state.customer.phone){alert('Please fill in all required fields');return;}
+            bookBtn.disabled=true;bookBtn.textContent='Creating booking...';
+            var payload = {
+              action:'create_booking',tenant_slug:slug,car_model_id:state.selectedCar.id,
+              pickup_date:state.pickup+'T'+state.pickupTime+':00',
+              return_date:state.returnD+'T'+state.returnTime+':00',
+              customer:state.customer,
+              extras:state.selectedExtras.length?state.selectedExtras:undefined
+            };
+            if(state.pickupLoc) payload.pickup_location_id=state.pickupLoc;
+            if(state.returnLoc) payload.return_location_id=state.returnLoc;
+            fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+            .then(function(r){return r.json()}).then(function(d){
+              if(!d.success){alert(d.error||'Booking failed');bookBtn.disabled=false;bookBtn.textContent='Confirm Booking';return;}
+              state._result=d;state.step=4;render();
+            }).catch(function(){alert('Network error');bookBtn.disabled=false;bookBtn.textContent='Confirm Booking';});
+          });
+          var backBtn=el.querySelector('#bw-back3');if(backBtn)backBtn.addEventListener('click',function(){
+            state.customer.first_name=(el.querySelector('#bw-fn')||{}).value||'';
+            state.customer.last_name=(el.querySelector('#bw-ln')||{}).value||'';
+            state.customer.email=(el.querySelector('#bw-email')||{}).value||'';
+            state.customer.phone=(el.querySelector('#bw-phone')||{}).value||'';
+            state.step=2;render();
+          });
+        }
+      }
+      render();
+    }).catch(function(err){el.innerHTML='<p style="color:red">Failed to load booking widget</p>';});
+  }
+
+})();`;
+
+  return new Response(script, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/javascript; charset=utf-8",
+      "Cache-Control": "public, max-age=3600",
+      ...corsHeaders,
+    },
   });
 }
