@@ -144,8 +144,10 @@ serve(async (req) => {
         return await handleModifyBooking(supabase, tenantId, body);
       case "cancel_booking":
         return await handleCancelBooking(supabase, tenantId, body);
+      case "get_vehicles_widget":
+        return await handleGetVehiclesWidget(supabase, tenantId, body);
       default:
-        return errorResponse(`Unknown action: '${action}'. Valid actions: get_vehicles, get_vehicle, check_availability, get_extras, get_locations, get_settings, create_booking, get_booking, modify_booking, cancel_booking`);
+        return errorResponse(`Unknown action: '${action}'. Valid actions: get_vehicles, get_vehicle, check_availability, get_extras, get_locations, get_settings, create_booking, get_booking, modify_booking, cancel_booking, get_vehicles_widget`);
     }
   } catch (err: any) {
     console.error("Booking API error:", err);
@@ -759,4 +761,144 @@ async function handleCancelBooking(supabase: any, tenantId: string, body: any) {
   await supabase.from("reservations").update({ status: "cancelled" }).eq("id", reservation.id);
 
   return jsonResponse({ success: true, message: "Reservation cancelled successfully" });
+}
+
+// ─── HTML WIDGET ──────────────────────────────────────────────
+
+function escapeHtml(str: string): string {
+  if (!str) return "";
+  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+}
+
+async function handleGetVehiclesWidget(supabase: any, tenantId: string, body: any) {
+  const pickupDate = body.pickup_date;
+  const returnDate = body.return_date;
+  const category = body.category;
+  const bookingUrl = sanitize(body.booking_url, 500);
+
+  let query = supabase
+    .from("car_models")
+    .select("id, brand, model, category, daily_rate, weekly_rate, monthly_rate, seats, transmission, fuel_type, features, image_url, deposit_amount, year")
+    .eq("tenant_id", tenantId);
+
+  if (category) query = query.eq("category", category);
+
+  const { data: carModels, error } = await query;
+  if (error) return errorResponse("Failed to fetch vehicles", 500);
+
+  let vehicles = carModels || [];
+
+  if (pickupDate && returnDate) {
+    const { data: reservations } = await supabase
+      .from("reservations")
+      .select("vehicle_id, vehicles!inner(car_model_id)")
+      .eq("vehicles.tenant_id", tenantId)
+      .not("status", "in", '("cancelled","completed")')
+      .lte("start_date", returnDate)
+      .gte("end_date", pickupDate);
+
+    const { data: allVehicles } = await supabase
+      .from("vehicles")
+      .select("id, car_model_id")
+      .eq("tenant_id", tenantId)
+      .neq("status", "maintenance");
+
+    const bookedVehicleIds = new Set((reservations || []).map((r: any) => r.vehicle_id));
+    const availableModelIds = new Set<string>();
+    for (const v of (allVehicles || [])) {
+      if (!bookedVehicleIds.has(v.id)) availableModelIds.add(v.car_model_id);
+    }
+    vehicles = vehicles.filter((m: any) => availableModelIds.has(m.id));
+  }
+
+  const { data: tenant } = await supabase
+    .from("tenants")
+    .select("name, primary_color, logo_url")
+    .eq("id", tenantId)
+    .maybeSingle();
+
+  const { data: currSetting } = await supabase
+    .from("business_settings")
+    .select("value")
+    .eq("key", "currency_symbol")
+    .eq("tenant_id", tenantId)
+    .eq("is_public", true)
+    .maybeSingle();
+  const currency = currSetting?.value || "€";
+  const primaryColor = tenant?.primary_color || "#3B82F6";
+
+  const vehicleCards = vehicles.map((v: any) => {
+    const features = (v.features || []).slice(0, 4);
+    const imgSrc = v.image_url || "https://placehold.co/400x250/e2e8f0/64748b?text=No+Image";
+    const bookBtn = bookingUrl
+      ? `<a href="${escapeHtml(bookingUrl)}?car_model_id=${v.id}" target="_top" class="book-btn">Book Now</a>`
+      : "";
+    return `
+      <div class="vehicle-card">
+        <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(v.brand + " " + v.model)}" class="vehicle-img" loading="lazy" />
+        <div class="vehicle-info">
+          <h3 class="vehicle-name">${escapeHtml(v.brand)} ${escapeHtml(v.model)}${v.year ? ` <span class="vehicle-year">(${v.year})</span>` : ""}</h3>
+          <div class="vehicle-specs">
+            ${v.seats ? `<span class="spec">👤 ${v.seats} seats</span>` : ""}
+            ${v.transmission ? `<span class="spec">⚙️ ${escapeHtml(v.transmission)}</span>` : ""}
+            ${v.fuel_type ? `<span class="spec">⛽ ${escapeHtml(v.fuel_type)}</span>` : ""}
+            ${v.category ? `<span class="spec">🏷️ ${escapeHtml(v.category)}</span>` : ""}
+          </div>
+          ${features.length > 0 ? `<div class="vehicle-features">${features.map((f: string) => `<span class="feature">${escapeHtml(f)}</span>`).join("")}</div>` : ""}
+          <div class="vehicle-price">
+            <span class="price">${escapeHtml(currency)}${Number(v.daily_rate).toFixed(2)}</span>
+            <span class="per-day">/ day</span>
+          </div>
+          ${v.deposit_amount ? `<div class="deposit">Deposit: ${escapeHtml(currency)}${Number(v.deposit_amount).toFixed(2)}</div>` : ""}
+          ${bookBtn}
+        </div>
+      </div>`;
+  }).join("");
+
+  const noVehicles = vehicles.length === 0
+    ? `<div class="no-vehicles">No vehicles available${pickupDate && returnDate ? " for the selected dates" : ""}.</div>`
+    : "";
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Our Fleet</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:transparent;color:#1e293b}
+.fleet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px;padding:16px 0}
+.vehicle-card{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.1),0 1px 2px rgba(0,0,0,.06);transition:box-shadow .2s,transform .2s}
+.vehicle-card:hover{box-shadow:0 10px 25px rgba(0,0,0,.1);transform:translateY(-2px)}
+.vehicle-img{width:100%;height:200px;object-fit:cover;background:#f1f5f9}
+.vehicle-info{padding:16px}
+.vehicle-name{font-size:1.2rem;font-weight:700;margin-bottom:8px}
+.vehicle-year{font-weight:400;color:#64748b;font-size:.9rem}
+.vehicle-specs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.spec{font-size:.85rem;color:#475569;background:#f1f5f9;padding:3px 8px;border-radius:6px}
+.vehicle-features{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.feature{font-size:.78rem;color:#334155;background:#e0f2fe;padding:2px 8px;border-radius:20px}
+.vehicle-price{display:flex;align-items:baseline;gap:4px;margin-bottom:4px}
+.price{font-size:1.4rem;font-weight:800;color:${primaryColor}}
+.per-day{font-size:.9rem;color:#64748b}
+.deposit{font-size:.8rem;color:#94a3b8;margin-bottom:12px}
+.book-btn{display:block;text-align:center;background:${primaryColor};color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600;font-size:.95rem;transition:opacity .2s}
+.book-btn:hover{opacity:.9}
+.no-vehicles{text-align:center;padding:40px;color:#64748b;font-size:1.1rem}
+@media(max-width:640px){.fleet-grid{grid-template-columns:1fr;gap:16px}}
+</style>
+</head>
+<body>
+<div class="fleet-grid">
+${vehicleCards}
+${noVehicles}
+</div>
+</body>
+</html>`;
+
+  return new Response(html, {
+    status: 200,
+    headers: { "Content-Type": "text/html; charset=utf-8", ...corsHeaders },
+  });
 }
