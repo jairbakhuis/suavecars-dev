@@ -29,7 +29,7 @@ export function ColorPreview({ activeColors, isDarkMode }: ColorPreviewProps) {
             className="font-semibold"
             style={{ color: isDarkMode ? "white" : hslToString(activeColors.primary) }}
           >
-            GD Carrental
+            Suave Carrental
           </span>
         </div>
         <div className="flex gap-2">

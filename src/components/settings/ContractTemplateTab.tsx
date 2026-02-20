@@ -151,7 +151,7 @@ export function ContractTemplateTab() {
       "{customer_email}": "john.doe@email.com",
       "{customer_address}": "123 Main Street, City",
       "{customer_license}": "DL123456789",
-      "{company_name}": "GD Carrental",
+      "{company_name}": "Suave Carrental",
       "{company_address}": "456 Business Ave, Downtown",
       "{company_phone}": "+1 555-9876",
       "{company_email}": "info@gdcarrental.com",

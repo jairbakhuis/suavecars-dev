@@ -519,7 +519,7 @@ export function WebsiteSettingsTab() {
               id="why_us_title"
               defaultValue={getSetting("why_us_title")}
               onBlur={(e) => handleUpdateSetting("why_us_title", e.target.value)}
-              placeholder="Why Choose GD Carrental?"
+              placeholder="Why Choose Suave Carrental?"
             />
           </div>
           <div className="space-y-2">
@@ -602,7 +602,7 @@ export function WebsiteSettingsTab() {
               id="footer_copyright"
               defaultValue={getSetting("footer_copyright")}
               onBlur={(e) => handleUpdateSetting("footer_copyright", e.target.value)}
-              placeholder="© 2025 GD Carrental. All rights reserved."
+              placeholder="© 2025 Suave Carrental. All rights reserved."
             />
             <p className="text-xs text-muted-foreground">Leave empty to use the default format with current year.</p>
           </div>
@@ -625,7 +625,7 @@ export function WebsiteSettingsTab() {
               id="seo_title"
               defaultValue={getSetting("seo_title")}
               onBlur={(e) => handleUpdateSetting("seo_title", e.target.value)}
-              placeholder="GD Carrental - Premium Car Rental"
+              placeholder="Suave Carrental - Premium Car Rental"
             />
             <p className="text-xs text-muted-foreground">Shown in browser tabs and search results. Max 60 characters.</p>
           </div>
@@ -744,7 +744,7 @@ export function WebsiteSettingsTab() {
                 id="business_name"
                 defaultValue={getSetting("business_name")}
                 onBlur={(e) => handleUpdateSetting("business_name", e.target.value)}
-                placeholder="GD Carrental"
+                placeholder="Suave Carrental"
               />
             </div>
             <div className="space-y-2">
