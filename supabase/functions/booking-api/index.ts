@@ -154,8 +154,10 @@ serve(async (req) => {
         return await handleUploadLicenseImage(supabase, tenantId, body);
       case "widget":
         return await handleWidget(supabase, tenantId, body);
+      case "loader":
+        return handleLoader(body);
       default:
-        return errorResponse(`Unknown action: '${action}'. Valid actions: get_vehicles, get_vehicle, check_availability, get_extras, get_locations, get_settings, create_booking, get_booking, modify_booking, cancel_booking, get_vehicles_widget, get_booking_widget, get_embed_script, upload_license_image, widget`);
+        return errorResponse(`Unknown action: '${action}'. Valid actions: get_vehicles, get_vehicle, check_availability, get_extras, get_locations, get_settings, create_booking, get_booking, modify_booking, cancel_booking, get_vehicles_widget, get_booking_widget, get_embed_script, upload_license_image, widget, loader`);
     }
   } catch (err: any) {
     console.error("Booking API error:", err);
@@ -1583,6 +1585,49 @@ loadLocations();
     headers: { 
       "Content-Type": "text/html; charset=utf-8",
       "X-Content-Type-Options": "nosniff",
+      ...corsHeaders,
+    },
+  });
+}
+
+// ─── LOADER (JavaScript that dynamically creates iframes - bypasses WordPress HTML sanitization) ──
+function handleLoader(body: any) {
+  const apiBase = Deno.env.get("SUPABASE_URL") + "/functions/v1/booking-api";
+  const tenantSlug = body.tenant_slug || '';
+  const widget = body.widget || 'vehicles';
+  const targetId = body.target || 'sf-widget';
+  const minHeight = body.min_height || (widget === 'hero' ? '200' : '600');
+
+  const widgetUrl = `${apiBase}?action=widget&tenant_slug=${encodeURIComponent(tenantSlug)}&widget=${encodeURIComponent(widget)}`;
+
+  const js = `(function(){
+  var target = document.getElementById('${targetId}');
+  if(!target){
+    var scripts = document.getElementsByTagName('script');
+    var currentScript = scripts[scripts.length - 1];
+    target = document.createElement('div');
+    target.id = '${targetId}';
+    currentScript.parentNode.insertBefore(target, currentScript.nextSibling);
+  }
+  var iframe = document.createElement('iframe');
+  iframe.src = '${widgetUrl}';
+  iframe.style.cssText = 'width:100%;border:none;min-height:${minHeight}px;display:block;';
+  iframe.loading = 'lazy';
+  iframe.id = '${targetId}-iframe';
+  target.innerHTML = '';
+  target.appendChild(iframe);
+  window.addEventListener('message', function(e){
+    if(e.data && e.data.type === 'sf-resize' && iframe.contentWindow === e.source){
+      iframe.style.height = e.data.height + 'px';
+    }
+  });
+})();`;
+
+  return new Response(js, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/javascript; charset=utf-8",
+      "Cache-Control": "public, max-age=300",
       ...corsHeaders,
     },
   });

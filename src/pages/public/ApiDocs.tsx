@@ -392,49 +392,51 @@ console.log(booking.reservation_number); // "RES-ABC123"`} language="javascript"
           </Card>
         </section>
 
-        {/* WordPress / Easy Embed (Iframe) */}
+        {/* WordPress / Easy Embed */}
         <section>
           <h2 className="text-xl font-semibold mb-4">🌐 WordPress / Site Builder Embed (Recommended)</h2>
           <Card>
             <CardContent className="pt-6 space-y-6">
               <div className="bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-lg p-4">
-                <p className="text-sm font-semibold text-green-800 dark:text-green-200 mb-1">✅ Works everywhere — no plugins needed</p>
+                <p className="text-sm font-semibold text-green-800 dark:text-green-200 mb-1">✅ Works on WordPress, Wix, Squarespace — no plugins needed</p>
                 <p className="text-sm text-green-700 dark:text-green-300">
-                  Just paste a single <code className="bg-green-100 dark:bg-green-900 px-1 rounded text-xs">&lt;iframe&gt;</code> line into any WordPress Custom HTML block, Wix Embed element, or Squarespace Code Block. No WPCode, no script tags, no configuration.
+                  WordPress themes often strip <code className="bg-green-100 dark:bg-green-900 px-1 rounded text-xs">&lt;iframe&gt;</code> tags from page content. Use the <strong>Script Loader</strong> method below — it works everywhere.
                 </p>
+              </div>
+
+              <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-4 space-y-3">
+                <p className="text-sm font-semibold text-blue-800 dark:text-blue-200">🚀 WordPress Script Loader (Recommended)</p>
+                <p className="text-sm text-blue-700 dark:text-blue-300">
+                  This method uses a <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded text-xs">&lt;script&gt;</code> tag that dynamically creates the iframe via JavaScript — bypassing WordPress HTML sanitization completely.
+                </p>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-blue-800 dark:text-blue-200">Step 1: Add this to your page using WPCode, Elementor HTML, or theme Custom JS:</p>
+                </div>
               </div>
 
               <div>
                 <h4 className="text-sm font-semibold mb-2">🔍 Hero Search Bar</h4>
-                <p className="text-sm text-muted-foreground mb-2">A date picker bar visitors use to search available cars.</p>
-                <CodeBlock code={`<iframe src="${API_BASE_URL}?action=widget&tenant_slug=your-slug&widget=hero" style="width:100%;border:none;height:120px;" loading="lazy"></iframe>`} language="html" />
+                <CodeBlock code={`<!-- Place a div where you want the widget -->
+<div id="sf-hero"></div>
+<script src="${API_BASE_URL}?action=loader&tenant_slug=your-slug&widget=hero&target=sf-hero"></script>`} language="html" />
               </div>
 
               <div>
                 <h4 className="text-sm font-semibold mb-2">🚗 Vehicle Grid</h4>
-                <p className="text-sm text-muted-foreground mb-2">Shows your fleet as cards with pricing and "Book Now" buttons.</p>
-                <CodeBlock code={`<iframe src="${API_BASE_URL}?action=widget&tenant_slug=your-slug&widget=vehicles" style="width:100%;border:none;min-height:600px;" loading="lazy"></iframe>`} language="html" />
+                <CodeBlock code={`<div id="sf-vehicles"></div>
+<script src="${API_BASE_URL}?action=loader&tenant_slug=your-slug&widget=vehicles&target=sf-vehicles"></script>`} language="html" />
               </div>
 
               <div>
                 <h4 className="text-sm font-semibold mb-2">📋 Booking CTA</h4>
-                <p className="text-sm text-muted-foreground mb-2">A call-to-action card with your logo and a "Start Booking" button.</p>
-                <CodeBlock code={`<iframe src="${API_BASE_URL}?action=widget&tenant_slug=your-slug&widget=booking" style="width:100%;border:none;height:400px;" loading="lazy"></iframe>`} language="html" />
+                <CodeBlock code={`<div id="sf-booking"></div>
+<script src="${API_BASE_URL}?action=loader&tenant_slug=your-slug&widget=booking&target=sf-booking"></script>`} language="html" />
               </div>
 
               <div>
-                <h4 className="text-sm font-semibold mb-2">📐 Auto-Resize (Optional)</h4>
-                <p className="text-sm text-muted-foreground mb-2">
-                  Add this script next to the iframe for auto-height. <strong>Skip for WordPress</strong> — fixed heights work fine.
-                </p>
-                <CodeBlock code={`<iframe id="sf-widget" src="${API_BASE_URL}?action=widget&tenant_slug=your-slug&widget=vehicles" style="width:100%;border:none;min-height:600px;" loading="lazy"></iframe>
-<script>
-window.addEventListener('message', function(e) {
-  if (e.data && e.data.type === 'sf-resize') {
-    document.getElementById('sf-widget').style.height = e.data.height + 'px';
-  }
-});
-</script>`} language="html" />
+                <h4 className="text-sm font-semibold mb-2">📐 Plain Iframe (Non-WordPress)</h4>
+                <p className="text-sm text-muted-foreground mb-2">For sites that don't strip iframes (Wix, Squarespace, plain HTML), you can use a simple iframe directly:</p>
+                <CodeBlock code={`<iframe src="${API_BASE_URL}?action=widget&tenant_slug=your-slug&widget=vehicles" style="width:100%;border:none;min-height:600px;" loading="lazy"></iframe>`} language="html" />
               </div>
 
               <div className="bg-muted/50 rounded-lg p-4 text-sm text-muted-foreground space-y-2">
@@ -442,8 +444,8 @@ window.addEventListener('message', function(e) {
                 <ul className="list-disc list-inside space-y-1">
                   <li>Replace <code className="bg-muted px-1 rounded text-xs">your-slug</code> with your actual tenant slug</li>
                   <li>Widgets automatically use your brand colors</li>
-                  <li>Works on <strong>any</strong> platform — WordPress, Wix, Squarespace, Webflow, plain HTML</li>
-                  <li>No plugins or external scripts needed</li>
+                  <li>The script loader creates the iframe dynamically — WordPress cannot strip it</li>
+                  <li>Use unique <code className="bg-muted px-1 rounded text-xs">id</code> values if embedding multiple widgets on the same page</li>
                 </ul>
               </div>
             </CardContent>
