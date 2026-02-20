@@ -88,6 +88,10 @@ serve(async (req) => {
     const tenantIdParam = sanitize(body.tenant_id, 50);
 
     if (!action) return errorResponse("Missing 'action' parameter");
+
+    // Loader doesn't need a tenant — it returns a generic JS snippet
+    if (action === "loader") return handleLoader(body);
+
     if (!tenantSlug && !tenantIdParam) return errorResponse("Missing 'tenant_slug' or 'tenant_id'");
 
     // Rate limit by tenant + IP
