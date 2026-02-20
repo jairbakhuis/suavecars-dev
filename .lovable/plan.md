@@ -1,39 +1,71 @@
 
 
-## Website Mode & API Integration Settings
+# Redesign the Embeddable Booking Widget
 
-### What This Does
-Adds a new "Website Mode" section at the top of the Website settings tab, letting tenants choose between:
-1. **Built-in Website** (default) -- use the platform's hosted website as today
-2. **External Website (API)** -- tenant has their own website and uses our Booking API
+## Problem Summary
+The current embed widget has several issues:
+- Date pickers allow selecting past dates (no `min` attribute set)
+- Missing driver license image upload capability
+- Missing Terms and Conditions checkbox
+- Design feels rough and not polished enough
+- Two separate widget codepaths (standalone HTML page + embed script) with inconsistent features
 
-When "External Website" is selected:
-- A field appears to enter their website URL (e.g., `https://www.mycarrental.com`)
-- A link to the API documentation page is shown so they can set up integration
-- The "View Website" link in the sidebar navigation points to their external URL instead of the built-in site
-- The remaining website customization cards (hero, fleet section, etc.) are hidden since they don't apply
+## Approach: Single, Polished Widget
 
-### Changes
+Rather than maintaining two separate widget implementations, consolidate into one high-quality embed script that covers all use cases. The widget will be completely redesigned with modern, clean styling inspired by the main app's checkout flow.
 
-**1. WebsiteSettingsTab.tsx** -- Add Website Mode card at the top
-- Add a new card "Website Mode" with two radio-style options (built-in vs external)
-- When "external" is chosen, show:
-  - An input field for the external website URL (`external_website_url` business setting)
-  - An info box with a link to `/api-docs` explaining how to connect
-- When "built-in" is chosen (or not set), show all existing website customization cards as normal
-- Uses two new business settings: `website_mode` ("built-in" or "external") and `external_website_url`
+## Changes
 
-**2. AppLayout.tsx** -- Update "View Website" nav link
-- Read the `website_mode` and `external_website_url` business settings
-- When mode is "external" and a URL is provided, use that URL for the "View Website" nav item instead of `publicPath`
+### 1. Fix Date Picker Restrictions (Both Widgets)
+- Set `min` attribute to today's date on all pickup/return date inputs
+- Set `min` on license expiry date to today
+- Set `max` on date of birth to today (must be in the past)
+- Ensure return date is always >= pickup date
 
-**3. Translation files** (en.json, nl.json)
-- Add translation keys for the new UI labels
+### 2. Add Missing Fields to Embed Widget
+- Add driver license image upload with preview and remove button
+- The image will be uploaded via a new `upload_license_image` API action that accepts base64 data
+- Add Terms and Conditions checkbox with validation before booking can proceed
 
-### Technical Details
+### 3. Redesign Embed Widget Styling
+- Modern card-based layout with subtle shadows and rounded corners
+- Better typography hierarchy and spacing
+- Polished form inputs with focus states and proper labels
+- Step indicator redesigned with labels (not just dots)
+- Vehicle cards with better image presentation
+- Mobile-responsive improvements
+- Use tenant's primary color throughout (already partially done)
+- Smooth transitions between steps
 
-- Two new business settings stored in the `business_settings` table (no schema changes needed):
-  - `website_mode`: `"built-in"` or `"external"` (is_public: true)
-  - `external_website_url`: the tenant's website URL (is_public: true)
-- The WebsiteSettingsTab will conditionally render the website customization cards only when mode is "built-in"
-- The AppLayout reads these settings (already fetches `useBusinessSettings()`) and overrides the nav link href when appropriate
+### 4. Backend: License Image Upload Endpoint
+- Add a new `upload_license_image` action to the booking-api edge function
+- Accepts base64-encoded image data + client_id
+- Uploads to the existing `driver-license-images` storage bucket
+- Updates the client record with the image URL
+
+### 5. Standalone HTML Widget Sync
+- Apply the same date restrictions and terms checkbox to the standalone `get_booking_widget` HTML page
+- Ensure feature parity between both widget types
+
+## Technical Details
+
+All changes are in a single file: `supabase/functions/booking-api/index.ts`
+
+### Embed Script (`renderBookingWidget`) Changes:
+- Step 1 (Dates): Add `min="${today}"` to date inputs, auto-update return date min when pickup changes
+- Step 3 (Details): Add license image upload section with FileReader preview, add terms checkbox
+- Step 3 validation: Require terms accepted, validate license expiry is in future, DOB is in past
+- Booking flow: After `create_booking` succeeds, if a license image was selected, upload it via the new endpoint
+- CSS: Complete overhaul with modern design tokens
+
+### Standalone HTML Widget Changes:
+- `initDates()`: Already sets `min` -- verify it works correctly
+- Add terms checkbox (already exists but verify validation)
+- Add license image upload (currently missing from standalone too)
+
+### New API Action: `upload_license_image`
+- Accepts: `tenant_slug`, `client_id`, `image_data` (base64), `file_name`
+- Uploads to `driver-license-images` bucket
+- Updates `clients.driver_license_image_url`
+- Returns the public URL
+
