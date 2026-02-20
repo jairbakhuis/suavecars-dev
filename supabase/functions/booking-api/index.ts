@@ -146,8 +146,10 @@ serve(async (req) => {
         return await handleCancelBooking(supabase, tenantId, body);
       case "get_vehicles_widget":
         return await handleGetVehiclesWidget(supabase, tenantId, body);
+      case "get_booking_widget":
+        return await handleGetBookingWidget(supabase, tenantId, body);
       default:
-        return errorResponse(`Unknown action: '${action}'. Valid actions: get_vehicles, get_vehicle, check_availability, get_extras, get_locations, get_settings, create_booking, get_booking, modify_booking, cancel_booking, get_vehicles_widget`);
+        return errorResponse(`Unknown action: '${action}'. Valid actions: get_vehicles, get_vehicle, check_availability, get_extras, get_locations, get_settings, create_booking, get_booking, modify_booking, cancel_booking, get_vehicles_widget, get_booking_widget`);
     }
   } catch (err: any) {
     console.error("Booking API error:", err);
