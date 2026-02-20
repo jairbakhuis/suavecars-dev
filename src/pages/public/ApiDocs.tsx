@@ -396,43 +396,51 @@ console.log(booking.reservation_number); // "RES-ABC123"`} language="javascript"
         <section>
           <h2 className="text-xl font-semibold mb-4">🔌 Embeddable Widgets (No Code Needed)</h2>
           <Card>
-            <CardContent className="pt-6 space-y-4">
+            <CardContent className="pt-6 space-y-6">
               <p className="text-sm text-muted-foreground">
-                Want to skip the coding? Use our ready-made embeddable widgets. Just paste an <code className="bg-muted px-1.5 py-0.5 rounded text-xs">iframe</code> into your website and you're done — fully styled, responsive, and branded with your colors.
+                Want to skip the coding? Use our ready-made embeddable widgets. Just paste a small snippet into your website and you're done — fully styled, responsive, and branded with your colors. Works on <strong>WordPress, Wix, Squarespace</strong>, and any HTML website.
               </p>
+
+              <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
+                <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
+                  <span className="bg-primary text-primary-foreground text-xs px-2 py-0.5 rounded">WordPress</span>
+                  How to embed in WordPress
+                </h4>
+                <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1">
+                  <li>Add a <strong>Custom HTML</strong> block (not a text block)</li>
+                  <li>Paste the snippet below</li>
+                  <li>Replace <code className="bg-muted px-1.5 py-0.5 rounded text-xs">your-slug</code> with your actual tenant slug</li>
+                  <li>Publish — done!</li>
+                </ol>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold mb-2">Vehicle Showcase Widget</h4>
+                <p className="text-sm text-muted-foreground mb-2">
+                  Display your fleet as beautifully styled cards. Optionally link "Book Now" buttons to your booking page.
+                </p>
+                <CodeBlock code={`<!-- Vehicle Fleet Widget -->
+<div data-suavefleet data-tenant="your-slug" data-widget="vehicles" data-booking-url="https://yoursite.com/book"></div>
+<script src="${API_BASE_URL}?action=get_embed_script&tenant_slug=your-slug"></script>`} language="html" />
+              </div>
 
               <div>
                 <h4 className="text-sm font-semibold mb-2">Full Booking Widget</h4>
                 <p className="text-sm text-muted-foreground mb-2">
                   A complete booking experience: date selection → vehicle browsing → extras → customer form → confirmation. All in one embed.
                 </p>
-                <p className="text-xs text-muted-foreground mb-2">
-                  Replace <code className="bg-muted px-1.5 py-0.5 rounded text-xs">your-slug</code> with your actual tenant slug.
-                </p>
-                <CodeBlock code={`<iframe 
-  src="${API_BASE_URL}?action=get_booking_widget&tenant_slug=your-slug" 
-  width="100%" 
-  height="800" 
-  frameborder="0"
-  style="border: none; border-radius: 8px;">
-</iframe>`} language="html" />
+                <CodeBlock code={`<!-- Full Booking Widget -->
+<div data-suavefleet data-tenant="your-slug" data-widget="booking"></div>
+<script src="${API_BASE_URL}?action=get_embed_script&tenant_slug=your-slug"></script>`} language="html" />
               </div>
 
-              <div>
-                <h4 className="text-sm font-semibold mb-2">Vehicle Showcase Widget</h4>
-                <p className="text-sm text-muted-foreground mb-2">
-                  Display your fleet as styled cards. Optionally add a <code className="bg-muted px-1.5 py-0.5 rounded text-xs">booking_url</code> to link "Book Now" buttons to your booking page.
-                </p>
-                <CodeBlock code={`<iframe 
-  src="${API_BASE_URL}?action=get_vehicles_widget&tenant_slug=your-slug" 
-  width="100%" 
-  height="600" 
-  frameborder="0">
-</iframe>`} language="html" />
-              </div>
-
-              <div className="bg-muted/50 rounded-lg p-4 text-sm text-muted-foreground">
-                <strong className="text-foreground">💡 Tip:</strong> Widgets automatically use your brand colors from your account settings. Works on WordPress, Wix, Squarespace, and any HTML website.
+              <div className="bg-muted/50 rounded-lg p-4 text-sm text-muted-foreground space-y-2">
+                <p><strong className="text-foreground">💡 Tips:</strong></p>
+                <ul className="list-disc list-inside space-y-1">
+                  <li>Widgets automatically use your brand colors from your account settings</li>
+                  <li>You can have both widgets on the same page — just use different <code className="bg-muted px-1 rounded text-xs">data-widget</code> values</li>
+                  <li>Remove the <code className="bg-muted px-1 rounded text-xs">data-booking-url</code> attribute to hide the "Book Now" button</li>
+                </ul>
               </div>
             </CardContent>
           </Card>
