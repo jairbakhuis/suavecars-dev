@@ -45,12 +45,44 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  if (req.method !== "POST") {
-    return errorResponse("Only POST requests are supported", 405);
+  if (req.method !== "POST" && req.method !== "GET") {
+    return errorResponse("Only POST and GET requests are supported", 405);
   }
 
   try {
-    const body = await req.json();
+    let body: any = {};
+    const contentType = req.headers.get("content-type") || "";
+
+    if (req.method === "GET") {
+      // Support GET with query params
+      const url = new URL(req.url);
+      for (const [key, value] of url.searchParams.entries()) {
+        body[key] = value;
+      }
+    } else if (contentType.includes("application/json")) {
+      try {
+        body = await req.json();
+      } catch {
+        return errorResponse("Invalid JSON body");
+      }
+    } else if (contentType.includes("application/x-www-form-urlencoded")) {
+      const text = await req.text();
+      const params = new URLSearchParams(text);
+      for (const [key, value] of params.entries()) {
+        body[key] = value;
+      }
+    } else {
+      // Try JSON first, fall back to form-encoded
+      const text = await req.text();
+      try {
+        body = JSON.parse(text);
+      } catch {
+        const params = new URLSearchParams(text);
+        for (const [key, value] of params.entries()) {
+          body[key] = value;
+        }
+      }
+    }
     const action = sanitize(body.action, 30);
     const tenantSlug = sanitize(body.tenant_slug, 100);
     const tenantIdParam = sanitize(body.tenant_id, 50);
