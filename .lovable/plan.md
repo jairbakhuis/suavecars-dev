@@ -1,105 +1,121 @@
 
 
-# Add Hero Date Picker and Filtered Vehicle Explorer Widgets
+# Widget Styling Options for External Website Tenants
 
-## What exists today
+## Overview
 
-The embed system currently offers two widgets:
-- **Vehicle Showcase** (`data-widget="vehicles"`): A simple grid of all vehicle cards -- no date filtering, no category/transmission/fuel filters
-- **Full Booking** (`data-widget="booking"`): A complete multi-step flow starting with date selection
+When tenants choose "External Website (API)" mode, they currently only get a link to API docs. We'll add a **Widget Customization** panel in their settings so they can control how the embedded widgets look on their site -- colors, border radius, font, and whether to show/hide certain UI elements.
 
-## What's missing
+## What Changes
 
-1. **Hero Date Picker Widget** -- A standalone search bar (like your main site's hero) where visitors pick dates, times, and location, then click "Search" to filter vehicles. This is the most common element rental sites embed in their hero section.
+### 1. New Settings Fields (stored in `business_settings`)
 
-2. **Vehicle Filters** -- The current vehicle showcase just dumps all cars. No way to filter by category, transmission, fuel type, or price range like your main Vehicles page.
+Add the following configurable options that tenants can set from the Website Settings tab:
 
-3. **Widget Communication** -- If a tenant has a hero widget AND a vehicles widget on the same page, selecting dates in the hero should automatically filter the vehicles below to show only available cars.
+| Setting Key | Purpose | Default |
+|---|---|---|
+| `widget_primary_color` | Main button/accent color | Tenant's `primary_color` |
+| `widget_secondary_color` | Secondary/background tint | `#f8fafc` |
+| `widget_text_color` | Text color | `#1e293b` |
+| `widget_border_radius` | Corner rounding (px) | `12` |
+| `widget_font_family` | Font stack choice | System default |
+| `widget_show_logo` | Show tenant logo in widgets | `true` |
+| `widget_button_style` | Rounded vs square buttons | `rounded` |
 
-## Plan
+No database migration needed -- these are just key/value pairs in the existing `business_settings` table.
 
-### 1. New widget type: `data-widget="hero"`
+### 2. Settings UI: Widget Appearance Card
 
-A sleek, responsive date picker bar matching the main app's `BookingSearchForm`:
-- Pickup date + time
-- Return date + time  
-- Pickup location dropdown (fetched from API)
-- "Search Cars" button styled with tenant brand color
-- Past dates disabled automatically
-- Return date auto-constrained to be after pickup date
+In `WebsiteSettingsTab.tsx`, when `websiteMode === "external"`, show a new **Widget Appearance** card below the API docs link with:
 
-Embed code:
-```text
-<div data-suavefleet data-tenant="your-slug" data-widget="hero"></div>
+- **Primary Color** -- color input with hex code text field (for buttons, active states, links)
+- **Secondary Color** -- color input (for backgrounds, hover states)
+- **Text Color** -- color input (for body text)
+- **Border Radius** -- slider (0-24px) with live preview
+- **Font** -- dropdown: System Default, Inter, Roboto, Open Sans, Poppins
+- **Show Logo** -- toggle switch
+- **Button Style** -- radio: Rounded / Square / Pill
+- **Live Preview** -- a mini mock widget card showing how the styling looks in real-time
+
+### 3. Embed Script Updates
+
+In `booking-api/index.ts`, update the `get_settings` response to include all `widget_*` settings. Then in the embed script (`handleGetEmbedScript`):
+
+- Each widget function (`renderHero`, `renderVehicles`, `renderBookingWidget`) already fetches settings via `get_settings`
+- Extract `widget_*` values and apply them as CSS custom properties on the widget container
+- Fall back to tenant `primary_color` if `widget_primary_color` is not set
+- Support `data-*` attribute overrides on the embed div for per-instance customization (e.g., `data-primary-color="#FF5733"` overrides the saved setting)
+
+### 4. Data Attribute Overrides (Advanced)
+
+Allow tenants to override saved styles per widget instance via HTML attributes:
+
+```html
+<div data-suavefleet 
+     data-tenant="my-slug" 
+     data-widget="hero"
+     data-primary-color="#E63946"
+     data-border-radius="8"
+     data-font="Poppins">
+</div>
 ```
 
-### 2. Enhanced vehicle showcase with filters
+This gives advanced users fine-grained control without touching settings.
 
-Add a filter bar to `data-widget="vehicles"` that includes:
-- Category filter (checkboxes or pills)
-- Transmission filter (automatic / manual)
-- Fuel type filter
-- Price range slider
-- A "Clear filters" button
-- Filters fetched dynamically from `get_vehicles` response data
+### 5. API Docs Update
 
-### 3. Widget-to-widget communication
-
-When both `hero` and `vehicles` widgets exist on the same page:
-- Clicking "Search Cars" in the hero widget dispatches a custom DOM event with dates/location
-- The vehicles widget listens for this event and re-fetches with availability filtering
-- Vehicles that are unavailable for the selected dates are hidden
-- A summary bar appears above vehicles: "Showing available cars for Mar 1 - Mar 5"
-
-If no hero widget exists on the page, the vehicles widget works standalone (shows all cars, no date filter).
-
-### 4. Update API docs page
-
-Add documentation for the new `hero` widget type and the enhanced vehicles widget, including:
-- Embed snippets for hero-only, vehicles-only, and combined hero + vehicles
-- Explanation of how widgets communicate on the same page
+Update `ApiDocs.tsx` to document:
+- The new styling attributes available on embed divs
+- That saved styling from settings is applied automatically
+- That `data-*` attributes override saved settings
 
 ## Technical Details
 
-### Files to modify
+### Files to Modify
 
-**`supabase/functions/booking-api/index.ts`** -- In the `handleGetEmbedScript` function:
+1. **`src/components/settings/WebsiteSettingsTab.tsx`**
+   - Add a "Widget Appearance" Card inside the `websiteMode === "external"` block
+   - Color inputs (`<input type="color">` paired with text hex input)
+   - Slider for border radius
+   - Select for font family
+   - Switch for logo visibility
+   - RadioGroup for button style
+   - Live preview mock component
+   - Each input calls `handleUpdateSetting("widget_primary_color", value)` on change
 
-1. Add `renderHero(el, slug)` function:
-   - Fetches locations via `get_settings` and `get_locations`
-   - Renders a horizontal form bar with date inputs (`min` set to today), time selects, location dropdown
-   - On submit, dispatches `CustomEvent('suavefleet-search', { detail: { pickup, return, pickupTime, returnTime, location } })` on the container
-   - If a vehicles widget exists on the page, it triggers re-fetch with date params
+2. **`src/i18n/locales/en.json`** and **`src/i18n/locales/nl.json`**
+   - Add translation keys for all new labels
 
-2. Update `renderVehicles(el, slug, bookingUrl)` function:
-   - After loading vehicles, extract unique categories, transmissions, fuel types, and price range
-   - Render a filter bar above the grid with pill-style toggles
-   - Add client-side filtering logic (no extra API calls for category/transmission/fuel)
-   - Listen for `suavefleet-search` events to re-fetch with `pickup_date` / `return_date` params for availability filtering
-   - Show "Available for [dates]" banner when date-filtered
+3. **`supabase/functions/booking-api/index.ts`**
+   - In `handleGetSettings`: include `widget_*` settings in the response
+   - In embed script: read widget style settings from the fetched settings object, merge with any `data-*` attribute overrides, and apply as CSS variables (`--sf-primary`, `--sf-radius`, etc.) to each widget container
+   - Update all hardcoded color references in the widget CSS to use these variables
 
-3. Wire up widget type detection:
-   - Add `else if(widget === 'hero') renderHero(el, slug);` to the container loop
+4. **`src/pages/public/ApiDocs.tsx`**
+   - Add a "Widget Styling" section documenting `data-*` override attributes
 
-**`src/pages/public/ApiDocs.tsx`**:
+### Settings Flow
 
-4. Add a new section documenting the hero widget with embed snippets
-5. Update the vehicles widget docs to mention filters and hero integration
-6. Add a "Recommended Setup" example showing hero + vehicles together:
-   ```text
-   <!-- Hero Search Bar -->
-   <div data-suavefleet data-tenant="your-slug" data-widget="hero"></div>
+```text
+Tenant saves colors in Settings
+         |
+         v
+Stored in business_settings table
+         |
+         v
+get_settings API returns widget_* values
+         |
+         v
+Embed script reads them + merges data-* overrides
+         |
+         v
+CSS variables applied to widget container
+         |
+         v
+All buttons, cards, text inherit the styles
+```
 
-   <!-- Vehicle Grid (auto-filters when hero is used) -->
-   <div data-suavefleet data-tenant="your-slug" data-widget="vehicles"></div>
+### No Migration Required
 
-   <script src="...?action=get_embed_script&tenant_slug=your-slug"></script>
-   ```
-
-### Styling approach
-
-- Hero widget: Horizontal layout on desktop (all fields in one row), stacks vertically on mobile
-- Filter bar: Horizontal pills with active state using tenant brand color
-- Both inherit the existing font-family and design language from the embed script
-- Smooth transitions when filters change (fade in/out vehicle cards)
+All styling options use the existing `business_settings` key-value table. No schema changes needed.
 
