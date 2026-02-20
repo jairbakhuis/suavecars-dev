@@ -34,6 +34,7 @@ import Checkout from "./pages/public/Checkout";
 import Confirmation from "./pages/public/Confirmation";
 import ManageReservation from "./pages/public/ManageReservation";
 import Terms from "./pages/public/Terms";
+import ApiDocs from "./pages/public/ApiDocs";
 
 // Layout & Auth
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
@@ -100,8 +101,9 @@ function AppRoutes() {
       <Route path="/admin/tenants" element={<ProtectedRoute requireSuperAdmin><TenantManagement /></ProtectedRoute>} />
       <Route path="/admin/platform-invoices" element={<ProtectedRoute requireSuperAdmin><PlatformInvoices /></ProtectedRoute>} />
 
-      {/* Public pay-invoice route — must be before /:slug to avoid slug collision */}
+      {/* Public routes — must be before /:slug to avoid slug collision */}
       <Route path="/pay-invoice/:invoiceId" element={<PayInvoice />} />
+      <Route path="/api-docs" element={<ApiDocs />} />
 
       <Route path="/:slug" element={<TenantRouteWrapper />}>
         <Route index element={<Home />} />
