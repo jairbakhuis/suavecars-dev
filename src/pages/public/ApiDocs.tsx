@@ -415,9 +415,33 @@ console.log(booking.reservation_number); // "RES-ABC123"`} language="javascript"
               </div>
 
               <div>
-                <h4 className="text-sm font-semibold mb-2">Vehicle Showcase Widget</h4>
+                <h4 className="text-sm font-semibold mb-2">⭐ Recommended: Hero + Vehicle Grid</h4>
                 <p className="text-sm text-muted-foreground mb-2">
-                  Display your fleet as beautifully styled cards. Optionally link "Book Now" buttons to your booking page.
+                  The most popular setup — a search bar at the top where visitors pick dates, and a filterable vehicle grid below. When the user searches, the grid automatically updates to show only available cars.
+                </p>
+                <CodeBlock code={`<!-- Hero Search Bar -->
+<div data-suavefleet data-tenant="your-slug" data-widget="hero"></div>
+
+<!-- Vehicle Grid (auto-filters when hero is used) -->
+<div data-suavefleet data-tenant="your-slug" data-widget="vehicles"></div>
+
+<script src="${API_BASE_URL}?action=get_embed_script&tenant_slug=your-slug"></script>`} language="html" />
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold mb-2">🔍 Hero Search Bar Widget</h4>
+                <p className="text-sm text-muted-foreground mb-2">
+                  A standalone date picker bar — perfect for embedding in your hero section. Visitors pick pickup/return dates, times, and location, then click "Search Cars". If a vehicles widget exists on the same page, results update automatically.
+                </p>
+                <CodeBlock code={`<!-- Hero Date Picker -->
+<div data-suavefleet data-tenant="your-slug" data-widget="hero"></div>
+<script src="${API_BASE_URL}?action=get_embed_script&tenant_slug=your-slug"></script>`} language="html" />
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold mb-2">🚗 Vehicle Showcase Widget</h4>
+                <p className="text-sm text-muted-foreground mb-2">
+                  Display your fleet as beautifully styled cards with built-in filters for category, transmission, fuel type, and price range. Optionally link "Book Now" buttons to your booking page.
                 </p>
                 <CodeBlock code={`<!-- Vehicle Fleet Widget -->
 <div data-suavefleet data-tenant="your-slug" data-widget="vehicles" data-booking-url="https://yoursite.com/book"></div>
@@ -425,7 +449,7 @@ console.log(booking.reservation_number); // "RES-ABC123"`} language="javascript"
               </div>
 
               <div>
-                <h4 className="text-sm font-semibold mb-2">Full Booking Widget</h4>
+                <h4 className="text-sm font-semibold mb-2">📋 Full Booking Widget</h4>
                 <p className="text-sm text-muted-foreground mb-2">
                   A complete booking experience: date selection → vehicle browsing → extras → customer form → confirmation. All in one embed.
                 </p>
@@ -438,8 +462,10 @@ console.log(booking.reservation_number); // "RES-ABC123"`} language="javascript"
                 <p><strong className="text-foreground">💡 Tips:</strong></p>
                 <ul className="list-disc list-inside space-y-1">
                   <li>Widgets automatically use your brand colors from your account settings</li>
-                  <li>You can have both widgets on the same page — just use different <code className="bg-muted px-1 rounded text-xs">data-widget</code> values</li>
-                  <li>Remove the <code className="bg-muted px-1 rounded text-xs">data-booking-url</code> attribute to hide the "Book Now" button</li>
+                  <li>The <code className="bg-muted px-1 rounded text-xs">hero</code> and <code className="bg-muted px-1 rounded text-xs">vehicles</code> widgets communicate automatically — search in the hero filters the vehicle grid below</li>
+                  <li>The vehicle grid includes built-in filters for category, transmission, fuel type, and max price</li>
+                  <li>You only need one <code className="bg-muted px-1 rounded text-xs">&lt;script&gt;</code> tag even with multiple widgets on the same page</li>
+                  <li>Remove the <code className="bg-muted px-1 rounded text-xs">data-booking-url</code> attribute on the vehicles widget to open the full booking flow inline</li>
                 </ul>
               </div>
             </CardContent>
