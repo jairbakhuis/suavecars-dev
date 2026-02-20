@@ -407,45 +407,46 @@ console.log(booking.reservation_number); // "RES-ABC123"`} language="javascript"
               <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-4 space-y-3">
                 <p className="text-sm font-semibold text-blue-800 dark:text-blue-200">🚀 WordPress Script Loader (Recommended)</p>
                 <p className="text-sm text-blue-700 dark:text-blue-300">
-                  This method uses a <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded text-xs">&lt;script&gt;</code> tag that dynamically creates the iframe via JavaScript — bypassing WordPress HTML sanitization completely.
+                  Add a <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded text-xs">&lt;div&gt;</code> with data attributes + one script tag. The script URL has <strong>no &amp; characters</strong>, so it works in any HTML editor.
                 </p>
                 <div className="space-y-1">
-                  <p className="text-sm font-medium text-blue-800 dark:text-blue-200">Step 1: Add this to your page using WPCode, Elementor HTML, or theme Custom JS:</p>
+                  <p className="text-sm font-medium text-blue-800 dark:text-blue-200">How it works: the div tells the script what to load, the script creates the iframe dynamically.</p>
                 </div>
               </div>
 
               <div>
                 <h4 className="text-sm font-semibold mb-2">🔍 Hero Search Bar</h4>
-                <CodeBlock code={`<!-- Place a div where you want the widget -->
-<div id="sf-hero"></div>
-<script src="${API_BASE_URL}?action=loader&tenant_slug=your-slug&widget=hero&target=sf-hero"></script>`} language="html" />
+                <CodeBlock code={`<div data-sf-tenant="your-slug" data-sf-widget="hero" data-sf-height="200"></div>
+<script src="${API_BASE_URL}?action=loader"></script>`} language="html" />
               </div>
 
               <div>
                 <h4 className="text-sm font-semibold mb-2">🚗 Vehicle Grid</h4>
-                <CodeBlock code={`<div id="sf-vehicles"></div>
-<script src="${API_BASE_URL}?action=loader&tenant_slug=your-slug&widget=vehicles&target=sf-vehicles"></script>`} language="html" />
+                <CodeBlock code={`<div data-sf-tenant="your-slug" data-sf-widget="vehicles"></div>
+<script src="${API_BASE_URL}?action=loader"></script>`} language="html" />
               </div>
 
               <div>
                 <h4 className="text-sm font-semibold mb-2">📋 Booking CTA</h4>
-                <CodeBlock code={`<div id="sf-booking"></div>
-<script src="${API_BASE_URL}?action=loader&tenant_slug=your-slug&widget=booking&target=sf-booking"></script>`} language="html" />
+                <CodeBlock code={`<div data-sf-tenant="your-slug" data-sf-widget="booking"></div>
+<script src="${API_BASE_URL}?action=loader"></script>`} language="html" />
               </div>
 
               <div>
-                <h4 className="text-sm font-semibold mb-2">📐 Plain Iframe (Non-WordPress)</h4>
-                <p className="text-sm text-muted-foreground mb-2">For sites that don't strip iframes (Wix, Squarespace, plain HTML), you can use a simple iframe directly:</p>
-                <CodeBlock code={`<iframe src="${API_BASE_URL}?action=widget&tenant_slug=your-slug&widget=vehicles" style="width:100%;border:none;min-height:600px;" loading="lazy"></iframe>`} language="html" />
+                <h4 className="text-sm font-semibold mb-2">📐 Multiple Widgets on One Page</h4>
+                <p className="text-sm text-muted-foreground mb-2">Add multiple divs — only one script tag needed:</p>
+                <CodeBlock code={`<div data-sf-tenant="your-slug" data-sf-widget="hero" data-sf-height="200"></div>
+<div data-sf-tenant="your-slug" data-sf-widget="vehicles"></div>
+<script src="${API_BASE_URL}?action=loader"></script>`} language="html" />
               </div>
 
               <div className="bg-muted/50 rounded-lg p-4 text-sm text-muted-foreground space-y-2">
                 <p><strong className="text-foreground">💡 Tips:</strong></p>
                 <ul className="list-disc list-inside space-y-1">
                   <li>Replace <code className="bg-muted px-1 rounded text-xs">your-slug</code> with your actual tenant slug</li>
-                  <li>Widgets automatically use your brand colors</li>
-                  <li>The script loader creates the iframe dynamically — WordPress cannot strip it</li>
-                  <li>Use unique <code className="bg-muted px-1 rounded text-xs">id</code> values if embedding multiple widgets on the same page</li>
+                  <li>The script URL has <strong>no &amp; characters</strong> — works in WordPress, Elementor, WPCode, any editor</li>
+                  <li>Widgets automatically use your brand colors and auto-resize</li>
+                  <li>Only include the <code className="bg-muted px-1 rounded text-xs">&lt;script&gt;</code> tag once per page</li>
                 </ul>
               </div>
             </CardContent>
