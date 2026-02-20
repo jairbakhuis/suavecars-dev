@@ -1098,6 +1098,12 @@ input:focus,select:focus{outline:none;border-color:var(--primary)}
     </div>
     <div class="field"><label>Address</label><input type="text" id="c_address" /></div>
     <div class="field"><label>Notes</label><textarea id="c_notes" rows="2" placeholder="Any special requests..."></textarea></div>
+    <div style="margin-top:16px;padding:14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2)">
+      <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-weight:400;font-size:.9rem;line-height:1.4">
+        <input type="checkbox" id="c_terms" style="margin-top:3px;width:18px;height:18px;accent-color:var(--primary);flex-shrink:0;cursor:pointer" />
+        <span>I agree to the <a href="#" style="color:var(--primary);text-decoration:underline" onclick="event.preventDefault()">Terms and Conditions</a> and confirm that the information provided is correct. *</span>
+      </label>
+    </div>
     <div class="actions"><button class="btn btn-outline" onclick="goToStep(2)">← Back</button><button class="btn btn-primary" onclick="goToStep(4)">Review Booking →</button></div>
   </div>
 
@@ -1393,6 +1399,9 @@ function goToStep(n) {
       if (!document.getElementById(id).value.trim()) {
         showError('Please fill in all required fields (*).'); return;
       }
+    }
+    if (!document.getElementById('c_terms').checked) {
+      showError('Please accept the Terms and Conditions.'); return;
     }
     clearError();
     buildSummary();
