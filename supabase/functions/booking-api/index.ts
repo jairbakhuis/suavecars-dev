@@ -150,8 +150,10 @@ serve(async (req) => {
         return await handleGetBookingWidget(supabase, tenantId, body);
       case "get_embed_script":
         return handleGetEmbedScript(body);
+      case "upload_license_image":
+        return await handleUploadLicenseImage(supabase, tenantId, body);
       default:
-        return errorResponse(`Unknown action: '${action}'. Valid actions: get_vehicles, get_vehicle, check_availability, get_extras, get_locations, get_settings, create_booking, get_booking, modify_booking, cancel_booking, get_vehicles_widget, get_booking_widget, get_embed_script`);
+        return errorResponse(`Unknown action: '${action}'. Valid actions: get_vehicles, get_vehicle, check_availability, get_extras, get_locations, get_settings, create_booking, get_booking, modify_booking, cancel_booking, get_vehicles_widget, get_booking_widget, get_embed_script, upload_license_image`);
     }
   } catch (err: any) {
     console.error("Booking API error:", err);
@@ -773,6 +775,52 @@ async function handleCancelBooking(supabase: any, tenantId: string, body: any) {
   return jsonResponse({ success: true, message: "Reservation cancelled successfully" });
 }
 
+// ─── UPLOAD LICENSE IMAGE ──────────────────────────────────────────
+async function handleUploadLicenseImage(supabase: any, tenantId: string, body: any) {
+  const clientId = sanitize(body.client_id, 50);
+  const imageData = body.image_data; // base64 string
+  const fileName = sanitize(body.file_name || "license.jpg", 100);
+
+  if (!clientId) return errorResponse("Missing 'client_id'");
+  if (!imageData || typeof imageData !== "string") return errorResponse("Missing 'image_data' (base64)");
+
+  // Verify client belongs to tenant
+  const { data: client } = await supabase.from("clients").select("id").eq("id", clientId).eq("tenant_id", tenantId).maybeSingle();
+  if (!client) return errorResponse("Client not found", 404);
+
+  // Decode base64
+  const base64Clean = imageData.replace(/^data:image\/[a-z]+;base64,/, "");
+  let bytes: Uint8Array;
+  try {
+    const binary = atob(base64Clean);
+    bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  } catch {
+    return errorResponse("Invalid base64 image data");
+  }
+
+  if (bytes.length > 10 * 1024 * 1024) return errorResponse("Image too large (max 10MB)");
+
+  const ext = fileName.split(".").pop() || "jpg";
+  const path = `${tenantId}/${clientId}/license_${Date.now()}.${ext}`;
+
+  const { error: uploadErr } = await supabase.storage
+    .from("driver-license-images")
+    .upload(path, bytes, { contentType: `image/${ext === "png" ? "png" : "jpeg"}`, upsert: true });
+
+  if (uploadErr) {
+    console.error("License upload error:", uploadErr);
+    return errorResponse("Failed to upload image", 500);
+  }
+
+  const { data: urlData } = supabase.storage.from("driver-license-images").getPublicUrl(path);
+  const publicUrl = urlData?.publicUrl || "";
+
+  await supabase.from("clients").update({ driver_license_image_url: publicUrl }).eq("id", clientId);
+
+  return jsonResponse({ success: true, url: publicUrl });
+}
+
 // ─── HTML WIDGET ──────────────────────────────────────────────
 
 function escapeHtml(str: string): string {
@@ -1089,12 +1137,25 @@ input:focus,select:focus{outline:none;border-color:var(--primary)}
       <div class="field"><label>Phone *</label><input type="tel" id="c_phone" required /></div>
     </div>
     <div class="form-row">
-      <div class="field"><label>Date of Birth</label><input type="date" id="c_dob" /></div>
+      <div class="field"><label>Date of Birth *</label><input type="date" id="c_dob" required /></div>
       <div class="field"><label>Country</label><input type="text" id="c_country" /></div>
     </div>
     <div class="form-row">
       <div class="field"><label>Driver License Number *</label><input type="text" id="c_license" required /></div>
       <div class="field"><label>License Expiry Date *</label><input type="date" id="c_license_expiry" required /></div>
+    </div>
+    <div class="field">
+      <label>Driver License Photo</label>
+      <div id="license_upload_area" style="margin-top:4px">
+        <label id="license_upload_label" style="display:flex;align-items:center;gap:8px;padding:14px;border:2px dashed var(--border);border-radius:var(--radius);cursor:pointer;color:var(--text2);font-size:.9rem;transition:border-color .2s;font-weight:400">
+          📷 Upload a photo of your driver license
+          <input type="file" accept="image/*" id="c_license_image" style="display:none" />
+        </label>
+        <div id="license_preview" style="display:none;margin-top:8px;position:relative;display:inline-block">
+          <img id="license_preview_img" style="height:120px;border-radius:8px;border:1px solid var(--border);object-fit:cover" />
+          <button type="button" id="license_remove_btn" style="position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:50%;background:#dc2626;color:#fff;border:none;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center">✕</button>
+        </div>
+      </div>
     </div>
     <div class="field"><label>Address</label><input type="text" id="c_address" /></div>
     <div class="field"><label>Notes</label><textarea id="c_notes" rows="2" placeholder="Any special requests..."></textarea></div>
@@ -1157,14 +1218,51 @@ function initDates() {
   const today = new Date().toISOString().split('T')[0];
   const pd = document.getElementById('pickup_date');
   const rd = document.getElementById('return_date');
+  const licExp = document.getElementById('c_license_expiry');
+  const dob = document.getElementById('c_dob');
   pd.min = today;
   rd.min = today;
+  if (licExp) licExp.min = today;
+  if (dob) dob.max = today;
   // Default: tomorrow pickup, +3 days return
   const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
   const ret = new Date(); ret.setDate(ret.getDate() + 4);
   pd.value = tomorrow.toISOString().split('T')[0];
   rd.value = ret.toISOString().split('T')[0];
-  pd.addEventListener('change', () => { if (rd.value < pd.value) rd.value = pd.value; });
+  pd.addEventListener('change', () => { if (rd.value < pd.value) rd.value = pd.value; rd.min = pd.value; });
+}
+
+// License image upload handler
+var licenseImageData = null;
+var licenseFileName = null;
+function initLicenseUpload() {
+  const input = document.getElementById('c_license_image');
+  const preview = document.getElementById('license_preview');
+  const previewImg = document.getElementById('license_preview_img');
+  const uploadLabel = document.getElementById('license_upload_label');
+  const removeBtn = document.getElementById('license_remove_btn');
+  if (!input) return;
+  input.addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { alert('Image too large (max 10MB)'); return; }
+    licenseFileName = file.name;
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      licenseImageData = ev.target.result;
+      previewImg.src = licenseImageData;
+      preview.style.display = 'inline-block';
+      uploadLabel.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+  });
+  removeBtn.addEventListener('click', function() {
+    licenseImageData = null;
+    licenseFileName = null;
+    input.value = '';
+    preview.style.display = 'none';
+    uploadLabel.style.display = 'flex';
+  });
 }
 
 // Fetch locations
@@ -1361,6 +1459,17 @@ async function confirmBooking() {
       btn.textContent = 'Confirm Booking ✓';
       return;
     }
+    // Upload license image if present (best-effort)
+    if (licenseImageData && data.reservation_number) {
+      try {
+        // We need the client_id - fetch booking to get it
+        const bookingRes = await fetch(API, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_booking',tenant_slug:TENANT_SLUG,reservation_number:data.reservation_number,email:document.getElementById('c_email').value})});
+        const bookingData = await bookingRes.json();
+        if (bookingData.success && bookingData.reservation && bookingData.reservation.client_id) {
+          await fetch(API, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'upload_license_image',tenant_slug:TENANT_SLUG,client_id:bookingData.reservation.client_id,image_data:licenseImageData,file_name:licenseFileName||'license.jpg'})});
+        }
+      } catch(imgErr) { console.warn('License image upload failed (non-blocking)', imgErr); }
+    }
     // Success!
     document.getElementById('confirm-ref').textContent = 'Ref: ' + data.reservation_number;
     document.getElementById('confirm-details').textContent =
@@ -1394,11 +1503,18 @@ function goToStep(n) {
   }
   if (n === 3 && currentStep === 2) { clearError(); }
   if (n === 4 && currentStep === 3) {
-    const required = ['c_first_name','c_last_name','c_email','c_phone','c_license','c_license_expiry'];
+    const required = ['c_first_name','c_last_name','c_email','c_phone','c_license','c_license_expiry','c_dob'];
     for (const id of required) {
       if (!document.getElementById(id).value.trim()) {
         showError('Please fill in all required fields (*).'); return;
       }
+    }
+    const today = new Date().toISOString().split('T')[0];
+    if (document.getElementById('c_license_expiry').value <= today) {
+      showError('License expiry date must be in the future.'); return;
+    }
+    if (document.getElementById('c_dob').value >= today) {
+      showError('Date of birth must be in the past.'); return;
     }
     if (!document.getElementById('c_terms').checked) {
       showError('Please accept the Terms and Conditions.'); return;
@@ -1425,6 +1541,7 @@ function formatDate(d) { const dt = new Date(d+'T00:00:00'); return dt.toLocaleD
 // Init
 initTimes();
 initDates();
+initLicenseUpload();
 loadLocations();
 </script>
 </body>
@@ -1539,8 +1656,7 @@ function handleGetEmbedScript(body: any) {
   }
 
   function renderBookingWidget(el, slug){
-    el.innerHTML='<div style="text-align:center;padding:40px;color:#64748b">Loading booking widget...</div>';
-    // Fetch settings + vehicles for the full booking flow
+    el.innerHTML='<div style="text-align:center;padding:40px;color:#64748b"><div style="display:inline-block;width:28px;height:28px;border:3px solid #e2e8f0;border-top-color:#3B82F6;border-radius:50%;animation:bwspin .6s linear infinite"></div><p style="margin-top:12px">Loading booking widget...</p><style>@keyframes bwspin{to{transform:rotate(360deg)}}</style></div>';
     Promise.all([
       fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_settings',tenant_slug:slug})}).then(function(r){return r.json()}),
       fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_vehicles',tenant_slug:slug})}).then(function(r){return r.json()}),
@@ -1554,90 +1670,179 @@ function handleGetEmbedScript(body: any) {
       var vehicles = vehiclesData.vehicles || [];
       var extras = (extrasData.extras || []).filter(function(e){return e.is_active !== false});
       var locations = (locationsData.locations || []).filter(function(l){return l.is_active !== false});
+      var today = new Date().toISOString().split('T')[0];
 
-      var state = {step:1,pickup:'',returnD:'',pickupTime:'09:00',returnTime:'09:00',selectedCar:null,selectedExtras:[],pickupLoc:'',returnLoc:'',customer:{first_name:'',last_name:'',email:'',phone:'',date_of_birth:'',driver_license_number:'',driver_license_expiry:'',address:'',city:'',country:''}};
+      var state = {step:1,pickup:'',returnD:'',pickupTime:'09:00',returnTime:'18:00',selectedCar:null,selectedExtras:[],pickupLoc:'',returnLoc:'',termsAccepted:false,licenseImageData:null,licenseFileName:null,customer:{first_name:'',last_name:'',email:'',phone:'',date_of_birth:'',driver_license_number:'',driver_license_expiry:'',address:'',city:'',country:''},_error:''};
 
       function render(){
+        var pc = '#3B82F6'; // Will be overridden by tenant color below
+        try { pc = (settings.settings && settings.settings.primary_color) || pc; } catch(e){}
+
         var html = '<style>'
-          +'.bw{font-family:-apple-system,BlinkMacSystemFont,\\'Segoe UI\\',Roboto,sans-serif;max-width:800px;margin:0 auto;color:#1e293b}'
-          +'.bw-steps{display:flex;gap:4px;margin-bottom:24px}.bw-dot{flex:1;height:4px;border-radius:2px;background:#e2e8f0;transition:background .3s}.bw-dot.active{background:#3B82F6}.bw-dot.done{background:#3B82F6;opacity:.5}'
-          +'.bw h2{font-size:1.3rem;font-weight:700;margin-bottom:16px}'
-          +'.bw-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}@media(max-width:500px){.bw-row{grid-template-columns:1fr}}'
-          +'.bw label{display:block;font-size:.85rem;font-weight:600;margin-bottom:4px}'
-          +'.bw input,.bw select{width:100%;padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:.95rem;outline:none;transition:border .2s}.bw input:focus,.bw select:focus{border-color:#3B82F6}'
-          +'.bw-btn{background:#3B82F6;color:#fff;border:none;padding:12px 24px;border-radius:8px;font-weight:600;font-size:1rem;cursor:pointer;transition:opacity .2s;width:100%;margin-top:16px}.bw-btn:hover{opacity:.9}.bw-btn:disabled{opacity:.5;cursor:not-allowed}'
-          +'.bw-btn-outline{background:transparent;color:#3B82F6;border:1px solid #3B82F6;padding:12px 24px;border-radius:8px;font-weight:600;font-size:1rem;cursor:pointer;width:100%;margin-top:8px}'
-          +'.bw-car{background:#fff;border:2px solid #e2e8f0;border-radius:12px;overflow:hidden;cursor:pointer;transition:border-color .2s;margin-bottom:12px}.bw-car.selected{border-color:#3B82F6}'
+          +'.bw{font-family:-apple-system,BlinkMacSystemFont,\\'Segoe UI\\',Roboto,sans-serif;max-width:860px;margin:0 auto;color:#1e293b;line-height:1.5}'
+          +'.bw *{box-sizing:border-box}'
+          // Step indicator with labels
+          +'.bw-steps{display:flex;gap:0;margin-bottom:28px;position:relative}'
+          +'.bw-step{flex:1;text-align:center;position:relative}'
+          +'.bw-step-num{width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.85rem;font-weight:700;border:2px solid #e2e8f0;background:#fff;color:#94a3b8;transition:all .3s;position:relative;z-index:1}'
+          +'.bw-step.active .bw-step-num{background:'+pc+';border-color:'+pc+';color:#fff}'
+          +'.bw-step.done .bw-step-num{background:'+pc+';border-color:'+pc+';color:#fff;opacity:.7}'
+          +'.bw-step-label{display:block;font-size:.75rem;color:#94a3b8;margin-top:4px;font-weight:500}'
+          +'.bw-step.active .bw-step-label,.bw-step.done .bw-step-label{color:'+pc+'}'
+          +'.bw-step-line{position:absolute;top:16px;left:50%;right:-50%;height:2px;background:#e2e8f0;z-index:0}'
+          +'.bw-step.done .bw-step-line{background:'+pc+'}'
+          +'.bw-step:last-child .bw-step-line{display:none}'
+          // Card wrapper
+          +'.bw-card{background:#fff;border:1px solid #e8ecf1;border-radius:16px;padding:24px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.04)}'
+          +'.bw h2{font-size:1.25rem;font-weight:700;margin:0 0 20px 0}'
+          +'.bw h3{font-size:1rem;font-weight:600;margin:0 0 12px 0;color:#334155}'
+          // Form elements
+          +'.bw-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}@media(max-width:500px){.bw-row{grid-template-columns:1fr}}'
+          +'.bw-field{margin-bottom:14px}'
+          +'.bw label{display:block;font-size:.82rem;font-weight:600;margin-bottom:5px;color:#475569}'
+          +'.bw input,.bw select,.bw textarea{width:100%;padding:11px 14px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:.95rem;outline:none;transition:border-color .2s,box-shadow .2s;background:#fff;color:#1e293b}'
+          +'.bw input:focus,.bw select:focus,.bw textarea:focus{border-color:'+pc+';box-shadow:0 0 0 3px '+pc+'1a}'
+          +'.bw textarea{resize:none}'
+          // Buttons
+          +'.bw-actions{display:flex;gap:12px;margin-top:20px}'
+          +'.bw-btn{flex:1;background:'+pc+';color:#fff;border:none;padding:13px 20px;border-radius:10px;font-weight:600;font-size:.95rem;cursor:pointer;transition:all .2s}.bw-btn:hover{opacity:.9;transform:translateY(-1px)}.bw-btn:disabled{opacity:.45;cursor:not-allowed;transform:none}'
+          +'.bw-btn-outline{flex:1;background:#fff;color:#475569;border:1.5px solid #e2e8f0;padding:13px 20px;border-radius:10px;font-weight:600;font-size:.95rem;cursor:pointer;transition:all .2s}.bw-btn-outline:hover{border-color:#cbd5e1;background:#f8fafc}'
+          // Vehicle cards
+          +'.bw-car-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-bottom:16px}'
+          +'.bw-car{background:#fff;border:2px solid #e8ecf1;border-radius:14px;overflow:hidden;cursor:pointer;transition:all .2s}'
+          +'.bw-car:hover{border-color:#cbd5e1;box-shadow:0 4px 12px rgba(0,0,0,.06)}'
+          +'.bw-car.selected{border-color:'+pc+';box-shadow:0 0 0 3px '+pc+'1a}'
           +'.bw-car-img{width:100%;height:180px;object-fit:cover;background:#f1f5f9}'
-          +'.bw-car-info{padding:12px}'
-          +'.bw-car-name{font-weight:700;font-size:1.1rem;margin-bottom:4px}'
-          +'.bw-car-price{font-weight:800;color:#3B82F6;font-size:1.2rem}'
-          +'.bw-extra{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;cursor:pointer;transition:border-color .2s}.bw-extra.selected{border-color:#3B82F6;background:#eff6ff}'
-          +'.bw-extra-check{width:20px;height:20px;border:2px solid #cbd5e1;border-radius:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}.bw-extra.selected .bw-extra-check{background:#3B82F6;border-color:#3B82F6;color:#fff}'
-          +'.bw-summary{background:#f8fafc;border-radius:12px;padding:16px;margin-top:16px}'
-          +'.bw-summary-row{display:flex;justify-content:space-between;padding:4px 0;font-size:.9rem}'
-          +'.bw-summary-total{display:flex;justify-content:space-between;padding:8px 0;font-weight:700;font-size:1.1rem;border-top:2px solid #e2e8f0;margin-top:8px}'
-          +'.bw-success{text-align:center;padding:40px}.bw-success h2{color:#16a34a}.bw-ref{font-size:1.5rem;font-weight:800;color:#3B82F6;margin:16px 0}'
+          +'.bw-car-info{padding:14px}'
+          +'.bw-car-name{font-weight:700;font-size:1.05rem;margin-bottom:6px;color:#1e293b}'
+          +'.bw-car-specs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}'
+          +'.bw-car-spec{font-size:.78rem;color:#64748b;background:#f1f5f9;padding:3px 8px;border-radius:6px}'
+          +'.bw-car-price{font-weight:800;color:'+pc+';font-size:1.2rem}'
+          +'.bw-car-price span{font-size:.85rem;font-weight:400;color:#94a3b8}'
+          // Extras
+          +'.bw-extra{display:flex;align-items:center;gap:14px;padding:14px;border:1.5px solid #e8ecf1;border-radius:12px;margin-bottom:10px;cursor:pointer;transition:all .2s}'
+          +'.bw-extra:hover{border-color:#cbd5e1}'
+          +'.bw-extra.selected{border-color:'+pc+';background:'+pc+'08}'
+          +'.bw-extra-check{width:22px;height:22px;border:2px solid #cbd5e1;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s;font-size:.8rem}'
+          +'.bw-extra.selected .bw-extra-check{background:'+pc+';border-color:'+pc+';color:#fff}'
+          +'.bw-extra-info{flex:1}'
+          +'.bw-extra-name{font-weight:600;font-size:.95rem}'
+          +'.bw-extra-desc{font-size:.8rem;color:#64748b;margin-top:2px}'
+          +'.bw-extra-price{font-weight:700;color:'+pc+';white-space:nowrap;font-size:.95rem}'
+          // License upload
+          +'.bw-upload-area{display:flex;align-items:center;gap:10px;padding:16px;border:2px dashed #e2e8f0;border-radius:12px;cursor:pointer;color:#64748b;font-size:.9rem;transition:border-color .2s}'
+          +'.bw-upload-area:hover{border-color:'+pc+'}'
+          +'.bw-upload-preview{position:relative;display:inline-block;margin-top:8px}'
+          +'.bw-upload-preview img{height:100px;border-radius:10px;border:1px solid #e2e8f0;object-fit:cover}'
+          +'.bw-upload-remove{position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:50%;background:#ef4444;color:#fff;border:none;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 4px rgba(0,0,0,.15)}'
+          // Terms
+          +'.bw-terms{padding:14px;border:1.5px solid #e8ecf1;border-radius:12px;background:#f8fafc;margin-top:16px}'
+          +'.bw-terms label{display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-weight:400;font-size:.88rem;line-height:1.5;color:#475569}'
+          +'.bw-terms input[type=checkbox]{margin-top:3px;width:18px;height:18px;accent-color:'+pc+';flex-shrink:0;cursor:pointer}'
+          // Summary
+          +'.bw-summary{background:#f8fafc;border-radius:14px;padding:18px;border:1px solid #e8ecf1}'
+          +'.bw-summary-row{display:flex;justify-content:space-between;padding:5px 0;font-size:.9rem;color:#475569}'
+          +'.bw-summary-total{display:flex;justify-content:space-between;padding:10px 0;font-weight:700;font-size:1.15rem;border-top:2px solid #e2e8f0;margin-top:8px;color:#1e293b}'
+          // Success
+          +'.bw-success{text-align:center;padding:40px 16px}'
+          +'.bw-success-icon{width:64px;height:64px;border-radius:50%;background:#dcfce7;display:inline-flex;align-items:center;justify-content:center;font-size:1.8rem;margin-bottom:16px}'
+          +'.bw-success h2{color:#16a34a;margin-bottom:8px}'
+          +'.bw-ref{font-size:1.4rem;font-weight:800;color:'+pc+';margin:12px 0}'
+          // Error
+          +'.bw-error{color:#dc2626;background:#fef2f2;padding:10px 14px;border-radius:10px;font-size:.88rem;margin-bottom:14px;border:1px solid #fecaca}'
           +'</style>';
 
         html += '<div class="bw">';
-        // Steps
+        // Steps indicator with labels
+        var stepLabels = ['Dates','Vehicle','Details','Review'];
         html += '<div class="bw-steps">';
-        for(var i=1;i<=4;i++){
-          html+='<div class="bw-dot'+(i===state.step?' active':'')+(i<state.step?' done':'')+'"></div>';
+        for(var i=0;i<4;i++){
+          html+='<div class="bw-step'+(i+1===state.step?' active':'')+(i+1<state.step?' done':'')+'">'
+            +'<div class="bw-step-line"></div>'
+            +'<div class="bw-step-num">'+(i+1<state.step?'✓':(i+1))+'</div>'
+            +'<span class="bw-step-label">'+stepLabels[i]+'</span></div>';
         }
         html += '</div>';
 
+        // Error
+        if(state._error) html+='<div class="bw-error">'+escHtml(state._error)+'</div>';
+
         if(state.step===1){
-          html += '<h2>Select Dates</h2>';
-          html += '<div class="bw-row"><div><label>Pickup Date</label><input type="date" id="bw-pickup" value="'+state.pickup+'"></div><div><label>Pickup Time</label><input type="time" id="bw-pickuptime" value="'+state.pickupTime+'"></div></div>';
-          html += '<div class="bw-row"><div><label>Return Date</label><input type="date" id="bw-return" value="'+state.returnD+'"></div><div><label>Return Time</label><input type="time" id="bw-returntime" value="'+state.returnTime+'"></div></div>';
+          html += '<div class="bw-card"><h2>📅 When do you need a car?</h2>';
+          html += '<div class="bw-row"><div><label>Pickup Date *</label><input type="date" id="bw-pickup" value="'+state.pickup+'" min="'+today+'"></div><div><label>Pickup Time</label><select id="bw-pickuptime">';
+          for(var h=0;h<24;h++){for(var mi=0;mi<2;mi++){var t=String(h).padStart(2,'0')+':'+(mi===0?'00':'30');html+='<option value="'+t+'"'+(t===state.pickupTime?' selected':'')+'>'+t+'</option>';}}
+          html += '</select></div></div>';
+          html += '<div class="bw-row"><div><label>Return Date *</label><input type="date" id="bw-return" value="'+state.returnD+'" min="'+(state.pickup||today)+'"></div><div><label>Return Time</label><select id="bw-returntime">';
+          for(var h2=0;h2<24;h2++){for(var mi2=0;mi2<2;mi2++){var t2=String(h2).padStart(2,'0')+':'+(mi2===0?'00':'30');html+='<option value="'+t2+'"'+(t2===state.returnTime?' selected':'')+'>'+t2+'</option>';}}
+          html += '</select></div></div>';
           if(locations.length>0){
-            html += '<div class="bw-row"><div><label>Pickup Location</label><select id="bw-ploc"><option value="">Select...</option>';
+            html += '<div class="bw-row"><div><label>Pickup Location</label><select id="bw-ploc"><option value="">Select location...</option>';
             locations.forEach(function(l){html+='<option value="'+l.id+'"'+(state.pickupLoc===l.id?' selected':'')+'>'+escHtml(l.name)+(l.pickup_fee?' (+'+currency+l.pickup_fee+')':'')+'</option>';});
             html += '</select></div><div><label>Return Location</label><select id="bw-rloc"><option value="">Same as pickup</option>';
             locations.forEach(function(l){html+='<option value="'+l.id+'"'+(state.returnLoc===l.id?' selected':'')+'>'+escHtml(l.name)+(l.dropoff_fee?' (+'+currency+l.dropoff_fee+')':'')+'</option>';});
             html += '</select></div></div>';
           }
-          html += '<button class="bw-btn" id="bw-next1">Search Available Vehicles</button>';
+          html += '<div class="bw-actions"><div></div><button class="bw-btn" id="bw-next1">Search Available Vehicles →</button></div>';
+          html += '</div>';
         }
         else if(state.step===2){
-          html += '<h2>Choose a Vehicle</h2>';
+          html += '<div class="bw-card"><h2>🚗 Choose your vehicle</h2>';
           if(!state._cars||!state._cars.length){
-            html+='<p style="color:#64748b;text-align:center;padding:20px">No vehicles available for the selected dates.</p>';
+            html+='<p style="color:#64748b;text-align:center;padding:24px">No vehicles available for the selected dates. Try different dates.</p>';
           } else {
+            html+='<div class="bw-car-grid">';
             state._cars.forEach(function(v,idx){
               var img = v.image_url||'https://placehold.co/400x180/e2e8f0/64748b?text=No+Image';
               html+='<div class="bw-car'+(state.selectedCar&&state.selectedCar.id===v.id?' selected':'')+'" data-caridx="'+idx+'">'
                 +'<img src="'+escHtml(img)+'" class="bw-car-img" loading="lazy"/>'
-                +'<div class="bw-car-info"><div class="bw-car-name">'+escHtml(v.brand)+' '+escHtml(v.model)+(v.year?' ('+v.year+')':'')+'</div>'
-                +'<div style="font-size:.85rem;color:#64748b;margin-bottom:4px">'+(v.seats?v.seats+' seats':'')+' • '+(v.transmission||'')+' • '+(v.fuel_type||'')+'</div>'
-                +'<div class="bw-car-price">'+currency+Number(v.daily_rate).toFixed(2)+' / day</div>'
+                +'<div class="bw-car-info"><div class="bw-car-name">'+escHtml(v.brand)+' '+escHtml(v.model)+(v.year?' <span style="color:#94a3b8;font-weight:400;font-size:.85rem">('+v.year+')</span>':'')+'</div>'
+                +'<div class="bw-car-specs">'+(v.seats?'<span class="bw-car-spec">👤 '+v.seats+'</span>':'')+(v.transmission?'<span class="bw-car-spec">⚙️ '+escHtml(v.transmission)+'</span>':'')+(v.fuel_type?'<span class="bw-car-spec">⛽ '+escHtml(v.fuel_type)+'</span>':'')+'</div>'
+                +'<div class="bw-car-price">'+currency+Number(v.daily_rate).toFixed(2)+' <span>/ day</span></div>'
+                +(v.deposit_amount?'<div style="font-size:.8rem;color:#94a3b8;margin-top:4px">Deposit: '+currency+Number(v.deposit_amount).toFixed(2)+'</div>':'')
                 +'</div></div>';
             });
+            html+='</div>';
           }
-          html += '<button class="bw-btn-outline" id="bw-back2">← Back</button>';
+          html += '<div class="bw-actions"><button class="bw-btn-outline" id="bw-back2">← Back</button><button class="bw-btn" id="bw-next2"'+(state.selectedCar?'':' disabled')+'>Choose Extras →</button></div>';
+          html += '</div>';
         }
         else if(state.step===3){
-          html += '<h2>Extras & Your Details</h2>';
+          html += '<div class="bw-card">';
           if(extras.length>0){
-            html+='<h3 style="font-size:1rem;margin-bottom:12px">Optional Extras</h3>';
+            html+='<h2>✨ Optional Extras</h2>';
             extras.forEach(function(ex,idx){
               var sel = state.selectedExtras.indexOf(ex.id)!==-1;
               html+='<div class="bw-extra'+(sel?' selected':'')+'" data-extidx="'+idx+'">'
                 +'<div class="bw-extra-check">'+(sel?'✓':'')+'</div>'
-                +'<div style="flex:1"><div style="font-weight:600">'+escHtml(ex.name)+'</div>'
-                +(ex.description?'<div style="font-size:.8rem;color:#64748b">'+escHtml(ex.description)+'</div>':'')
-                +'</div><div style="font-weight:700;color:#3B82F6">'+(ex.flat_fee?currency+Number(ex.flat_fee).toFixed(2):currency+Number(ex.daily_rate).toFixed(2)+'/day')+'</div></div>';
+                +'<div class="bw-extra-info"><div class="bw-extra-name">'+escHtml(ex.name)+'</div>'
+                +(ex.description?'<div class="bw-extra-desc">'+escHtml(ex.description)+'</div>':'')
+                +'</div><div class="bw-extra-price">'+(ex.flat_fee?currency+Number(ex.flat_fee).toFixed(2):currency+Number(ex.daily_rate).toFixed(2)+'/day')+'</div></div>';
             });
-            html+='<div style="height:16px"></div>';
+            html+='<div style="height:20px"></div>';
           }
-          html+='<h3 style="font-size:1rem;margin-bottom:12px">Your Information</h3>';
-          html+='<div class="bw-row"><div><label>First Name *</label><input id="bw-fn" value="'+escHtml(state.customer.first_name)+'"></div><div><label>Last Name *</label><input id="bw-ln" value="'+escHtml(state.customer.last_name)+'"></div></div>';
-          html+='<div class="bw-row"><div><label>Email *</label><input type="email" id="bw-email" value="'+escHtml(state.customer.email)+'"></div><div><label>Phone *</label><input type="tel" id="bw-phone" value="'+escHtml(state.customer.phone)+'"></div></div>';
-          html+='<div class="bw-row"><div><label>Date of Birth *</label><input type="date" id="bw-dob" value="'+escHtml(state.customer.date_of_birth)+'"></div><div><label>Driver License # *</label><input id="bw-license" value="'+escHtml(state.customer.driver_license_number)+'"></div></div>';
-          html+='<div class="bw-row"><div><label>License Expiry *</label><input type="date" id="bw-license-exp" value="'+escHtml(state.customer.driver_license_expiry)+'"></div><div><label>Country</label><input id="bw-country" value="'+escHtml(state.customer.country||"")+'"></div></div>';
-          html+='<div class="bw-row"><div><label>Address</label><input id="bw-addr" value="'+escHtml(state.customer.address)+'"></div><div><label>City</label><input id="bw-city" value="'+escHtml(state.customer.city)+'"></div></div>';
+          html+='<h2>👤 Your Information</h2>';
+          html+='<div class="bw-row"><div><label>First Name *</label><input id="bw-fn" value="'+escHtml(state.customer.first_name)+'" placeholder="John"></div><div><label>Last Name *</label><input id="bw-ln" value="'+escHtml(state.customer.last_name)+'" placeholder="Doe"></div></div>';
+          html+='<div class="bw-row"><div><label>Email *</label><input type="email" id="bw-email" value="'+escHtml(state.customer.email)+'" placeholder="john@example.com"></div><div><label>Phone *</label><input type="tel" id="bw-phone" value="'+escHtml(state.customer.phone)+'" placeholder="+1 234 567 890"></div></div>';
+          html+='<div class="bw-row"><div><label>Date of Birth *</label><input type="date" id="bw-dob" value="'+escHtml(state.customer.date_of_birth)+'" max="'+today+'"></div><div><label>Country</label><input id="bw-country" value="'+escHtml(state.customer.country||"")+'" placeholder="e.g. Netherlands"></div></div>';
+
+          // Driver License section
+          html+='<div style="border:1.5px solid #e8ecf1;border-radius:14px;padding:16px;margin:16px 0">';
+          html+='<h3>🪪 Driver License</h3>';
+          html+='<div class="bw-row"><div><label>License Number *</label><input id="bw-license" value="'+escHtml(state.customer.driver_license_number)+'" placeholder="e.g. 1234567890"></div><div><label>Expiry Date *</label><input type="date" id="bw-license-exp" value="'+escHtml(state.customer.driver_license_expiry)+'" min="'+today+'"></div></div>';
+          // License image upload
+          html+='<div><label>License Photo</label>';
+          if(state.licenseImageData){
+            html+='<div class="bw-upload-preview"><img src="'+state.licenseImageData+'" /><button class="bw-upload-remove" id="bw-lic-remove">✕</button></div>';
+          } else {
+            html+='<label class="bw-upload-area" id="bw-lic-upload-label">📷 Upload a photo of your driver license<input type="file" accept="image/*" id="bw-lic-input" style="display:none"></label>';
+          }
+          html+='</div></div>';
+
+          html+='<div class="bw-row"><div><label>Address</label><input id="bw-addr" value="'+escHtml(state.customer.address)+'" placeholder="Street address"></div><div><label>City</label><input id="bw-city" value="'+escHtml(state.customer.city)+'" placeholder="Amsterdam"></div></div>';
+          html+='<div class="bw-field"><label>Notes</label><textarea id="bw-notes" rows="2" placeholder="Any special requests..."></textarea></div>';
+
+          // Terms checkbox
+          html+='<div class="bw-terms"><label><input type="checkbox" id="bw-terms"'+(state.termsAccepted?' checked':'')+' /> I agree to the Terms and Conditions and confirm that the information provided is correct. *</label></div>';
 
           // Summary
           var days = Math.max(1,Math.ceil((new Date(state.returnD)-new Date(state.pickup))/86400000));
@@ -1649,22 +1854,25 @@ function handleGetEmbedScript(body: any) {
           });
           var tax = (subtotal+extrasTotal)*taxRate/100;
           var total = subtotal+extrasTotal+tax;
-          html+='<div class="bw-summary">';
-          html+='<div class="bw-summary-row"><span>'+escHtml((state.selectedCar?state.selectedCar.brand+' '+state.selectedCar.model:''))+' × '+days+' days</span><span>'+currency+subtotal.toFixed(2)+'</span></div>';
+          html+='<div class="bw-summary" style="margin-top:20px">';
+          html+='<div class="bw-summary-row"><span>'+escHtml((state.selectedCar?state.selectedCar.brand+' '+state.selectedCar.model:''))+' × '+days+' day'+(days>1?'s':'')+'</span><span>'+currency+subtotal.toFixed(2)+'</span></div>';
           if(extrasTotal>0) html+='<div class="bw-summary-row"><span>Extras</span><span>'+currency+extrasTotal.toFixed(2)+'</span></div>';
           if(tax>0) html+='<div class="bw-summary-row"><span>Tax ('+taxRate+'%)</span><span>'+currency+tax.toFixed(2)+'</span></div>';
           html+='<div class="bw-summary-total"><span>Total</span><span>'+currency+total.toFixed(2)+'</span></div>';
           html+='</div>';
 
-          html+='<button class="bw-btn" id="bw-book">Confirm Booking</button>';
-          html+='<button class="bw-btn-outline" id="bw-back3">← Back</button>';
+          html += '<div class="bw-actions"><button class="bw-btn-outline" id="bw-back3">← Back</button><button class="bw-btn" id="bw-book">Confirm Booking ✓</button></div>';
+          html += '</div>';
         }
         else if(state.step===4){
-          html+='<div class="bw-success"><h2>✓ Booking Confirmed!</h2>';
-          html+='<p style="margin-top:8px;color:#64748b">Your reservation has been created.</p>';
+          html+='<div class="bw-card"><div class="bw-success">';
+          html+='<div class="bw-success-icon">✅</div>';
+          html+='<h2>Booking Confirmed!</h2>';
+          html+='<p style="color:#64748b;margin-bottom:8px">Your reservation has been created successfully.</p>';
           html+='<div class="bw-ref">'+escHtml(state._result.reservation_number||'')+'</div>';
-          html+='<p style="font-size:.9rem;color:#64748b">Total: '+currency+Number(state._result.total_amount||0).toFixed(2)+'</p>';
-          html+='</div>';
+          html+='<p style="font-size:.95rem;color:#64748b">Total: '+currency+Number(state._result.total_amount||0).toFixed(2)+'</p>';
+          html+='<p style="font-size:.85rem;color:#94a3b8;margin-top:8px">A confirmation has been sent to your email.</p>';
+          html+='</div></div>';
         }
 
         html += '</div>';
@@ -1673,65 +1881,85 @@ function handleGetEmbedScript(body: any) {
         // Bind events
         if(state.step===1){
           var nextBtn = el.querySelector('#bw-next1');
+          var pickupInput = el.querySelector('#bw-pickup');
+          var returnInput = el.querySelector('#bw-return');
+          // Auto-update return min when pickup changes
+          if(pickupInput) pickupInput.addEventListener('change',function(){ if(returnInput){ returnInput.min=pickupInput.value; if(returnInput.value<pickupInput.value) returnInput.value=pickupInput.value; }});
           if(nextBtn) nextBtn.addEventListener('click',function(){
-            state.pickup = el.querySelector('#bw-pickup').value;
-            state.returnD = el.querySelector('#bw-return').value;
+            state.pickup = pickupInput.value;
+            state.returnD = returnInput.value;
             state.pickupTime = el.querySelector('#bw-pickuptime').value;
             state.returnTime = el.querySelector('#bw-returntime').value;
             var ploc = el.querySelector('#bw-ploc'); if(ploc) state.pickupLoc = ploc.value;
             var rloc = el.querySelector('#bw-rloc'); if(rloc) state.returnLoc = rloc.value;
-            if(!state.pickup||!state.returnD){alert('Please select pickup and return dates');return;}
-            // Fetch available
+            if(!state.pickup||!state.returnD){state._error='Please select pickup and return dates.';render();return;}
+            if(state.returnD<state.pickup){state._error='Return date must be after pickup date.';render();return;}
+            state._error='';
             nextBtn.disabled=true;nextBtn.textContent='Searching...';
-            fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_vehicles',tenant_slug:slug,pickup_date:state.pickup,return_date:state.returnD})})
+            fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_vehicles',tenant_slug:slug,pickup_date:state.pickup+'T'+state.pickupTime+':00',return_date:state.returnD+'T'+state.returnTime+':00'})})
             .then(function(r){return r.json()}).then(function(d){
               state._cars=d.vehicles||[];state.step=2;render();
-            }).catch(function(){alert('Failed to fetch vehicles');nextBtn.disabled=false;nextBtn.textContent='Search Available Vehicles';});
+            }).catch(function(){state._error='Failed to fetch vehicles. Please try again.';render();});
           });
         }
         else if(state.step===2){
           el.querySelectorAll('.bw-car').forEach(function(c){
             c.addEventListener('click',function(){
               var idx=parseInt(c.getAttribute('data-caridx'));
-              state.selectedCar=state._cars[idx];state.step=3;render();
+              state.selectedCar=state._cars[idx];
+              render();
             });
           });
-          var backBtn=el.querySelector('#bw-back2');if(backBtn)backBtn.addEventListener('click',function(){state.step=1;render();});
+          var next2=el.querySelector('#bw-next2');if(next2)next2.addEventListener('click',function(){if(state.selectedCar){state.step=3;state._error='';render();}});
+          var backBtn=el.querySelector('#bw-back2');if(backBtn)backBtn.addEventListener('click',function(){state.step=1;state._error='';render();});
         }
         else if(state.step===3){
+          // Save form state helper
+          function saveForm(){
+            var fn=el.querySelector('#bw-fn');if(fn)state.customer.first_name=fn.value;
+            var ln=el.querySelector('#bw-ln');if(ln)state.customer.last_name=ln.value;
+            var em=el.querySelector('#bw-email');if(em)state.customer.email=em.value;
+            var ph=el.querySelector('#bw-phone');if(ph)state.customer.phone=ph.value;
+            var dob=el.querySelector('#bw-dob');if(dob)state.customer.date_of_birth=dob.value;
+            var lic=el.querySelector('#bw-license');if(lic)state.customer.driver_license_number=lic.value;
+            var licExp=el.querySelector('#bw-license-exp');if(licExp)state.customer.driver_license_expiry=licExp.value;
+            var co=el.querySelector('#bw-country');if(co)state.customer.country=co.value;
+            var ad=el.querySelector('#bw-addr');if(ad)state.customer.address=ad.value;
+            var ci=el.querySelector('#bw-city');if(ci)state.customer.city=ci.value;
+            var terms=el.querySelector('#bw-terms');if(terms)state.termsAccepted=terms.checked;
+          }
+          // Extras toggle
           el.querySelectorAll('.bw-extra').forEach(function(e){
             e.addEventListener('click',function(){
               var idx=parseInt(e.getAttribute('data-extidx'));
               var eid=extras[idx].id;
               var i=state.selectedExtras.indexOf(eid);
               if(i===-1) state.selectedExtras.push(eid); else state.selectedExtras.splice(i,1);
-              // Save form values before re-render
-              var fn=el.querySelector('#bw-fn');if(fn)state.customer.first_name=fn.value;
-              var ln=el.querySelector('#bw-ln');if(ln)state.customer.last_name=ln.value;
-              var em=el.querySelector('#bw-email');if(em)state.customer.email=em.value;
-              var ph=el.querySelector('#bw-phone');if(ph)state.customer.phone=ph.value;
-              var dob=el.querySelector('#bw-dob');if(dob)state.customer.date_of_birth=dob.value;
-              var lic=el.querySelector('#bw-license');if(lic)state.customer.driver_license_number=lic.value;
-              var licExp=el.querySelector('#bw-license-exp');if(licExp)state.customer.driver_license_expiry=licExp.value;
-              var co=el.querySelector('#bw-country');if(co)state.customer.country=co.value;
-              var ad=el.querySelector('#bw-addr');if(ad)state.customer.address=ad.value;
-              var ci=el.querySelector('#bw-city');if(ci)state.customer.city=ci.value;
-              render();
+              saveForm();render();
             });
           });
+          // License image upload
+          var licInput=el.querySelector('#bw-lic-input');
+          if(licInput) licInput.addEventListener('change',function(ev){
+            var file=ev.target.files[0];
+            if(!file) return;
+            if(file.size>10*1024*1024){state._error='Image too large (max 10MB).';saveForm();render();return;}
+            state.licenseFileName=file.name;
+            var reader=new FileReader();
+            reader.onload=function(e){state.licenseImageData=e.target.result;saveForm();render();};
+            reader.readAsDataURL(file);
+          });
+          var licRemove=el.querySelector('#bw-lic-remove');
+          if(licRemove) licRemove.addEventListener('click',function(){state.licenseImageData=null;state.licenseFileName=null;saveForm();render();});
+          // Book button
           var bookBtn=el.querySelector('#bw-book');
           if(bookBtn)bookBtn.addEventListener('click',function(){
-            state.customer.first_name=el.querySelector('#bw-fn').value;
-            state.customer.last_name=el.querySelector('#bw-ln').value;
-            state.customer.email=el.querySelector('#bw-email').value;
-            state.customer.phone=el.querySelector('#bw-phone').value;
-            state.customer.date_of_birth=(el.querySelector('#bw-dob')||{}).value||'';
-            state.customer.driver_license_number=(el.querySelector('#bw-license')||{}).value||'';
-            state.customer.driver_license_expiry=(el.querySelector('#bw-license-exp')||{}).value||'';
-            state.customer.country=(el.querySelector('#bw-country')||{}).value||'';
-            state.customer.address=(el.querySelector('#bw-addr')||{}).value||'';
-            state.customer.city=(el.querySelector('#bw-city')||{}).value||'';
-            if(!state.customer.first_name||!state.customer.last_name||!state.customer.email||!state.customer.phone||!state.customer.date_of_birth||!state.customer.driver_license_number||!state.customer.driver_license_expiry){alert('Please fill in all required fields');return;}
+            saveForm();
+            if(!state.customer.first_name||!state.customer.last_name||!state.customer.email||!state.customer.phone||!state.customer.date_of_birth||!state.customer.driver_license_number||!state.customer.driver_license_expiry){state._error='Please fill in all required fields (*).';render();return;}
+            if(state.customer.driver_license_expiry<=today){state._error='License expiry must be in the future.';render();return;}
+            if(state.customer.date_of_birth>=today){state._error='Date of birth must be in the past.';render();return;}
+            if(!state.termsAccepted){state._error='Please accept the Terms and Conditions.';render();return;}
+            state._error='';
             bookBtn.disabled=true;bookBtn.textContent='Creating booking...';
             var payload = {
               action:'create_booking',tenant_slug:slug,car_model_id:state.selectedCar.id,
@@ -1744,20 +1972,24 @@ function handleGetEmbedScript(body: any) {
             if(state.returnLoc) payload.return_location_id=state.returnLoc;
             fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
             .then(function(r){return r.json()}).then(function(d){
-              if(!d.success){alert(d.error||'Booking failed');bookBtn.disabled=false;bookBtn.textContent='Confirm Booking';return;}
+              if(!d.success){state._error=d.error||'Booking failed. Please try again.';render();return;}
+              // Upload license image if present (best-effort)
+              if(state.licenseImageData){
+                fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_booking',tenant_slug:slug,reservation_number:d.reservation_number,email:state.customer.email})})
+                .then(function(r2){return r2.json()}).then(function(bd){
+                  if(bd.success&&bd.reservation){
+                    var cid=bd.reservation.client_id||bd.reservation.clients?.id;
+                    if(cid){
+                      fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'upload_license_image',tenant_slug:slug,client_id:cid,image_data:state.licenseImageData,file_name:state.licenseFileName||'license.jpg'})}).catch(function(){});
+                    }
+                  }
+                }).catch(function(){});
+              }
               state._result=d;state.step=4;render();
-            }).catch(function(){alert('Network error');bookBtn.disabled=false;bookBtn.textContent='Confirm Booking';});
+            }).catch(function(){state._error='Network error. Please try again.';render();});
           });
           var backBtn=el.querySelector('#bw-back3');if(backBtn)backBtn.addEventListener('click',function(){
-            state.customer.first_name=(el.querySelector('#bw-fn')||{}).value||'';
-            state.customer.last_name=(el.querySelector('#bw-ln')||{}).value||'';
-            state.customer.email=(el.querySelector('#bw-email')||{}).value||'';
-            state.customer.phone=(el.querySelector('#bw-phone')||{}).value||'';
-            state.customer.date_of_birth=(el.querySelector('#bw-dob')||{}).value||'';
-            state.customer.driver_license_number=(el.querySelector('#bw-license')||{}).value||'';
-            state.customer.driver_license_expiry=(el.querySelector('#bw-license-exp')||{}).value||'';
-            state.customer.country=(el.querySelector('#bw-country')||{}).value||'';
-            state.step=2;render();
+            saveForm();state.step=2;state._error='';render();
           });
         }
       }
