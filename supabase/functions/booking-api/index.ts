@@ -1591,10 +1591,14 @@ function handleGetEmbedScript(body: any) {
   const apiBase = Deno.env.get("SUPABASE_URL") + "/functions/v1/booking-api";
 
   const script = `(function(){
-  var containers = document.querySelectorAll('[data-suavefleet]');
-  if(!containers.length) return;
+  if(window.__sfLoaded) return;
+  window.__sfLoaded = true;
 
-  var API = "${apiBase}";
+  function init(){
+    var containers = document.querySelectorAll('[data-suavefleet]');
+    if(!containers.length) return;
+
+    var API = "${apiBase}";
 
   function escHtml(s){
     var d=document.createElement('div');d.textContent=s||'';return d.innerHTML;
@@ -2316,13 +2320,21 @@ function handleGetEmbedScript(body: any) {
     }).catch(function(err){el.innerHTML='<p style="color:red">Failed to load booking widget</p>';});
   }
 
+  } // end init
+
+  if(document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
 })();`;
 
   return new Response(script, {
     status: 200,
     headers: {
       "Content-Type": "application/javascript; charset=utf-8",
-      "Cache-Control": "public, max-age=3600",
+      "Cache-Control": "public, max-age=300",
       ...corsHeaders,
     },
   });
