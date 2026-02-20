@@ -406,6 +406,9 @@ console.log(booking.reservation_number); // "RES-ABC123"`} language="javascript"
                 <p className="text-sm text-muted-foreground mb-2">
                   A complete booking experience: date selection → vehicle browsing → extras → customer form → confirmation. All in one embed.
                 </p>
+                <p className="text-xs text-muted-foreground mb-2">
+                  Replace <code className="bg-muted px-1.5 py-0.5 rounded text-xs">your-slug</code> with your actual tenant slug.
+                </p>
                 <CodeBlock code={`<iframe 
   src="${API_BASE_URL}?action=get_booking_widget&tenant_slug=your-slug" 
   width="100%" 
@@ -420,17 +423,8 @@ console.log(booking.reservation_number); // "RES-ABC123"`} language="javascript"
                 <p className="text-sm text-muted-foreground mb-2">
                   Display your fleet as styled cards. Optionally add a <code className="bg-muted px-1.5 py-0.5 rounded text-xs">booking_url</code> to link "Book Now" buttons to your booking page.
                 </p>
-                <CodeBlock code={`<!-- Basic vehicle grid -->
-<iframe 
+                <CodeBlock code={`<iframe 
   src="${API_BASE_URL}?action=get_vehicles_widget&tenant_slug=your-slug" 
-  width="100%" 
-  height="600" 
-  frameborder="0">
-</iframe>
-
-<!-- With booking link & availability filter -->
-<iframe 
-  src="${API_BASE_URL}?action=get_vehicles_widget&tenant_slug=your-slug&booking_url=https://mysite.com/book&pickup_date=2026-03-01&return_date=2026-03-05" 
   width="100%" 
   height="600" 
   frameborder="0">
