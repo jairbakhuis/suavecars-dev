@@ -339,7 +339,14 @@ async function handleGetSettings(supabase: any, tenantId: string) {
     .eq("tenant_id", tenantId)
     .eq("is_active", true);
 
-  return jsonResponse({ success: true, settings, seasons: seasons || [] });
+  // Also get tenant branding info
+  const { data: tenantInfo } = await supabase
+    .from("tenants")
+    .select("name, primary_color, secondary_color, logo_url")
+    .eq("id", tenantId)
+    .maybeSingle();
+
+  return jsonResponse({ success: true, settings, seasons: seasons || [], tenant: tenantInfo || {} });
 }
 
 async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
@@ -608,6 +615,7 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
     success: true,
     reservation_number: reservationNumber,
     reservation_id: reservation.id,
+    client_id: clientId,
     contract_number: contractNumber,
     invoice_number: invoiceNumber,
     total_amount: totalAmount,
@@ -1675,8 +1683,8 @@ function handleGetEmbedScript(body: any) {
       var state = {step:1,pickup:'',returnD:'',pickupTime:'09:00',returnTime:'18:00',selectedCar:null,selectedExtras:[],pickupLoc:'',returnLoc:'',termsAccepted:false,licenseImageData:null,licenseFileName:null,customer:{first_name:'',last_name:'',email:'',phone:'',date_of_birth:'',driver_license_number:'',driver_license_expiry:'',address:'',city:'',country:''},_error:''};
 
       function render(){
-        var pc = '#3B82F6'; // Will be overridden by tenant color below
-        try { pc = (settings.settings && settings.settings.primary_color) || pc; } catch(e){}
+        var pc = '#3B82F6'; // Will be overridden by tenant color
+        try { pc = (settings.tenant && settings.tenant.primary_color) || (settings.settings && settings.settings.primary_color) || pc; } catch(e){}
 
         var html = '<style>'
           +'.bw{font-family:-apple-system,BlinkMacSystemFont,\\'Segoe UI\\',Roboto,sans-serif;max-width:860px;margin:0 auto;color:#1e293b;line-height:1.5}'
@@ -1973,17 +1981,9 @@ function handleGetEmbedScript(body: any) {
             fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
             .then(function(r){return r.json()}).then(function(d){
               if(!d.success){state._error=d.error||'Booking failed. Please try again.';render();return;}
-              // Upload license image if present (best-effort)
-              if(state.licenseImageData){
-                fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_booking',tenant_slug:slug,reservation_number:d.reservation_number,email:state.customer.email})})
-                .then(function(r2){return r2.json()}).then(function(bd){
-                  if(bd.success&&bd.reservation){
-                    var cid=bd.reservation.client_id||bd.reservation.clients?.id;
-                    if(cid){
-                      fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'upload_license_image',tenant_slug:slug,client_id:cid,image_data:state.licenseImageData,file_name:state.licenseFileName||'license.jpg'})}).catch(function(){});
-                    }
-                  }
-                }).catch(function(){});
+              // Upload license image if present (best-effort, using client_id from response)
+              if(state.licenseImageData && d.client_id){
+                fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'upload_license_image',tenant_slug:slug,client_id:d.client_id,image_data:state.licenseImageData,file_name:state.licenseFileName||'license.jpg'})}).catch(function(){});
               }
               state._result=d;state.step=4;render();
             }).catch(function(){state._error='Network error. Please try again.';render();});
