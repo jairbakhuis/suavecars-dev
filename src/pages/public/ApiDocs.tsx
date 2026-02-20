@@ -392,6 +392,58 @@ console.log(booking.reservation_number); // "RES-ABC123"`} language="javascript"
           </Card>
         </section>
 
+        {/* Embeddable Widgets */}
+        <section>
+          <h2 className="text-xl font-semibold mb-4">🔌 Embeddable Widgets (No Code Needed)</h2>
+          <Card>
+            <CardContent className="pt-6 space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Want to skip the coding? Use our ready-made embeddable widgets. Just paste an <code className="bg-muted px-1.5 py-0.5 rounded text-xs">iframe</code> into your website and you're done — fully styled, responsive, and branded with your colors.
+              </p>
+
+              <div>
+                <h4 className="text-sm font-semibold mb-2">Full Booking Widget</h4>
+                <p className="text-sm text-muted-foreground mb-2">
+                  A complete booking experience: date selection → vehicle browsing → extras → customer form → confirmation. All in one embed.
+                </p>
+                <CodeBlock code={`<iframe 
+  src="${API_BASE_URL}?action=get_booking_widget&tenant_slug=your-slug" 
+  width="100%" 
+  height="800" 
+  frameborder="0"
+  style="border: none; border-radius: 8px;">
+</iframe>`} language="html" />
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold mb-2">Vehicle Showcase Widget</h4>
+                <p className="text-sm text-muted-foreground mb-2">
+                  Display your fleet as styled cards. Optionally add a <code className="bg-muted px-1.5 py-0.5 rounded text-xs">booking_url</code> to link "Book Now" buttons to your booking page.
+                </p>
+                <CodeBlock code={`<!-- Basic vehicle grid -->
+<iframe 
+  src="${API_BASE_URL}?action=get_vehicles_widget&tenant_slug=your-slug" 
+  width="100%" 
+  height="600" 
+  frameborder="0">
+</iframe>
+
+<!-- With booking link & availability filter -->
+<iframe 
+  src="${API_BASE_URL}?action=get_vehicles_widget&tenant_slug=your-slug&booking_url=https://mysite.com/book&pickup_date=2026-03-01&return_date=2026-03-05" 
+  width="100%" 
+  height="600" 
+  frameborder="0">
+</iframe>`} language="html" />
+              </div>
+
+              <div className="bg-muted/50 rounded-lg p-4 text-sm text-muted-foreground">
+                <strong className="text-foreground">💡 Tip:</strong> Widgets automatically use your brand colors from your account settings. Works on WordPress, Wix, Squarespace, and any HTML website.
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+
         {/* Error codes */}
         <section>
           <h2 className="text-xl font-semibold mb-4">Error Handling</h2>
