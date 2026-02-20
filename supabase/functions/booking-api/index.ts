@@ -1503,7 +1503,9 @@ function handleGetEmbedScript(body: any) {
         var cards = vehicles.map(function(v){
           var img = v.image_url || 'https://placehold.co/400x250/e2e8f0/64748b?text=No+Image';
           var feats = (v.features||[]).slice(0,4).map(function(f){return '<span class="sf-feat">'+escHtml(f)+'</span>';}).join('');
-          var btn = bookingUrl ? '<a href="'+escHtml(bookingUrl)+'?car_model_id='+v.id+'" class="sf-btn">Book Now</a>' : '';
+          var btn = bookingUrl
+            ? '<a href="'+escHtml(bookingUrl)+'?car_model_id='+v.id+'" class="sf-btn">Book Now</a>'
+            : '<a href="#" class="sf-btn sf-book-inline" data-carid="'+v.id+'">Book Now</a>';
           return '<div class="sf-card">'
             +'<img src="'+escHtml(img)+'" alt="'+escHtml(v.brand+' '+v.model)+'" class="sf-img" loading="lazy"/>'
             +'<div class="sf-info">'
@@ -1522,6 +1524,15 @@ function handleGetEmbedScript(body: any) {
         }).join('');
 
         el.innerHTML = css + '<div class="sf-grid">' + cards + '</div>';
+        // Attach inline booking handlers
+        el.querySelectorAll('.sf-book-inline').forEach(function(a){
+          a.addEventListener('click', function(e){
+            e.preventDefault();
+            // Switch this container to the full booking widget
+            el.setAttribute('data-widget','booking');
+            renderBookingWidget(el, slug);
+          });
+        });
       });
     })
     .catch(function(err){el.innerHTML='<p style="color:red">Failed to load vehicles</p>';});
