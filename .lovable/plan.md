@@ -1,71 +1,105 @@
 
 
-# Redesign the Embeddable Booking Widget
+# Add Hero Date Picker and Filtered Vehicle Explorer Widgets
 
-## Problem Summary
-The current embed widget has several issues:
-- Date pickers allow selecting past dates (no `min` attribute set)
-- Missing driver license image upload capability
-- Missing Terms and Conditions checkbox
-- Design feels rough and not polished enough
-- Two separate widget codepaths (standalone HTML page + embed script) with inconsistent features
+## What exists today
 
-## Approach: Single, Polished Widget
+The embed system currently offers two widgets:
+- **Vehicle Showcase** (`data-widget="vehicles"`): A simple grid of all vehicle cards -- no date filtering, no category/transmission/fuel filters
+- **Full Booking** (`data-widget="booking"`): A complete multi-step flow starting with date selection
 
-Rather than maintaining two separate widget implementations, consolidate into one high-quality embed script that covers all use cases. The widget will be completely redesigned with modern, clean styling inspired by the main app's checkout flow.
+## What's missing
 
-## Changes
+1. **Hero Date Picker Widget** -- A standalone search bar (like your main site's hero) where visitors pick dates, times, and location, then click "Search" to filter vehicles. This is the most common element rental sites embed in their hero section.
 
-### 1. Fix Date Picker Restrictions (Both Widgets)
-- Set `min` attribute to today's date on all pickup/return date inputs
-- Set `min` on license expiry date to today
-- Set `max` on date of birth to today (must be in the past)
-- Ensure return date is always >= pickup date
+2. **Vehicle Filters** -- The current vehicle showcase just dumps all cars. No way to filter by category, transmission, fuel type, or price range like your main Vehicles page.
 
-### 2. Add Missing Fields to Embed Widget
-- Add driver license image upload with preview and remove button
-- The image will be uploaded via a new `upload_license_image` API action that accepts base64 data
-- Add Terms and Conditions checkbox with validation before booking can proceed
+3. **Widget Communication** -- If a tenant has a hero widget AND a vehicles widget on the same page, selecting dates in the hero should automatically filter the vehicles below to show only available cars.
 
-### 3. Redesign Embed Widget Styling
-- Modern card-based layout with subtle shadows and rounded corners
-- Better typography hierarchy and spacing
-- Polished form inputs with focus states and proper labels
-- Step indicator redesigned with labels (not just dots)
-- Vehicle cards with better image presentation
-- Mobile-responsive improvements
-- Use tenant's primary color throughout (already partially done)
-- Smooth transitions between steps
+## Plan
 
-### 4. Backend: License Image Upload Endpoint
-- Add a new `upload_license_image` action to the booking-api edge function
-- Accepts base64-encoded image data + client_id
-- Uploads to the existing `driver-license-images` storage bucket
-- Updates the client record with the image URL
+### 1. New widget type: `data-widget="hero"`
 
-### 5. Standalone HTML Widget Sync
-- Apply the same date restrictions and terms checkbox to the standalone `get_booking_widget` HTML page
-- Ensure feature parity between both widget types
+A sleek, responsive date picker bar matching the main app's `BookingSearchForm`:
+- Pickup date + time
+- Return date + time  
+- Pickup location dropdown (fetched from API)
+- "Search Cars" button styled with tenant brand color
+- Past dates disabled automatically
+- Return date auto-constrained to be after pickup date
+
+Embed code:
+```text
+<div data-suavefleet data-tenant="your-slug" data-widget="hero"></div>
+```
+
+### 2. Enhanced vehicle showcase with filters
+
+Add a filter bar to `data-widget="vehicles"` that includes:
+- Category filter (checkboxes or pills)
+- Transmission filter (automatic / manual)
+- Fuel type filter
+- Price range slider
+- A "Clear filters" button
+- Filters fetched dynamically from `get_vehicles` response data
+
+### 3. Widget-to-widget communication
+
+When both `hero` and `vehicles` widgets exist on the same page:
+- Clicking "Search Cars" in the hero widget dispatches a custom DOM event with dates/location
+- The vehicles widget listens for this event and re-fetches with availability filtering
+- Vehicles that are unavailable for the selected dates are hidden
+- A summary bar appears above vehicles: "Showing available cars for Mar 1 - Mar 5"
+
+If no hero widget exists on the page, the vehicles widget works standalone (shows all cars, no date filter).
+
+### 4. Update API docs page
+
+Add documentation for the new `hero` widget type and the enhanced vehicles widget, including:
+- Embed snippets for hero-only, vehicles-only, and combined hero + vehicles
+- Explanation of how widgets communicate on the same page
 
 ## Technical Details
 
-All changes are in a single file: `supabase/functions/booking-api/index.ts`
+### Files to modify
 
-### Embed Script (`renderBookingWidget`) Changes:
-- Step 1 (Dates): Add `min="${today}"` to date inputs, auto-update return date min when pickup changes
-- Step 3 (Details): Add license image upload section with FileReader preview, add terms checkbox
-- Step 3 validation: Require terms accepted, validate license expiry is in future, DOB is in past
-- Booking flow: After `create_booking` succeeds, if a license image was selected, upload it via the new endpoint
-- CSS: Complete overhaul with modern design tokens
+**`supabase/functions/booking-api/index.ts`** -- In the `handleGetEmbedScript` function:
 
-### Standalone HTML Widget Changes:
-- `initDates()`: Already sets `min` -- verify it works correctly
-- Add terms checkbox (already exists but verify validation)
-- Add license image upload (currently missing from standalone too)
+1. Add `renderHero(el, slug)` function:
+   - Fetches locations via `get_settings` and `get_locations`
+   - Renders a horizontal form bar with date inputs (`min` set to today), time selects, location dropdown
+   - On submit, dispatches `CustomEvent('suavefleet-search', { detail: { pickup, return, pickupTime, returnTime, location } })` on the container
+   - If a vehicles widget exists on the page, it triggers re-fetch with date params
 
-### New API Action: `upload_license_image`
-- Accepts: `tenant_slug`, `client_id`, `image_data` (base64), `file_name`
-- Uploads to `driver-license-images` bucket
-- Updates `clients.driver_license_image_url`
-- Returns the public URL
+2. Update `renderVehicles(el, slug, bookingUrl)` function:
+   - After loading vehicles, extract unique categories, transmissions, fuel types, and price range
+   - Render a filter bar above the grid with pill-style toggles
+   - Add client-side filtering logic (no extra API calls for category/transmission/fuel)
+   - Listen for `suavefleet-search` events to re-fetch with `pickup_date` / `return_date` params for availability filtering
+   - Show "Available for [dates]" banner when date-filtered
+
+3. Wire up widget type detection:
+   - Add `else if(widget === 'hero') renderHero(el, slug);` to the container loop
+
+**`src/pages/public/ApiDocs.tsx`**:
+
+4. Add a new section documenting the hero widget with embed snippets
+5. Update the vehicles widget docs to mention filters and hero integration
+6. Add a "Recommended Setup" example showing hero + vehicles together:
+   ```text
+   <!-- Hero Search Bar -->
+   <div data-suavefleet data-tenant="your-slug" data-widget="hero"></div>
+
+   <!-- Vehicle Grid (auto-filters when hero is used) -->
+   <div data-suavefleet data-tenant="your-slug" data-widget="vehicles"></div>
+
+   <script src="...?action=get_embed_script&tenant_slug=your-slug"></script>
+   ```
+
+### Styling approach
+
+- Hero widget: Horizontal layout on desktop (all fields in one row), stacks vertically on mobile
+- Filter bar: Horizontal pills with active state using tenant brand color
+- Both inherit the existing font-family and design language from the embed script
+- Smooth transitions when filters change (fade in/out vehicle cards)
 
