@@ -904,3 +904,513 @@ ${noVehicles}
     headers: { "Content-Type": "text/html; charset=utf-8", ...corsHeaders },
   });
 }
+
+async function handleGetBookingWidget(supabase: any, tenantId: string, body: any) {
+  // Fetch tenant branding
+  const { data: tenant } = await supabase
+    .from("tenants")
+    .select("name, primary_color, logo_url, slug")
+    .eq("id", tenantId)
+    .maybeSingle();
+
+  const { data: currSetting } = await supabase
+    .from("business_settings")
+    .select("value")
+    .eq("key", "currency_symbol")
+    .eq("tenant_id", tenantId)
+    .eq("is_public", true)
+    .maybeSingle();
+
+  const currency = currSetting?.value || "€";
+  const primaryColor = tenant?.primary_color || "#3B82F6";
+  const tenantName = tenant?.name || "";
+  const tenantSlug = tenant?.slug || "";
+  const logoUrl = tenant?.logo_url || "";
+  const apiBase = Deno.env.get("SUPABASE_URL") + "/functions/v1/booking-api";
+  const lang = sanitize(body.lang || "en", 5);
+
+  const html = `<!DOCTYPE html>
+<html lang="${lang}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Book a Car - ${escapeHtml(tenantName)}</title>
+<style>
+:root{--primary:${primaryColor};--primary-hover:color-mix(in srgb,${primaryColor} 85%,#000);--bg:#fff;--bg2:#f8fafc;--border:#e2e8f0;--text:#1e293b;--text2:#64748b;--text3:#94a3b8;--radius:10px;--shadow:0 1px 3px rgba(0,0,0,.08)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+.widget{max-width:960px;margin:0 auto;padding:16px}
+.logo{height:40px;margin-bottom:8px}
+h1{font-size:1.4rem;font-weight:700;margin-bottom:4px}
+.subtitle{color:var(--text2);font-size:.9rem;margin-bottom:20px}
+
+/* Steps indicator */
+.steps{display:flex;gap:4px;margin-bottom:24px}
+.step-dot{flex:1;height:4px;border-radius:2px;background:var(--border);transition:background .3s}
+.step-dot.active{background:var(--primary)}
+.step-dot.done{background:var(--primary);opacity:.5}
+
+/* Forms */
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+@media(max-width:500px){.form-row{grid-template-columns:1fr}}
+label{display:block;font-size:.85rem;font-weight:600;margin-bottom:4px;color:var(--text)}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius);font-size:.95rem;color:var(--text);background:var(--bg);transition:border-color .2s}
+input:focus,select:focus{outline:none;border-color:var(--primary)}
+.field{margin-bottom:12px}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:12px 24px;border:none;border-radius:var(--radius);font-size:.95rem;font-weight:600;cursor:pointer;transition:all .2s}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--primary-hover)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-outline:hover{background:var(--bg2)}
+.actions{display:flex;justify-content:space-between;margin-top:20px;gap:12px}
+
+/* Vehicle grid */
+.vehicle-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-bottom:16px}
+.v-card{background:var(--bg);border:2px solid var(--border);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:all .2s}
+.v-card:hover{border-color:var(--primary);box-shadow:var(--shadow)}
+.v-card.selected{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 20%,transparent)}
+.v-card img{width:100%;height:170px;object-fit:cover;background:var(--bg2)}
+.v-card-body{padding:12px}
+.v-card h3{font-size:1.05rem;margin-bottom:4px}
+.v-card .specs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.v-card .spec{font-size:.78rem;color:var(--text2);background:var(--bg2);padding:2px 7px;border-radius:5px}
+.v-card .v-price{font-size:1.2rem;font-weight:800;color:var(--primary)}
+.v-card .v-price span{font-size:.85rem;font-weight:400;color:var(--text2)}
+
+/* Extras */
+.extra-item{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:8px;cursor:pointer;transition:all .2s}
+.extra-item:hover{border-color:var(--primary)}
+.extra-item.selected{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 5%,transparent)}
+.extra-check{width:20px;height:20px;border:2px solid var(--border);border-radius:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
+.extra-item.selected .extra-check{background:var(--primary);border-color:var(--primary);color:#fff}
+.extra-info{flex:1}
+.extra-name{font-weight:600;font-size:.95rem}
+.extra-desc{font-size:.8rem;color:var(--text2)}
+.extra-price{font-weight:700;color:var(--primary);white-space:nowrap}
+
+/* Summary */
+.summary-card{background:var(--bg2);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.summary-row{display:flex;justify-content:space-between;margin-bottom:6px;font-size:.9rem}
+.summary-row.total{font-weight:700;font-size:1.1rem;border-top:1px solid var(--border);padding-top:8px;margin-top:8px}
+
+/* Confirmation */
+.confirm-box{text-align:center;padding:32px 16px}
+.confirm-icon{font-size:3rem;margin-bottom:12px}
+.confirm-box h2{font-size:1.3rem;margin-bottom:8px}
+.confirm-box .ref{font-size:1.1rem;font-weight:700;color:var(--primary);margin:8px 0}
+.confirm-box p{color:var(--text2);font-size:.9rem}
+
+/* Loading */
+.loading{text-align:center;padding:40px;color:var(--text2)}
+.spinner{display:inline-block;width:24px;height:24px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.error-msg{color:#dc2626;background:#fef2f2;padding:10px 14px;border-radius:var(--radius);font-size:.9rem;margin-bottom:12px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="widget" id="app">
+  ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(tenantName)}" class="logo" />` : ""}
+  <h1>Book a Car</h1>
+  <p class="subtitle">${escapeHtml(tenantName)}</p>
+
+  <div class="steps">
+    <div class="step-dot active" data-step="0"></div>
+    <div class="step-dot" data-step="1"></div>
+    <div class="step-dot" data-step="2"></div>
+    <div class="step-dot" data-step="3"></div>
+    <div class="step-dot" data-step="4"></div>
+  </div>
+
+  <div id="error" class="error-msg hidden"></div>
+
+  <!-- Step 0: Dates & Location -->
+  <div id="step-0" class="step-panel">
+    <h2 style="font-size:1.1rem;margin-bottom:16px">When do you need a car?</h2>
+    <div class="form-row">
+      <div class="field"><label>Pickup Date</label><input type="date" id="pickup_date" required /></div>
+      <div class="field"><label>Pickup Time</label>
+        <select id="pickup_time"></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="field"><label>Return Date</label><input type="date" id="return_date" required /></div>
+      <div class="field"><label>Return Time</label>
+        <select id="return_time"></select>
+      </div>
+    </div>
+    <div class="field"><label>Pickup Location</label><select id="pickup_location"><option value="">Loading...</option></select></div>
+    <div class="field hidden" id="return_location_field"><label>Return Location (if different)</label><select id="return_location"><option value="">Same as pickup</option></select></div>
+    <div class="field hidden" id="pickup_details_field"><label>Pickup Address / Hotel</label><input type="text" id="pickup_details" placeholder="e.g. Hotel Marriott, Room 205" /></div>
+    <div class="actions"><div></div><button class="btn btn-primary" onclick="goToStep(1)">Choose a Vehicle →</button></div>
+  </div>
+
+  <!-- Step 1: Choose Vehicle -->
+  <div id="step-1" class="step-panel hidden">
+    <h2 style="font-size:1.1rem;margin-bottom:16px">Choose your vehicle</h2>
+    <div id="vehicles-loading" class="loading"><div class="spinner"></div><p>Loading available vehicles...</p></div>
+    <div id="vehicles-grid" class="vehicle-grid hidden"></div>
+    <div id="no-vehicles" class="loading hidden">No vehicles available for the selected dates.</div>
+    <div class="actions"><button class="btn btn-outline" onclick="goToStep(0)">← Back</button><button class="btn btn-primary" id="btn-to-extras" onclick="goToStep(2)" disabled>Choose Extras →</button></div>
+  </div>
+
+  <!-- Step 2: Extras -->
+  <div id="step-2" class="step-panel hidden">
+    <h2 style="font-size:1.1rem;margin-bottom:16px">Optional extras</h2>
+    <div id="extras-list"></div>
+    <div id="no-extras" class="hidden" style="color:var(--text2);padding:16px;text-align:center">No extras available.</div>
+    <div class="actions"><button class="btn btn-outline" onclick="goToStep(1)">← Back</button><button class="btn btn-primary" onclick="goToStep(3)">Your Details →</button></div>
+  </div>
+
+  <!-- Step 3: Customer info -->
+  <div id="step-3" class="step-panel hidden">
+    <h2 style="font-size:1.1rem;margin-bottom:16px">Your details</h2>
+    <div class="form-row">
+      <div class="field"><label>First Name *</label><input type="text" id="c_first_name" required /></div>
+      <div class="field"><label>Last Name *</label><input type="text" id="c_last_name" required /></div>
+    </div>
+    <div class="form-row">
+      <div class="field"><label>Email *</label><input type="email" id="c_email" required /></div>
+      <div class="field"><label>Phone *</label><input type="tel" id="c_phone" required /></div>
+    </div>
+    <div class="form-row">
+      <div class="field"><label>Date of Birth</label><input type="date" id="c_dob" /></div>
+      <div class="field"><label>Country</label><input type="text" id="c_country" /></div>
+    </div>
+    <div class="form-row">
+      <div class="field"><label>Driver License Number *</label><input type="text" id="c_license" required /></div>
+      <div class="field"><label>License Expiry Date *</label><input type="date" id="c_license_expiry" required /></div>
+    </div>
+    <div class="field"><label>Address</label><input type="text" id="c_address" /></div>
+    <div class="field"><label>Notes</label><textarea id="c_notes" rows="2" placeholder="Any special requests..."></textarea></div>
+    <div class="actions"><button class="btn btn-outline" onclick="goToStep(2)">← Back</button><button class="btn btn-primary" onclick="goToStep(4)">Review Booking →</button></div>
+  </div>
+
+  <!-- Step 4: Summary & confirm -->
+  <div id="step-4" class="step-panel hidden">
+    <h2 style="font-size:1.1rem;margin-bottom:16px">Review your booking</h2>
+    <div class="summary-card" id="summary"></div>
+    <div id="booking-error" class="error-msg hidden"></div>
+    <div class="actions"><button class="btn btn-outline" onclick="goToStep(3)">← Back</button><button class="btn btn-primary" id="btn-confirm" onclick="confirmBooking()">Confirm Booking ✓</button></div>
+  </div>
+
+  <!-- Step 5: Confirmation -->
+  <div id="step-5" class="step-panel hidden">
+    <div class="confirm-box">
+      <div class="confirm-icon">✅</div>
+      <h2>Booking Confirmed!</h2>
+      <div class="ref" id="confirm-ref"></div>
+      <p id="confirm-details"></p>
+      <p style="margin-top:12px;font-size:.85rem;color:var(--text3)">A confirmation has been sent to your email.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = "${apiBase}";
+const TENANT_SLUG = "${escapeHtml(tenantSlug)}";
+const CURRENCY = "${escapeHtml(currency)}";
+let currentStep = 0;
+let locations = [];
+let vehicles = [];
+let extras = [];
+let selectedVehicle = null;
+let selectedExtras = new Set();
+
+// Initialize time selects
+function initTimes() {
+  const opts = [];
+  for (let h = 0; h < 24; h++) {
+    for (const m of ['00','30']) {
+      const t = String(h).padStart(2,'0') + ':' + m;
+      opts.push('<option value="'+t+'"'+(t==='09:00'?' selected':'')+'>'+t+'</option>');
+    }
+  }
+  document.getElementById('pickup_time').innerHTML = opts.join('');
+  const retOpts = opts.map(o => o.replace('selected', '')).map(o => o.includes('18:00') ? o.replace('>', ' selected>') : o);
+  document.getElementById('return_time').innerHTML = retOpts.join('');
+}
+
+// Set min dates
+function initDates() {
+  const today = new Date().toISOString().split('T')[0];
+  const pd = document.getElementById('pickup_date');
+  const rd = document.getElementById('return_date');
+  pd.min = today;
+  rd.min = today;
+  // Default: tomorrow pickup, +3 days return
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  const ret = new Date(); ret.setDate(ret.getDate() + 4);
+  pd.value = tomorrow.toISOString().split('T')[0];
+  rd.value = ret.toISOString().split('T')[0];
+  pd.addEventListener('change', () => { if (rd.value < pd.value) rd.value = pd.value; });
+}
+
+// Fetch locations
+async function loadLocations() {
+  try {
+    const res = await fetch(API, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'get_locations',tenant_slug:TENANT_SLUG})});
+    const data = await res.json();
+    locations = data.locations || [];
+    const sel = document.getElementById('pickup_location');
+    const retSel = document.getElementById('return_location');
+    if (locations.length === 0) {
+      sel.innerHTML = '<option value="">No locations configured</option>';
+      return;
+    }
+    sel.innerHTML = locations.map(l => '<option value="'+l.id+'" data-addr="'+(l.requires_customer_address||false)+'">'+esc(l.name+(l.city?' - '+l.city:''))+(l.pickup_fee>0?' (+'+CURRENCY+Number(l.pickup_fee).toFixed(2)+')':'')+'</option>').join('');
+    retSel.innerHTML = '<option value="">Same as pickup</option>' + locations.map(l => '<option value="'+l.id+'">'+esc(l.name+(l.city?' - '+l.city:''))+(l.dropoff_fee>0?' (+'+CURRENCY+Number(l.dropoff_fee).toFixed(2)+')':'')+'</option>').join('');
+    if (locations.length > 1) document.getElementById('return_location_field').classList.remove('hidden');
+    sel.addEventListener('change', checkPickupDetails);
+    checkPickupDetails();
+  } catch(e) { console.error('Failed to load locations', e); }
+}
+
+function checkPickupDetails() {
+  const sel = document.getElementById('pickup_location');
+  const opt = sel.options[sel.selectedIndex];
+  const needs = opt?.dataset?.addr === 'true';
+  document.getElementById('pickup_details_field').classList.toggle('hidden', !needs);
+}
+
+// Fetch vehicles
+async function loadVehicles() {
+  const pd = document.getElementById('pickup_date').value;
+  const rd = document.getElementById('return_date').value;
+  const pt = document.getElementById('pickup_time').value;
+  const rt = document.getElementById('return_time').value;
+
+  document.getElementById('vehicles-loading').classList.remove('hidden');
+  document.getElementById('vehicles-grid').classList.add('hidden');
+  document.getElementById('no-vehicles').classList.add('hidden');
+  selectedVehicle = null;
+  document.getElementById('btn-to-extras').disabled = true;
+
+  try {
+    const res = await fetch(API, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_vehicles',tenant_slug:TENANT_SLUG,pickup_date:pd+'T'+pt+':00',return_date:rd+'T'+rt+':00'})});
+    const data = await res.json();
+    vehicles = data.vehicles || [];
+
+    document.getElementById('vehicles-loading').classList.add('hidden');
+    if (vehicles.length === 0) {
+      document.getElementById('no-vehicles').classList.remove('hidden');
+      return;
+    }
+
+    const grid = document.getElementById('vehicles-grid');
+    grid.innerHTML = vehicles.map(v => {
+      const img = v.image_url || 'https://placehold.co/400x250/e2e8f0/64748b?text=No+Image';
+      return '<div class="v-card" data-id="'+v.id+'" onclick="selectVehicle(this,\\''+v.id+'\\')">' +
+        '<img src="'+esc(img)+'" alt="'+esc(v.brand+' '+v.model)+'" loading="lazy" />' +
+        '<div class="v-card-body"><h3>'+esc(v.brand)+' '+esc(v.model)+(v.year?' <span style="color:var(--text2);font-weight:400;font-size:.85rem">('+v.year+')</span>':'')+'</h3>' +
+        '<div class="specs">'+(v.seats?'<span class="spec">👤 '+v.seats+'</span>':'')+(v.transmission?'<span class="spec">⚙️ '+esc(v.transmission)+'</span>':'')+(v.fuel_type?'<span class="spec">⛽ '+esc(v.fuel_type)+'</span>':'')+(v.category?'<span class="spec">🏷️ '+esc(v.category)+'</span>':'')+'</div>' +
+        '<div class="v-price">'+CURRENCY+Number(v.daily_rate).toFixed(2)+' <span>/ day</span></div>' +
+        (v.deposit_amount?'<div style="font-size:.8rem;color:var(--text3)">Deposit: '+CURRENCY+Number(v.deposit_amount).toFixed(2)+'</div>':'') +
+        '</div></div>';
+    }).join('');
+    grid.classList.remove('hidden');
+  } catch(e) {
+    document.getElementById('vehicles-loading').classList.add('hidden');
+    showError('Failed to load vehicles. Please try again.');
+  }
+}
+
+function selectVehicle(el, id) {
+  document.querySelectorAll('.v-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedVehicle = vehicles.find(v => v.id === id);
+  document.getElementById('btn-to-extras').disabled = false;
+}
+
+// Fetch extras
+async function loadExtras() {
+  try {
+    const res = await fetch(API, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_extras',tenant_slug:TENANT_SLUG})});
+    const data = await res.json();
+    extras = data.extras || [];
+    if (extras.length === 0) {
+      document.getElementById('no-extras').classList.remove('hidden');
+      return;
+    }
+    const pd = document.getElementById('pickup_date').value;
+    const rd = document.getElementById('return_date').value;
+    const days = Math.max(1, Math.ceil((new Date(rd) - new Date(pd)) / 86400000));
+    document.getElementById('extras-list').innerHTML = extras.map(e => {
+      const price = e.flat_fee > 0 ? CURRENCY + Number(e.flat_fee).toFixed(2) + ' (flat)' : CURRENCY + Number(e.daily_rate).toFixed(2) + '/day';
+      const totalPrice = e.flat_fee > 0 ? Number(e.flat_fee).toFixed(2) : (Number(e.daily_rate) * days).toFixed(2);
+      return '<div class="extra-item" data-id="'+e.id+'" onclick="toggleExtra(this,\\''+e.id+'\\')">' +
+        '<div class="extra-check">✓</div>' +
+        '<div class="extra-info"><div class="extra-name">'+(e.icon||'')+' '+esc(e.name)+'</div>'+(e.description?'<div class="extra-desc">'+esc(e.description)+'</div>':'')+'</div>' +
+        '<div class="extra-price">'+CURRENCY+totalPrice+'</div></div>';
+    }).join('');
+  } catch(e) { console.error('Failed to load extras', e); }
+}
+
+function toggleExtra(el, id) {
+  el.classList.toggle('selected');
+  if (selectedExtras.has(id)) selectedExtras.delete(id); else selectedExtras.add(id);
+}
+
+// Build summary
+function buildSummary() {
+  const pd = document.getElementById('pickup_date').value;
+  const rd = document.getElementById('return_date').value;
+  const pt = document.getElementById('pickup_time').value;
+  const rt = document.getElementById('return_time').value;
+  const days = Math.max(1, Math.ceil((new Date(rd) - new Date(pd)) / 86400000));
+  const v = selectedVehicle;
+  if (!v) return;
+
+  const rentalTotal = days * v.daily_rate;
+  let extrasTotal = 0;
+  const selExtras = extras.filter(e => selectedExtras.has(e.id));
+  selExtras.forEach(e => { extrasTotal += e.flat_fee > 0 ? Number(e.flat_fee) : Number(e.daily_rate) * days; });
+
+  const pickupLoc = locations.find(l => l.id === document.getElementById('pickup_location').value);
+  const returnLoc = locations.find(l => l.id === document.getElementById('return_location').value);
+  const pickupFee = pickupLoc?.pickup_fee || 0;
+  const dropoffFee = returnLoc?.dropoff_fee || 0;
+  const total = rentalTotal + extrasTotal + pickupFee + dropoffFee;
+
+  let html = '<div class="summary-row"><span>🚗 '+esc(v.brand+' '+v.model)+'</span><span>'+days+' day'+(days>1?'s':'')+'</span></div>';
+  html += '<div class="summary-row"><span>📅 '+formatDate(pd)+' '+pt+' → '+formatDate(rd)+' '+rt+'</span><span></span></div>';
+  if (pickupLoc) html += '<div class="summary-row"><span>📍 '+esc(pickupLoc.name)+'</span><span></span></div>';
+  html += '<div class="summary-row"><span>Rental</span><span>'+CURRENCY+rentalTotal.toFixed(2)+'</span></div>';
+  selExtras.forEach(e => {
+    const ep = e.flat_fee > 0 ? Number(e.flat_fee) : Number(e.daily_rate) * days;
+    html += '<div class="summary-row"><span>'+esc(e.name)+'</span><span>'+CURRENCY+ep.toFixed(2)+'</span></div>';
+  });
+  if (pickupFee > 0) html += '<div class="summary-row"><span>Pickup fee</span><span>'+CURRENCY+pickupFee.toFixed(2)+'</span></div>';
+  if (dropoffFee > 0) html += '<div class="summary-row"><span>Dropoff fee</span><span>'+CURRENCY+dropoffFee.toFixed(2)+'</span></div>';
+  if (v.deposit_amount) html += '<div class="summary-row"><span>Deposit (refundable)</span><span>'+CURRENCY+Number(v.deposit_amount).toFixed(2)+'</span></div>';
+  html += '<div class="summary-row total"><span>Total</span><span>'+CURRENCY+total.toFixed(2)+'</span></div>';
+
+  const cn = document.getElementById('c_first_name').value + ' ' + document.getElementById('c_last_name').value;
+  html += '<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">';
+  html += '<div class="summary-row"><span>👤 '+esc(cn.trim())+'</span><span>'+esc(document.getElementById('c_email').value)+'</span></div>';
+  html += '<div class="summary-row"><span>📞 '+esc(document.getElementById('c_phone').value)+'</span><span></span></div>';
+  html += '</div>';
+
+  document.getElementById('summary').innerHTML = html;
+}
+
+// Confirm booking
+async function confirmBooking() {
+  const btn = document.getElementById('btn-confirm');
+  btn.disabled = true;
+  btn.textContent = 'Booking...';
+  document.getElementById('booking-error').classList.add('hidden');
+
+  const pd = document.getElementById('pickup_date').value;
+  const rd = document.getElementById('return_date').value;
+  const pt = document.getElementById('pickup_time').value;
+  const rt = document.getElementById('return_time').value;
+
+  const payload = {
+    action: 'create_booking',
+    tenant_slug: TENANT_SLUG,
+    car_model_id: selectedVehicle.id,
+    pickup_date: pd + 'T' + pt + ':00',
+    return_date: rd + 'T' + rt + ':00',
+    pickup_location_id: document.getElementById('pickup_location').value || undefined,
+    return_location_id: document.getElementById('return_location').value || undefined,
+    pickup_location_details: document.getElementById('pickup_details').value || undefined,
+    extras: Array.from(selectedExtras),
+    notes: document.getElementById('c_notes').value,
+    customer: {
+      first_name: document.getElementById('c_first_name').value,
+      last_name: document.getElementById('c_last_name').value,
+      email: document.getElementById('c_email').value,
+      phone: document.getElementById('c_phone').value,
+      date_of_birth: document.getElementById('c_dob').value || undefined,
+      country: document.getElementById('c_country').value || undefined,
+      address: document.getElementById('c_address').value || undefined,
+      driver_license_number: document.getElementById('c_license').value,
+      driver_license_expiry: document.getElementById('c_license_expiry').value,
+    }
+  };
+
+  try {
+    const res = await fetch(API, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const data = await res.json();
+    if (!data.success) {
+      document.getElementById('booking-error').textContent = data.error || 'Booking failed. Please try again.';
+      document.getElementById('booking-error').classList.remove('hidden');
+      btn.disabled = false;
+      btn.textContent = 'Confirm Booking ✓';
+      return;
+    }
+    // Success!
+    document.getElementById('confirm-ref').textContent = 'Ref: ' + data.reservation_number;
+    document.getElementById('confirm-details').textContent =
+      'Total: ' + CURRENCY + Number(data.total_amount).toFixed(2) + ' • ' + data.rental_days + ' day' + (data.rental_days>1?'s':'');
+    goToStep(5);
+  } catch(e) {
+    document.getElementById('booking-error').textContent = 'Network error. Please try again.';
+    document.getElementById('booking-error').classList.remove('hidden');
+    btn.disabled = false;
+    btn.textContent = 'Confirm Booking ✓';
+  }
+}
+
+// Navigation
+function goToStep(n) {
+  // Validation
+  if (n === 1 && currentStep === 0) {
+    if (!document.getElementById('pickup_date').value || !document.getElementById('return_date').value) {
+      showError('Please select pickup and return dates.'); return;
+    }
+    if (document.getElementById('return_date').value < document.getElementById('pickup_date').value) {
+      showError('Return date must be after pickup date.'); return;
+    }
+    clearError();
+    loadVehicles();
+  }
+  if (n === 2 && currentStep === 1) {
+    if (!selectedVehicle) { showError('Please select a vehicle.'); return; }
+    clearError();
+    loadExtras();
+  }
+  if (n === 3 && currentStep === 2) { clearError(); }
+  if (n === 4 && currentStep === 3) {
+    const required = ['c_first_name','c_last_name','c_email','c_phone','c_license','c_license_expiry'];
+    for (const id of required) {
+      if (!document.getElementById(id).value.trim()) {
+        showError('Please fill in all required fields (*).'); return;
+      }
+    }
+    clearError();
+    buildSummary();
+  }
+
+  document.querySelectorAll('.step-panel').forEach(p => p.classList.add('hidden'));
+  document.getElementById('step-' + n).classList.remove('hidden');
+  document.querySelectorAll('.step-dot').forEach((d, i) => {
+    d.classList.toggle('active', i === n);
+    d.classList.toggle('done', i < n);
+  });
+  currentStep = n;
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+function showError(msg) { const el = document.getElementById('error'); el.textContent = msg; el.classList.remove('hidden'); }
+function clearError() { document.getElementById('error').classList.add('hidden'); }
+function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function formatDate(d) { const dt = new Date(d+'T00:00:00'); return dt.toLocaleDateString(undefined, {weekday:'short',month:'short',day:'numeric'}); }
+
+// Init
+initTimes();
+initDates();
+loadLocations();
+</script>
+</body>
+</html>`;
+
+  return new Response(html, {
+    status: 200,
+    headers: { "Content-Type": "text/html; charset=utf-8", ...corsHeaders },
+  });
+}
