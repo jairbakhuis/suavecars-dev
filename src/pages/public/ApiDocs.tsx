@@ -392,33 +392,75 @@ console.log(booking.reservation_number); // "RES-ABC123"`} language="javascript"
           </Card>
         </section>
 
-        {/* Embeddable Widgets */}
+        {/* WordPress / Easy Embed (Iframe) */}
         <section>
-          <h2 className="text-xl font-semibold mb-4">🔌 Embeddable Widgets (No Code Needed)</h2>
+          <h2 className="text-xl font-semibold mb-4">🌐 WordPress / Site Builder Embed (Recommended)</h2>
           <Card>
             <CardContent className="pt-6 space-y-6">
-              <p className="text-sm text-muted-foreground">
-                Want to skip the coding? Use our ready-made embeddable widgets. Just paste a small snippet into your website and you're done — fully styled, responsive, and branded with your colors. Works on <strong>WordPress, Wix, Squarespace</strong>, and any HTML website.
-              </p>
-
-              <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
-                <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
-                  <span className="bg-primary text-primary-foreground text-xs px-2 py-0.5 rounded">WordPress</span>
-                  How to embed in WordPress
-                </h4>
-                <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1">
-                  <li>Add a <strong>Custom HTML</strong> block (not a text block)</li>
-                  <li>Paste the snippet below</li>
-                  <li>Replace <code className="bg-muted px-1.5 py-0.5 rounded text-xs">your-slug</code> with your actual tenant slug</li>
-                  <li>Publish — done!</li>
-                </ol>
+              <div className="bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-lg p-4">
+                <p className="text-sm font-semibold text-green-800 dark:text-green-200 mb-1">✅ Works everywhere — no plugins needed</p>
+                <p className="text-sm text-green-700 dark:text-green-300">
+                  Just paste a single <code className="bg-green-100 dark:bg-green-900 px-1 rounded text-xs">&lt;iframe&gt;</code> line into any WordPress Custom HTML block, Wix Embed element, or Squarespace Code Block. No WPCode, no script tags, no configuration.
+                </p>
               </div>
 
               <div>
-                <h4 className="text-sm font-semibold mb-2">⭐ Recommended: Hero + Vehicle Grid</h4>
+                <h4 className="text-sm font-semibold mb-2">🔍 Hero Search Bar</h4>
+                <p className="text-sm text-muted-foreground mb-2">A date picker bar visitors use to search available cars.</p>
+                <CodeBlock code={`<iframe src="${API_BASE_URL}?action=widget&tenant_slug=your-slug&widget=hero" style="width:100%;border:none;height:120px;" loading="lazy"></iframe>`} language="html" />
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold mb-2">🚗 Vehicle Grid</h4>
+                <p className="text-sm text-muted-foreground mb-2">Shows your fleet as cards with pricing and "Book Now" buttons.</p>
+                <CodeBlock code={`<iframe src="${API_BASE_URL}?action=widget&tenant_slug=your-slug&widget=vehicles" style="width:100%;border:none;min-height:600px;" loading="lazy"></iframe>`} language="html" />
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold mb-2">📋 Booking CTA</h4>
+                <p className="text-sm text-muted-foreground mb-2">A call-to-action card with your logo and a "Start Booking" button.</p>
+                <CodeBlock code={`<iframe src="${API_BASE_URL}?action=widget&tenant_slug=your-slug&widget=booking" style="width:100%;border:none;height:400px;" loading="lazy"></iframe>`} language="html" />
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold mb-2">📐 Auto-Resize (Optional)</h4>
                 <p className="text-sm text-muted-foreground mb-2">
-                  The most popular setup — a search bar at the top where visitors pick dates, and a filterable vehicle grid below. When the user searches, the grid automatically updates to show only available cars.
+                  Add this script next to the iframe for auto-height. <strong>Skip for WordPress</strong> — fixed heights work fine.
                 </p>
+                <CodeBlock code={`<iframe id="sf-widget" src="${API_BASE_URL}?action=widget&tenant_slug=your-slug&widget=vehicles" style="width:100%;border:none;min-height:600px;" loading="lazy"></iframe>
+<script>
+window.addEventListener('message', function(e) {
+  if (e.data && e.data.type === 'sf-resize') {
+    document.getElementById('sf-widget').style.height = e.data.height + 'px';
+  }
+});
+</script>`} language="html" />
+              </div>
+
+              <div className="bg-muted/50 rounded-lg p-4 text-sm text-muted-foreground space-y-2">
+                <p><strong className="text-foreground">💡 Tips:</strong></p>
+                <ul className="list-disc list-inside space-y-1">
+                  <li>Replace <code className="bg-muted px-1 rounded text-xs">your-slug</code> with your actual tenant slug</li>
+                  <li>Widgets automatically use your brand colors</li>
+                  <li>Works on <strong>any</strong> platform — WordPress, Wix, Squarespace, Webflow, plain HTML</li>
+                  <li>No plugins or external scripts needed</li>
+                </ul>
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+
+        {/* Script-based Widgets (Advanced) */}
+        <section>
+          <h2 className="text-xl font-semibold mb-4">🔌 Script-Based Widgets (Advanced)</h2>
+          <Card>
+            <CardContent className="pt-6 space-y-6">
+              <p className="text-sm text-muted-foreground">
+                For full control (inter-widget communication, inline booking), use the script method. Requires your site to allow external JavaScript — <strong>may not work on WordPress</strong>.
+              </p>
+
+              <div>
+                <h4 className="text-sm font-semibold mb-2">⭐ Hero + Vehicle Grid</h4>
                 <CodeBlock code={`<!-- Hero Search Bar -->
 <div data-suavefleet data-tenant="your-slug" data-widget="hero"></div>
 
@@ -429,92 +471,17 @@ console.log(booking.reservation_number); // "RES-ABC123"`} language="javascript"
               </div>
 
               <div>
-                <h4 className="text-sm font-semibold mb-2">🔍 Hero Search Bar Widget</h4>
-                <p className="text-sm text-muted-foreground mb-2">
-                  A standalone date picker bar — perfect for embedding in your hero section. Visitors pick pickup/return dates, times, and location, then click "Search Cars". If a vehicles widget exists on the same page, results update automatically.
-                </p>
-                <CodeBlock code={`<!-- Hero Date Picker -->
-<div data-suavefleet data-tenant="your-slug" data-widget="hero"></div>
-<script src="${API_BASE_URL}?action=get_embed_script&tenant_slug=your-slug"></script>`} language="html" />
-              </div>
-
-              <div>
-                <h4 className="text-sm font-semibold mb-2">🚗 Vehicle Showcase Widget</h4>
-                <p className="text-sm text-muted-foreground mb-2">
-                  Display your fleet as beautifully styled cards with built-in filters for category, transmission, fuel type, and price range. Optionally link "Book Now" buttons to your booking page.
-                </p>
-                <CodeBlock code={`<!-- Vehicle Fleet Widget -->
-<div data-suavefleet data-tenant="your-slug" data-widget="vehicles" data-booking-url="https://yoursite.com/book"></div>
-<script src="${API_BASE_URL}?action=get_embed_script&tenant_slug=your-slug"></script>`} language="html" />
-              </div>
-
-              <div>
                 <h4 className="text-sm font-semibold mb-2">📋 Full Booking Widget</h4>
-                <p className="text-sm text-muted-foreground mb-2">
-                  A complete booking experience: date selection → vehicle browsing → extras → customer form → confirmation. All in one embed.
-                </p>
-                <CodeBlock code={`<!-- Full Booking Widget -->
-<div data-suavefleet data-tenant="your-slug" data-widget="booking"></div>
+                <CodeBlock code={`<div data-suavefleet data-tenant="your-slug" data-widget="booking"></div>
 <script src="${API_BASE_URL}?action=get_embed_script&tenant_slug=your-slug"></script>`} language="html" />
               </div>
 
-              <div className="bg-muted/50 rounded-lg p-4 text-sm text-muted-foreground space-y-2">
-                <p><strong className="text-foreground">💡 Tips:</strong></p>
-                <ul className="list-disc list-inside space-y-1">
-                  <li>Widgets automatically use your brand colors from your account settings</li>
-                  <li>The <code className="bg-muted px-1 rounded text-xs">hero</code> and <code className="bg-muted px-1 rounded text-xs">vehicles</code> widgets communicate automatically — search in the hero filters the vehicle grid below</li>
-                  <li>The vehicle grid includes built-in filters for category, transmission, fuel type, and max price</li>
-                  <li>You only need one <code className="bg-muted px-1 rounded text-xs">&lt;script&gt;</code> tag even with multiple widgets on the same page</li>
-                  <li>Remove the <code className="bg-muted px-1 rounded text-xs">data-booking-url</code> attribute on the vehicles widget to open the full booking flow inline</li>
-                </ul>
-              </div>
-
               <div>
-                <h4 className="text-sm font-semibold mb-2">🎨 Widget Styling (Advanced)</h4>
-                <p className="text-sm text-muted-foreground mb-2">
-                  Widgets inherit styling from your settings automatically. For per-instance overrides, use <code className="bg-muted px-1.5 py-0.5 rounded text-xs">data-*</code> attributes:
-                </p>
-                <CodeBlock code={`<div data-suavefleet
-     data-tenant="your-slug"
-     data-widget="hero"
-     data-primary-color="#E63946"
-     data-secondary-color="#f1faee"
-     data-text-color="#1d3557"
-     data-border-radius="8"
-     data-font="Poppins"
-     data-button-style="pill">
+                <h4 className="text-sm font-semibold mb-2">🎨 Widget Styling</h4>
+                <CodeBlock code={`<div data-suavefleet data-tenant="your-slug" data-widget="hero"
+     data-primary-color="#E63946" data-border-radius="8"
+     data-font="Poppins" data-button-style="pill">
 </div>`} language="html" />
-                <div className="mt-3 border rounded-lg overflow-hidden">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="bg-muted/50">
-                        <th className="text-left p-3 font-medium">Attribute</th>
-                        <th className="text-left p-3 font-medium">Description</th>
-                        <th className="text-left p-3 font-medium">Default</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[
-                        { attr: "data-primary-color", desc: "Button & accent color (hex)", def: "Your saved setting or brand color" },
-                        { attr: "data-secondary-color", desc: "Background tint (hex)", def: "#f8fafc" },
-                        { attr: "data-text-color", desc: "Body text color (hex)", def: "#1e293b" },
-                        { attr: "data-border-radius", desc: "Corner rounding (0–24 px)", def: "12" },
-                        { attr: "data-font", desc: "Font family (Inter, Roboto, Poppins, Open Sans)", def: "System default" },
-                        { attr: "data-button-style", desc: "rounded | square | pill", def: "rounded" },
-                        { attr: "data-show-logo", desc: "true | false", def: "true" },
-                      ].map((row, i) => (
-                        <tr key={row.attr} className={i % 2 === 0 ? "" : "bg-muted/20"}>
-                          <td className="p-3 font-mono text-xs">{row.attr}</td>
-                          <td className="p-3 text-muted-foreground">{row.desc}</td>
-                          <td className="p-3 text-muted-foreground">{row.def}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="text-xs text-muted-foreground mt-2">
-                  Data attributes override saved settings from your dashboard. Configure defaults in <strong>Settings → Website → Widget Appearance</strong>.
-                </p>
               </div>
             </CardContent>
           </Card>

@@ -152,8 +152,10 @@ serve(async (req) => {
         return handleGetEmbedScript(body);
       case "upload_license_image":
         return await handleUploadLicenseImage(supabase, tenantId, body);
+      case "widget":
+        return await handleWidget(supabase, tenantId, body);
       default:
-        return errorResponse(`Unknown action: '${action}'. Valid actions: get_vehicles, get_vehicle, check_availability, get_extras, get_locations, get_settings, create_booking, get_booking, modify_booking, cancel_booking, get_vehicles_widget, get_booking_widget, get_embed_script, upload_license_image`);
+        return errorResponse(`Unknown action: '${action}'. Valid actions: get_vehicles, get_vehicle, check_availability, get_extras, get_locations, get_settings, create_booking, get_booking, modify_booking, cancel_booking, get_vehicles_widget, get_booking_widget, get_embed_script, upload_license_image, widget`);
     }
   } catch (err: any) {
     console.error("Booking API error:", err);
@@ -2337,5 +2339,166 @@ function handleGetEmbedScript(body: any) {
       "Cache-Control": "public, max-age=300",
       ...corsHeaders,
     },
+  });
+}
+
+// ─── IFRAME WIDGET (standalone HTML page for WordPress/any site builder) ──────
+async function handleWidget(supabase: any, tenantId: string, body: any) {
+  const widgetType = sanitize(body.widget || "hero", 20);
+  const tenantSlug = sanitize(body.tenant_slug, 100);
+  const apiBase = Deno.env.get("SUPABASE_URL") + "/functions/v1/booking-api";
+
+  const { data: tenantInfo } = await supabase
+    .from("tenants")
+    .select("name, primary_color, secondary_color, logo_url, slug, custom_domain")
+    .eq("id", tenantId)
+    .maybeSingle();
+
+  const { data: settingsRows } = await supabase
+    .from("business_settings")
+    .select("key, value")
+    .eq("tenant_id", tenantId)
+    .eq("is_public", true);
+
+  const settings: Record<string, string> = {};
+  for (const s of (settingsRows || [])) settings[s.key] = s.value;
+
+  const primaryColor = settings.widget_primary_color || tenantInfo?.primary_color || "#3B82F6";
+  const secondaryColor = settings.widget_secondary_color || "#f8fafc";
+  const textColor = settings.widget_text_color || "#1e293b";
+  const borderRadius = settings.widget_border_radius || "12";
+  const fontFamily = settings.widget_font_family && settings.widget_font_family !== "system" ? settings.widget_font_family : "";
+  const btnStyle = settings.widget_button_style || "rounded";
+  const currencyMap: Record<string,string> = {"EUR":"€","USD":"$","GBP":"£","XCG":"ƒ","ANG":"ƒ","AWG":"ƒ"};
+  const currency = settings.currency_symbol || currencyMap[settings.currency || "EUR"] || "€";
+
+  const siteBase = tenantInfo?.custom_domain
+    ? `https://${tenantInfo.custom_domain}`
+    : `https://saas.suavecars.com/${tenantInfo?.slug || tenantSlug}`;
+
+  const fontStack = fontFamily
+    ? `'${fontFamily}',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif`
+    : `-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif`;
+  const btnRadius = btnStyle === "pill" ? "9999px" : btnStyle === "square" ? "4px" : `${borderRadius}px`;
+
+  const fontImport = fontFamily
+    ? `<link href="https://fonts.googleapis.com/css2?family=${encodeURIComponent(fontFamily)}:wght@400;600;700;800&display=swap" rel="stylesheet">`
+    : "";
+
+  const resizeScript = `<script>
+function _sfR(){window.parent.postMessage({type:'sf-resize',height:document.body.scrollHeight},'*');}
+new ResizeObserver(_sfR).observe(document.body);setTimeout(_sfR,100);
+</script>`;
+
+  const esc = (s: string) => (s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const head = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${fontImport}`;
+  const bodyStart = `</head><body style="margin:0;padding:0;font-family:${fontStack};color:${textColor};background:transparent">`;
+  const foot = `${resizeScript}</body></html>`;
+
+  function htmlResponse(html: string) {
+    return new Response(html, {
+      status: 200,
+      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=60", ...corsHeaders },
+    });
+  }
+
+  if (widgetType === "hero") {
+    const { data: locations } = await supabase
+      .from("pickup_locations").select("id, name").eq("tenant_id", tenantId).eq("is_active", true);
+    const today = new Date().toISOString().split("T")[0];
+    let timeOpts = "";
+    for (let h = 0; h < 24; h++) for (let m = 0; m < 2; m++) {
+      const t = String(h).padStart(2,"0")+":"+(m===0?"00":"30");
+      timeOpts += `<option value="${t}"${t==="09:00"?" selected":""}>${t}</option>`;
+    }
+    const rtOpts = timeOpts.replace(' selected','').replace('value="18:00"','value="18:00" selected');
+    let locOpts = '<option value="">Select location...</option>';
+    for (const l of (locations||[])) locOpts += `<option value="${l.id}">${esc(l.name)}</option>`;
+
+    return htmlResponse(`${head}
+<style>*{box-sizing:border-box}
+.sfh{background:#fff;border-radius:${borderRadius}px;box-shadow:0 4px 24px rgba(0,0,0,.08);padding:20px 24px}
+.sfh-row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.sfh-field{flex:1;min-width:140px}
+.sfh-field label{display:block;font-size:.78rem;font-weight:600;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;opacity:.7}
+.sfh-field input,.sfh-field select{width:100%;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:${borderRadius}px;font-size:.95rem;background:${secondaryColor};outline:none;font-family:inherit;-webkit-appearance:none;appearance:none}
+.sfh-field input:focus,.sfh-field select:focus{border-color:${primaryColor}}
+.sfh-btn{padding:12px 28px;background:${primaryColor};color:#fff;border:none;border-radius:${btnRadius};font-size:.95rem;font-weight:700;cursor:pointer;white-space:nowrap;min-width:140px;font-family:inherit}
+.sfh-btn:hover{opacity:.88}
+@media(max-width:768px){.sfh-row{flex-direction:column}.sfh-field{min-width:100%}.sfh-btn{width:100%}}
+</style>${bodyStart}
+<div class="sfh"><div class="sfh-row">
+<div class="sfh-field"><label>Pickup Date</label><input type="date" id="pd" min="${today}"></div>
+<div class="sfh-field"><label>Pickup Time</label><select id="pt">${timeOpts}</select></div>
+<div class="sfh-field"><label>Return Date</label><input type="date" id="rd" min="${today}"></div>
+<div class="sfh-field"><label>Return Time</label><select id="rt">${rtOpts}</select></div>
+${(locations||[]).length>0?`<div class="sfh-field"><label>Location</label><select id="loc">${locOpts}</select></div>`:""}
+<div><button class="sfh-btn" id="sb">🔍 Search Cars</button></div>
+</div></div>
+<script>
+var pd=document.getElementById('pd'),rd=document.getElementById('rd');
+pd.addEventListener('change',function(){rd.min=pd.value;if(rd.value&&rd.value<pd.value)rd.value=pd.value;});
+document.getElementById('sb').addEventListener('click',function(){
+if(!pd.value||!rd.value){alert('Please select pickup and return dates.');return;}
+if(rd.value<pd.value){alert('Return date must be after pickup date.');return;}
+var q='?pickup='+pd.value+'&return='+rd.value+'&pt='+document.getElementById('pt').value+'&rt='+document.getElementById('rt').value;
+var loc=document.getElementById('loc');if(loc&&loc.value)q+='&location='+loc.value;
+window.open('${siteBase}/vehicles'+q,'_parent');
+});
+</script>${foot}`);
+  }
+
+  if (widgetType === "vehicles") {
+    const { data: carModels } = await supabase
+      .from("car_models")
+      .select("id, brand, model, category, daily_rate, seats, transmission, fuel_type, features, image_url, deposit_amount, year")
+      .eq("tenant_id", tenantId);
+    const vehicles = carModels || [];
+
+    return htmlResponse(`${head}
+<style>*{box-sizing:border-box}
+.sfv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px;padding:8px 0}
+.sfv-card{background:#fff;border-radius:${borderRadius}px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.1);transition:box-shadow .2s,transform .2s}
+.sfv-card:hover{box-shadow:0 10px 25px rgba(0,0,0,.1);transform:translateY(-2px)}
+.sfv-img{width:100%;height:200px;object-fit:cover;background:${secondaryColor}}
+.sfv-info{padding:16px}
+.sfv-name{font-size:1.2rem;font-weight:700;margin:0 0 8px}
+.sfv-year{font-weight:400;color:#64748b;font-size:.9rem}
+.sfv-specs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.sfv-spec{font-size:.85rem;background:${secondaryColor};padding:3px 8px;border-radius:6px;opacity:.8}
+.sfv-price{font-size:1.4rem;font-weight:800;color:${primaryColor}}
+.sfv-per{font-size:.9rem;color:#64748b}
+.sfv-deposit{font-size:.8rem;color:#94a3b8;margin:4px 0 12px}
+.sfv-btn{display:block;text-align:center;background:${primaryColor};color:#fff;padding:10px 16px;border-radius:${btnRadius};text-decoration:none;font-weight:600;font-size:.95rem;border:none;cursor:pointer;width:100%;font-family:inherit}
+.sfv-btn:hover{opacity:.9}
+.sfv-count{font-size:.85rem;color:#94a3b8;margin-bottom:12px}
+@media(max-width:640px){.sfv-grid{grid-template-columns:1fr;gap:16px}}
+</style>${bodyStart}
+<div class="sfv-count">${vehicles.length} vehicle${vehicles.length!==1?"s":""} available</div>
+<div class="sfv-grid">${vehicles.map((v: any) => {
+  const img = v.image_url || "https://placehold.co/400x250/e2e8f0/64748b?text=No+Image";
+  return `<div class="sfv-card"><img src="${esc(img)}" alt="${esc(v.brand+" "+v.model)}" class="sfv-img" loading="lazy"/><div class="sfv-info"><h3 class="sfv-name">${esc(v.brand)} ${esc(v.model)}${v.year?` <span class="sfv-year">(${v.year})</span>`:""}</h3><div class="sfv-specs">${v.seats?`<span class="sfv-spec">👤 ${v.seats} seats</span>`:""}${v.transmission?`<span class="sfv-spec">⚙️ ${esc(v.transmission)}</span>`:""}${v.fuel_type?`<span class="sfv-spec">⛽ ${esc(v.fuel_type)}</span>`:""}</div><div><span class="sfv-price">${esc(currency)}${Number(v.daily_rate).toFixed(2)}</span> <span class="sfv-per">/ day</span></div>${v.deposit_amount?`<div class="sfv-deposit">Deposit: ${esc(currency)}${Number(v.deposit_amount).toFixed(2)}</div>`:""}<a href="${siteBase}/vehicles/${v.id}" class="sfv-btn" target="_parent">Book Now</a></div></div>`;
+}).join("")}</div>${foot}`);
+  }
+
+  if (widgetType === "booking") {
+    return htmlResponse(`${head}
+<style>*{box-sizing:border-box}
+.sf-cta{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:300px;gap:16px;text-align:center;padding:40px 20px}
+.sf-cta h2{font-size:1.5rem;font-weight:700;margin:0}
+.sf-cta p{color:#64748b;margin:0;max-width:400px}
+.sf-cta-btn{display:inline-block;background:${primaryColor};color:#fff;padding:14px 36px;border-radius:${btnRadius};text-decoration:none;font-weight:700;font-size:1.1rem}
+.sf-cta-btn:hover{opacity:.88}
+</style>${bodyStart}
+<div class="sf-cta">
+${tenantInfo?.logo_url?`<img src="${esc(tenantInfo.logo_url)}" alt="${esc(tenantInfo?.name||"")}" style="height:48px;margin-bottom:8px">`:""}
+<h2>Book Your Rental</h2>
+<p>Browse our fleet, choose your dates, and reserve your vehicle in minutes.</p>
+<a href="${siteBase}/vehicles" class="sf-cta-btn" target="_parent">Start Booking →</a>
+</div>${foot}`);
+  }
+
+  return new Response(`<!DOCTYPE html><html><body style="margin:0;padding:20px;font-family:sans-serif;color:red">Unknown widget type: ${esc(widgetType)}. Use: hero, vehicles, or booking</body></html>`, {
+    status: 400, headers: { "Content-Type": "text/html; charset=utf-8", ...corsHeaders },
   });
 }
