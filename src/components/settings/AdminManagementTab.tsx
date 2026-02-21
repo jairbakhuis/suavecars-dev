@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { useAuth } from "@/hooks/use-auth";
+import { useTenant } from "@/contexts/TenantContext";
 
 type AppRole = "admin" | "staff";
 type AuthMethod = "google" | "email";
@@ -51,6 +52,7 @@ export function AdminManagementTab() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { profile } = useAuth();
+  const { tenantId } = useTenant();
   const { data: settings = [] } = useBusinessSettings();
   
   const [newEmail, setNewEmail] = useState("");
@@ -63,16 +65,19 @@ export function AdminManagementTab() {
 
   // Fetch authorized emails (pre-approved users who can sign in)
   const { data: authorizedEmails, isLoading: loadingEmails } = useQuery({
-    queryKey: ["authorized-emails"],
+    queryKey: ["authorized-emails", tenantId],
     queryFn: async () => {
+      if (!tenantId) return [];
       const { data, error } = await supabase
         .from("authorized_admin_emails")
         .select("*")
+        .eq("tenant_id", tenantId)
         .order("created_at", { ascending: false });
       
       if (error) throw error;
       return data as AuthorizedEmail[];
     },
+    enabled: !!tenantId,
   });
 
   // Fetch current users with roles
@@ -113,6 +118,7 @@ export function AdminManagementTab() {
           email: email.toLowerCase().trim(),
           role,
           invited_by: user?.id,
+          tenant_id: tenantId,
         });
       
       if (error) throw error;
@@ -143,6 +149,7 @@ export function AdminManagementTab() {
           email: email.toLowerCase().trim(),
           role,
           invited_by: user?.id,
+          tenant_id: tenantId,
         });
       
       if (authError && !authError.message?.includes("duplicate")) {
