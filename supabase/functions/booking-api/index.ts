@@ -1,4 +1,4 @@
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+// Using Deno.serve directly for proper Content-Type handling
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 
 const corsHeaders = {
@@ -40,7 +40,7 @@ function sanitize(val: any, maxLen = 500): string {
   return val.trim().slice(0, maxLen);
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -2451,10 +2451,14 @@ new ResizeObserver(_sfR).observe(document.body);setTimeout(_sfR,100);
   const foot = `${resizeScript}</body></html>`;
 
   function htmlResponse(html: string) {
-    return new Response(html, {
-      status: 200,
-      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=60", ...corsHeaders },
-    });
+    const headers = new Headers();
+    headers.set("Content-Type", "text/html; charset=utf-8");
+    headers.set("Cache-Control", "public, max-age=60");
+    headers.set("X-Content-Type-Options", "nosniff");
+    for (const [k, v] of Object.entries(corsHeaders)) {
+      headers.set(k, v);
+    }
+    return new Response(html, { status: 200, headers });
   }
 
   if (widgetType === "hero") {
