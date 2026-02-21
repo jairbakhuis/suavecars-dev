@@ -851,7 +851,7 @@
       "notAvailable": "Niet Beschikbaar",
       "continueToCheckout": "Doorgaan naar Afrekenen",
       "useCalendar": "Gebruik de kalender om uw huurdata te selecteren",
-      "freeCancellation": "Gratis annulering tot 24 uur voor ophaling",
+      "freeCancellation": "Gratis annulering tot {{hours}} uur voor ophaling",
       "noHiddenFees": "Geen verborgen kosten - alles inbegrepen"
     },
     "checkout": {
