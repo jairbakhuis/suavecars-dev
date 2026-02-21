@@ -1598,38 +1598,46 @@ loadLocations();
 function handleLoader(_body: any) {
   const apiBase = Deno.env.get("SUPABASE_URL") + "/functions/v1/booking-api";
 
-  // This script scans for all [data-sf-tenant] divs and creates iframes for each
+  // This script scans for all [data-sf-tenant] divs, fetches widget HTML via POST
+  // (because Supabase rewrites GET text/html → text/plain), and injects via srcdoc
   const js = `(function(){
   if(window.__sfLoaderDone) return;
   window.__sfLoaderDone = true;
   var API = '${apiBase}';
   var els = document.querySelectorAll('[data-sf-tenant]');
   if(!els.length) return;
-  function listen(){
-    window.addEventListener('message', function(e){
-      if(e.data && e.data.type === 'sf-resize'){
-        var frames = document.querySelectorAll('iframe[data-sf]');
-        for(var i=0;i<frames.length;i++){
-          if(frames[i].contentWindow === e.source){
-            frames[i].style.height = e.data.height + 'px';
-          }
+  window.addEventListener('message', function(e){
+    if(e.data && e.data.type === 'sf-resize'){
+      var frames = document.querySelectorAll('iframe[data-sf]');
+      for(var i=0;i<frames.length;i++){
+        if(frames[i].contentWindow === e.source){
+          frames[i].style.height = e.data.height + 'px';
         }
       }
-    });
-  }
-  listen();
+    }
+  });
   els.forEach(function(el){
     var slug = el.getAttribute('data-sf-tenant');
     var widget = el.getAttribute('data-sf-widget') || 'vehicles';
     var minH = el.getAttribute('data-sf-height') || (widget === 'hero' ? '200' : '600');
-    var src = API + '?action=widget&tenant_slug=' + encodeURIComponent(slug) + '&widget=' + encodeURIComponent(widget);
-    var iframe = document.createElement('iframe');
-    iframe.src = src;
-    iframe.setAttribute('data-sf','1');
-    iframe.style.cssText = 'width:100%;border:none;min-height:' + minH + 'px;display:block;';
-    iframe.loading = 'lazy';
-    el.innerHTML = '';
-    el.appendChild(iframe);
+    el.innerHTML = '<div style="text-align:center;padding:40px;color:#94a3b8">Loading...</div>';
+    fetch(API, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({action: 'widget', tenant_slug: slug, widget: widget})
+    })
+    .then(function(r){ return r.text(); })
+    .then(function(html){
+      var iframe = document.createElement('iframe');
+      iframe.setAttribute('data-sf','1');
+      iframe.style.cssText = 'width:100%;border:none;min-height:' + minH + 'px;display:block;';
+      el.innerHTML = '';
+      el.appendChild(iframe);
+      iframe.srcdoc = html;
+    })
+    .catch(function(err){
+      el.innerHTML = '<p style="color:red;padding:20px">Failed to load widget</p>';
+    });
   });
 })();`;
 
