@@ -851,7 +851,7 @@
       "notAvailable": "Not Available",
       "continueToCheckout": "Continue to Checkout",
       "useCalendar": "Use the calendar to select your rental dates",
-      "freeCancellation": "Free cancellation up to 24h before pickup",
+      "freeCancellation": "Free cancellation up to {{hours}}h before pickup",
       "noHiddenFees": "No hidden fees - all inclusive pricing"
     },
     "checkout": {

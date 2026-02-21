@@ -7,6 +7,7 @@ import { AvailabilityCalendar } from "@/components/booking/AvailabilityCalendar"
 import { TimeSelect } from "@/components/booking/TimeSelect";
 import { usePublicCarModel, useCarModelAvailability } from "@/hooks/use-public-data";
 import { useCurrency } from "@/hooks/use-currency";
+import { useSettings } from "@/hooks/use-settings";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -50,6 +51,8 @@ export default function VehicleDetails() {
 
   const { data: carModel, isLoading } = usePublicCarModel(id);
   const { format: formatCurrency } = useCurrency();
+  const { getSetting } = useSettings();
+  const cutoffHours = getSetting("modification_cutoff_hours", "24");
   const { data: availability, isLoading: checkingAvailability } = useCarModelAvailability(id, dateRange?.from, dateRange?.to);
 
   const days = dateRange?.from && dateRange?.to ? differenceInDays(dateRange.to, dateRange.from) || 1 : 0;
@@ -239,7 +242,7 @@ export default function VehicleDetails() {
               <div className="rounded-xl p-4 space-y-3" style={{ backgroundColor: `hsl(var(--dynamic-muted, var(--muted)))` }}>
                 <div className="flex items-center gap-3 text-sm">
                   <Shield className="h-5 w-5 shrink-0" style={{ color: `hsl(var(--dynamic-accent, var(--accent)))` }} />
-                  <span>{t("public.vehicleDetails.freeCancellation")}</span>
+                  <span>{t("public.vehicleDetails.freeCancellation", { hours: cutoffHours })}</span>
                 </div>
                 <div className="flex items-center gap-3 text-sm">
                   <Check className="h-5 w-5 shrink-0" style={{ color: `hsl(var(--dynamic-accent, var(--accent)))` }} />
