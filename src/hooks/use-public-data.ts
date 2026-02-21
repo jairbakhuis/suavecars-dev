@@ -274,7 +274,7 @@ export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
       const end = new Date(endDate);
       end.setHours(23, 59, 59, 999);
 
-      let vehiclesQuery = supabase.from("vehicles_public" as any).select("id, car_model_id").neq("status", "maintenance");
+      let vehiclesQuery = supabase.from("vehicles_public" as any).select("id, car_model_id").eq("status", "available");
       if (tenantId) vehiclesQuery = vehiclesQuery.eq("tenant_id", tenantId);
       const { data: vehicles, error: vehiclesError } = await vehiclesQuery;
       if (vehiclesError) throw vehiclesError;
