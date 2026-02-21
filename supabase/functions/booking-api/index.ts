@@ -89,8 +89,9 @@ Deno.serve(async (req) => {
 
     if (!action) return errorResponse("Missing 'action' parameter");
 
-    // Loader doesn't need a tenant — it returns a generic JS snippet
+    // Loader and embed_script don't need a tenant — they return generic JS snippets
     if (action === "loader") return handleLoader(body);
+    if (action === "embed_script") return handleGetEmbedScript(body);
 
     if (!tenantSlug && !tenantIdParam) return errorResponse("Missing 'tenant_slug' or 'tenant_id'");
 
@@ -1595,50 +1596,30 @@ loadLocations();
 }
 
 // ─── LOADER (Universal JS that reads config from data-* attributes on divs) ──
+// Maps data-sf-* attributes to data-suavefleet equivalents and loads the embed
+// script which renders everything inline (no iframes, no redirects).
 function handleLoader(_body: any) {
   const apiBase = Deno.env.get("SUPABASE_URL") + "/functions/v1/booking-api";
 
-  // This script scans for all [data-sf-tenant] divs, fetches widget HTML via POST
-  // (because Supabase rewrites GET text/html → text/plain), and injects via srcdoc
   const js = `(function(){
   if(window.__sfLoaderDone) return;
   window.__sfLoaderDone = true;
-  var API = '${apiBase}';
+
+  // Map data-sf-tenant containers to data-suavefleet format
   var els = document.querySelectorAll('[data-sf-tenant]');
   if(!els.length) return;
-  window.addEventListener('message', function(e){
-    if(e.data && e.data.type === 'sf-resize'){
-      var frames = document.querySelectorAll('iframe[data-sf]');
-      for(var i=0;i<frames.length;i++){
-        if(frames[i].contentWindow === e.source){
-          frames[i].style.height = e.data.height + 'px';
-        }
-      }
-    }
-  });
   els.forEach(function(el){
-    var slug = el.getAttribute('data-sf-tenant');
-    var widget = el.getAttribute('data-sf-widget') || 'vehicles';
-    var minH = el.getAttribute('data-sf-height') || (widget === 'hero' ? '200' : '600');
-    el.innerHTML = '<div style="text-align:center;padding:40px;color:#94a3b8">Loading...</div>';
-    fetch(API, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({action: 'widget', tenant_slug: slug, widget: widget})
-    })
-    .then(function(r){ return r.text(); })
-    .then(function(html){
-      var iframe = document.createElement('iframe');
-      iframe.setAttribute('data-sf','1');
-      iframe.style.cssText = 'width:100%;border:none;min-height:' + minH + 'px;display:block;';
-      el.innerHTML = '';
-      el.appendChild(iframe);
-      iframe.srcdoc = html;
-    })
-    .catch(function(err){
-      el.innerHTML = '<p style="color:red;padding:20px">Failed to load widget</p>';
-    });
+    if(!el.hasAttribute('data-suavefleet')) el.setAttribute('data-suavefleet','1');
+    if(!el.hasAttribute('data-tenant') && el.hasAttribute('data-sf-tenant'))
+      el.setAttribute('data-tenant', el.getAttribute('data-sf-tenant'));
+    if(!el.hasAttribute('data-widget') && el.hasAttribute('data-sf-widget'))
+      el.setAttribute('data-widget', el.getAttribute('data-sf-widget'));
   });
+
+  // Dynamically load the embed script which handles all rendering inline
+  var s = document.createElement('script');
+  s.src = '${apiBase}?action=embed_script';
+  document.body.appendChild(s);
 })();`;
 
   return new Response(js, {
