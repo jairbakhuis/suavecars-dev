@@ -1596,30 +1596,73 @@ loadLocations();
 }
 
 // ─── LOADER (Universal JS that reads config from data-* attributes on divs) ──
-// Maps data-sf-* attributes to data-suavefleet equivalents and loads the embed
-// script which renders everything inline (no iframes, no redirects).
 function handleLoader(_body: any) {
   const apiBase = Deno.env.get("SUPABASE_URL") + "/functions/v1/booking-api";
 
+  // This script scans for all [data-sf-tenant] divs, fetches widget HTML via POST
+  // (because Supabase rewrites GET text/html → text/plain), and injects via srcdoc
   const js = `(function(){
   if(window.__sfLoaderDone) return;
   window.__sfLoaderDone = true;
-
-  // Map data-sf-tenant containers to data-suavefleet format
+  var API = '${apiBase}';
   var els = document.querySelectorAll('[data-sf-tenant]');
   if(!els.length) return;
-  els.forEach(function(el){
-    if(!el.hasAttribute('data-suavefleet')) el.setAttribute('data-suavefleet','1');
-    if(!el.hasAttribute('data-tenant') && el.hasAttribute('data-sf-tenant'))
-      el.setAttribute('data-tenant', el.getAttribute('data-sf-tenant'));
-    if(!el.hasAttribute('data-widget') && el.hasAttribute('data-sf-widget'))
-      el.setAttribute('data-widget', el.getAttribute('data-sf-widget'));
+  window.addEventListener('message', function(e){
+    if(!e.data) return;
+    if(e.data.type === 'sf-resize'){
+      var frames = document.querySelectorAll('iframe[data-sf]');
+      for(var i=0;i<frames.length;i++){
+        if(frames[i].contentWindow === e.source){
+          frames[i].style.height = e.data.height + 'px';
+        }
+      }
+    }
+    // When "Book Now" is clicked inside an iframe, replace the iframe with
+    // the full inline booking widget from the embed script
+    if(e.data.type === 'sf-book'){
+      var frames = document.querySelectorAll('iframe[data-sf]');
+      for(var i=0;i<frames.length;i++){
+        if(frames[i].contentWindow === e.source){
+          var container = frames[i].parentElement;
+          var slug = container ? container.getAttribute('data-sf-tenant') : null;
+          if(!slug) continue;
+          // Remove iframe and set up for embed script rendering
+          container.innerHTML = '';
+          container.setAttribute('data-suavefleet','1');
+          container.setAttribute('data-tenant', slug);
+          container.setAttribute('data-widget', 'booking');
+          // Load the embed script to render the full booking widget inline
+          window.__sfLoaded = false; // reset so embed script re-inits
+          var s = document.createElement('script');
+          s.src = API + '?action=embed_script';
+          document.body.appendChild(s);
+        }
+      }
+    }
   });
-
-  // Dynamically load the embed script which handles all rendering inline
-  var s = document.createElement('script');
-  s.src = '${apiBase}?action=embed_script';
-  document.body.appendChild(s);
+  els.forEach(function(el){
+    var slug = el.getAttribute('data-sf-tenant');
+    var widget = el.getAttribute('data-sf-widget') || 'vehicles';
+    var minH = el.getAttribute('data-sf-height') || (widget === 'hero' ? '200' : '600');
+    el.innerHTML = '<div style="text-align:center;padding:40px;color:#94a3b8">Loading...</div>';
+    fetch(API, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({action: 'widget', tenant_slug: slug, widget: widget})
+    })
+    .then(function(r){ return r.text(); })
+    .then(function(html){
+      var iframe = document.createElement('iframe');
+      iframe.setAttribute('data-sf','1');
+      iframe.style.cssText = 'width:100%;border:none;min-height:' + minH + 'px;display:block;';
+      el.innerHTML = '';
+      el.appendChild(iframe);
+      iframe.srcdoc = html;
+    })
+    .catch(function(err){
+      el.innerHTML = '<p style="color:red;padding:20px">Failed to load widget</p>';
+    });
+  });
 })();`;
 
   return new Response(js, {
@@ -2416,9 +2459,7 @@ async function handleWidget(supabase: any, tenantId: string, body: any) {
   const currencyMap: Record<string,string> = {"EUR":"€","USD":"$","GBP":"£","XCG":"ƒ","ANG":"ƒ","AWG":"ƒ"};
   const currency = settings.currency_symbol || currencyMap[settings.currency || "EUR"] || "€";
 
-  const siteBase = tenantInfo?.custom_domain
-    ? `https://${tenantInfo.custom_domain}`
-    : `https://saas.suavecars.com/${tenantInfo?.slug || tenantSlug}`;
+  // No external redirects — widgets stay self-contained inside the iframe
 
   const fontStack = fontFamily
     ? `'${fontFamily}',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif`
@@ -2491,7 +2532,7 @@ if(!pd.value||!rd.value){alert('Please select pickup and return dates.');return;
 if(rd.value<pd.value){alert('Return date must be after pickup date.');return;}
 var q='?pickup='+pd.value+'&return='+rd.value+'&pt='+document.getElementById('pt').value+'&rt='+document.getElementById('rt').value;
 var loc=document.getElementById('loc');if(loc&&loc.value)q+='&location='+loc.value;
-window.open('${siteBase}/vehicles'+q,'_parent');
+window.parent.postMessage({type:'sf-search',pickup:pd.value,returnDate:rd.value,pickupTime:document.getElementById('pt').value,returnTime:document.getElementById('rt').value,location:(loc&&loc.value)||''},'*');
 });
 </script>${foot}`);
   }
@@ -2525,7 +2566,7 @@ window.open('${siteBase}/vehicles'+q,'_parent');
 <div class="sfv-count">${vehicles.length} vehicle${vehicles.length!==1?"s":""} available</div>
 <div class="sfv-grid">${vehicles.map((v: any) => {
   const img = v.image_url || "https://placehold.co/400x250/e2e8f0/64748b?text=No+Image";
-  return `<div class="sfv-card"><img src="${esc(img)}" alt="${esc(v.brand+" "+v.model)}" class="sfv-img" loading="lazy"/><div class="sfv-info"><h3 class="sfv-name">${esc(v.brand)} ${esc(v.model)}${v.year?` <span class="sfv-year">(${v.year})</span>`:""}</h3><div class="sfv-specs">${v.seats?`<span class="sfv-spec">👤 ${v.seats} seats</span>`:""}${v.transmission?`<span class="sfv-spec">⚙️ ${esc(v.transmission)}</span>`:""}${v.fuel_type?`<span class="sfv-spec">⛽ ${esc(v.fuel_type)}</span>`:""}</div><div><span class="sfv-price">${esc(currency)}${Number(v.daily_rate).toFixed(2)}</span> <span class="sfv-per">/ day</span></div>${v.deposit_amount?`<div class="sfv-deposit">Deposit: ${esc(currency)}${Number(v.deposit_amount).toFixed(2)}</div>`:""}<a href="${siteBase}/vehicles/${v.id}" class="sfv-btn" target="_parent">Book Now</a></div></div>`;
+  return `<div class="sfv-card"><img src="${esc(img)}" alt="${esc(v.brand+" "+v.model)}" class="sfv-img" loading="lazy"/><div class="sfv-info"><h3 class="sfv-name">${esc(v.brand)} ${esc(v.model)}${v.year?` <span class="sfv-year">(${v.year})</span>`:""}</h3><div class="sfv-specs">${v.seats?`<span class="sfv-spec">👤 ${v.seats} seats</span>`:""}${v.transmission?`<span class="sfv-spec">⚙️ ${esc(v.transmission)}</span>`:""}${v.fuel_type?`<span class="sfv-spec">⛽ ${esc(v.fuel_type)}</span>`:""}</div><div><span class="sfv-price">${esc(currency)}${Number(v.daily_rate).toFixed(2)}</span> <span class="sfv-per">/ day</span></div>${v.deposit_amount?`<div class="sfv-deposit">Deposit: ${esc(currency)}${Number(v.deposit_amount).toFixed(2)}</div>`:""}<button class="sfv-btn" onclick="window.parent.postMessage({type:'sf-book',carModelId:'${v.id}'},'*')">Book Now</button></div></div>`;
 }).join("")}</div>${foot}`);
   }
 
@@ -2542,7 +2583,7 @@ window.open('${siteBase}/vehicles'+q,'_parent');
 ${tenantInfo?.logo_url?`<img src="${esc(tenantInfo.logo_url)}" alt="${esc(tenantInfo?.name||"")}" style="height:48px;margin-bottom:8px">`:""}
 <h2>Book Your Rental</h2>
 <p>Browse our fleet, choose your dates, and reserve your vehicle in minutes.</p>
-<a href="${siteBase}/vehicles" class="sf-cta-btn" target="_parent">Start Booking →</a>
+<button class="sf-cta-btn" onclick="window.parent.postMessage({type:'sf-book'},'*')">Start Booking →</button>
 </div>${foot}`);
   }
 
