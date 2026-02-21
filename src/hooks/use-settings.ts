@@ -18,12 +18,15 @@ export function useBusinessSettings() {
   return useQuery({
     queryKey: ["business-settings", tenantId],
     queryFn: async () => {
-      let query = supabase.from("business_settings").select("*").order("key");
-      if (tenantId) query = query.eq("tenant_id", tenantId);
-      const { data, error } = await query;
+      const { data, error } = await supabase
+        .from("business_settings")
+        .select("*")
+        .eq("tenant_id", tenantId!)
+        .order("key");
       if (error) throw error;
       return data as BusinessSetting[];
     },
+    enabled: !!tenantId,
   });
 }
 
