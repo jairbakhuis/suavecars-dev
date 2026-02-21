@@ -1617,8 +1617,7 @@ function handleLoader(_body: any) {
         }
       }
     }
-    // When "Book Now" is clicked inside an iframe, replace the iframe with
-    // the full inline booking widget from the embed script
+    // When "Book Now" is clicked inside an iframe, load the full booking widget
     if(e.data.type === 'sf-book'){
       var frames = document.querySelectorAll('iframe[data-sf]');
       for(var i=0;i<frames.length;i++){
@@ -1626,16 +1625,16 @@ function handleLoader(_body: any) {
           var container = frames[i].parentElement;
           var slug = container ? container.getAttribute('data-sf-tenant') : null;
           if(!slug) continue;
-          // Remove iframe and set up for embed script rendering
-          container.innerHTML = '';
-          container.setAttribute('data-suavefleet','1');
-          container.setAttribute('data-tenant', slug);
-          container.setAttribute('data-widget', 'booking');
-          // Load the embed script to render the full booking widget inline
-          window.__sfLoaded = false; // reset so embed script re-inits
-          var s = document.createElement('script');
-          s.src = API + '?action=embed_script';
-          document.body.appendChild(s);
+          var frame = frames[i];
+          frame.style.minHeight = '900px';
+          frame.srcdoc = '<html><body style="margin:0;padding:40px;text-align:center;font-family:sans-serif;color:#94a3b8"><div style="display:inline-block;width:28px;height:28px;border:3px solid #e2e8f0;border-top-color:#3B82F6;border-radius:50%;animation:spin .6s linear infinite"></div><p>Loading booking form...</p><style>@keyframes spin{to{transform:rotate(360deg)}}</style></body></html>';
+          fetch(API, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({action: 'get_booking_widget', tenant_slug: slug})
+          })
+          .then(function(r){ return r.text(); })
+          .then(function(html){ frame.srcdoc = html; });
         }
       }
     }
