@@ -75,23 +75,23 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
   };
 
   const calculateDiscountAmount = (rentalSubtotal: number, pickupFee: number, dropoffFee: number) => {
-    const { discount } = state;
-    if (!discount.enabled || discount.value <= 0) return 0;
-    
-    let applicableAmount = 0;
-    if (discount.target === "rental") applicableAmount = rentalSubtotal;
-    else if (discount.target === "delivery") applicableAmount = pickupFee + dropoffFee;
-    else if (discount.target === "both") applicableAmount = rentalSubtotal + pickupFee + dropoffFee;
-    else {
-      // Target is an extra_id
-      const extra = state.selectedExtras.find((e) => e.extra_id === discount.target);
-      applicableAmount = extra?.total_price || 0;
-    }
+    return state.discounts.reduce((total, discount) => {
+      if (!discount.enabled || discount.value <= 0) return total;
+      
+      let applicableAmount = 0;
+      if (discount.target === "rental") applicableAmount = rentalSubtotal;
+      else if (discount.target === "delivery") applicableAmount = pickupFee + dropoffFee;
+      else if (discount.target === "both") applicableAmount = rentalSubtotal + pickupFee + dropoffFee;
+      else {
+        const extra = state.selectedExtras.find((e) => e.extra_id === discount.target);
+        applicableAmount = extra?.total_price || 0;
+      }
 
-    if (discount.type === "percentage") {
-      return Math.min(applicableAmount, applicableAmount * (discount.value / 100));
-    }
-    return Math.min(applicableAmount, discount.value);
+      if (discount.type === "percentage") {
+        return total + Math.min(applicableAmount, applicableAmount * (discount.value / 100));
+      }
+      return total + Math.min(applicableAmount, discount.value);
+    }, 0);
   };
 
   const calculateTotals = () => {
@@ -244,8 +244,11 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
 
       // 4. Create invoice automatically
       const { discountAmount } = calculateTotals();
-      const discountLabel = state.discount.enabled && state.discount.value > 0
-        ? `${state.discount.type === "percentage" ? `${state.discount.value}%` : `$${state.discount.value}`} off ${state.discount.target}${state.discount.label ? ` - ${state.discount.label}` : ""}`
+      const activeDiscounts = state.discounts.filter(d => d.enabled && d.value > 0);
+      const discountLabel = activeDiscounts.length > 0
+        ? activeDiscounts.map(d => 
+            `${d.type === "percentage" ? `${d.value}%` : `$${d.value}`} off ${d.target}${d.label ? ` - ${d.label}` : ""}`
+          ).join("; ")
         : null;
       
       const invoice = await createInvoice.mutateAsync({

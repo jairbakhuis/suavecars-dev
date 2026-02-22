@@ -34,9 +34,9 @@ export interface WizardState {
   notes: string;
   communication_preference: string;
   
-  // Step 2: Extras & Discount
+  // Step 2: Extras & Discounts (multiple)
   selectedExtras: SelectedExtra[];
-  discount: DiscountConfig;
+  discounts: DiscountConfig[];
   
   // Step 3: Contract
   signatureUrl: string | null;
@@ -52,7 +52,7 @@ export interface WizardState {
 }
 
 export const initialDiscountConfig: DiscountConfig = {
-  enabled: false,
+  enabled: true,
   type: "fixed",
   value: 0,
   target: "rental",
@@ -71,7 +71,7 @@ export const initialWizardState: WizardState = {
   notes: "",
   communication_preference: "email",
   selectedExtras: [],
-  discount: { ...initialDiscountConfig },
+  discounts: [],
   signatureUrl: null,
   termsAccepted: false,
   reservationId: null,
