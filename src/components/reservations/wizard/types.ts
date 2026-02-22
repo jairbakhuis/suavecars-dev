@@ -1,5 +1,16 @@
 import { ReservationStatus } from "@/hooks/use-reservations";
 
+export type DiscountType = "fixed" | "percentage";
+export type DiscountTarget = "rental" | "delivery" | "both";
+
+export interface DiscountConfig {
+  enabled: boolean;
+  type: DiscountType;
+  value: number;
+  target: DiscountTarget;
+  label: string;
+}
+
 export interface SelectedExtra {
   extra_id: string;
   name: string;
@@ -23,8 +34,9 @@ export interface WizardState {
   notes: string;
   communication_preference: string;
   
-  // Step 2: Extras
+  // Step 2: Extras & Discount
   selectedExtras: SelectedExtra[];
+  discount: DiscountConfig;
   
   // Step 3: Contract
   signatureUrl: string | null;
@@ -39,6 +51,14 @@ export interface WizardState {
   invoiceNumber: string | null;
 }
 
+export const initialDiscountConfig: DiscountConfig = {
+  enabled: false,
+  type: "fixed",
+  value: 0,
+  target: "rental",
+  label: "",
+};
+
 export const initialWizardState: WizardState = {
   currentStep: 1,
   client_id: "",
@@ -51,6 +71,7 @@ export const initialWizardState: WizardState = {
   notes: "",
   communication_preference: "email",
   selectedExtras: [],
+  discount: { ...initialDiscountConfig },
   signatureUrl: null,
   termsAccepted: false,
   reservationId: null,

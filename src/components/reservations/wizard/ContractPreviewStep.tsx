@@ -110,7 +110,21 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
   const pickupFee = pickupLocation?.pickup_fee || 0;
   const dropoffFee = returnLocation?.dropoff_fee || 0;
   const extrasTotal = state.selectedExtras.reduce((sum, e) => sum + e.total_price, 0);
-  const subtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal;
+
+  // Calculate discount
+  const calculateDiscountAmount = () => {
+    const { discount } = state;
+    if (!discount.enabled || discount.value <= 0) return 0;
+    let applicableAmount = 0;
+    if (discount.target === "rental") applicableAmount = rentalSubtotal;
+    else if (discount.target === "delivery") applicableAmount = pickupFee + dropoffFee;
+    else applicableAmount = rentalSubtotal + pickupFee + dropoffFee;
+    if (discount.type === "percentage") return Math.min(applicableAmount, applicableAmount * (discount.value / 100));
+    return Math.min(applicableAmount, discount.value);
+  };
+
+  const discountAmount = calculateDiscountAmount();
+  const subtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal - discountAmount;
   const taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
   const grandTotal = subtotal + taxAmount;
 
@@ -260,8 +274,16 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
                     <tfoot>
                       <tr>
                         <td colSpan={3} className="text-right py-2">Subtotal:</td>
-                        <td className="text-right py-2">${subtotal.toFixed(2)}</td>
+                        <td className="text-right py-2">${(subtotal + discountAmount).toFixed(2)}</td>
                       </tr>
+                      {discountAmount > 0 && (
+                        <tr className="text-green-600 dark:text-green-400">
+                          <td colSpan={3} className="text-right py-2">
+                            Discount{state.discount.label ? ` (${state.discount.label})` : ""}:
+                          </td>
+                          <td className="text-right py-2">-${discountAmount.toFixed(2)}</td>
+                        </tr>
+                      )}
                       {taxRate > 0 && (
                         <tr>
                           <td colSpan={3} className="text-right py-2">Tax ({taxRate}%):</td>
@@ -350,16 +372,24 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
                 </div>
               ))}
               <Separator />
-              {taxRate > 0 ? (
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-green-600 dark:text-green-400">
+                  <span>Discount{state.discount.label ? ` (${state.discount.label})` : ""}</span>
+                  <span>-${discountAmount.toFixed(2)}</span>
+                </div>
+              )}
+              {(taxRate > 0 || discountAmount > 0) ? (
                 <>
                   <div className="flex justify-between">
                     <span>Subtotal</span>
                     <span>${subtotal.toFixed(2)}</span>
                   </div>
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Tax ({taxRate}%)</span>
-                    <span>${taxAmount.toFixed(2)}</span>
-                  </div>
+                  {taxRate > 0 && (
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Tax ({taxRate}%)</span>
+                      <span>${taxAmount.toFixed(2)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-lg font-bold">
                     <span>TOTAL</span>
                     <span>${grandTotal.toFixed(2)}</span>

@@ -8,9 +8,17 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { calculateRentalDays } from "@/lib/pricing-utils";
-import { Minus, Plus, Shield, Wrench, Sparkles, DollarSign } from "lucide-react";
-import { StepProps, SelectedExtra } from "./types";
+import { Minus, Plus, Shield, Wrench, Sparkles, DollarSign, Percent, Tag } from "lucide-react";
+import { StepProps, SelectedExtra, DiscountType, DiscountTarget } from "./types";
 
 const categoryIcons: Record<string, React.ReactNode> = {
   insurance: <Shield className="h-4 w-4" />,
@@ -54,10 +62,30 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
   const model = getVehicleModel(state.vehicle_id);
   const dailyRate = model?.daily_rate || 0;
   const { pickupFee, dropoffFee } = getLocationFees();
-  const rentalSubtotal = rentalDays * dailyRate + pickupFee + dropoffFee;
+  const rentalCost = rentalDays * dailyRate;
+  const deliveryFees = pickupFee + dropoffFee;
 
   const extrasTotal = state.selectedExtras.reduce((sum, extra) => sum + extra.total_price, 0);
-  const grandTotal = rentalSubtotal + extrasTotal;
+
+  // Calculate discount amount
+  const calculateDiscountAmount = () => {
+    if (!state.discount.enabled || state.discount.value <= 0) return 0;
+    
+    const { type, value, target } = state.discount;
+    let applicableAmount = 0;
+
+    if (target === "rental") applicableAmount = rentalCost;
+    else if (target === "delivery") applicableAmount = deliveryFees;
+    else applicableAmount = rentalCost + deliveryFees; // "both"
+
+    if (type === "percentage") {
+      return Math.min(applicableAmount, applicableAmount * (value / 100));
+    }
+    return Math.min(applicableAmount, value); // Fixed: can't exceed applicable amount
+  };
+
+  const discountAmount = calculateDiscountAmount();
+  const grandTotal = rentalCost + deliveryFees + extrasTotal - discountAmount;
 
   // Group extras by category
   const groupedExtras = extras.reduce((acc, extra) => {
@@ -124,6 +152,13 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
           total_price: newTotalPrice,
         };
       }),
+    }));
+  };
+
+  const updateDiscount = (updates: Partial<typeof state.discount>) => {
+    setState((prev) => ({
+      ...prev,
+      discount: { ...prev.discount, ...updates },
     }));
   };
 
@@ -241,13 +276,116 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
         </div>
       )}
 
+      {/* Discount Section */}
+      <Card className={state.discount.enabled ? "border-primary/50 bg-primary/5" : ""}>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <Tag className="h-4 w-4" />
+              Discount / Special Rate
+            </CardTitle>
+            <Switch
+              checked={state.discount.enabled}
+              onCheckedChange={(checked) =>
+                updateDiscount({ enabled: checked, value: checked ? state.discount.value : 0 })
+              }
+            />
+          </div>
+          <CardDescription className="text-xs">
+            Apply a custom discount or special negotiated rate
+          </CardDescription>
+        </CardHeader>
+        {state.discount.enabled && (
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-3 gap-3">
+              {/* Type */}
+              <div className="space-y-1.5">
+                <Label className="text-xs">Type</Label>
+                <Select
+                  value={state.discount.type}
+                  onValueChange={(v) => updateDiscount({ type: v as DiscountType, value: 0 })}
+                >
+                  <SelectTrigger className="h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="fixed">
+                      <span className="flex items-center gap-1"><DollarSign className="h-3 w-3" /> Fixed Amount</span>
+                    </SelectItem>
+                    <SelectItem value="percentage">
+                      <span className="flex items-center gap-1"><Percent className="h-3 w-3" /> Percentage</span>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Value */}
+              <div className="space-y-1.5">
+                <Label className="text-xs">
+                  {state.discount.type === "percentage" ? "Percentage (%)" : "Amount ($)"}
+                </Label>
+                <Input
+                  type="number"
+                  min="0"
+                  max={state.discount.type === "percentage" ? 100 : undefined}
+                  step={state.discount.type === "percentage" ? 1 : 0.01}
+                  className="h-9"
+                  value={state.discount.value || ""}
+                  onChange={(e) => updateDiscount({ value: parseFloat(e.target.value) || 0 })}
+                  placeholder={state.discount.type === "percentage" ? "10" : "25.00"}
+                />
+              </div>
+
+              {/* Target */}
+              <div className="space-y-1.5">
+                <Label className="text-xs">Apply to</Label>
+                <Select
+                  value={state.discount.target}
+                  onValueChange={(v) => updateDiscount({ target: v as DiscountTarget })}
+                >
+                  <SelectTrigger className="h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="rental">Rental rate</SelectItem>
+                    <SelectItem value="delivery">Delivery fees</SelectItem>
+                    <SelectItem value="both">Rental + Delivery</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Discount label */}
+            <div className="space-y-1.5">
+              <Label className="text-xs">Reason / Label (optional)</Label>
+              <Input
+                className="h-9"
+                value={state.discount.label}
+                onChange={(e) => updateDiscount({ label: e.target.value })}
+                placeholder="e.g. Returning customer, Corporate rate, Seasonal promo"
+              />
+            </div>
+
+            {discountAmount > 0 && (
+              <div className="flex items-center justify-between rounded-md bg-green-50 dark:bg-green-900/20 px-3 py-2 text-sm text-green-700 dark:text-green-300">
+                <span>
+                  Discount: {state.discount.type === "percentage" ? `${state.discount.value}%` : `$${state.discount.value.toFixed(2)}`}
+                  {" "}on {state.discount.target === "both" ? "rental + delivery" : state.discount.target}
+                </span>
+                <span className="font-semibold">-${discountAmount.toFixed(2)}</span>
+              </div>
+            )}
+          </CardContent>
+        )}
+      </Card>
+
       {/* Price Summary */}
       <div className="rounded-lg bg-muted p-4 space-y-2 mt-6">
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">
             Rental ({rentalDays} days @ ${dailyRate}/day)
           </span>
-          <span>${(rentalDays * dailyRate).toFixed(2)}</span>
+          <span>${rentalCost.toFixed(2)}</span>
         </div>
         {pickupFee > 0 && (
           <div className="flex items-center justify-between text-sm">
@@ -269,6 +407,14 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
             <span>${extra.total_price.toFixed(2)}</span>
           </div>
         ))}
+        {discountAmount > 0 && (
+          <div className="flex items-center justify-between text-sm text-green-600 dark:text-green-400">
+            <span>
+              Discount{state.discount.label ? `: ${state.discount.label}` : ""}
+            </span>
+            <span>-${discountAmount.toFixed(2)}</span>
+          </div>
+        )}
         <div className="flex items-center justify-between border-t pt-2">
           <span className="font-medium">Total</span>
           <span className="text-xl font-bold">${grandTotal.toFixed(2)}</span>
