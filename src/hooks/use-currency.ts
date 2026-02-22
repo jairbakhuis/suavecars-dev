@@ -18,7 +18,7 @@ export const SUPPORTED_CURRENCIES: CurrencyConfig[] = [
 const DEFAULT_RATES_TO_USD: Record<string, number> = {
   USD: 1,
   EUR: 0.92,
-  XCG: 0.56,
+  XCG: 1.79,
 };
 
 /**
