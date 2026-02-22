@@ -74,6 +74,21 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
     };
   };
 
+  const calculateDiscountAmount = (rentalSubtotal: number, pickupFee: number, dropoffFee: number) => {
+    const { discount } = state;
+    if (!discount.enabled || discount.value <= 0) return 0;
+    
+    let applicableAmount = 0;
+    if (discount.target === "rental") applicableAmount = rentalSubtotal;
+    else if (discount.target === "delivery") applicableAmount = pickupFee + dropoffFee;
+    else applicableAmount = rentalSubtotal + pickupFee + dropoffFee;
+
+    if (discount.type === "percentage") {
+      return Math.min(applicableAmount, applicableAmount * (discount.value / 100));
+    }
+    return Math.min(applicableAmount, discount.value);
+  };
+
   const calculateTotals = () => {
     const model = getVehicleModel(state.vehicle_id);
     const baseRate = model?.daily_rate || 0;
@@ -98,7 +113,6 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         totalMultiplier += getSeasonMultiplier(seasons, currentDate);
       }
       const avgMultiplier = totalMultiplier / rentalDays;
-      // Only apply if there's a seasonal adjustment (multiplier != 1)
       if (avgMultiplier !== 1) {
         seasonalAdjustment = tiered.rentalTotal * (avgMultiplier - 1);
       }
@@ -109,9 +123,12 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
     const { pickupFee, dropoffFee } = getLocationFees();
     const extrasTotal = state.selectedExtras.reduce((sum, e) => sum + e.total_price, 0);
     
+    // Calculate discount
+    const discountAmount = calculateDiscountAmount(rentalSubtotal, pickupFee, dropoffFee);
+    
     // Get tax rate from settings
     const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
-    const subtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal;
+    const subtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal - discountAmount;
     const taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
     const grandTotal = subtotal + taxAmount;
 
@@ -122,6 +139,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
       pickupFee, 
       dropoffFee, 
       extrasTotal, 
+      discountAmount,
       subtotal,
       taxRate,
       taxAmount,
@@ -220,19 +238,24 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
       });
 
       // 4. Create invoice automatically
+      const { discountAmount } = calculateTotals();
+      const discountLabel = state.discount.enabled && state.discount.value > 0
+        ? `${state.discount.type === "percentage" ? `${state.discount.value}%` : `$${state.discount.value}`} off ${state.discount.target}${state.discount.label ? ` - ${state.discount.label}` : ""}`
+        : null;
+      
       const invoice = await createInvoice.mutateAsync({
         reservation_id: reservation.id,
         client_id: state.client_id,
-        subtotal: subtotal,
+        subtotal: subtotal + discountAmount, // Store pre-discount subtotal
         tax_amount: taxAmount,
-        discount_amount: null,
+        discount_amount: discountAmount > 0 ? discountAmount : null,
         total_amount: grandTotal,
         amount_paid: 0,
         payment_status: "pending",
         due_date: null,
         paid_at: null,
         payment_method: null,
-        notes: null,
+        notes: discountLabel,
         invoice_type: "rental",
         deposit_received: null,
         deposit_applied: null,
