@@ -21,6 +21,8 @@ import { cn } from "@/lib/utils";
 import { usePublicLocations } from "@/hooks/use-public-data";
 import { TimeSelect } from "@/components/booking/TimeSelect";
 import { useTranslation } from "react-i18next";
+import { useBusinessSettings } from "@/hooks/use-settings";
+import { addDays } from "date-fns";
 
 interface BookingSearchFormProps {
   className?: string;
@@ -32,6 +34,8 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
   const navigate = useNavigate();
   const basePath = useBasePath();
   const { data: locations } = usePublicLocations();
+  const { data: settings = [] } = useBusinessSettings();
+  const minReservationDays = parseInt(settings.find((s) => s.key === "min_reservation_days")?.value || "1");
   
   const [pickupDate, setPickupDate] = useState<Date>();
   const [returnDate, setReturnDate] = useState<Date>();
@@ -115,7 +119,11 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
                 mode="single"
                 selected={returnDate}
                 onSelect={setReturnDate}
-                disabled={(date) => (pickupDate ? date < pickupDate : false)}
+                disabled={(date) => {
+                  if (!pickupDate) return false;
+                  const minDate = minReservationDays > 1 ? addDays(pickupDate, minReservationDays - 1) : pickupDate;
+                  return date < minDate;
+                }}
                 initialFocus
                 className="p-3 pointer-events-auto"
               />
