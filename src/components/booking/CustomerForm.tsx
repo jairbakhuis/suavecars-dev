@@ -155,37 +155,6 @@ export function CustomerForm({ onSubmit, defaultValues, children }: CustomerForm
 
           <FormField
             control={form.control}
-            name="phone"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("booking.customerForm.phone")} *</FormLabel>
-                <FormControl>
-                  <PhoneInput
-                    value={field.value}
-                    onChange={field.onChange}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="city"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("booking.customerForm.city")}</FormLabel>
-                <FormControl>
-                  <Input placeholder="Amsterdam" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
             name="country"
             render={({ field }) => (
               <FormItem className="flex flex-col">
@@ -236,6 +205,38 @@ export function CustomerForm({ onSubmit, defaultValues, children }: CustomerForm
                     </Command>
                   </PopoverContent>
                 </Popover>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="phone"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("booking.customerForm.phone")} *</FormLabel>
+                <FormControl>
+                  <PhoneInput
+                    value={field.value}
+                    onChange={field.onChange}
+                    selectedCountry={form.watch("country")}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="city"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("booking.customerForm.city")}</FormLabel>
+                <FormControl>
+                  <Input placeholder="Amsterdam" {...field} />
+                </FormControl>
                 <FormMessage />
               </FormItem>
             )}

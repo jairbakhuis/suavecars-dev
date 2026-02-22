@@ -1,46 +1,39 @@
 import * as React from "react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-
-const COUNTRY_CODES = [
-  { code: "+599", flag: "🇨🇼", label: "Curaçao" },
-  { code: "+1721", flag: "🇸🇽", label: "St. Maarten" },
-  { code: "+297", flag: "🇦🇼", label: "Aruba" },
-  { code: "+31", flag: "🇳🇱", label: "Netherlands" },
-  { code: "+1", flag: "🇺🇸", label: "USA" },
-  { code: "+44", flag: "🇬🇧", label: "UK" },
-  { code: "+49", flag: "🇩🇪", label: "Germany" },
-  { code: "+33", flag: "🇫🇷", label: "France" },
-  { code: "+34", flag: "🇪🇸", label: "Spain" },
-  { code: "+39", flag: "🇮🇹", label: "Italy" },
-  { code: "+55", flag: "🇧🇷", label: "Brazil" },
-  { code: "+57", flag: "🇨🇴", label: "Colombia" },
-  { code: "+58", flag: "🇻🇪", label: "Venezuela" },
-  { code: "+507", flag: "🇵🇦", label: "Panama" },
-  { code: "+1868", flag: "🇹🇹", label: "Trinidad" },
-  { code: "+1246", flag: "🇧🇧", label: "Barbados" },
-  { code: "+1876", flag: "🇯🇲", label: "Jamaica" },
-];
+import { ChevronsUpDown } from "lucide-react";
+import { countryPhoneCodes, getPhoneCodeByCountry, type CountryPhoneCode } from "@/lib/country-phone-codes";
 
 function parsePhoneValue(value: string): { countryCode: string; number: string } {
   if (!value) return { countryCode: "+599", number: "" };
-  
-  // Try to match against known country codes (longest first)
-  const sorted = [...COUNTRY_CODES].sort((a, b) => b.code.length - a.code.length);
+
+  const sorted = [...countryPhoneCodes].sort((a, b) => b.code.length - a.code.length);
   const cleaned = value.replace(/\s/g, "");
-  
+
   for (const cc of sorted) {
     if (cleaned.startsWith(cc.code)) {
       return { countryCode: cc.code, number: cleaned.slice(cc.code.length) };
     }
   }
-  
-  // If starts with +, try to extract
+
   if (cleaned.startsWith("+")) {
     return { countryCode: "+599", number: cleaned.replace(/^\+\d{1,4}/, "") };
   }
-  
+
   return { countryCode: "+599", number: cleaned };
 }
 
@@ -49,13 +42,15 @@ interface PhoneInputProps {
   onChange: (value: string) => void;
   className?: string;
   placeholder?: string;
+  selectedCountry?: string;
 }
 
 export const PhoneInput = React.forwardRef<HTMLInputElement, PhoneInputProps>(
-  ({ value, onChange, className, placeholder = "9 123 4567" }, ref) => {
+  ({ value, onChange, className, placeholder = "9 123 4567", selectedCountry }, ref) => {
     const parsed = parsePhoneValue(value);
     const [countryCode, setCountryCode] = React.useState(parsed.countryCode);
     const [number, setNumber] = React.useState(parsed.number);
+    const [open, setOpen] = React.useState(false);
 
     // Sync from external value changes
     React.useEffect(() => {
@@ -64,9 +59,21 @@ export const PhoneInput = React.forwardRef<HTMLInputElement, PhoneInputProps>(
       setNumber(p.number);
     }, [value]);
 
-    const handleCountryChange = (code: string) => {
-      setCountryCode(code);
-      onChange(`${code}${number}`);
+    // When selectedCountry changes and number is empty, prefill the country code
+    React.useEffect(() => {
+      if (selectedCountry) {
+        const match = getPhoneCodeByCountry(selectedCountry);
+        if (match && !number) {
+          setCountryCode(match.code);
+          onChange(`${match.code}${number}`);
+        }
+      }
+    }, [selectedCountry]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const handleCodeSelect = (entry: CountryPhoneCode) => {
+      setCountryCode(entry.code);
+      onChange(`${entry.code}${number}`);
+      setOpen(false);
     };
 
     const handleNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -75,24 +82,46 @@ export const PhoneInput = React.forwardRef<HTMLInputElement, PhoneInputProps>(
       onChange(`${countryCode}${val.replace(/\s/g, "")}`);
     };
 
-    const selectedCountry = COUNTRY_CODES.find(c => c.code === countryCode);
+    const selectedEntry = countryPhoneCodes.find((c) => c.code === countryCode);
 
     return (
       <div className={cn("flex gap-2", className)}>
-        <Select value={countryCode} onValueChange={handleCountryChange}>
-          <SelectTrigger className="w-[130px] shrink-0">
-            <SelectValue>
-              {selectedCountry ? `${selectedCountry.flag} ${selectedCountry.code}` : countryCode}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent className="max-h-[300px]">
-            {COUNTRY_CODES.map((cc) => (
-              <SelectItem key={cc.code} value={cc.code}>
-                {cc.flag} {cc.code} {cc.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              variant="outline"
+              role="combobox"
+              aria-expanded={open}
+              className="w-[130px] shrink-0 justify-between px-3 font-normal"
+            >
+              <span className="truncate">
+                {selectedEntry ? `${selectedEntry.flag} ${selectedEntry.code}` : countryCode}
+              </span>
+              <ChevronsUpDown className="ml-1 h-3 w-3 shrink-0 opacity-50" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-[280px] p-0 z-50 bg-popover" align="start">
+            <Command>
+              <CommandInput placeholder="Search country or code..." />
+              <CommandList>
+                <CommandEmpty>No country found.</CommandEmpty>
+                <CommandGroup>
+                  {countryPhoneCodes.map((cc) => (
+                    <CommandItem
+                      key={`${cc.country}-${cc.code}`}
+                      value={`${cc.country} ${cc.code}`}
+                      onSelect={() => handleCodeSelect(cc)}
+                    >
+                      <span className="mr-2">{cc.flag}</span>
+                      <span className="flex-1 truncate">{cc.country}</span>
+                      <span className="ml-2 text-muted-foreground text-xs">{cc.code}</span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              </CommandList>
+            </Command>
+          </PopoverContent>
+        </Popover>
         <Input
           ref={ref}
           type="tel"
