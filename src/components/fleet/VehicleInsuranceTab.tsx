@@ -28,6 +28,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { Vehicle } from "@/hooks/use-vehicles";
+import { useCurrency } from "@/hooks/use-currency";
 import {
   useVehicleInsurance,
   useDeleteVehicleInsurance,
@@ -41,6 +42,7 @@ interface VehicleInsuranceTabProps {
 
 export function VehicleInsuranceTab({ vehicle }: VehicleInsuranceTabProps) {
   const { t } = useTranslation();
+  const { formatBase } = useCurrency();
   const { data: insurances = [], isLoading } = useVehicleInsurance(vehicle.id);
   const deleteMutation = useDeleteVehicleInsurance();
 
@@ -139,7 +141,7 @@ export function VehicleInsuranceTab({ vehicle }: VehicleInsuranceTabProps) {
               </div>
               <div className="text-center p-3 rounded-lg bg-muted/50">
                 <p className="text-2xl font-bold">
-                  €{totalPremiums.toLocaleString()}
+                  {formatBase(totalPremiums)}
                 </p>
                 <p className="text-xs text-muted-foreground">Total Premiums</p>
               </div>
@@ -204,7 +206,7 @@ export function VehicleInsuranceTab({ vehicle }: VehicleInsuranceTabProps) {
                           </div>
                           <div className="flex items-center gap-2 text-muted-foreground">
                             <DollarSign className="h-3.5 w-3.5" />
-                            <span>Premium: €{insurance.premium_amount.toLocaleString()}</span>
+                            <span>Premium: {formatBase(insurance.premium_amount)}</span>
                           </div>
                           <div className="flex items-center gap-2 text-muted-foreground">
                             <Calendar className="h-3.5 w-3.5" />

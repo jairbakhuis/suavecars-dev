@@ -29,6 +29,7 @@ import {
   FileText,
 } from "lucide-react";
 import { Vehicle } from "@/hooks/use-vehicles";
+import { useCurrency } from "@/hooks/use-currency";
 import {
   useVehiclePeriodicInspections,
   useDeleteVehiclePeriodicInspection,
@@ -42,6 +43,7 @@ interface VehiclePeriodicInspectionTabProps {
 
 export function VehiclePeriodicInspectionTab({ vehicle }: VehiclePeriodicInspectionTabProps) {
   const { t } = useTranslation();
+  const { formatBase } = useCurrency();
   const { data: inspections = [], isLoading } = useVehiclePeriodicInspections(vehicle.id);
   const deleteMutation = useDeleteVehiclePeriodicInspection();
 
@@ -140,7 +142,7 @@ export function VehiclePeriodicInspectionTab({ vehicle }: VehiclePeriodicInspect
                 <p className="text-xs text-muted-foreground">Inspections</p>
               </div>
               <div className="text-center p-3 rounded-lg bg-muted/50">
-                <p className="text-2xl font-bold">€{totalCost.toLocaleString()}</p>
+                <p className="text-2xl font-bold">{formatBase(totalCost)}</p>
                 <p className="text-xs text-muted-foreground">Total Cost</p>
               </div>
               <div className="text-center p-3 rounded-lg bg-muted/50">
@@ -258,7 +260,7 @@ export function VehiclePeriodicInspectionTab({ vehicle }: VehiclePeriodicInspect
                           {inspection.cost > 0 && (
                             <div className="flex items-center gap-2 text-muted-foreground">
                               <DollarSign className="h-3.5 w-3.5" />
-                              <span>€{inspection.cost.toLocaleString()}</span>
+                              <span>{formatBase(inspection.cost)}</span>
                             </div>
                           )}
                           {inspection.inspection_station && (
