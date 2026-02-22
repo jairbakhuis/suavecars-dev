@@ -11,23 +11,14 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.0.0",
+    version: "0.1.0",
     date: "2026-02-22",
-    title: "Initial Release",
+    title: "Bug Fixes & Improvements",
     changes: [
-      "Launch of the car rental management platform",
-      "Fleet management with vehicle tracking and maintenance",
-      "Reservation system with calendar view",
-      "Client management with document storage",
-      "Invoice generation and payment tracking",
-      "Damage report system with visual diagrams",
-      "Multi-currency support (EUR, USD, XCG)",
-      "Multi-tenant architecture with custom branding",
-      "Public booking website for customers",
-      "Contract generation with digital signatures",
-      "Seasonal pricing and extras management",
-      "Email notifications for reservations",
-      "Onboarding guide for new tenants",
+      "Fixed currency conversion calculations — amounts now display correctly when converting between EUR, USD, and XCG",
+      "Updated exchange rates to reflect current market values",
+      "Added version changelog — you can now see what's new after each update",
+      "Various stability improvements and bug fixes",
     ],
   },
 ];
