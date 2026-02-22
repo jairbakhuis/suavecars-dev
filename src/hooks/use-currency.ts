@@ -18,7 +18,7 @@ export const SUPPORTED_CURRENCIES: CurrencyConfig[] = [
 const DEFAULT_RATES_TO_USD: Record<string, number> = {
   USD: 1,
   EUR: 0.92,
-  XCG: 1.79,
+  XCG: 0.56,
 };
 
 /**
@@ -111,6 +111,33 @@ export function useCurrency() {
     /** Format without conversion (always in base currency) */
     formatBase: (amount: number) => formatCurrency(amount, baseCurrencyCode),
   };
+}
+
+/**
+ * Convert an amount from a foreign currency back to the base currency.
+ * Uses tenant-configured exchange rates if available, otherwise falls back to defaults.
+ * The exchange rate represents: 1 unit of base currency = rate units of foreign currency.
+ * So to convert foreign -> base, we divide by the rate.
+ */
+export function convertToBaseCurrency(
+  amount: number,
+  fromCurrency: string,
+  baseCurrency: string,
+  settings?: Array<{ key: string; value: string }>
+): number {
+  if (fromCurrency === baseCurrency) return amount;
+
+  // Look up the rate: base -> fromCurrency
+  const rateSetting = settings?.find((s) => s.key === `exchange_rate_${fromCurrency}`);
+  let rate: number;
+  if (rateSetting) {
+    const parsed = parseFloat(rateSetting.value);
+    rate = !isNaN(parsed) && parsed > 0 ? parsed : getDefaultRate(baseCurrency, fromCurrency);
+  } else {
+    rate = getDefaultRate(baseCurrency, fromCurrency);
+  }
+
+  return amount / rate;
 }
 
 /**

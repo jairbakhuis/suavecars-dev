@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Dialog,
@@ -24,6 +24,13 @@ import {
   useCreateVehicleRoadTax,
   useUpdateVehicleRoadTax,
 } from "@/hooks/use-vehicle-road-tax";
+import {
+  useCurrency,
+  SUPPORTED_CURRENCIES,
+  formatCurrency,
+  convertToBaseCurrency,
+} from "@/hooks/use-currency";
+import { useBusinessSettings } from "@/hooks/use-settings";
 
 interface VehicleRoadTaxDialogProps {
   vehicleId: string;
@@ -41,6 +48,8 @@ export function VehicleRoadTaxDialog({
   const { t } = useTranslation();
   const createMutation = useCreateVehicleRoadTax();
   const updateMutation = useUpdateVehicleRoadTax();
+  const { baseCurrencyCode, currencySymbol: baseSymbol } = useCurrency();
+  const { data: settings } = useBusinessSettings();
 
   // Calculate default period based on payment date
   const getDefaultPeriod = (paymentDate: string, periodType: string) => {
@@ -49,15 +58,12 @@ export function VehicleRoadTaxDialog({
     const year = date.getFullYear();
     const month = date.getMonth();
 
-    // Road tax periods start Jan 1 or Jul 1
     let periodStart: Date;
     let periodEnd: Date;
 
     if (month < 6) {
-      // First half - start Jan 1
       periodStart = new Date(year, 0, 1);
     } else {
-      // Second half - start Jul 1
       periodStart = new Date(year, 6, 1);
     }
 
@@ -91,15 +97,15 @@ export function VehicleRoadTaxDialog({
   };
 
   const [formData, setFormData] = useState(getInitialFormData);
+  const [inputCurrency, setInputCurrency] = useState(baseCurrencyCode);
 
-  // Reset form data when dialog opens
   useEffect(() => {
     if (open) {
       setFormData(getInitialFormData());
+      setInputCurrency(baseCurrencyCode);
     }
   }, [open, roadTax]);
 
-  // Auto-calculate periods when payment date or period type changes
   const handlePaymentDateChange = (newDate: string) => {
     const period = getDefaultPeriod(newDate, formData.period_type);
     setFormData({
@@ -120,18 +126,37 @@ export function VehicleRoadTaxDialog({
     });
   };
 
+  const enteredAmount = parseFloat(formData.amount) || 0;
+  const convertedAmount = convertToBaseCurrency(enteredAmount, inputCurrency, baseCurrencyCode, settings);
+  const showConversion = inputCurrency !== baseCurrencyCode && enteredAmount > 0;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     try {
+      const finalAmount = convertToBaseCurrency(
+        parseFloat(formData.amount) || 0,
+        inputCurrency,
+        baseCurrencyCode,
+        settings
+      );
+
+      // Append original currency info to notes if converted
+      let notes = formData.notes || "";
+      if (inputCurrency !== baseCurrencyCode && enteredAmount > 0) {
+        const currConfig = SUPPORTED_CURRENCIES.find((c) => c.code === inputCurrency);
+        const origInfo = `Paid: ${currConfig?.symbol || ""}${parseFloat(formData.amount).toFixed(2)} ${inputCurrency}`;
+        notes = notes ? `${notes}\n${origInfo}` : origInfo;
+      }
+
       const roadTaxData = {
         vehicle_id: vehicleId,
-        amount: parseFloat(formData.amount) || 0,
+        amount: finalAmount,
         period_type: formData.period_type as "half_year" | "full_year",
         payment_date: formData.payment_date,
         period_start: formData.period_start,
         period_end: formData.period_end,
-        notes: formData.notes || null,
+        notes: notes || null,
       };
 
       if (roadTax) {
@@ -163,19 +188,39 @@ export function VehicleRoadTaxDialog({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="amount">Amount (€) *</Label>
-              <Input
-                id="amount"
-                type="number"
-                step="0.01"
-                min="0"
-                value={formData.amount}
-                onChange={(e) =>
-                  setFormData({ ...formData, amount: e.target.value })
-                }
-                placeholder="0.00"
-                required
-              />
+              <Label htmlFor="amount">Amount *</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="amount"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={formData.amount}
+                  onChange={(e) =>
+                    setFormData({ ...formData, amount: e.target.value })
+                  }
+                  placeholder="0.00"
+                  required
+                  className="flex-1"
+                />
+                <Select value={inputCurrency} onValueChange={setInputCurrency}>
+                  <SelectTrigger className="w-[90px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SUPPORTED_CURRENCIES.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.code}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {showConversion && (
+                <p className="text-xs text-muted-foreground">
+                  = {formatCurrency(convertedAmount, baseCurrencyCode)} (base)
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="period_type">Period Type *</Label>
