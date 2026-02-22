@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Dialog,
@@ -26,6 +26,13 @@ import {
   uploadInsuranceDocument,
 } from "@/hooks/use-vehicle-insurance";
 import { Upload, File, X } from "lucide-react";
+import {
+  useCurrency,
+  SUPPORTED_CURRENCIES,
+  formatCurrency,
+  convertToBaseCurrency,
+} from "@/hooks/use-currency";
+import { useBusinessSettings } from "@/hooks/use-settings";
 
 interface VehicleInsuranceDialogProps {
   vehicleId: string;
@@ -51,8 +58,10 @@ export function VehicleInsuranceDialog({
   const createMutation = useCreateVehicleInsurance();
   const updateMutation = useUpdateVehicleInsurance();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { baseCurrencyCode } = useCurrency();
+  const { data: settings } = useBusinessSettings();
 
-  const [formData, setFormData] = useState({
+  const getInitialFormData = () => ({
     policy_number: insurance?.policy_number || "",
     provider: insurance?.provider || "",
     coverage_type: insurance?.coverage_type || "",
@@ -63,8 +72,22 @@ export function VehicleInsuranceDialog({
     notes: insurance?.notes || "",
   });
 
+  const [formData, setFormData] = useState(getInitialFormData);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [inputCurrency, setInputCurrency] = useState(baseCurrencyCode);
+
+  useEffect(() => {
+    if (open) {
+      setFormData(getInitialFormData());
+      setSelectedFile(null);
+      setInputCurrency(baseCurrencyCode);
+    }
+  }, [open, insurance]);
+
+  const enteredAmount = parseFloat(formData.premium_amount) || 0;
+  const convertedAmount = convertToBaseCurrency(enteredAmount, inputCurrency, baseCurrencyCode, settings);
+  const showConversion = inputCurrency !== baseCurrencyCode && enteredAmount > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,9 +96,22 @@ export function VehicleInsuranceDialog({
     try {
       let documentUrl = formData.document_url;
 
-      // Upload document if selected
       if (selectedFile) {
         documentUrl = await uploadInsuranceDocument(selectedFile, vehicleId);
+      }
+
+      const finalAmount = convertToBaseCurrency(
+        parseFloat(formData.premium_amount) || 0,
+        inputCurrency,
+        baseCurrencyCode,
+        settings
+      );
+
+      let notes = formData.notes || "";
+      if (inputCurrency !== baseCurrencyCode && enteredAmount > 0) {
+        const currConfig = SUPPORTED_CURRENCIES.find((c) => c.code === inputCurrency);
+        const origInfo = `Paid: ${currConfig?.symbol || ""}${parseFloat(formData.premium_amount).toFixed(2)} ${inputCurrency}`;
+        notes = notes ? `${notes}\n${origInfo}` : origInfo;
       }
 
       const insuranceData = {
@@ -83,11 +119,11 @@ export function VehicleInsuranceDialog({
         policy_number: formData.policy_number,
         provider: formData.provider,
         coverage_type: formData.coverage_type || null,
-        premium_amount: parseFloat(formData.premium_amount) || 0,
+        premium_amount: finalAmount,
         start_date: formData.start_date,
         end_date: formData.end_date,
         document_url: documentUrl || null,
-        notes: formData.notes || null,
+        notes: notes || null,
       };
 
       if (insurance) {
@@ -182,19 +218,39 @@ export function VehicleInsuranceDialog({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="premium_amount">Premium Amount (€) *</Label>
-              <Input
-                id="premium_amount"
-                type="number"
-                step="0.01"
-                min="0"
-                value={formData.premium_amount}
-                onChange={(e) =>
-                  setFormData({ ...formData, premium_amount: e.target.value })
-                }
-                placeholder="0.00"
-                required
-              />
+              <Label htmlFor="premium_amount">Premium Amount *</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="premium_amount"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={formData.premium_amount}
+                  onChange={(e) =>
+                    setFormData({ ...formData, premium_amount: e.target.value })
+                  }
+                  placeholder="0.00"
+                  required
+                  className="flex-1"
+                />
+                <Select value={inputCurrency} onValueChange={setInputCurrency}>
+                  <SelectTrigger className="w-[90px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SUPPORTED_CURRENCIES.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.code}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {showConversion && (
+                <p className="text-xs text-muted-foreground">
+                  = {formatCurrency(convertedAmount, baseCurrencyCode)} (base)
+                </p>
+              )}
             </div>
           </div>
 

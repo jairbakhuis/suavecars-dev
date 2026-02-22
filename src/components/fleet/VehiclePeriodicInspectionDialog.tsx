@@ -26,6 +26,13 @@ import {
   uploadPeriodicInspectionDocument,
 } from "@/hooks/use-vehicle-periodic-inspections";
 import { Upload, File, X } from "lucide-react";
+import {
+  useCurrency,
+  SUPPORTED_CURRENCIES,
+  formatCurrency,
+  convertToBaseCurrency,
+} from "@/hooks/use-currency";
+import { useBusinessSettings } from "@/hooks/use-settings";
 
 interface VehiclePeriodicInspectionDialogProps {
   vehicleId: string;
@@ -50,6 +57,8 @@ export function VehiclePeriodicInspectionDialog({
   const createMutation = useCreateVehiclePeriodicInspection();
   const updateMutation = useUpdateVehiclePeriodicInspection();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { baseCurrencyCode } = useCurrency();
+  const { data: settings } = useBusinessSettings();
 
   const getInitialFormData = () => ({
     inspection_date: inspection?.inspection_date || new Date().toISOString().split("T")[0],
@@ -65,13 +74,19 @@ export function VehiclePeriodicInspectionDialog({
   const [formData, setFormData] = useState(getInitialFormData);
   const [selectedFile, setSelectedFile] = useState<globalThis.File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [inputCurrency, setInputCurrency] = useState(baseCurrencyCode);
 
   useEffect(() => {
     if (open) {
       setFormData(getInitialFormData());
       setSelectedFile(null);
+      setInputCurrency(baseCurrencyCode);
     }
   }, [open, inspection]);
+
+  const enteredAmount = parseFloat(formData.cost) || 0;
+  const convertedAmount = convertToBaseCurrency(enteredAmount, inputCurrency, baseCurrencyCode, settings);
+  const showConversion = inputCurrency !== baseCurrencyCode && enteredAmount > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,6 +99,20 @@ export function VehiclePeriodicInspectionDialog({
         documentUrl = await uploadPeriodicInspectionDocument(selectedFile, vehicleId);
       }
 
+      const finalCost = convertToBaseCurrency(
+        parseFloat(formData.cost) || 0,
+        inputCurrency,
+        baseCurrencyCode,
+        settings
+      );
+
+      let notes = formData.notes || "";
+      if (inputCurrency !== baseCurrencyCode && enteredAmount > 0) {
+        const currConfig = SUPPORTED_CURRENCIES.find((c) => c.code === inputCurrency);
+        const origInfo = `Paid: ${currConfig?.symbol || ""}${parseFloat(formData.cost).toFixed(2)} ${inputCurrency}`;
+        notes = notes ? `${notes}\n${origInfo}` : origInfo;
+      }
+
       const inspectionData = {
         vehicle_id: vehicleId,
         inspection_date: formData.inspection_date,
@@ -91,9 +120,9 @@ export function VehiclePeriodicInspectionDialog({
         inspector_name: formData.inspector_name || null,
         inspection_station: formData.inspection_station || null,
         result: formData.result,
-        cost: parseFloat(formData.cost) || 0,
+        cost: finalCost,
         document_url: documentUrl || null,
-        notes: formData.notes || null,
+        notes: notes || null,
       };
 
       if (inspection) {
@@ -176,16 +205,36 @@ export function VehiclePeriodicInspectionDialog({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="cost">Cost (€)</Label>
-              <Input
-                id="cost"
-                type="number"
-                step="0.01"
-                min="0"
-                value={formData.cost}
-                onChange={(e) => setFormData({ ...formData, cost: e.target.value })}
-                placeholder="0.00"
-              />
+              <Label htmlFor="cost">Cost</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="cost"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={formData.cost}
+                  onChange={(e) => setFormData({ ...formData, cost: e.target.value })}
+                  placeholder="0.00"
+                  className="flex-1"
+                />
+                <Select value={inputCurrency} onValueChange={setInputCurrency}>
+                  <SelectTrigger className="w-[90px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SUPPORTED_CURRENCIES.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.code}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {showConversion && (
+                <p className="text-xs text-muted-foreground">
+                  = {formatCurrency(convertedAmount, baseCurrencyCode)} (base)
+                </p>
+              )}
             </div>
           </div>
 
