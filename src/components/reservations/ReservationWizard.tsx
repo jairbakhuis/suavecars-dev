@@ -81,7 +81,12 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
     let applicableAmount = 0;
     if (discount.target === "rental") applicableAmount = rentalSubtotal;
     else if (discount.target === "delivery") applicableAmount = pickupFee + dropoffFee;
-    else applicableAmount = rentalSubtotal + pickupFee + dropoffFee;
+    else if (discount.target === "both") applicableAmount = rentalSubtotal + pickupFee + dropoffFee;
+    else {
+      // Target is an extra_id
+      const extra = state.selectedExtras.find((e) => e.extra_id === discount.target);
+      applicableAmount = extra?.total_price || 0;
+    }
 
     if (discount.type === "percentage") {
       return Math.min(applicableAmount, applicableAmount * (discount.value / 100));

@@ -82,7 +82,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     enabled: false,
     type: "percentage" as "percentage" | "fixed",
     value: 0,
-    target: "rental" as "rental" | "delivery" | "both",
+    target: "rental" as string,
     label: "",
   });
   const [editData, setEditData] = useState({
@@ -341,7 +341,12 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     let applicableAmount = 0;
     if (discountData.target === "rental") applicableAmount = baseRentalCost;
     else if (discountData.target === "delivery") applicableAmount = pickupFee + dropoffFee;
-    else applicableAmount = baseRentalCost + pickupFee + dropoffFee;
+    else if (discountData.target === "both") applicableAmount = baseRentalCost + pickupFee + dropoffFee;
+    else {
+      // Target is an extra_id
+      const extra = reservationExtras.find((e) => e.rental_extra_id === discountData.target);
+      applicableAmount = extra?.total_price || 0;
+    }
 
     if (discountData.type === "percentage") {
       return Math.min(applicableAmount, applicableAmount * (discountData.value / 100));
@@ -1047,8 +1052,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                     <Label>Apply to</Label>
                     <RadioGroup
                       value={discountData.target}
-                      onValueChange={(v) => setDiscountData(prev => ({ ...prev, target: v as "rental" | "delivery" | "both" }))}
-                      className="flex gap-4"
+                      onValueChange={(v) => setDiscountData(prev => ({ ...prev, target: v }))}
+                      className="flex flex-wrap gap-4"
                     >
                       <div className="flex items-center gap-2">
                         <RadioGroupItem value="rental" id="target-rental" />
@@ -1062,6 +1067,17 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                         <RadioGroupItem value="both" id="target-both" />
                         <Label htmlFor="target-both" className="cursor-pointer">Both</Label>
                       </div>
+                      {reservationExtras.map((resExtra) => {
+                        const extraInfo = rentalExtras.find(e => e.id === resExtra.rental_extra_id);
+                        return (
+                          <div key={resExtra.rental_extra_id} className="flex items-center gap-2">
+                            <RadioGroupItem value={resExtra.rental_extra_id} id={`target-extra-${resExtra.rental_extra_id}`} />
+                            <Label htmlFor={`target-extra-${resExtra.rental_extra_id}`} className="cursor-pointer">
+                              {extraInfo?.name || "Add-on"}
+                            </Label>
+                          </div>
+                        );
+                      })}
                     </RadioGroup>
                   </div>
 

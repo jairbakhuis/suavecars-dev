@@ -1,7 +1,7 @@
 import { ReservationStatus } from "@/hooks/use-reservations";
 
 export type DiscountType = "fixed" | "percentage";
-export type DiscountTarget = "rental" | "delivery" | "both";
+export type DiscountTarget = "rental" | "delivery" | "both" | string; // string allows extra_id targeting
 
 export interface DiscountConfig {
   enabled: boolean;
