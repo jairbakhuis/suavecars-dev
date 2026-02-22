@@ -162,9 +162,17 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     // If only vehicle changed and keepPricing is on, preserve original total
     const datesChanged = normalizeDate(editData.start_date) !== normalizeDate(new Date(reservation.start_date))
       || normalizeDate(editData.end_date) !== normalizeDate(new Date(reservation.end_date));
+    // Use tiered pricing for recalculation
+    const { calculateTieredPricing } = await import("@/lib/pricing-utils");
+    const selectedModel = selectedVehicle?.car_models;
+    const tiered = calculateTieredPricing(editRentalDays, {
+      dailyRate,
+      weeklyRate: selectedModel?.weekly_rate,
+      monthlyRate: selectedModel?.monthly_rate,
+    });
     const totalAmount = (vehicleChanged && keepPricing && !datesChanged)
       ? reservation.total_amount
-      : (dailyRate * editRentalDays) + newPickupFee + newDropoffFee + newExtrasTotal;
+      : tiered.rentalTotal + newPickupFee + newDropoffFee + newExtrasTotal;
 
     try {
       await updateReservation.mutateAsync({
