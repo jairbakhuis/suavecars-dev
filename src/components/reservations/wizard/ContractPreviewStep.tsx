@@ -10,6 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { processContractTemplate, ContractData } from "@/lib/contract-template";
 import { format, differenceInDays, addDays } from "date-fns";
+import { calculateTieredPricing } from "@/lib/pricing-utils";
 import { FileText, User, Car, Calendar, MapPin, DollarSign, Eye, Receipt } from "lucide-react";
 import { StepProps } from "./types";
 import { Button } from "@/components/ui/button";
@@ -85,17 +86,22 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
     ? Math.max(1, differenceInDays(state.end_date, state.start_date))
     : 0;
 
-  // Calculate rental subtotal with seasonal pricing
+  // Calculate rental subtotal with tiered pricing and seasonal adjustments
   const calculateRentalSubtotal = () => {
     if (!state.start_date || !state.end_date || !model) return 0;
-    const baseRate = model.daily_rate;
-    let total = 0;
+    const tiered = calculateTieredPricing(rentalDays, {
+      dailyRate: model.daily_rate,
+      weeklyRate: model.weekly_rate,
+      monthlyRate: model.monthly_rate,
+    });
+    // Apply seasonal adjustments
+    let totalMultiplier = 0;
     for (let i = 0; i < rentalDays; i++) {
       const currentDate = addDays(state.start_date, i);
-      const multiplier = getSeasonMultiplier(seasons, currentDate);
-      total += baseRate * multiplier;
+      totalMultiplier += getSeasonMultiplier(seasons, currentDate);
     }
-    return total;
+    const avgMultiplier = rentalDays > 0 ? totalMultiplier / rentalDays : 1;
+    return tiered.rentalTotal * avgMultiplier;
   };
 
   const dailyRate = model?.daily_rate || 0;

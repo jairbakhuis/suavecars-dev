@@ -24,6 +24,7 @@ import { useActiveSeasons, getSeasonMultiplier, useBusinessSettings } from "@/ho
 import { differenceInDays, addDays } from "date-fns";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { calculateTieredPricing } from "@/lib/pricing-utils";
 
 interface ReservationWizardProps {
   open: boolean;
@@ -80,15 +81,29 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
       ? Math.max(1, differenceInDays(state.end_date, state.start_date))
       : 0;
     
-    // Calculate rental subtotal with seasonal pricing (day-by-day)
-    let rentalSubtotal = 0;
+    // Calculate rental subtotal with tiered pricing and seasonal adjustments
+    const tiered = calculateTieredPricing(rentalDays, {
+      dailyRate: baseRate,
+      weeklyRate: model?.weekly_rate,
+      monthlyRate: model?.monthly_rate,
+    });
+
+    // Apply seasonal multipliers on top of tiered pricing
+    let seasonalAdjustment = 0;
     if (state.start_date && state.end_date && rentalDays > 0) {
+      let totalMultiplier = 0;
       for (let i = 0; i < rentalDays; i++) {
         const currentDate = addDays(state.start_date, i);
-        const multiplier = getSeasonMultiplier(seasons, currentDate);
-        rentalSubtotal += baseRate * multiplier;
+        totalMultiplier += getSeasonMultiplier(seasons, currentDate);
+      }
+      const avgMultiplier = totalMultiplier / rentalDays;
+      // Only apply if there's a seasonal adjustment (multiplier != 1)
+      if (avgMultiplier !== 1) {
+        seasonalAdjustment = tiered.rentalTotal * (avgMultiplier - 1);
       }
     }
+
+    const rentalSubtotal = tiered.rentalTotal + seasonalAdjustment;
     
     const { pickupFee, dropoffFee } = getLocationFees();
     const extrasTotal = state.selectedExtras.reduce((sum, e) => sum + e.total_price, 0);
