@@ -13,18 +13,16 @@ export default function Terms() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    if (!tenantId) return;
+
     const fetchTerms = async () => {
       try {
-        let query = supabase
+        const { data, error } = await supabase
           .from("business_settings")
           .select("value")
-          .eq("key", "contract_template");
-
-        if (tenantId) {
-          query = query.eq("tenant_id", tenantId);
-        }
-
-        const { data, error } = await query.maybeSingle();
+          .eq("key", "contract_template")
+          .eq("tenant_id", tenantId)
+          .maybeSingle();
 
         if (error) throw error;
 
@@ -39,7 +37,9 @@ export default function Terms() {
             .replace(/\{vehicle_brand\}/g, "[Vehicle Brand]")
             .replace(/\{vehicle_model\}/g, "[Vehicle Model]")
             .replace(/\{vehicle_plate\}/g, "[License Plate]")
-            .replace(/\{contract_number\}/g, "[Contract Number]");
+            .replace(/\{contract_number\}/g, "[Contract Number]")
+            .replace(/\{daily_rate\}/g, "the daily rate")
+            .replace(/\{current_date\}/g, new Date().toLocaleDateString());
 
           setTermsContent(content);
         } else {
