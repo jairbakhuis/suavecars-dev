@@ -4,20 +4,27 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { useTranslation } from "react-i18next";
+import { useTenant } from "@/contexts/TenantContext";
 
 export default function Terms() {
   const { t } = useTranslation();
+  const { tenantId } = useTenant();
   const [termsContent, setTermsContent] = useState<string>("");
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const fetchTerms = async () => {
       try {
-        const { data, error } = await supabase
+        let query = supabase
           .from("business_settings")
           .select("value")
-          .eq("key", "contract_template")
-          .single();
+          .eq("key", "contract_template");
+
+        if (tenantId) {
+          query = query.eq("tenant_id", tenantId);
+        }
+
+        const { data, error } = await query.maybeSingle();
 
         if (error) throw error;
 
@@ -35,6 +42,8 @@ export default function Terms() {
             .replace(/\{contract_number\}/g, "[Contract Number]");
 
           setTermsContent(content);
+        } else {
+          setTermsContent(t("public.terms.unavailable"));
         }
       } catch (error) {
         console.error("Error fetching terms:", error);
@@ -45,7 +54,7 @@ export default function Terms() {
     };
 
     fetchTerms();
-  }, [t]);
+  }, [t, tenantId]);
 
   const formatContent = (content: string) => {
     const sections = content.split("\n\n");
