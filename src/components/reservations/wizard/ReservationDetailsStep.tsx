@@ -23,7 +23,8 @@ import { useCarModels } from "@/hooks/use-car-models";
 import { useReservations } from "@/hooks/use-reservations";
 import { useActiveSeasons, getSeasonMultiplier } from "@/hooks/use-settings";
 import { CalendarIcon, UserPlus } from "lucide-react";
-import { format, differenceInDays, addDays } from "date-fns";
+import { format, addDays } from "date-fns";
+import { calculateRentalDays } from "@/lib/pricing-utils";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { StepProps } from "./types";
@@ -99,7 +100,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
     }
     
     const baseRate = model.daily_rate;
-    const days = Math.max(1, differenceInDays(state.end_date, state.start_date));
+    const days = calculateRentalDays(state.start_date, state.end_date);
     let totalRentalCost = 0;
     const breakdown: { date: Date; rate: number; multiplier: number }[] = [];
     

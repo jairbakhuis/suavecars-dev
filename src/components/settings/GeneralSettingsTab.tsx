@@ -39,6 +39,7 @@ export function GeneralSettingsTab() {
   const [downpaymentAmount, setDownpaymentAmount] = useState("");
   const [fuelPricePerEighth, setFuelPricePerEighth] = useState("");
   const [exchangeRates, setExchangeRates] = useState<Record<string, string>>({});
+  const [gracePeriodHours, setGracePeriodHours] = useState("0");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Track initial values to avoid saving on first render
@@ -86,6 +87,9 @@ export function GeneralSettingsTab() {
       if (rateSetting) rates[c.code] = rateSetting.value;
     });
     setExchangeRates(rates);
+
+    const gracePeriodSetting = settings?.find((s) => s.key === "grace_period_hours");
+    if (gracePeriodSetting) setGracePeriodHours(gracePeriodSetting.value);
 
     const langSetting = settings?.find((s) => s.key === "website_language");
     if (langSetting?.value && langSetting.value !== i18n.language) {
@@ -240,6 +244,15 @@ export function GeneralSettingsTab() {
       return;
     }
     autoSave("modification_cutoff_hours", modificationCutoff);
+  };
+
+  const handleGracePeriodBlur = () => {
+    const hours = parseFloat(gracePeriodHours);
+    if (isNaN(hours) || hours < 0) {
+      toast.error(t("settings.gracePeriodInvalid", "Please enter a valid grace period"));
+      return;
+    }
+    autoSave("grace_period_hours", gracePeriodHours);
   };
 
   if (isLoading) {
@@ -688,6 +701,40 @@ export function GeneralSettingsTab() {
               />
               <p className="text-sm text-muted-foreground">
                 {t("settings.cutoffZeroHint")}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Grace Period */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="h-5 w-5" />
+            {t("settings.gracePeriod", "Rental Grace Period")}
+          </CardTitle>
+          <CardDescription>
+            {t("settings.gracePeriodDescription", "Rental periods are calculated per 24 hours. Any started 24-hour period is charged as a full rental day. Set a grace period to allow a buffer before charging an extra day.")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 max-w-sm">
+            <div className="space-y-2">
+              <Label htmlFor="grace-period">{t("settings.gracePeriodHours", "Grace period (hours)")}</Label>
+              <Input
+                id="grace-period"
+                type="number"
+                min="0"
+                max="24"
+                step="0.5"
+                value={gracePeriodHours}
+                onChange={(e) => setGracePeriodHours(e.target.value)}
+                onBlur={handleGracePeriodBlur}
+                placeholder="0"
+              />
+              <p className="text-sm text-muted-foreground">
+                {t("settings.gracePeriodHint", "Set to 0 for no grace period. Example: with a 2-hour grace period, a return up to 2 hours past the 24-hour mark won't be charged as an extra day.")}
               </p>
             </div>
           </div>

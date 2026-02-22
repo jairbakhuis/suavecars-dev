@@ -7,6 +7,37 @@
  * Example: 38 days = 1 month (30d) + 1 week (7d) + 1 day
  */
 
+/**
+ * Calculate the number of billable rental days based on 24-hour cycles.
+ * 
+ * Every started 24-hour block counts as a full rental day.
+ * An optional grace period (in hours) allows a buffer before charging an extra day.
+ * 
+ * @param startDate - Pickup date/time
+ * @param endDate - Return date/time
+ * @param gracePeriodHours - Number of grace hours before charging an extra day (default: 0)
+ * @returns Number of billable rental days (minimum 1)
+ */
+export function calculateRentalDays(
+  startDate: Date,
+  endDate: Date,
+  gracePeriodHours: number = 0
+): number {
+  const diffMs = endDate.getTime() - startDate.getTime();
+  if (diffMs <= 0) return 1;
+
+  const totalHours = diffMs / (1000 * 60 * 60);
+  const fullDays = Math.floor(totalHours / 24);
+  const remainingHours = totalHours - fullDays * 24;
+
+  // If remaining hours exceed the grace period, charge an extra day
+  if (remainingHours > gracePeriodHours) {
+    return Math.max(1, fullDays + 1);
+  }
+
+  return Math.max(1, fullDays);
+}
+
 export interface TieredRates {
   dailyRate: number;
   weeklyRate?: number | null;

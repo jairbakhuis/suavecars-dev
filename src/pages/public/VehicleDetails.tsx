@@ -22,7 +22,7 @@ import {
   Calendar,
   Shield
 } from "lucide-react";
-import { differenceInDays } from "date-fns";
+import { calculateRentalDays } from "@/lib/pricing-utils";
 import { DateRange } from "react-day-picker";
 import { useTranslation } from "react-i18next";
 
@@ -55,7 +55,7 @@ export default function VehicleDetails() {
   const cutoffHours = getSetting("modification_cutoff_hours", "24");
   const { data: availability, isLoading: checkingAvailability } = useCarModelAvailability(id, dateRange?.from, dateRange?.to);
 
-  const days = dateRange?.from && dateRange?.to ? differenceInDays(dateRange.to, dateRange.from) || 1 : 0;
+  const days = dateRange?.from && dateRange?.to ? calculateRentalDays(dateRange.from, dateRange.to) : 0;
 
   const handleBookNow = () => {
     if (!availability?.availableVehicleId || !dateRange?.from || !dateRange?.to) return;
