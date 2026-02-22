@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -40,15 +41,21 @@ import {
   Edit2,
   Fuel,
   Loader2,
+  Mail,
   MapPin,
   Package,
+  Percent,
   Plus,
   Save,
+  Tag,
   Trash2,
   Users,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useInvoices, useUpdateInvoice } from "@/hooks/use-invoices";
+import { supabase } from "@/integrations/supabase/client";
+import { useBusinessSettings } from "@/hooks/use-settings";
 
 interface ReservationDetailsTabProps {
   reservation: Reservation;
@@ -69,6 +76,15 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const [selectedExtraId, setSelectedExtraId] = useState("");
   const [extraQuantity, setExtraQuantity] = useState(1);
   const [keepPricing, setKeepPricing] = useState(true);
+  const [isEditingDiscount, setIsEditingDiscount] = useState(false);
+  const [isSavingDiscount, setIsSavingDiscount] = useState(false);
+  const [discountData, setDiscountData] = useState({
+    enabled: false,
+    type: "percentage" as "percentage" | "fixed",
+    value: 0,
+    target: "rental" as "rental" | "delivery" | "both",
+    label: "",
+  });
   const [editData, setEditData] = useState({
     start_date: new Date(reservation.start_date),
     end_date: new Date(reservation.end_date),
@@ -85,9 +101,17 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const { data: allReservations = [] } = useReservations();
   const { data: rentalExtras = [] } = useRentalExtras();
   const { data: reservationExtras = [], refetch: refetchExtras } = useReservationExtras(reservation.id);
+  const { data: invoices = [] } = useInvoices();
+  const { data: settings = [] } = useBusinessSettings();
   const updateReservation = useUpdateReservation();
+  const updateInvoice = useUpdateInvoice();
   const addExtra = useAddReservationExtra();
   const removeExtra = useRemoveReservationExtra();
+
+  // Find the rental invoice for this reservation
+  const rentalInvoice = invoices.find(
+    (inv) => inv.reservation_id === reservation.id && inv.invoice_type === "rental"
+  );
 
   const vehicle = reservation.vehicles;
   const carModel = vehicle?.car_models;
@@ -96,13 +120,21 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const endDate = new Date(reservation.end_date);
   const rentalDays = calculateRentalDays(startDate, endDate);
 
-
   // Calculate pricing
   const baseRentalCost = reservation.daily_rate * rentalDays;
   const pickupFee = reservation.pickup_location?.pickup_fee || 0;
   const dropoffFee = reservation.return_location?.dropoff_fee || 0;
   const extrasTotal = reservationExtras.reduce((sum, re) => sum + re.total_price, 0);
-  const grandTotal = baseRentalCost + pickupFee + dropoffFee + extrasTotal;
+  
+  // Get current discount from invoice
+  const currentDiscountAmount = rentalInvoice?.discount_amount || 0;
+  const currentDiscountLabel = rentalInvoice?.notes || "";
+  const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
+  
+  const subtotalBeforeDiscount = baseRentalCost + pickupFee + dropoffFee + extrasTotal;
+  const subtotalAfterDiscount = subtotalBeforeDiscount - currentDiscountAmount;
+  const taxAmount = taxRate > 0 ? subtotalAfterDiscount * (taxRate / 100) : 0;
+  const grandTotal = subtotalAfterDiscount + taxAmount;
 
   // Available extras (not already added)
   const addedExtraIds = reservationExtras.map((re) => re.rental_extra_id);
@@ -271,6 +303,106 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       toast.error("Failed to remove extra");
     }
   };
+
+  const handleStartEditDiscount = () => {
+    // Parse existing discount from invoice notes
+    const hasDiscount = currentDiscountAmount > 0;
+    if (hasDiscount && currentDiscountLabel) {
+      // Try to parse the discount label back to config
+      const percentMatch = currentDiscountLabel.match(/^(\d+(?:\.\d+)?)% off (rental|delivery|both)/);
+      const fixedMatch = currentDiscountLabel.match(/^\$(\d+(?:\.\d+)?) off (rental|delivery|both)/);
+      if (percentMatch) {
+        setDiscountData({
+          enabled: true,
+          type: "percentage",
+          value: parseFloat(percentMatch[1]),
+          target: percentMatch[2] as "rental" | "delivery" | "both",
+          label: currentDiscountLabel.replace(/^[^-]*- ?/, ""),
+        });
+      } else if (fixedMatch) {
+        setDiscountData({
+          enabled: true,
+          type: "fixed",
+          value: parseFloat(fixedMatch[1]),
+          target: fixedMatch[2] as "rental" | "delivery" | "both",
+          label: currentDiscountLabel.replace(/^[^-]*- ?/, ""),
+        });
+      } else {
+        setDiscountData({ enabled: true, type: "fixed", value: currentDiscountAmount, target: "both", label: currentDiscountLabel });
+      }
+    } else {
+      setDiscountData({ enabled: false, type: "percentage", value: 0, target: "rental", label: "" });
+    }
+    setIsEditingDiscount(true);
+  };
+
+  const calculateNewDiscountAmount = () => {
+    if (!discountData.enabled || discountData.value <= 0) return 0;
+    let applicableAmount = 0;
+    if (discountData.target === "rental") applicableAmount = baseRentalCost;
+    else if (discountData.target === "delivery") applicableAmount = pickupFee + dropoffFee;
+    else applicableAmount = baseRentalCost + pickupFee + dropoffFee;
+
+    if (discountData.type === "percentage") {
+      return Math.min(applicableAmount, applicableAmount * (discountData.value / 100));
+    }
+    return Math.min(applicableAmount, discountData.value);
+  };
+
+  const handleSaveDiscount = async (sendEmail: boolean) => {
+    setIsSavingDiscount(true);
+    try {
+      const newDiscountAmount = calculateNewDiscountAmount();
+      const discountLabel = discountData.enabled && discountData.value > 0
+        ? `${discountData.type === "percentage" ? `${discountData.value}%` : `$${discountData.value}`} off ${discountData.target}${discountData.label ? ` - ${discountData.label}` : ""}`
+        : null;
+
+      const newSubtotal = subtotalBeforeDiscount - newDiscountAmount;
+      const newTaxAmount = taxRate > 0 ? newSubtotal * (taxRate / 100) : 0;
+      const newGrandTotal = newSubtotal + newTaxAmount;
+
+      // Update reservation total
+      await updateReservation.mutateAsync({
+        id: reservation.id,
+        total_amount: newGrandTotal,
+      });
+
+      // Update invoice
+      if (rentalInvoice) {
+        await updateInvoice.mutateAsync({
+          id: rentalInvoice.id,
+          subtotal: subtotalBeforeDiscount,
+          discount_amount: newDiscountAmount > 0 ? newDiscountAmount : null,
+          tax_amount: newTaxAmount,
+          total_amount: newGrandTotal,
+          notes: discountLabel,
+        });
+      }
+
+      // Send updated confirmation email
+      if (sendEmail) {
+        try {
+          await supabase.functions.invoke("send-reservation-email", {
+            body: { reservationId: reservation.id },
+          });
+          toast.success("Discount applied and confirmation email sent!");
+        } catch {
+          toast.success("Discount applied but email could not be sent");
+        }
+      } else {
+        toast.success("Discount applied successfully");
+      }
+
+      setIsEditingDiscount(false);
+      onUpdate();
+    } catch (error) {
+      console.error("Error saving discount:", error);
+      toast.error("Failed to save discount");
+    } finally {
+      setIsSavingDiscount(false);
+    }
+  };
+
 
   const getCategoryColor = (category: string | null) => {
     switch (category) {
@@ -845,6 +977,141 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         </CardContent>
       </Card>
 
+      {/* Discount Card */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Tag className="h-4 w-4" />
+              Discount / Special Rate
+            </CardTitle>
+            {!isEditingDiscount && (
+              <Button variant="outline" size="sm" onClick={handleStartEditDiscount}>
+                <Edit2 className="mr-1 h-4 w-4" />
+                {currentDiscountAmount > 0 ? "Edit" : "Add Discount"}
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {isEditingDiscount ? (
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="discount-enabled"
+                  checked={discountData.enabled}
+                  onCheckedChange={(checked) => setDiscountData(prev => ({ ...prev, enabled: checked }))}
+                />
+                <Label htmlFor="discount-enabled">Enable Discount</Label>
+              </div>
+
+              {discountData.enabled && (
+                <>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Type</Label>
+                      <RadioGroup
+                        value={discountData.type}
+                        onValueChange={(v) => setDiscountData(prev => ({ ...prev, type: v as "percentage" | "fixed" }))}
+                        className="flex gap-4"
+                      >
+                        <div className="flex items-center gap-2">
+                          <RadioGroupItem value="percentage" id="disc-pct" />
+                          <Label htmlFor="disc-pct" className="flex items-center gap-1 cursor-pointer">
+                            <Percent className="h-3 w-3" /> Percentage
+                          </Label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <RadioGroupItem value="fixed" id="disc-fixed" />
+                          <Label htmlFor="disc-fixed" className="flex items-center gap-1 cursor-pointer">
+                            <DollarSign className="h-3 w-3" /> Fixed
+                          </Label>
+                        </div>
+                      </RadioGroup>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Value</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={discountData.type === "percentage" ? 100 : undefined}
+                        step={discountData.type === "percentage" ? 1 : 0.01}
+                        value={discountData.value || ""}
+                        onChange={(e) => setDiscountData(prev => ({ ...prev, value: parseFloat(e.target.value) || 0 }))}
+                        placeholder={discountData.type === "percentage" ? "e.g. 10" : "e.g. 25.00"}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Apply to</Label>
+                    <RadioGroup
+                      value={discountData.target}
+                      onValueChange={(v) => setDiscountData(prev => ({ ...prev, target: v as "rental" | "delivery" | "both" }))}
+                      className="flex gap-4"
+                    >
+                      <div className="flex items-center gap-2">
+                        <RadioGroupItem value="rental" id="target-rental" />
+                        <Label htmlFor="target-rental" className="cursor-pointer">Rental rate</Label>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <RadioGroupItem value="delivery" id="target-delivery" />
+                        <Label htmlFor="target-delivery" className="cursor-pointer">Delivery fee</Label>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <RadioGroupItem value="both" id="target-both" />
+                        <Label htmlFor="target-both" className="cursor-pointer">Both</Label>
+                      </div>
+                    </RadioGroup>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Label (optional)</Label>
+                    <Input
+                      value={discountData.label}
+                      onChange={(e) => setDiscountData(prev => ({ ...prev, label: e.target.value }))}
+                      placeholder="e.g. Returning customer, Special rate"
+                    />
+                  </div>
+
+                  {discountData.value > 0 && (
+                    <div className="bg-muted/50 border rounded-md p-3">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Discount amount:</span>
+                        <span className="font-semibold text-green-600">-${calculateNewDiscountAmount().toFixed(2)}</span>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+
+              <div className="flex gap-2 justify-end pt-2">
+                <Button variant="outline" size="sm" onClick={() => setIsEditingDiscount(false)} disabled={isSavingDiscount}>
+                  Cancel
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => handleSaveDiscount(false)} disabled={isSavingDiscount}>
+                  {isSavingDiscount ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}
+                  Save
+                </Button>
+                <Button size="sm" onClick={() => handleSaveDiscount(true)} disabled={isSavingDiscount}>
+                  {isSavingDiscount ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Mail className="mr-1 h-4 w-4" />}
+                  Save & Send Email
+                </Button>
+              </div>
+            </div>
+          ) : currentDiscountAmount > 0 ? (
+            <div className="flex justify-between items-center">
+              <div>
+                <p className="text-sm text-muted-foreground">{currentDiscountLabel || "Custom discount"}</p>
+              </div>
+              <span className="font-semibold text-green-600">-${currentDiscountAmount.toFixed(2)}</span>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">No discount applied</p>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Unified Pricing Summary */}
       <Card>
         <CardHeader className="pb-3">
@@ -892,6 +1159,25 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                   </div>
                 ))}
               </>
+            )}
+
+            {/* Discount */}
+            {currentDiscountAmount > 0 && (
+              <>
+                <Separator className="my-2" />
+                <div className="flex justify-between text-sm text-green-600">
+                  <span>Discount {currentDiscountLabel ? `(${currentDiscountLabel})` : ""}</span>
+                  <span>-${currentDiscountAmount.toFixed(2)}</span>
+                </div>
+              </>
+            )}
+
+            {/* Tax */}
+            {taxAmount > 0 && (
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                <span>${taxAmount.toFixed(2)}</span>
+              </div>
             )}
 
             {/* Deposit */}
