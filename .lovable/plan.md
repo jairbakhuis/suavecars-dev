@@ -1,44 +1,43 @@
 
 
+## Fix Default Exchange Rate and Add Currency Input Selector to Fleet Dialogs
 
-# Fix: Make Widgets Work in WordPress via JS Loader + POST
+### What's changing
 
-## The Problem
+**1. Fix the wrong XCG default exchange rate**
 
-Supabase Edge Functions **do not support serving HTML via GET requests** — the gateway rewrites `Content-Type: text/html` to `text/plain` for all GET responses. This means `<iframe src="...?action=widget">` will never render HTML.
+The current default rate for XCG is set to 1.79 (relative to USD), which is incorrect. The correct value for 1 XCG is approximately 0.56 USD (or 0.471714 EUR). The `DEFAULT_RATES_TO_USD` map will be updated to reflect the accurate rate.
 
-## The Solution: JS Loader with POST-based Widget Fetching
+**2. Remove hardcoded euro symbol from dialog labels**
 
-The loader script (`action=loader`) now fetches widget HTML via **POST** (which preserves `text/html` Content-Type) and injects it into an iframe using `srcdoc`. This works everywhere — WordPress, Wix, Squarespace, any site builder.
+Three dialogs currently show `Amount (€)` regardless of the tenant's base currency. These will be updated to dynamically show the base currency symbol from settings.
 
-### How It Works
+**3. Add currency input selector to all three fleet dialogs**
 
-The tenant adds this to their WordPress page (Custom HTML block, shortcode, or functions.php):
+Each dialog (Road Tax, Insurance, Inspection) will get a small currency dropdown next to the amount field. When a tenant selects a different currency (e.g. XCG), a conversion preview will appear showing the equivalent in the base currency. On save, the amount is converted and stored in the base currency.
 
-```html
-<div data-sf-tenant="demo-saas" data-sf-widget="vehicles"></div>
-<script src="https://[project-url]/functions/v1/booking-api?action=loader"></script>
-```
+### Technical Details
 
-The loader script:
-1. Finds all `[data-sf-tenant]` divs on the page
-2. Fetches widget HTML via POST to the booking-api
-3. Creates an iframe with `srcdoc` containing the HTML
-4. Auto-resizes via `postMessage`
+**File: `src/hooks/use-currency.ts`**
+- Update `DEFAULT_RATES_TO_USD` to use the correct XCG rate: `XCG: 0.56` (approximately 1 XCG = 0.56 USD, which gives 1 XCG = ~0.47 EUR)
+- Add a new exported helper function `convertToBaseCurrency(amount, fromCurrency, baseCurrency, settings)` that divides by the exchange rate to convert back to the base currency. This reuses the existing rate lookup logic.
 
-### Key Technical Detail
+**File: `src/components/fleet/VehicleRoadTaxDialog.tsx`**
+- Import `useCurrency`, `SUPPORTED_CURRENCIES`, and `formatCurrency`
+- Add `inputCurrency` state (defaults to base currency)
+- Replace hardcoded `Amount (€)` label with `Amount ({currencySymbol})`
+- Add a currency `Select` dropdown next to the amount input
+- Show a conversion preview below the amount when `inputCurrency` differs from base (e.g. "= EUR 100.00")
+- On submit, convert the entered amount to the base currency before saving
+- Append original payment info to the notes field (e.g. "Paid: cg179.00 XCG")
 
-- **GET requests** to Supabase Edge Functions cannot return `text/html` (platform restriction)
-- **POST requests** can return `text/html` — the `htmlResponse` helper works correctly for POST
-- The loader uses `application/javascript` Content-Type (supported for GET) and internally uses POST to fetch HTML
-- Widget HTML is injected via `iframe.srcdoc` which renders correctly regardless of the source URL's Content-Type
+**File: `src/components/fleet/VehicleInsuranceDialog.tsx`**
+- Same pattern as Road Tax: add `inputCurrency`, currency selector next to premium amount, conversion preview, convert on save
 
-### Available Widget Types
+**File: `src/components/fleet/VehiclePeriodicInspectionDialog.tsx`**
+- Same pattern: add `inputCurrency`, currency selector next to cost field, conversion preview, convert on save
 
-- `hero` — Date/location search form
-- `vehicles` — Vehicle grid with pricing
-- `booking` — CTA button linking to booking flow
+### No database changes needed
 
-### Files Modified
+Amounts continue to be stored in the base currency. The tab views already use `formatBase()` from `useCurrency()` to display amounts correctly.
 
-1. **`supabase/functions/booking-api/index.ts`** — Loader now uses POST + srcdoc instead of GET iframe src
