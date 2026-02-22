@@ -2,8 +2,9 @@ import jsPDF from "jspdf";
 import { format } from "date-fns";
 import { ContractData, TERMS_AND_CONDITIONS, processContractTemplate } from "./contract-template";
 import { formatCurrencySimple } from "@/hooks/use-currency";
+import { addLogoToHeader } from "./pdf-logo-helper";
 
-export async function generateContractPdf(data: ContractData, customTemplate?: string, currencyCode?: string): Promise<Blob> {
+export async function generateContractPdf(data: ContractData, customTemplate?: string, currencyCode?: string, logoUrl?: string): Promise<Blob> {
   const fmt = (amount: number) => formatCurrencySimple(amount, currencyCode || "EUR");
   const pdf = new jsPDF({
     orientation: "portrait",
@@ -16,6 +17,10 @@ export async function generateContractPdf(data: ContractData, customTemplate?: s
   const margin = 20;
   const contentWidth = pageWidth - margin * 2;
   let y = margin;
+
+  // Add logo
+  const logoHeight = await addLogoToHeader(pdf, logoUrl, margin, y);
+  if (logoHeight > 0) y += logoHeight + 5;
 
   // Helper to add new page if needed
   const checkPageBreak = (requiredHeight: number) => {
@@ -303,8 +308,8 @@ export async function generateContractPdf(data: ContractData, customTemplate?: s
   return pdf.output("blob");
 }
 
-export async function downloadContractPdf(data: ContractData, filename?: string, customTemplate?: string, currencyCode?: string): Promise<void> {
-  const blob = await generateContractPdf(data, customTemplate, currencyCode);
+export async function downloadContractPdf(data: ContractData, filename?: string, customTemplate?: string, currencyCode?: string, logoUrl?: string): Promise<void> {
+  const blob = await generateContractPdf(data, customTemplate, currencyCode, logoUrl);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

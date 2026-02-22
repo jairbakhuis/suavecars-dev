@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import { format } from "date-fns";
 import vehicleDiagramImage from "@/assets/vehicle-damage-diagram.png";
+import { addLogoToHeader } from "./pdf-logo-helper";
 
 function formatFuelLevel(level: string): string {
   const map: Record<string, string> = {
@@ -41,6 +42,7 @@ export interface ReturnDocumentData {
   companyAddress?: string;
   companyPhone?: string;
   inspectedBy?: string;
+  logoUrl?: string;
 }
 
 export async function generateReturnDocumentPdf(data: ReturnDocumentData): Promise<Blob> {
@@ -62,6 +64,10 @@ export async function generateReturnDocumentPdf(data: ReturnDocumentData): Promi
       y = margin;
     }
   };
+
+  // Add logo
+  const logoHeight = await addLogoToHeader(pdf, data.logoUrl, margin, y);
+  if (logoHeight > 0) y += logoHeight + 5;
 
   // Header
   pdf.setFontSize(20);

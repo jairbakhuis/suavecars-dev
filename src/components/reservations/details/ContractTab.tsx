@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTenant } from "@/contexts/TenantContext";
 import { format } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,7 @@ interface ContractTabProps {
 export function ContractTab({ contract, reservation }: ContractTabProps) {
   const [generatingPdf, setGeneratingPdf] = useState(false);
   const [viewingContract, setViewingContract] = useState(false);
+  const { tenantLogoUrl } = useTenant();
 
   const { data: reservationExtras = [] } = useReservationExtras(reservation.id);
   const { data: settings = [] } = useBusinessSettings();
@@ -232,6 +234,7 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
       signatureUrl: contract?.signature_url || undefined,
       signedAt: contract?.signed_at ? new Date(contract.signed_at) : undefined,
       currencyCode,
+      logoUrl: tenantLogoUrl || undefined,
     };
   };
 
@@ -328,6 +331,7 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
       companyAddress: companyAddress || undefined,
       companyPhone: companyPhone || undefined,
       inspectedBy: returnInspection.inspected_by || undefined,
+      logoUrl: tenantLogoUrl || undefined,
     };
   };
 

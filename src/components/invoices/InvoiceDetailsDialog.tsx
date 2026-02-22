@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useTenant } from "@/contexts/TenantContext";
 import { useQuery } from "@tanstack/react-query";
 import {
   Dialog,
@@ -88,6 +89,7 @@ export function InvoiceDetailsDialog({
   const updateReservation = useUpdateReservation();
   const { getSetting } = useSettings();
   const { format: formatCurrency, currencyCode, formatSimple } = useCurrency();
+  const { tenantLogoUrl } = useTenant();
   const [isEditing, setIsEditing] = useState(false);
   const [isRecordingPayment, setIsRecordingPayment] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>("pending");
@@ -246,6 +248,7 @@ export function InvoiceDetailsDialog({
         companyInfo,
         taxRate,
         currencyCode,
+        logoUrl: tenantLogoUrl || undefined,
       });
     } catch (error) {
       toast.error("Failed to view PDF");
@@ -262,6 +265,7 @@ export function InvoiceDetailsDialog({
         companyInfo,
         taxRate,
         currencyCode,
+        logoUrl: tenantLogoUrl || undefined,
       });
       toast.success("Invoice downloaded");
     } catch (error) {

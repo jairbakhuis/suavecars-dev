@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { ContractData, TERMS_AND_CONDITIONS, processContractTemplate } from "./contract-template";
 import vehicleDiagramImage from "@/assets/vehicle-damage-diagram.png";
 import { formatCurrencySimple } from "@/hooks/use-currency";
+import { addLogoToHeader } from "./pdf-logo-helper";
 
 export interface InvoiceData {
   invoiceNumber: string;
@@ -57,9 +58,10 @@ export interface DocumentPackageData {
   signatureUrl?: string;
   signedAt?: Date;
   currencyCode?: string;
+  logoUrl?: string;
 }
 
-function generateInvoicePage(doc: jsPDF, data: InvoiceData, currencyCode: string = "EUR"): number {
+async function generateInvoicePage(doc: jsPDF, data: InvoiceData, currencyCode: string = "EUR", logoUrl?: string): Promise<number> {
   const fmt = (amount: number) => formatCurrencySimple(amount, currencyCode);
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -74,6 +76,10 @@ function generateInvoicePage(doc: jsPDF, data: InvoiceData, currencyCode: string
       y = margin;
     }
   };
+
+  // Add logo
+  const logoHeight = await addLogoToHeader(doc, logoUrl, margin, y);
+  if (logoHeight > 0) y += logoHeight + 5;
 
   // Header - INVOICE
   doc.setFontSize(24);
@@ -247,7 +253,7 @@ function generateInvoicePage(doc: jsPDF, data: InvoiceData, currencyCode: string
   return y;
 }
 
-function generateContractPage(doc: jsPDF, data: ContractData, customTemplate?: string, currencyCode: string = "EUR"): void {
+async function generateContractPage(doc: jsPDF, data: ContractData, customTemplate?: string, currencyCode: string = "EUR", logoUrl?: string): Promise<void> {
   const fmt = (amount: number) => formatCurrencySimple(amount, currencyCode);
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -262,6 +268,10 @@ function generateContractPage(doc: jsPDF, data: ContractData, customTemplate?: s
       y = margin;
     }
   };
+
+  // Add logo
+  const logoHeight = await addLogoToHeader(doc, logoUrl, margin, y);
+  if (logoHeight > 0) y += logoHeight + 5;
 
   // If custom template, render it
   if (customTemplate) {
@@ -750,11 +760,11 @@ export async function generateDocumentPackagePdf(data: DocumentPackageData): Pro
   });
 
   // Page 1: Invoice
-  generateInvoicePage(pdf, data.invoice, data.currencyCode || "EUR");
+  await generateInvoicePage(pdf, data.invoice, data.currencyCode || "EUR", data.logoUrl);
 
   // Page 2: Contract
   pdf.addPage();
-  generateContractPage(pdf, data.contract, data.customTemplate, data.currencyCode || "EUR");
+  await generateContractPage(pdf, data.contract, data.customTemplate, data.currencyCode || "EUR", data.logoUrl);
 
   // Page 3: Damage Report (if damage markers are provided)
   if (data.damageMarkers !== undefined) {
