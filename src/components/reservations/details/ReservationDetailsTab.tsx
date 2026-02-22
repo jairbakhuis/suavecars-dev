@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+
 import {
   Select,
   SelectContent,
@@ -78,13 +78,12 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const [keepPricing, setKeepPricing] = useState(true);
   const [isEditingDiscount, setIsEditingDiscount] = useState(false);
   const [isSavingDiscount, setIsSavingDiscount] = useState(false);
-  const [discountData, setDiscountData] = useState({
-    enabled: false,
-    type: "percentage" as "percentage" | "fixed",
-    value: 0,
-    target: "rental" as string,
-    label: "",
-  });
+  const [discountRows, setDiscountRows] = useState<Array<{
+    type: "percentage" | "fixed";
+    value: number;
+    target: string;
+    label: string;
+  }>>([]);
   const [editData, setEditData] = useState({
     start_date: new Date(reservation.start_date),
     end_date: new Date(reservation.end_date),
@@ -308,58 +307,52 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     // Parse existing discount from invoice notes
     const hasDiscount = currentDiscountAmount > 0;
     if (hasDiscount && currentDiscountLabel) {
-      // Try to parse the discount label back to config
-      const percentMatch = currentDiscountLabel.match(/^(\d+(?:\.\d+)?)% off (rental|delivery|both)/);
-      const fixedMatch = currentDiscountLabel.match(/^\$(\d+(?:\.\d+)?) off (rental|delivery|both)/);
-      if (percentMatch) {
-        setDiscountData({
-          enabled: true,
-          type: "percentage",
-          value: parseFloat(percentMatch[1]),
-          target: percentMatch[2] as "rental" | "delivery" | "both",
-          label: currentDiscountLabel.replace(/^[^-]*- ?/, ""),
-        });
-      } else if (fixedMatch) {
-        setDiscountData({
-          enabled: true,
-          type: "fixed",
-          value: parseFloat(fixedMatch[1]),
-          target: fixedMatch[2] as "rental" | "delivery" | "both",
-          label: currentDiscountLabel.replace(/^[^-]*- ?/, ""),
-        });
-      } else {
-        setDiscountData({ enabled: true, type: "fixed", value: currentDiscountAmount, target: "both", label: currentDiscountLabel });
-      }
+      // Try to parse semicolon-separated discount entries
+      const entries = currentDiscountLabel.split(";").map(s => s.trim()).filter(Boolean);
+      const parsed = entries.map(entry => {
+        const percentMatch = entry.match(/^(\d+(?:\.\d+)?)% off (\S+)/);
+        const fixedMatch = entry.match(/^\$(\d+(?:\.\d+)?) off (\S+)/);
+        if (percentMatch) {
+          return { type: "percentage" as const, value: parseFloat(percentMatch[1]), target: percentMatch[2], label: entry.replace(/^[^-]*- ?/, "") };
+        } else if (fixedMatch) {
+          return { type: "fixed" as const, value: parseFloat(fixedMatch[1]), target: fixedMatch[2], label: entry.replace(/^[^-]*- ?/, "") };
+        }
+        return { type: "fixed" as const, value: currentDiscountAmount, target: "rental", label: entry };
+      });
+      setDiscountRows(parsed.length > 0 ? parsed : [{ type: "fixed", value: currentDiscountAmount, target: "rental", label: currentDiscountLabel }]);
     } else {
-      setDiscountData({ enabled: false, type: "percentage", value: 0, target: "rental", label: "" });
+      setDiscountRows([]);
     }
     setIsEditingDiscount(true);
   };
 
   const calculateNewDiscountAmount = () => {
-    if (!discountData.enabled || discountData.value <= 0) return 0;
-    let applicableAmount = 0;
-    if (discountData.target === "rental") applicableAmount = baseRentalCost;
-    else if (discountData.target === "delivery") applicableAmount = pickupFee + dropoffFee;
-    else if (discountData.target === "both") applicableAmount = baseRentalCost + pickupFee + dropoffFee;
-    else {
-      // Target is an extra_id
-      const extra = reservationExtras.find((e) => e.rental_extra_id === discountData.target);
-      applicableAmount = extra?.total_price || 0;
-    }
-
-    if (discountData.type === "percentage") {
-      return Math.min(applicableAmount, applicableAmount * (discountData.value / 100));
-    }
-    return Math.min(applicableAmount, discountData.value);
+    return discountRows.reduce((total, row) => {
+      if (row.value <= 0) return total;
+      let applicableAmount = 0;
+      if (row.target === "rental") applicableAmount = baseRentalCost;
+      else if (row.target === "delivery") applicableAmount = pickupFee + dropoffFee;
+      else if (row.target === "both") applicableAmount = baseRentalCost + pickupFee + dropoffFee;
+      else {
+        const extra = reservationExtras.find((e) => e.rental_extra_id === row.target);
+        applicableAmount = extra?.total_price || 0;
+      }
+      if (row.type === "percentage") {
+        return total + Math.min(applicableAmount, applicableAmount * (row.value / 100));
+      }
+      return total + Math.min(applicableAmount, row.value);
+    }, 0);
   };
 
   const handleSaveDiscount = async (sendEmail: boolean) => {
     setIsSavingDiscount(true);
     try {
       const newDiscountAmount = calculateNewDiscountAmount();
-      const discountLabel = discountData.enabled && discountData.value > 0
-        ? `${discountData.type === "percentage" ? `${discountData.value}%` : `$${discountData.value}`} off ${discountData.target}${discountData.label ? ` - ${discountData.label}` : ""}`
+      const activeRows = discountRows.filter(r => r.value > 0);
+      const discountLabel = activeRows.length > 0
+        ? activeRows.map(r => 
+            `${r.type === "percentage" ? `${r.value}%` : `$${r.value}`} off ${r.target}${r.label ? ` - ${r.label}` : ""}`
+          ).join("; ")
         : null;
 
       const newSubtotal = subtotalBeforeDiscount - newDiscountAmount;
@@ -1001,96 +994,111 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         <CardContent>
           {isEditingDiscount ? (
             <div className="space-y-4">
-              <div className="flex items-center gap-3">
-                <Switch
-                  id="discount-enabled"
-                  checked={discountData.enabled}
-                  onCheckedChange={(checked) => setDiscountData(prev => ({ ...prev, enabled: checked }))}
-                />
-                <Label htmlFor="discount-enabled">Enable Discount</Label>
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">Discount rows</span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDiscountRows(prev => [...prev, { type: "fixed", value: 0, target: "rental", label: "" }])}
+                >
+                  <Plus className="mr-1 h-3 w-3" />
+                  Add Row
+                </Button>
               </div>
 
-              {discountData.enabled && (
-                <>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Type</Label>
-                      <RadioGroup
-                        value={discountData.type}
-                        onValueChange={(v) => setDiscountData(prev => ({ ...prev, type: v as "percentage" | "fixed" }))}
-                        className="flex gap-4"
+              {discountRows.length === 0 && (
+                <p className="text-sm text-muted-foreground text-center py-2">No discounts. Click "Add Row" to add one.</p>
+              )}
+
+              {discountRows.map((row, index) => (
+                <div key={index} className="border rounded-lg p-3 space-y-3 bg-muted/30">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground">Discount {index + 1}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 text-destructive hover:text-destructive"
+                      onClick={() => setDiscountRows(prev => prev.filter((_, i) => i !== index))}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Type</Label>
+                      <Select
+                        value={row.type}
+                        onValueChange={(v) => setDiscountRows(prev => prev.map((r, i) => i === index ? { ...r, type: v as "percentage" | "fixed", value: 0 } : r))}
                       >
-                        <div className="flex items-center gap-2">
-                          <RadioGroupItem value="percentage" id="disc-pct" />
-                          <Label htmlFor="disc-pct" className="flex items-center gap-1 cursor-pointer">
-                            <Percent className="h-3 w-3" /> Percentage
-                          </Label>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <RadioGroupItem value="fixed" id="disc-fixed" />
-                          <Label htmlFor="disc-fixed" className="flex items-center gap-1 cursor-pointer">
-                            <DollarSign className="h-3 w-3" /> Fixed
-                          </Label>
-                        </div>
-                      </RadioGroup>
+                        <SelectTrigger className="h-9">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="fixed">
+                            <span className="flex items-center gap-1"><DollarSign className="h-3 w-3" /> Fixed</span>
+                          </SelectItem>
+                          <SelectItem value="percentage">
+                            <span className="flex items-center gap-1"><Percent className="h-3 w-3" /> Percentage</span>
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
-                    <div className="space-y-2">
-                      <Label>Value</Label>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">{row.type === "percentage" ? "% off" : "Amount ($)"}</Label>
                       <Input
                         type="number"
                         min={0}
-                        max={discountData.type === "percentage" ? 100 : undefined}
-                        step={discountData.type === "percentage" ? 1 : 0.01}
-                        value={discountData.value || ""}
-                        onChange={(e) => setDiscountData(prev => ({ ...prev, value: parseFloat(e.target.value) || 0 }))}
-                        placeholder={discountData.type === "percentage" ? "e.g. 10" : "e.g. 25.00"}
+                        max={row.type === "percentage" ? 100 : undefined}
+                        step={row.type === "percentage" ? 1 : 0.01}
+                        className="h-9"
+                        value={row.value || ""}
+                        onChange={(e) => setDiscountRows(prev => prev.map((r, i) => i === index ? { ...r, value: parseFloat(e.target.value) || 0 } : r))}
+                        placeholder={row.type === "percentage" ? "10" : "25.00"}
                       />
                     </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Apply to</Label>
+                      <Select
+                        value={row.target}
+                        onValueChange={(v) => setDiscountRows(prev => prev.map((r, i) => i === index ? { ...r, target: v } : r))}
+                      >
+                        <SelectTrigger className="h-9">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="rental">Rental rate</SelectItem>
+                          {reservationExtras.map((resExtra) => {
+                            const extraInfo = rentalExtras.find(e => e.id === resExtra.rental_extra_id);
+                            return (
+                              <SelectItem key={resExtra.rental_extra_id} value={resExtra.rental_extra_id}>
+                                {extraInfo?.name || "Add-on"}
+                              </SelectItem>
+                            );
+                          })}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
-
-                  <div className="space-y-2">
-                    <Label>Apply to</Label>
-                    <RadioGroup
-                      value={discountData.target}
-                      onValueChange={(v) => setDiscountData(prev => ({ ...prev, target: v }))}
-                      className="flex flex-wrap gap-4"
-                    >
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="rental" id="target-rental" />
-                        <Label htmlFor="target-rental" className="cursor-pointer">Rental rate</Label>
-                      </div>
-                      {reservationExtras.map((resExtra) => {
-                        const extraInfo = rentalExtras.find(e => e.id === resExtra.rental_extra_id);
-                        return (
-                          <div key={resExtra.rental_extra_id} className="flex items-center gap-2">
-                            <RadioGroupItem value={resExtra.rental_extra_id} id={`target-extra-${resExtra.rental_extra_id}`} />
-                            <Label htmlFor={`target-extra-${resExtra.rental_extra_id}`} className="cursor-pointer">
-                              {extraInfo?.name || "Add-on"}
-                            </Label>
-                          </div>
-                        );
-                      })}
-                    </RadioGroup>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>Label (optional)</Label>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Reason (optional)</Label>
                     <Input
-                      value={discountData.label}
-                      onChange={(e) => setDiscountData(prev => ({ ...prev, label: e.target.value }))}
+                      className="h-9"
+                      value={row.label}
+                      onChange={(e) => setDiscountRows(prev => prev.map((r, i) => i === index ? { ...r, label: e.target.value } : r))}
                       placeholder="e.g. Returning customer, Special rate"
                     />
                   </div>
+                </div>
+              ))}
 
-                  {discountData.value > 0 && (
-                    <div className="bg-muted/50 border rounded-md p-3">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Discount amount:</span>
-                        <span className="font-semibold text-green-600">-${calculateNewDiscountAmount().toFixed(2)}</span>
-                      </div>
-                    </div>
-                  )}
-                </>
+              {calculateNewDiscountAmount() > 0 && (
+                <div className="bg-muted/50 border rounded-md p-3">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Total discount:</span>
+                    <span className="font-semibold text-green-600">-${calculateNewDiscountAmount().toFixed(2)}</span>
+                  </div>
+                </div>
               )}
 
               <div className="flex gap-2 justify-end pt-2">

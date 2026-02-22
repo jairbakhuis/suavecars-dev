@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -17,8 +16,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { calculateRentalDays } from "@/lib/pricing-utils";
-import { Minus, Plus, Shield, Wrench, Sparkles, DollarSign, Percent, Tag } from "lucide-react";
-import { StepProps, SelectedExtra, DiscountType, DiscountTarget } from "./types";
+import { Minus, Plus, Shield, Wrench, Sparkles, DollarSign, Percent, Tag, Trash2 } from "lucide-react";
+import { StepProps, SelectedExtra, DiscountType, DiscountTarget, DiscountConfig, initialDiscountConfig } from "./types";
 
 const categoryIcons: Record<string, React.ReactNode> = {
   insurance: <Shield className="h-4 w-4" />,
@@ -67,18 +66,17 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
 
   const extrasTotal = state.selectedExtras.reduce((sum, extra) => sum + extra.total_price, 0);
 
-  // Calculate discount amount
-  const calculateDiscountAmount = () => {
-    if (!state.discount.enabled || state.discount.value <= 0) return 0;
+  // Calculate total discount from all discount rows
+  const calculateSingleDiscountAmount = (discount: DiscountConfig) => {
+    if (!discount.enabled || discount.value <= 0) return 0;
     
-    const { type, value, target } = state.discount;
+    const { type, value, target } = discount;
     let applicableAmount = 0;
 
     if (target === "rental") applicableAmount = rentalCost;
     else if (target === "delivery") applicableAmount = deliveryFees;
     else if (target === "both") applicableAmount = rentalCost + deliveryFees;
     else {
-      // Target is an extra_id
       const extra = state.selectedExtras.find((e) => e.extra_id === target);
       applicableAmount = extra?.total_price || 0;
     }
@@ -89,8 +87,10 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
     return Math.min(applicableAmount, value);
   };
 
-  const discountAmount = calculateDiscountAmount();
-  const grandTotal = rentalCost + deliveryFees + extrasTotal - discountAmount;
+  const totalDiscountAmount = state.discounts.reduce(
+    (sum, d) => sum + calculateSingleDiscountAmount(d), 0
+  );
+  const grandTotal = rentalCost + deliveryFees + extrasTotal - totalDiscountAmount;
 
   // Group extras by category
   const groupedExtras = extras.reduce((acc, extra) => {
@@ -121,6 +121,8 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
       setState((prev) => ({
         ...prev,
         selectedExtras: prev.selectedExtras.filter((e) => e.extra_id !== extra.id),
+        // Remove any discounts targeting this extra
+        discounts: prev.discounts.filter((d) => d.target !== extra.id),
       }));
     } else {
       const totalPrice = calculateExtraPrice(extra, 1);
@@ -160,11 +162,31 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
     }));
   };
 
-  const updateDiscount = (updates: Partial<typeof state.discount>) => {
+  const addDiscountRow = () => {
     setState((prev) => ({
       ...prev,
-      discount: { ...prev.discount, ...updates },
+      discounts: [...prev.discounts, { ...initialDiscountConfig }],
     }));
+  };
+
+  const updateDiscountRow = (index: number, updates: Partial<DiscountConfig>) => {
+    setState((prev) => ({
+      ...prev,
+      discounts: prev.discounts.map((d, i) => i === index ? { ...d, ...updates } : d),
+    }));
+  };
+
+  const removeDiscountRow = (index: number) => {
+    setState((prev) => ({
+      ...prev,
+      discounts: prev.discounts.filter((_, i) => i !== index),
+    }));
+  };
+
+  const getTargetLabel = (target: string) => {
+    if (target === "rental") return "rental rate";
+    const extra = state.selectedExtras.find(e => e.extra_id === target);
+    return extra?.name || target;
   };
 
   return (
@@ -281,111 +303,125 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
         </div>
       )}
 
-      {/* Discount Section */}
-      <Card className={state.discount.enabled ? "border-primary/50 bg-primary/5" : ""}>
+      {/* Discounts Section */}
+      <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <CardTitle className="text-sm flex items-center gap-2">
               <Tag className="h-4 w-4" />
-              Discount / Special Rate
+              Discounts / Special Rates
             </CardTitle>
-            <Switch
-              checked={state.discount.enabled}
-              onCheckedChange={(checked) =>
-                updateDiscount({ enabled: checked, value: checked ? state.discount.value : 0 })
-              }
-            />
+            <Button variant="outline" size="sm" onClick={addDiscountRow}>
+              <Plus className="mr-1 h-3 w-3" />
+              Add Discount
+            </Button>
           </div>
           <CardDescription className="text-xs">
-            Apply a custom discount or special negotiated rate
+            Apply one or more discounts to the rental or individual add-ons
           </CardDescription>
         </CardHeader>
-        {state.discount.enabled && (
+        {state.discounts.length > 0 && (
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-3 gap-3">
-              {/* Type */}
-              <div className="space-y-1.5">
-                <Label className="text-xs">Type</Label>
-                <Select
-                  value={state.discount.type}
-                  onValueChange={(v) => updateDiscount({ type: v as DiscountType, value: 0 })}
-                >
-                  <SelectTrigger className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="fixed">
-                      <span className="flex items-center gap-1"><DollarSign className="h-3 w-3" /> Fixed Amount</span>
-                    </SelectItem>
-                    <SelectItem value="percentage">
-                      <span className="flex items-center gap-1"><Percent className="h-3 w-3" /> Percentage</span>
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+            {state.discounts.map((discount, index) => {
+              const amt = calculateSingleDiscountAmount(discount);
+              return (
+                <div key={index} className="border rounded-lg p-3 space-y-3 bg-muted/30">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground">Discount {index + 1}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 text-destructive hover:text-destructive"
+                      onClick={() => removeDiscountRow(index)}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    {/* Type */}
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Type</Label>
+                      <Select
+                        value={discount.type}
+                        onValueChange={(v) => updateDiscountRow(index, { type: v as DiscountType, value: 0 })}
+                      >
+                        <SelectTrigger className="h-9">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="fixed">
+                            <span className="flex items-center gap-1"><DollarSign className="h-3 w-3" /> Fixed</span>
+                          </SelectItem>
+                          <SelectItem value="percentage">
+                            <span className="flex items-center gap-1"><Percent className="h-3 w-3" /> Percentage</span>
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
 
-              {/* Value */}
-              <div className="space-y-1.5">
-                <Label className="text-xs">
-                  {state.discount.type === "percentage" ? "Percentage (%)" : "Amount ($)"}
-                </Label>
-                <Input
-                  type="number"
-                  min="0"
-                  max={state.discount.type === "percentage" ? 100 : undefined}
-                  step={state.discount.type === "percentage" ? 1 : 0.01}
-                  className="h-9"
-                  value={state.discount.value || ""}
-                  onChange={(e) => updateDiscount({ value: parseFloat(e.target.value) || 0 })}
-                  placeholder={state.discount.type === "percentage" ? "10" : "25.00"}
-                />
-              </div>
+                    {/* Value */}
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">
+                        {discount.type === "percentage" ? "% off" : "Amount ($)"}
+                      </Label>
+                      <Input
+                        type="number"
+                        min="0"
+                        max={discount.type === "percentage" ? 100 : undefined}
+                        step={discount.type === "percentage" ? 1 : 0.01}
+                        className="h-9"
+                        value={discount.value || ""}
+                        onChange={(e) => updateDiscountRow(index, { value: parseFloat(e.target.value) || 0 })}
+                        placeholder={discount.type === "percentage" ? "10" : "25.00"}
+                      />
+                    </div>
 
-              {/* Target */}
-              <div className="space-y-1.5">
-                <Label className="text-xs">Apply to</Label>
-                <Select
-                  value={state.discount.target}
-                  onValueChange={(v) => updateDiscount({ target: v as DiscountTarget })}
-                >
-                  <SelectTrigger className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="rental">Rental rate</SelectItem>
-                    {state.selectedExtras.map((extra) => (
-                      <SelectItem key={extra.extra_id} value={extra.extra_id}>
-                        {extra.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+                    {/* Target */}
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Apply to</Label>
+                      <Select
+                        value={discount.target}
+                        onValueChange={(v) => updateDiscountRow(index, { target: v as DiscountTarget })}
+                      >
+                        <SelectTrigger className="h-9">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="rental">Rental rate</SelectItem>
+                          {state.selectedExtras.map((extra) => (
+                            <SelectItem key={extra.extra_id} value={extra.extra_id}>
+                              {extra.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
 
-            {/* Discount label */}
-            <div className="space-y-1.5">
-              <Label className="text-xs">Reason / Label (optional)</Label>
-              <Input
-                className="h-9"
-                value={state.discount.label}
-                onChange={(e) => updateDiscount({ label: e.target.value })}
-                placeholder="e.g. Returning customer, Corporate rate, Seasonal promo"
-              />
-            </div>
+                  {/* Label */}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Reason (optional)</Label>
+                    <Input
+                      className="h-9"
+                      value={discount.label}
+                      onChange={(e) => updateDiscountRow(index, { label: e.target.value })}
+                      placeholder="e.g. Returning customer, Corporate rate"
+                    />
+                  </div>
 
-            {discountAmount > 0 && (
-              <div className="flex items-center justify-between rounded-md bg-green-50 dark:bg-green-900/20 px-3 py-2 text-sm text-green-700 dark:text-green-300">
-                <span>
-                  Discount: {state.discount.type === "percentage" ? `${state.discount.value}%` : `$${state.discount.value.toFixed(2)}`}
-                  {" "}on {state.discount.target === "both" ? "rental + delivery" : 
-                    state.discount.target === "rental" || state.discount.target === "delivery" 
-                      ? state.discount.target 
-                      : state.selectedExtras.find(e => e.extra_id === state.discount.target)?.name || state.discount.target}
-                </span>
-                <span className="font-semibold">-${discountAmount.toFixed(2)}</span>
-              </div>
-            )}
+                  {amt > 0 && (
+                    <div className="flex items-center justify-between rounded-md bg-green-50 dark:bg-green-900/20 px-3 py-1.5 text-sm text-green-700 dark:text-green-300">
+                      <span>
+                        {discount.type === "percentage" ? `${discount.value}%` : `$${discount.value.toFixed(2)}`}
+                        {" "}off {getTargetLabel(discount.target)}
+                      </span>
+                      <span className="font-semibold">-${amt.toFixed(2)}</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </CardContent>
         )}
       </Card>
@@ -418,14 +454,18 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
             <span>${extra.total_price.toFixed(2)}</span>
           </div>
         ))}
-        {discountAmount > 0 && (
-          <div className="flex items-center justify-between text-sm text-green-600 dark:text-green-400">
-            <span>
-              Discount{state.discount.label ? `: ${state.discount.label}` : ""}
-            </span>
-            <span>-${discountAmount.toFixed(2)}</span>
-          </div>
-        )}
+        {state.discounts.map((discount, index) => {
+          const amt = calculateSingleDiscountAmount(discount);
+          if (amt <= 0) return null;
+          return (
+            <div key={index} className="flex items-center justify-between text-sm text-green-600 dark:text-green-400">
+              <span>
+                Discount{discount.label ? `: ${discount.label}` : ""} ({getTargetLabel(discount.target)})
+              </span>
+              <span>-${amt.toFixed(2)}</span>
+            </div>
+          );
+        })}
         <div className="flex items-center justify-between border-t pt-2">
           <span className="font-medium">Total</span>
           <span className="text-xl font-bold">${grandTotal.toFixed(2)}</span>

@@ -111,16 +111,21 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
   const dropoffFee = returnLocation?.dropoff_fee || 0;
   const extrasTotal = state.selectedExtras.reduce((sum, e) => sum + e.total_price, 0);
 
-  // Calculate discount
+  // Calculate discount (sum of all discount rows)
   const calculateDiscountAmount = () => {
-    const { discount } = state;
-    if (!discount.enabled || discount.value <= 0) return 0;
-    let applicableAmount = 0;
-    if (discount.target === "rental") applicableAmount = rentalSubtotal;
-    else if (discount.target === "delivery") applicableAmount = pickupFee + dropoffFee;
-    else applicableAmount = rentalSubtotal + pickupFee + dropoffFee;
-    if (discount.type === "percentage") return Math.min(applicableAmount, applicableAmount * (discount.value / 100));
-    return Math.min(applicableAmount, discount.value);
+    return state.discounts.reduce((total, discount) => {
+      if (!discount.enabled || discount.value <= 0) return total;
+      let applicableAmount = 0;
+      if (discount.target === "rental") applicableAmount = rentalSubtotal;
+      else if (discount.target === "delivery") applicableAmount = pickupFee + dropoffFee;
+      else if (discount.target === "both") applicableAmount = rentalSubtotal + pickupFee + dropoffFee;
+      else {
+        const extra = state.selectedExtras.find((e) => e.extra_id === discount.target);
+        applicableAmount = extra?.total_price || 0;
+      }
+      if (discount.type === "percentage") return total + Math.min(applicableAmount, applicableAmount * (discount.value / 100));
+      return total + Math.min(applicableAmount, discount.value);
+    }, 0);
   };
 
   const discountAmount = calculateDiscountAmount();
@@ -279,7 +284,7 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
                       {discountAmount > 0 && (
                         <tr className="text-green-600 dark:text-green-400">
                           <td colSpan={3} className="text-right py-2">
-                            Discount{state.discount.label ? ` (${state.discount.label})` : ""}:
+                            Discount:
                           </td>
                           <td className="text-right py-2">-${discountAmount.toFixed(2)}</td>
                         </tr>
@@ -374,7 +379,7 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
               <Separator />
               {discountAmount > 0 && (
                 <div className="flex justify-between text-green-600 dark:text-green-400">
-                  <span>Discount{state.discount.label ? ` (${state.discount.label})` : ""}</span>
+                  <span>Discount</span>
                   <span>-${discountAmount.toFixed(2)}</span>
                 </div>
               )}
