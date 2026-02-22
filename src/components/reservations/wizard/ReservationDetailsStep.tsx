@@ -24,7 +24,16 @@ import { useCarModels } from "@/hooks/use-car-models";
 import { useReservations } from "@/hooks/use-reservations";
 import { useActiveSeasons, getSeasonMultiplier } from "@/hooks/use-settings";
 import { PhoneInput } from "@/components/ui/phone-input";
-import { CalendarIcon, UserPlus } from "lucide-react";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { CalendarIcon, UserPlus, ChevronsUpDown, Check } from "lucide-react";
+import { countries } from "@/lib/countries";
 import { format, addDays } from "date-fns";
 import { calculateRentalDays } from "@/lib/pricing-utils";
 import { combineDateAndTime } from "@/lib/date-time-utils";
@@ -42,11 +51,13 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
   const createClient = useCreateClient();
 
   const [showNewClientForm, setShowNewClientForm] = useState(false);
+  const [countryOpen, setCountryOpen] = useState(false);
   const [newClientForm, setNewClientForm] = useState({
     first_name: "",
     last_name: "",
     phone: "",
     email: "",
+    country: "",
   });
 
   // Filter vehicles that are available for the selected date range
@@ -152,7 +163,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
         email: newClientForm.email || null,
         address: null,
         city: null,
-        country: null,
+        country: newClientForm.country || null,
         id_type: null,
         id_number: null,
         driver_license_number: null,
@@ -165,7 +176,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
       toast.success("Client created successfully");
       setState((prev) => ({ ...prev, client_id: newClient.id }));
       setShowNewClientForm(false);
-      setNewClientForm({ first_name: "", last_name: "", phone: "", email: "" });
+      setNewClientForm({ first_name: "", last_name: "", phone: "", email: "", country: "" });
     } catch (error) {
       toast.error("Failed to create client");
     }
@@ -219,10 +230,47 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
                   onChange={(e) => setNewClientForm({ ...newClientForm, last_name: e.target.value })}
                 />
               </div>
+              <Popover open={countryOpen} onOpenChange={setCountryOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={countryOpen}
+                    className="w-full justify-between font-normal"
+                  >
+                    {newClientForm.country || "Select country..."}
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[--radix-popover-trigger-width] p-0 z-50 bg-popover" align="start">
+                  <Command>
+                    <CommandInput placeholder="Search country..." />
+                    <CommandList>
+                      <CommandEmpty>No country found.</CommandEmpty>
+                      <CommandGroup>
+                        {countries.map((c) => (
+                          <CommandItem
+                            key={c}
+                            value={c}
+                            onSelect={(val) => {
+                              setNewClientForm({ ...newClientForm, country: val });
+                              setCountryOpen(false);
+                            }}
+                          >
+                            <Check className={cn("mr-2 h-4 w-4", newClientForm.country === c ? "opacity-100" : "opacity-0")} />
+                            {c}
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
               <PhoneInput
                 placeholder="Phone *"
                 value={newClientForm.phone}
                 onChange={(val) => setNewClientForm({ ...newClientForm, phone: val })}
+                selectedCountry={newClientForm.country}
               />
               <Input
                 placeholder="Email (optional)"
