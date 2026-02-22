@@ -247,6 +247,7 @@ export default function Checkout() {
           phone: customerData.phone,
           address: customerData.address || null,
           city: customerData.city || null,
+          country: customerData.country || null,
           notes: customerData.notes || null,
           communication_preference: customerData.communicationPreference || "email",
           driver_license_number: customerData.driverLicenseNumber || null,
@@ -266,6 +267,7 @@ export default function Checkout() {
           phone: customerData.phone,
           address: customerData.address || null,
           city: customerData.city || null,
+          country: customerData.country || null,
           communication_preference: customerData.communicationPreference || "email",
         };
 

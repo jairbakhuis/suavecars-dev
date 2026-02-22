@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { format } from "date-fns";
-import { CalendarIcon, Upload, X } from "lucide-react";
+import { CalendarIcon, Upload, X, Check, ChevronsUpDown } from "lucide-react";
 import {
   Form,
   FormControl,
@@ -22,8 +22,17 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
+import { countries } from "@/lib/countries";
 
 const customerSchema = z.object({
   firstName: z.string().min(2, "booking.customerForm.firstNameMin"),
@@ -32,6 +41,7 @@ const customerSchema = z.object({
   phone: z.string().min(10, "booking.customerForm.invalidPhone"),
   address: z.string().optional(),
   city: z.string().optional(),
+  country: z.string().optional(),
   notes: z.string().optional(),
   communicationPreference: z.enum(["email", "whatsapp", "both"]).default("email"),
   driverLicenseNumber: z.string().min(1, "booking.customerForm.licenseNumberRequired"),
@@ -52,6 +62,7 @@ export function CustomerForm({ onSubmit, defaultValues, children }: CustomerForm
   const { t } = useTranslation();
   const [licenseImage, setLicenseImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [countryOpen, setCountryOpen] = useState(false);
 
   const form = useForm<z.infer<typeof customerSchema>>({
     resolver: zodResolver(customerSchema),
@@ -62,6 +73,7 @@ export function CustomerForm({ onSubmit, defaultValues, children }: CustomerForm
       phone: "",
       address: "",
       city: "",
+      country: "",
       notes: "",
       communicationPreference: "email",
       driverLicenseNumber: "",
@@ -167,6 +179,63 @@ export function CustomerForm({ onSubmit, defaultValues, children }: CustomerForm
                 <FormControl>
                   <Input placeholder="Amsterdam" {...field} />
                 </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="country"
+            render={({ field }) => (
+              <FormItem className="flex flex-col">
+                <FormLabel>{t("booking.customerForm.country", "Country")}</FormLabel>
+                <Popover open={countryOpen} onOpenChange={setCountryOpen}>
+                  <PopoverTrigger asChild>
+                    <FormControl>
+                      <Button
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={countryOpen}
+                        className={cn(
+                          "w-full justify-between font-normal",
+                          !field.value && "text-muted-foreground"
+                        )}
+                      >
+                        {field.value || t("booking.customerForm.selectCountry", "Select country")}
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </FormControl>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0 z-50 bg-popover" align="start">
+                    <Command>
+                      <CommandInput placeholder={t("booking.customerForm.searchCountry", "Search country...")} />
+                      <CommandList>
+                        <CommandEmpty>{t("booking.customerForm.noCountryFound", "No country found.")}</CommandEmpty>
+                        <CommandGroup>
+                          {countries.map((country) => (
+                            <CommandItem
+                              key={country}
+                              value={country}
+                              onSelect={() => {
+                                field.onChange(country);
+                                setCountryOpen(false);
+                              }}
+                            >
+                              <Check
+                                className={cn(
+                                  "mr-2 h-4 w-4",
+                                  field.value === country ? "opacity-100" : "opacity-0"
+                                )}
+                              />
+                              {country}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
                 <FormMessage />
               </FormItem>
             )}
