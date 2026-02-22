@@ -27,6 +27,7 @@ import {
   Clock,
 } from "lucide-react";
 import { Vehicle } from "@/hooks/use-vehicles";
+import { useCurrency } from "@/hooks/use-currency";
 import {
   useVehicleRoadTax,
   useDeleteVehicleRoadTax,
@@ -41,6 +42,7 @@ interface VehicleRoadTaxTabProps {
 
 export function VehicleRoadTaxTab({ vehicle }: VehicleRoadTaxTabProps) {
   const { t } = useTranslation();
+  const { formatBase } = useCurrency();
   const { data: roadTaxPayments = [], isLoading } = useVehicleRoadTax(vehicle.id);
   const deleteMutation = useDeleteVehicleRoadTax();
 
@@ -134,7 +136,7 @@ export function VehicleRoadTaxTab({ vehicle }: VehicleRoadTaxTabProps) {
                 <p className="text-xs text-muted-foreground">Payments</p>
               </div>
               <div className="text-center p-3 rounded-lg bg-muted/50">
-                <p className="text-2xl font-bold">€{totalPaid.toLocaleString()}</p>
+                <p className="text-2xl font-bold">{formatBase(totalPaid)}</p>
                 <p className="text-xs text-muted-foreground">Total Paid</p>
               </div>
               <div className="text-center p-3 rounded-lg bg-muted/50">
@@ -216,7 +218,7 @@ export function VehicleRoadTaxTab({ vehicle }: VehicleRoadTaxTabProps) {
                     <div className="flex items-start justify-between">
                       <div className="space-y-2 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold">€{roadTax.amount.toLocaleString()}</span>
+                          <span className="font-semibold">{formatBase(roadTax.amount)}</span>
                           <Badge variant={status.variant}>{status.label}</Badge>
                           <Badge variant="outline">
                             {roadTax.period_type === "half_year" ? "Half Year" : "Full Year"}
