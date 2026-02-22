@@ -23,6 +23,7 @@ import { useLocations } from "@/hooks/use-locations";
 import { useCarModels } from "@/hooks/use-car-models";
 import { useReservations } from "@/hooks/use-reservations";
 import { useActiveSeasons, getSeasonMultiplier } from "@/hooks/use-settings";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { CalendarIcon, UserPlus } from "lucide-react";
 import { format, addDays } from "date-fns";
 import { calculateRentalDays } from "@/lib/pricing-utils";
@@ -218,10 +219,10 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
                   onChange={(e) => setNewClientForm({ ...newClientForm, last_name: e.target.value })}
                 />
               </div>
-              <Input
+              <PhoneInput
                 placeholder="Phone *"
                 value={newClientForm.phone}
-                onChange={(e) => setNewClientForm({ ...newClientForm, phone: e.target.value })}
+                onChange={(val) => setNewClientForm({ ...newClientForm, phone: val })}
               />
               <Input
                 placeholder="Email (optional)"
