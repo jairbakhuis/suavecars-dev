@@ -135,6 +135,38 @@ function formatDate(dateStr: string): string {
   });
 }
 
+async function loadLogoAsBase64(url: string): Promise<string | null> {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    const arrayBuffer = await response.arrayBuffer();
+    const uint8Array = new Uint8Array(arrayBuffer);
+    let binary = "";
+    for (let i = 0; i < uint8Array.length; i++) {
+      binary += String.fromCharCode(uint8Array[i]);
+    }
+    const base64 = btoa(binary);
+    const contentType = response.headers.get("content-type") || "image/png";
+    return `data:${contentType};base64,${base64}`;
+  } catch (e) {
+    console.error("Failed to load logo:", e);
+    return null;
+  }
+}
+
+function addLogoToDoc(doc: any, logoBase64: string, x: number, y: number, maxHeight: number = 15, maxWidth: number = 40): number {
+  try {
+    // We can't easily get dimensions in Deno, so use sensible defaults
+    const format = logoBase64.includes("image/png") ? "PNG" : "JPEG";
+    // Use maxWidth x maxHeight as a reasonable size
+    doc.addImage(logoBase64, format, x, y, maxWidth, maxHeight);
+    return maxHeight;
+  } catch (e) {
+    console.error("Failed to add logo to PDF:", e);
+    return 0;
+  }
+}
+
 function generateDocumentPackagePDF(data: {
   // Invoice data
   invoiceNumber: string;
@@ -176,6 +208,8 @@ function generateDocumentPackagePDF(data: {
   // Payment info
   paymentStatus?: string;
   amountPaid?: number;
+  // Logo
+  logoBase64?: string | null;
 }): string {
   const cs = data.currencySymbol || "$";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
@@ -204,11 +238,27 @@ function generateDocumentPackagePDF(data: {
     }
   };
 
-  // Header - INVOICE
-  doc.setFontSize(24);
-  doc.setFont("helvetica", "bold");
-  doc.text("INVOICE", pageWidth / 2, y, { align: "center" });
-  y += 12;
+  // Header - Logo + INVOICE
+  if (data.logoBase64) {
+    const logoHeight = addLogoToDoc(doc, data.logoBase64, margin, y, 15, 40);
+    if (logoHeight > 0) {
+      // Title next to logo
+      doc.setFontSize(24);
+      doc.setFont("helvetica", "bold");
+      doc.text("INVOICE", pageWidth - margin, y + 10, { align: "right" });
+      y += logoHeight + 4;
+    } else {
+      doc.setFontSize(24);
+      doc.setFont("helvetica", "bold");
+      doc.text("INVOICE", pageWidth / 2, y, { align: "center" });
+      y += 12;
+    }
+  } else {
+    doc.setFontSize(24);
+    doc.setFont("helvetica", "bold");
+    doc.text("INVOICE", pageWidth / 2, y, { align: "center" });
+    y += 12;
+  }
 
   // Invoice number and date
   doc.setFontSize(10);
@@ -469,6 +519,14 @@ function generateDocumentPackagePDF(data: {
   // =====================
   doc.addPage();
   y = margin;
+
+  // Add logo to contract page too
+  if (data.logoBase64) {
+    const logoHeight = addLogoToDoc(doc, data.logoBase64, margin, y, 15, 40);
+    if (logoHeight > 0) {
+      y += logoHeight + 6;
+    }
+  }
 
   // Use the contract template text (already has placeholders replaced)
   const contractText = data.contractTemplateText || "";
@@ -817,6 +875,19 @@ serve(async (req) => {
       rentalDays: days,
     });
 
+    // Fetch logo for PDF
+    const logoUrl = getSetting("website_logo_url");
+    let logoBase64: string | null = null;
+    if (logoUrl) {
+      console.log("Fetching logo for PDF from:", logoUrl);
+      logoBase64 = await loadLogoAsBase64(logoUrl);
+      if (logoBase64) {
+        console.log("Logo loaded successfully for PDF");
+      } else {
+        console.log("Failed to load logo, PDF will be generated without it");
+      }
+    }
+
     // Generate 2-page PDF (Invoice + Contract)
     console.log("Generating 2-page PDF document package...");
     const pdfBase64 = generateDocumentPackagePDF({
@@ -859,6 +930,7 @@ serve(async (req) => {
       contractTemplateText,
       paymentStatus: invoice?.payment_status || "pending",
       amountPaid: convert(invoice?.amount_paid || 0),
+      logoBase64,
     });
     console.log("PDF document package generated successfully");
 
