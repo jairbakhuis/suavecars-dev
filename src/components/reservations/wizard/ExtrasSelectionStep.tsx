@@ -76,12 +76,17 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
 
     if (target === "rental") applicableAmount = rentalCost;
     else if (target === "delivery") applicableAmount = deliveryFees;
-    else applicableAmount = rentalCost + deliveryFees; // "both"
+    else if (target === "both") applicableAmount = rentalCost + deliveryFees;
+    else {
+      // Target is an extra_id
+      const extra = state.selectedExtras.find((e) => e.extra_id === target);
+      applicableAmount = extra?.total_price || 0;
+    }
 
     if (type === "percentage") {
       return Math.min(applicableAmount, applicableAmount * (value / 100));
     }
-    return Math.min(applicableAmount, value); // Fixed: can't exceed applicable amount
+    return Math.min(applicableAmount, value);
   };
 
   const discountAmount = calculateDiscountAmount();
@@ -350,6 +355,11 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
                     <SelectItem value="rental">Rental rate</SelectItem>
                     <SelectItem value="delivery">Delivery fees</SelectItem>
                     <SelectItem value="both">Rental + Delivery</SelectItem>
+                    {state.selectedExtras.map((extra) => (
+                      <SelectItem key={extra.extra_id} value={extra.extra_id}>
+                        Add-on: {extra.name}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -370,7 +380,10 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
               <div className="flex items-center justify-between rounded-md bg-green-50 dark:bg-green-900/20 px-3 py-2 text-sm text-green-700 dark:text-green-300">
                 <span>
                   Discount: {state.discount.type === "percentage" ? `${state.discount.value}%` : `$${state.discount.value.toFixed(2)}`}
-                  {" "}on {state.discount.target === "both" ? "rental + delivery" : state.discount.target}
+                  {" "}on {state.discount.target === "both" ? "rental + delivery" : 
+                    state.discount.target === "rental" || state.discount.target === "delivery" 
+                      ? state.discount.target 
+                      : state.selectedExtras.find(e => e.extra_id === state.discount.target)?.name || state.discount.target}
                 </span>
                 <span className="font-semibold">-${discountAmount.toFixed(2)}</span>
               </div>
