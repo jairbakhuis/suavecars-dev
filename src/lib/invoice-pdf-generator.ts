@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import { format } from "date-fns";
 import { Invoice } from "@/hooks/use-invoices";
 import { formatCurrencySimple, getCurrencyConfig } from "@/hooks/use-currency";
+import { addLogoToHeader } from "./pdf-logo-helper";
 
 export interface InvoicePDFData {
   invoice: Invoice;
@@ -13,10 +14,11 @@ export interface InvoicePDFData {
   };
   taxRate?: number;
   currencyCode?: string;
+  logoUrl?: string;
 }
 
 export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
-  const { invoice, companyInfo, taxRate = 0, currencyCode = "EUR" } = data;
+  const { invoice, companyInfo, taxRate = 0, currencyCode = "EUR", logoUrl } = data;
   const fmt = (amount: number) => formatCurrencySimple(amount, currencyCode);
   const doc = new jsPDF({
     orientation: "portrait",
@@ -29,6 +31,10 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   const margin = 20;
   const contentWidth = pageWidth - margin * 2;
   let y = margin;
+
+  // Add logo
+  const logoHeight = await addLogoToHeader(doc, logoUrl, margin, y);
+  if (logoHeight > 0) y += logoHeight + 5;
 
   const checkPageBreak = (requiredHeight: number) => {
     if (y + requiredHeight > pageHeight - margin) {

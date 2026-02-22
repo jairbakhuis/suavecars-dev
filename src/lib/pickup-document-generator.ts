@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import { format } from "date-fns";
 import vehicleDiagramImage from "@/assets/vehicle-damage-diagram.png";
 import { formatCurrencySimple } from "@/hooks/use-currency";
+import { addLogoToHeader } from "./pdf-logo-helper";
 
 function formatFuelLevel(level: string): string {
   const map: Record<string, string> = {
@@ -49,6 +50,7 @@ export interface PickupDocumentData {
   amountPaid?: number;
   amountRemaining?: number;
   currencyCode?: string;
+  logoUrl?: string;
 }
 
 export async function generatePickupDocumentPdf(data: PickupDocumentData): Promise<Blob> {
@@ -71,6 +73,10 @@ export async function generatePickupDocumentPdf(data: PickupDocumentData): Promi
       y = margin;
     }
   };
+
+  // Add logo
+  const logoHeight = await addLogoToHeader(pdf, data.logoUrl, margin, y);
+  if (logoHeight > 0) y += logoHeight + 5;
 
   // Header
   pdf.setFontSize(20);

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTenant } from "@/contexts/TenantContext";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -81,6 +82,7 @@ export function ReservationDocumentsCard({
   const carModel = vehicle?.car_models;
   const vehicleName = `${carModel?.brand || ""} ${carModel?.model || ""}`.trim();
   const currencyCode = settings.currencyCode || "EUR";
+  const { tenantLogoUrl } = useTenant();
   const formatCurrency = (amount: number) => formatCurrencyUtil(amount, currencyCode);
 
   // Separate rental and damage invoices
@@ -226,6 +228,7 @@ export function ReservationDocumentsCard({
       signatureUrl: contract.signature_url || undefined,
       signedAt: contract.signed_at ? new Date(contract.signed_at) : undefined,
       currencyCode: settings.currencyCode || "EUR",
+      logoUrl: tenantLogoUrl || undefined,
     };
   };
 
@@ -273,6 +276,7 @@ export function ReservationDocumentsCard({
       companyAddress: settings.companyAddress,
       companyPhone: settings.companyPhone,
       inspectedBy: returnInspection.inspected_by || undefined,
+      logoUrl: tenantLogoUrl || undefined,
     };
   };
 
@@ -359,6 +363,7 @@ export function ReservationDocumentsCard({
       },
       taxRate: settings.taxRate,
       currencyCode: settings.currencyCode || "EUR",
+      logoUrl: tenantLogoUrl || undefined,
     };
   };
 
