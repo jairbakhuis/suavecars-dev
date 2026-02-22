@@ -127,6 +127,9 @@ export function PriceSummary({
       <p className="text-xs text-muted-foreground">
         {t("booking.priceSummary.paymentNote")}
       </p>
+      <p className="text-xs text-muted-foreground italic">
+        {t("booking.priceSummary.rentalPeriodNote", "Rental periods are calculated per 24 hours. Any started 24-hour period is charged as a full rental day.")}
+      </p>
     </div>
   );
 }

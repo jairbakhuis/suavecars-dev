@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { differenceInDays } from "date-fns";
+import { calculateRentalDays } from "@/lib/pricing-utils";
 import { Minus, Plus, Shield, Wrench, Sparkles, DollarSign } from "lucide-react";
 import { StepProps, SelectedExtra } from "./types";
 
@@ -33,7 +33,7 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
   const { data: locations = [] } = useLocations();
 
   const rentalDays = state.start_date && state.end_date
-    ? Math.max(1, differenceInDays(state.end_date, state.start_date))
+    ? calculateRentalDays(state.start_date, state.end_date)
     : 0;
 
   const getVehicleModel = (vehicleId: string) => {

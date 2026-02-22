@@ -21,10 +21,10 @@ import { useCarModels } from "@/hooks/use-car-models";
 import { useLocations } from "@/hooks/use-locations";
 import { useClients } from "@/hooks/use-clients";
 import { useActiveSeasons, getSeasonMultiplier, useBusinessSettings } from "@/hooks/use-settings";
-import { differenceInDays, addDays } from "date-fns";
+import { addDays } from "date-fns";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import { calculateTieredPricing } from "@/lib/pricing-utils";
+import { calculateTieredPricing, calculateRentalDays } from "@/lib/pricing-utils";
 
 interface ReservationWizardProps {
   open: boolean;
@@ -77,10 +77,11 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
   const calculateTotals = () => {
     const model = getVehicleModel(state.vehicle_id);
     const baseRate = model?.daily_rate || 0;
+    const gracePeriodHours = parseFloat(settings.find((s) => s.key === "grace_period_hours")?.value || "0");
     const rentalDays = state.start_date && state.end_date
-      ? Math.max(1, differenceInDays(state.end_date, state.start_date))
+      ? calculateRentalDays(state.start_date, state.end_date, gracePeriodHours)
       : 0;
-    
+
     // Calculate rental subtotal with tiered pricing and seasonal adjustments
     const tiered = calculateTieredPricing(rentalDays, {
       dailyRate: baseRate,

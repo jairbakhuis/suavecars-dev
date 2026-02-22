@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { format } from "date-fns";
+import { calculateRentalDays } from "@/lib/pricing-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -93,9 +94,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
   const startDate = new Date(reservation.start_date);
   const endDate = new Date(reservation.end_date);
-  const rentalDays = Math.max(1, Math.ceil(
-    (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)
-  ));
+  const rentalDays = calculateRentalDays(startDate, endDate);
+
 
   // Calculate pricing
   const baseRentalCost = reservation.daily_rate * rentalDays;
@@ -133,9 +133,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   };
 
   const handleSave = async () => {
-    const editRentalDays = Math.max(1, Math.ceil(
-      (editData.end_date.getTime() - editData.start_date.getTime()) / (1000 * 60 * 60 * 24)
-    ));
+    const editRentalDays = calculateRentalDays(editData.start_date, editData.end_date);
     
     // Get daily rate from selected vehicle (or keep original if swapping vehicle)
     const selectedVehicle = vehicles.find(v => v.id === editData.vehicle_id);

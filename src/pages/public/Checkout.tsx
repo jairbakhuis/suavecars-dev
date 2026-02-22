@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useTenant } from "@/contexts/TenantContext";
 import { useBasePath } from "@/hooks/use-base-path";
-import { differenceInDays, format } from "date-fns";
+import { format } from "date-fns";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { BookingSteps } from "@/components/booking/BookingSteps";
 import { CustomerForm, CustomerFormData } from "@/components/booking/CustomerForm";
@@ -27,6 +27,7 @@ import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Car, CalendarIcon, MapPin } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { calculateRentalDays } from "@/lib/pricing-utils";
 
 export default function Checkout() {
   const { t } = useTranslation();
@@ -85,7 +86,8 @@ export default function Checkout() {
   const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
   const displayCtx = useDisplayCurrency();
 
-  const days = pickupDate && returnDate ? differenceInDays(returnDate, pickupDate) || 1 : 1;
+  const gracePeriodHours = parseFloat(settings.find((s) => s.key === "grace_period_hours")?.value || "0");
+  const days = pickupDate && returnDate ? calculateRentalDays(pickupDate, returnDate, gracePeriodHours) : 1;
   const selectedLocation = locations?.find((l) => l.id === locationId);
 
   // Calculate extras pricing
