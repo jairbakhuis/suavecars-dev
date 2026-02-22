@@ -158,6 +158,11 @@ export default function Checkout() {
       toast.error(t("public.checkout.minimumRentalDuration", "Minimum rental duration is 4 hours."));
       return;
     }
+    const minDaysSetting = parseInt(settings.find((s) => s.key === "min_reservation_days")?.value || "1");
+    if (minDaysSetting > 1 && days < minDaysSetting) {
+      toast.error(t("public.checkout.minimumDaysRequired", "Minimum reservation is {{days}} days.", { days: minDaysSetting }));
+      return;
+    }
     if (locationAddressMissing) {
       toast.error(t("public.checkout.locationDetailsRequired", "Please enter your address or hotel name for the selected pickup location."));
       return;

@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
 import { languages } from "@/i18n/config";
 import { toast } from "sonner";
-import { Loader2, Percent, Banknote, Globe, Coins, MessageCircle, Upload, X, ImageIcon, Clock, Fuel } from "lucide-react";
+import { Loader2, Percent, Banknote, Globe, Coins, MessageCircle, Upload, X, ImageIcon, Clock, Fuel, CalendarIcon } from "lucide-react";
 import { SUPPORTED_CURRENCIES, formatCurrencySimple } from "@/hooks/use-currency";
 import { EmailSettingsCard } from "./EmailSettingsCard";
 import { supabase } from "@/integrations/supabase/client";
@@ -42,6 +42,7 @@ export function GeneralSettingsTab() {
   const [fuelPricePerEighth, setFuelPricePerEighth] = useState("");
   const [exchangeRates, setExchangeRates] = useState<Record<string, string>>({});
   const [gracePeriodHours, setGracePeriodHours] = useState("0");
+  const [minReservationDays, setMinReservationDays] = useState("1");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Track initial values to avoid saving on first render
@@ -92,6 +93,9 @@ export function GeneralSettingsTab() {
 
     const gracePeriodSetting = settings?.find((s) => s.key === "grace_period_hours");
     if (gracePeriodSetting) setGracePeriodHours(gracePeriodSetting.value);
+
+    const minResDaysSetting = settings?.find((s) => s.key === "min_reservation_days");
+    if (minResDaysSetting) setMinReservationDays(minResDaysSetting.value);
 
     const langSetting = settings?.find((s) => s.key === "website_language");
     if (langSetting?.value && langSetting.value !== i18n.language) {
@@ -262,6 +266,15 @@ export function GeneralSettingsTab() {
       return;
     }
     autoSave("grace_period_hours", gracePeriodHours);
+  };
+
+  const handleMinReservationDaysBlur = () => {
+    const days = parseInt(minReservationDays);
+    if (isNaN(days) || days < 1) {
+      toast.error(t("settings.minReservationDaysInvalid", "Please enter at least 1 day"));
+      return;
+    }
+    autoSave("min_reservation_days", minReservationDays, { is_public: true });
   };
 
   if (isLoading) {
@@ -744,6 +757,39 @@ export function GeneralSettingsTab() {
               />
               <p className="text-sm text-muted-foreground">
                 {t("settings.gracePeriodHint", "Set to 0 for no grace period. Example: with a 2-hour grace period, a return up to 2 hours past the 24-hour mark won't be charged as an extra day.")}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Minimum Reservation Days */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <CalendarIcon className="h-5 w-5" />
+            {t("settings.minReservationDays", "Minimum Reservation Days")}
+          </CardTitle>
+          <CardDescription>
+            {t("settings.minReservationDaysDescription", "Set the minimum number of rental days for online bookings. This does not apply to reservations created by admins.")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 max-w-sm">
+            <div className="space-y-2">
+              <Label htmlFor="min-reservation-days">{t("settings.minDays", "Minimum days")}</Label>
+              <Input
+                id="min-reservation-days"
+                type="number"
+                min="1"
+                step="1"
+                value={minReservationDays}
+                onChange={(e) => setMinReservationDays(e.target.value)}
+                onBlur={handleMinReservationDaysBlur}
+                placeholder="1"
+              />
+              <p className="text-sm text-muted-foreground">
+                {t("settings.minReservationDaysHint", "Customers on your website won't be able to book for fewer days. Admins can still create shorter reservations.")}
               </p>
             </div>
           </div>
