@@ -1059,14 +1059,6 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                         <RadioGroupItem value="rental" id="target-rental" />
                         <Label htmlFor="target-rental" className="cursor-pointer">Rental rate</Label>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="delivery" id="target-delivery" />
-                        <Label htmlFor="target-delivery" className="cursor-pointer">Delivery fee</Label>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="both" id="target-both" />
-                        <Label htmlFor="target-both" className="cursor-pointer">Both</Label>
-                      </div>
                       {reservationExtras.map((resExtra) => {
                         const extraInfo = rentalExtras.find(e => e.id === resExtra.rental_extra_id);
                         return (
