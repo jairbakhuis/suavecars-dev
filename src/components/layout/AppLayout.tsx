@@ -1,4 +1,4 @@
-import { ReactNode, useState, useRef } from "react";
+import { ReactNode, useState, useRef, useEffect } from "react";
 import { OnboardingGuide } from "@/components/onboarding/OnboardingGuide";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -55,6 +55,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { ChangelogDialog } from "@/components/changelog/ChangelogDialog";
+import { CURRENT_VERSION, hasUnseenChangelog, markChangelogSeen } from "@/lib/changelog";
+import { Info } from "lucide-react";
 
 interface NavItem {
   titleKey: string;
@@ -155,6 +158,12 @@ export function AppLayout({ children }: AppLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [godModeBannerDismissed, setGodModeBannerDismissed] = useState(false);
+  const [changelogOpen, setChangelogOpen] = useState(false);
+  const [showChangelogBadge, setShowChangelogBadge] = useState(false);
+
+  useEffect(() => {
+    setShowChangelogBadge(hasUnseenChangelog());
+  }, []);
   const isMobile = useIsMobile();
   const { user, profile, signOut, isSuperAdmin } = useAuth();
   const { data: settings = [] } = useBusinessSettings();
@@ -313,6 +322,27 @@ export function AppLayout({ children }: AppLayoutProps) {
               );
             })}
           </nav>
+
+          {/* Version button at bottom */}
+          <div className="absolute bottom-0 left-0 right-0 border-t border-sidebar-border p-3">
+            <button
+              onClick={() => { setChangelogOpen(true); setShowChangelogBadge(false); }}
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
+            >
+              <Info className="h-4 w-4 shrink-0" />
+              {sidebarOpen && (
+                <span className="flex items-center gap-2">
+                  v{CURRENT_VERSION}
+                  {showChangelogBadge && (
+                    <span className="flex h-2 w-2 rounded-full bg-primary animate-pulse" />
+                  )}
+                </span>
+              )}
+              {!sidebarOpen && showChangelogBadge && (
+                <span className="absolute top-1 right-1 flex h-2 w-2 rounded-full bg-primary animate-pulse" />
+              )}
+            </button>
+          </div>
         </aside>
       )}
 
@@ -359,6 +389,19 @@ export function AppLayout({ children }: AppLayoutProps) {
                 );
               })}
             </nav>
+            {/* Version button in mobile */}
+            <div className="border-t p-4 mt-auto">
+              <button
+                onClick={() => { setChangelogOpen(true); setShowChangelogBadge(false); setMobileOpen(false); }}
+                className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <Info className="h-4 w-4" />
+                <span>v{CURRENT_VERSION}</span>
+                {showChangelogBadge && (
+                  <span className="flex h-2 w-2 rounded-full bg-primary animate-pulse" />
+                )}
+              </button>
+            </div>
           </DrawerContent>
         </Drawer>
       )}
@@ -412,6 +455,8 @@ export function AppLayout({ children }: AppLayoutProps) {
         {/* Floating Support Button */}
         <SupportWidget userEmail={user?.email} />
       </main>
+
+      <ChangelogDialog open={changelogOpen} onOpenChange={(open) => { setChangelogOpen(open); if (!open) setShowChangelogBadge(false); }} />
     </div>
   );
 }
