@@ -47,6 +47,8 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
       )
     : 0;
 
+  // Safe fallback for discounts array
+  const discounts = state.discounts || [];
   const getVehicleModel = (vehicleId: string) => {
     const vehicle = vehicles.find((v) => v.id === vehicleId);
     if (!vehicle) return null;
@@ -91,7 +93,7 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
     return Math.min(applicableAmount, value);
   };
 
-  const totalDiscountAmount = state.discounts.reduce(
+  const totalDiscountAmount = discounts.reduce(
     (sum, d) => sum + calculateSingleDiscountAmount(d), 0
   );
   const grandTotal = rentalCost + deliveryFees + extrasTotal - totalDiscountAmount;
@@ -324,9 +326,9 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
             Apply one or more discounts to the rental or individual add-ons
           </CardDescription>
         </CardHeader>
-        {state.discounts.length > 0 && (
+        {discounts.length > 0 && (
           <CardContent className="space-y-4">
-            {state.discounts.map((discount, index) => {
+            {discounts.map((discount, index) => {
               const amt = calculateSingleDiscountAmount(discount);
               return (
                 <div key={index} className="border rounded-lg p-3 space-y-3 bg-muted/30">
@@ -458,7 +460,7 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
             <span>${extra.total_price.toFixed(2)}</span>
           </div>
         ))}
-        {state.discounts.map((discount, index) => {
+        {discounts.map((discount, index) => {
           const amt = calculateSingleDiscountAmount(discount);
           if (amt <= 0) return null;
           return (
