@@ -28,6 +28,8 @@ export interface WizardState {
   vehicle_id: string;
   start_date: Date | undefined;
   end_date: Date | undefined;
+  pickup_time: string;
+  return_time: string;
   pickup_location_id: string;
   return_location_id: string;
   pickup_location_details: string;
@@ -65,6 +67,8 @@ export const initialWizardState: WizardState = {
   vehicle_id: "",
   start_date: undefined,
   end_date: undefined,
+  pickup_time: "10:00",
+  return_time: "10:00",
   pickup_location_id: "",
   return_location_id: "",
   pickup_location_details: "",
