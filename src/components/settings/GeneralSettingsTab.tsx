@@ -19,10 +19,12 @@ import { Loader2, Percent, Banknote, Globe, Coins, MessageCircle, Upload, X, Ima
 import { SUPPORTED_CURRENCIES, formatCurrencySimple } from "@/hooks/use-currency";
 import { EmailSettingsCard } from "./EmailSettingsCard";
 import { supabase } from "@/integrations/supabase/client";
+import { useTenant } from "@/contexts/TenantContext";
 
 export function GeneralSettingsTab() {
   const { t, i18n } = useTranslation();
   const { data: settings, isLoading } = useBusinessSettings();
+  const { tenantId } = useTenant();
   const updateSetting = useUpdateBusinessSetting();
   const [taxRate, setTaxRate] = useState("");
   const [depositEnabled, setDepositEnabled] = useState(true);
@@ -144,6 +146,10 @@ export function GeneralSettingsTab() {
 
       const publicUrl = urlData.publicUrl;
       await updateSetting.mutateAsync({ key: "website_logo_url", value: publicUrl });
+      // Also sync to tenants table for PDF generation
+      if (tenantId) {
+        await supabase.from("tenants").update({ logo_url: publicUrl }).eq("id", tenantId);
+      }
       setLogoUrl(publicUrl);
       toast.success(t("settings.logoUploaded"));
     } catch (error) {
@@ -158,6 +164,9 @@ export function GeneralSettingsTab() {
   const handleRemoveLogo = async () => {
     try {
       await updateSetting.mutateAsync({ key: "website_logo_url", value: "" });
+      if (tenantId) {
+        await supabase.from("tenants").update({ logo_url: null }).eq("id", tenantId);
+      }
       setLogoUrl("");
       toast.success(t("settings.logoRemoved"));
     } catch (error) {
