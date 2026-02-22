@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
+import { TimeSelect } from "@/components/booking/TimeSelect";
 import {
   Popover,
   PopoverContent,
@@ -25,6 +26,7 @@ import { useActiveSeasons, getSeasonMultiplier } from "@/hooks/use-settings";
 import { CalendarIcon, UserPlus } from "lucide-react";
 import { format, addDays } from "date-fns";
 import { calculateRentalDays } from "@/lib/pricing-utils";
+import { combineDateAndTime } from "@/lib/date-time-utils";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { StepProps } from "./types";
@@ -100,7 +102,9 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
     }
     
     const baseRate = model.daily_rate;
-    const days = calculateRentalDays(state.start_date, state.end_date);
+    const startDateTime = combineDateAndTime(state.start_date, state.pickup_time);
+    const endDateTime = combineDateAndTime(state.end_date, state.return_time);
+    const days = calculateRentalDays(startDateTime, endDateTime);
     let totalRentalCost = 0;
     const breakdown: { date: Date; rate: number; multiplier: number }[] = [];
     
@@ -282,7 +286,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
         </div>
       </div>
 
-      {/* Date Selection */}
+      {/* Date & Time Selection */}
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label>Pickup Date *</Label>
@@ -311,6 +315,11 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
               />
             </PopoverContent>
           </Popover>
+          <TimeSelect
+            value={state.pickup_time}
+            onChange={(value) => setState((prev) => ({ ...prev, pickup_time: value }))}
+            placeholder="Pickup time"
+          />
         </div>
         <div className="space-y-2">
           <Label>Return Date *</Label>
@@ -340,6 +349,11 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
               />
             </PopoverContent>
           </Popover>
+          <TimeSelect
+            value={state.return_time}
+            onChange={(value) => setState((prev) => ({ ...prev, return_time: value }))}
+            placeholder="Return time"
+          />
         </div>
       </div>
 

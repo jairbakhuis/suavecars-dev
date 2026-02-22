@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { calculateRentalDays } from "@/lib/pricing-utils";
+import { combineDateAndTime } from "@/lib/date-time-utils";
 import { Minus, Plus, Shield, Wrench, Sparkles, DollarSign, Percent, Tag, Trash2 } from "lucide-react";
 import { StepProps, SelectedExtra, DiscountType, DiscountTarget, DiscountConfig, initialDiscountConfig } from "./types";
 
@@ -40,7 +41,10 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
   const { data: locations = [] } = useLocations();
 
   const rentalDays = state.start_date && state.end_date
-    ? calculateRentalDays(state.start_date, state.end_date)
+    ? calculateRentalDays(
+        combineDateAndTime(state.start_date, state.pickup_time),
+        combineDateAndTime(state.end_date, state.return_time)
+      )
     : 0;
 
   const getVehicleModel = (vehicleId: string) => {

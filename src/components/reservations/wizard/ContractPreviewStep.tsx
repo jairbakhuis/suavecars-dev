@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { processContractTemplate, ContractData } from "@/lib/contract-template";
 import { format, addDays } from "date-fns";
 import { calculateTieredPricing, calculateRentalDays } from "@/lib/pricing-utils";
+import { combineDateAndTime } from "@/lib/date-time-utils";
 import { FileText, User, Car, Calendar, MapPin, DollarSign, Eye, Receipt } from "lucide-react";
 import { StepProps } from "./types";
 import { Button } from "@/components/ui/button";
@@ -84,7 +85,11 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
 
   const gracePeriodHours = parseFloat(settings.find((s) => s.key === "grace_period_hours")?.value || "0");
   const rentalDays = state.start_date && state.end_date
-    ? calculateRentalDays(state.start_date, state.end_date, gracePeriodHours)
+    ? calculateRentalDays(
+        combineDateAndTime(state.start_date, state.pickup_time),
+        combineDateAndTime(state.end_date, state.return_time),
+        gracePeriodHours
+      )
     : 0;
 
   // Calculate rental subtotal with tiered pricing and seasonal adjustments

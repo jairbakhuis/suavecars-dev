@@ -25,6 +25,7 @@ import { addDays } from "date-fns";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { calculateTieredPricing, calculateRentalDays } from "@/lib/pricing-utils";
+import { combineDateAndTime } from "@/lib/date-time-utils";
 
 interface ReservationWizardProps {
   open: boolean;
@@ -98,8 +99,10 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
     const model = getVehicleModel(state.vehicle_id);
     const baseRate = model?.daily_rate || 0;
     const gracePeriodHours = parseFloat(settings.find((s) => s.key === "grace_period_hours")?.value || "0");
-    const rentalDays = state.start_date && state.end_date
-      ? calculateRentalDays(state.start_date, state.end_date, gracePeriodHours)
+    const startDateTime = state.start_date ? combineDateAndTime(state.start_date, state.pickup_time) : null;
+    const endDateTime = state.end_date ? combineDateAndTime(state.end_date, state.return_time) : null;
+    const rentalDays = startDateTime && endDateTime
+      ? calculateRentalDays(startDateTime, endDateTime, gracePeriodHours)
       : 0;
 
     // Calculate rental subtotal with tiered pricing and seasonal adjustments
@@ -192,14 +195,17 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         ? parseFloat(settings.find((s) => s.key === "deposit_amount")?.value || "0") 
         : null;
 
+      const startDateTime = combineDateAndTime(state.start_date!, state.pickup_time);
+      const endDateTime = combineDateAndTime(state.end_date!, state.return_time);
+
       // 1. Create reservation
       const reservation = await createReservation.mutateAsync({
         vehicle_id: state.vehicle_id,
         client_id: state.client_id,
         pickup_location_id: state.pickup_location_id || null,
         return_location_id: state.return_location_id || null,
-        start_date: state.start_date!.toISOString(),
-        end_date: state.end_date!.toISOString(),
+        start_date: startDateTime.toISOString(),
+        end_date: endDateTime.toISOString(),
         actual_return_date: null,
         status: settings.find((s) => s.key === "downpayment_enabled")?.value === "true" ? "pending" : "confirmed",
         daily_rate: dailyRate,
