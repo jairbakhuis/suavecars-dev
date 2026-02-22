@@ -76,7 +76,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
   };
 
   const calculateDiscountAmount = (rentalSubtotal: number, pickupFee: number, dropoffFee: number) => {
-    return state.discounts.reduce((total, discount) => {
+    return (state.discounts || []).reduce((total, discount) => {
       if (!discount.enabled || discount.value <= 0) return total;
       
       let applicableAmount = 0;
@@ -250,7 +250,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
 
       // 4. Create invoice automatically
       const { discountAmount } = calculateTotals();
-      const activeDiscounts = state.discounts.filter(d => d.enabled && d.value > 0);
+      const activeDiscounts = (state.discounts || []).filter(d => d.enabled && d.value > 0);
       const discountLabel = activeDiscounts.length > 0
         ? activeDiscounts.map(d => 
             `${d.type === "percentage" ? `${d.value}%` : `$${d.value}`} off ${d.target}${d.label ? ` - ${d.label}` : ""}`

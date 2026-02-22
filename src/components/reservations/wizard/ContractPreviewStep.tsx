@@ -118,7 +118,7 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
 
   // Calculate discount (sum of all discount rows)
   const calculateDiscountAmount = () => {
-    return state.discounts.reduce((total, discount) => {
+    return (state.discounts || []).reduce((total, discount) => {
       if (!discount.enabled || discount.value <= 0) return total;
       let applicableAmount = 0;
       if (discount.target === "rental") applicableAmount = rentalSubtotal;
