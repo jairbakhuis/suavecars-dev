@@ -71,6 +71,7 @@ function generateContractNumber(): string {
 
 export function useCreateContract() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   
   return useMutation({
     mutationFn: async (contract: Omit<Contract, "id" | "contract_number" | "created_at" | "updated_at" | "reservations">) => {
@@ -79,6 +80,7 @@ export function useCreateContract() {
         .insert({
           ...contract,
           contract_number: generateContractNumber(),
+          tenant_id: tenantId,
         })
         .select()
         .single();
