@@ -127,11 +127,13 @@ serve(async (req) => {
       );
     }
 
-    // Get cutoff hours setting
+    // Get cutoff hours setting (filter by tenant)
+    const tenantId = reservation.tenant_id;
     const { data: cutoffSetting } = await supabase
       .from("business_settings")
       .select("value")
       .eq("key", "modification_cutoff_hours")
+      .eq("tenant_id", tenantId)
       .maybeSingle();
 
     const cutoffHours = parseInt(cutoffSetting?.value || "24", 10);
@@ -239,11 +241,12 @@ serve(async (req) => {
 
       const newSubtotal = (newDays * dailyRate) + extrasTotal + pickupFee + dropoffFee;
 
-      // Get tax rate
+      // Get tax rate (filter by tenant)
       const { data: taxSetting } = await supabase
         .from("business_settings")
         .select("value")
         .eq("key", "tax_rate")
+        .eq("tenant_id", tenantId)
         .maybeSingle();
 
       const taxRate = parseFloat(taxSetting?.value || "0");
@@ -333,9 +336,11 @@ async function sendNotificationEmail(
     }
 
     // Get settings
+    const tenantId = reservation.tenant_id;
     const { data: settingsData } = await supabase
       .from("business_settings")
       .select("key, value")
+      .eq("tenant_id", tenantId)
       .in("key", [
         "business_name", "company_name", "email_sender_name",
         "email_reply_to", "business_email", "company_email", "currency"
