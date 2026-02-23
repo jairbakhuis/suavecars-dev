@@ -1206,8 +1206,34 @@ serve(async (req) => {
       <tr><td style="padding: 6px 0; color: #64748b;">Pickup:</td><td style="padding: 6px 0;">${startDateFormatted}${pickupLocation?.name ? ` — ${pickupLocation.name}` : ""}</td></tr>
       <tr><td style="padding: 6px 0; color: #64748b;">Return:</td><td style="padding: 6px 0;">${endDateFormatted}${returnLocation?.name ? ` — ${returnLocation.name}` : ""}</td></tr>
       <tr><td style="padding: 6px 0; color: #64748b;">Duration:</td><td style="padding: 6px 0;">${days} day${days > 1 ? "s" : ""}</td></tr>
-      <tr><td style="padding: 6px 0; color: #64748b;">Daily Rate:</td><td style="padding: 6px 0;">${fmt(reservation.daily_rate || 0)}</td></tr>
-      <tr><td style="padding: 6px 0; font-weight: bold;">Total:</td><td style="padding: 6px 0; font-weight: bold;">${fmt(reservation.total_amount || 0)}</td></tr>
+    </table>
+  </div>
+
+  <div style="background: #f8fafc; border-radius: 8px; padding: 20px; margin: 20px 0;">
+    <h2 style="margin: 0 0 15px 0; font-size: 16px; color: #64748b; text-transform: uppercase; letter-spacing: 1px;">Charges</h2>
+    <table style="width: 100%;">
+      <tr>
+        <td style="padding: 6px 0; color: #64748b;">Vehicle Rental — ${days} day${days > 1 ? "s" : ""} × ${fmt(reservation.daily_rate || 0)}</td>
+        <td style="padding: 6px 0; text-align: right;">${fmt(days * (reservation.daily_rate || 0))}</td>
+      </tr>
+      ${extras.length > 0 ? extras.map((e: any) => `
+      <tr>
+        <td style="padding: 6px 0; color: #64748b;">${e.rental_extra?.name || "Extra"} × ${e.quantity || 1}</td>
+        <td style="padding: 6px 0; text-align: right;">${fmt(e.total_price || 0)}</td>
+      </tr>`).join("") : ""}
+      ${taxRate > 0 ? `
+      <tr>
+        <td style="padding: 6px 0; color: #64748b;">Subtotal</td>
+        <td style="padding: 6px 0; text-align: right;">${fmt(subtotal)}</td>
+      </tr>
+      <tr>
+        <td style="padding: 6px 0; color: #64748b;">Tax (${taxRate}%)</td>
+        <td style="padding: 6px 0; text-align: right;">${fmt(taxAmount)}</td>
+      </tr>` : ""}
+      <tr style="border-top: 2px solid #e2e8f0;">
+        <td style="padding: 8px 0; font-weight: bold; font-size: 16px;">Total</td>
+        <td style="padding: 8px 0; font-weight: bold; font-size: 16px; text-align: right;">${fmt(totalWithTax)}</td>
+      </tr>
     </table>
   </div>
 
