@@ -43,7 +43,8 @@ import { useDamageReports, DamageReport } from "@/hooks/use-damage-reports";
 import { InvoiceTypeSelector } from "@/components/invoices/InvoiceTypeSelector";
 import { DamageInvoiceForm } from "@/components/invoices/DamageInvoiceForm";
 import { InvoiceDetailsDialog } from "@/components/invoices/InvoiceDetailsDialog";
-import { Plus, Trash2, Edit, Receipt, DollarSign, AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Clock, Car, Flame, Fuel, CalendarClock } from "lucide-react";
+import { Plus, Trash2, Edit, Receipt, DollarSign, AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Clock, Car, Flame, Fuel, CalendarClock, EyeOff } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { useCurrency } from "@/hooks/use-currency";
@@ -124,17 +125,20 @@ const Invoices = () => {
   const [reservationDialogOpen, setReservationDialogOpen] = useState(false);
   const [filteredInvoices, setFilteredInvoices] = useState<Invoice[]>([]);
   const [activeTab, setActiveTab] = useState("all");
+  const [hidePaid, setHidePaid] = useState(false);
 
   // Callback for filtered invoices
   const handleFilteredInvoicesChange = useCallback((data: Invoice[]) => {
     setFilteredInvoices(data);
   }, []);
 
-  // Pre-filter invoices by active tab
+  // Pre-filter invoices by active tab and hide-paid toggle
   const tabFilteredInvoices = useMemo(() => {
-    if (activeTab === "all") return invoices;
-    return invoices.filter((i) => i.invoice_type === activeTab);
-  }, [invoices, activeTab]);
+    let filtered = invoices;
+    if (activeTab !== "all") filtered = filtered.filter((i) => i.invoice_type === activeTab);
+    if (hidePaid) filtered = filtered.filter((i) => i.payment_status !== "paid");
+    return filtered;
+  }, [invoices, activeTab, hidePaid]);
 
   const [form, setForm] = useState({
     reservation_id: "",
@@ -880,14 +884,22 @@ const Invoices = () => {
 
       {/* Tabs + Table */}
       <div className="space-y-4">
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList>
-            <TabsTrigger value="all">{t("common.all")}</TabsTrigger>
-            <TabsTrigger value="rental">{t("invoices.rental")}</TabsTrigger>
-            <TabsTrigger value="damage">{t("invoices.damage")}</TabsTrigger>
-            <TabsTrigger value="fuel">{t("invoices.fuel")}</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList>
+              <TabsTrigger value="all">{t("common.all")}</TabsTrigger>
+              <TabsTrigger value="rental">{t("invoices.rental")}</TabsTrigger>
+              <TabsTrigger value="damage">{t("invoices.damage")}</TabsTrigger>
+              <TabsTrigger value="fuel">{t("invoices.fuel")}</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <div className="flex items-center gap-2">
+            <Switch id="hide-paid" checked={hidePaid} onCheckedChange={setHidePaid} />
+            <Label htmlFor="hide-paid" className="text-sm text-muted-foreground cursor-pointer select-none">
+              Hide paid
+            </Label>
+          </div>
+        </div>
 
         <TableFilters
           filters={invoiceFilters}
