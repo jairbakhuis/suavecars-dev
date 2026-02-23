@@ -43,11 +43,13 @@ import { useDamageReports, DamageReport } from "@/hooks/use-damage-reports";
 import { InvoiceTypeSelector } from "@/components/invoices/InvoiceTypeSelector";
 import { DamageInvoiceForm } from "@/components/invoices/DamageInvoiceForm";
 import { InvoiceDetailsDialog } from "@/components/invoices/InvoiceDetailsDialog";
-import { Plus, Trash2, Edit, Receipt, DollarSign, AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Clock, Car, Flame, Fuel, CalendarClock, EyeOff } from "lucide-react";
+import { Plus, Trash2, Edit, Receipt, DollarSign, AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Clock, Car, Flame, Fuel, CalendarClock, EyeOff, Download } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { useCurrency } from "@/hooks/use-currency";
+import { ExportInvoicesDialog } from "@/components/invoices/ExportInvoicesDialog";
+import { useSettings } from "@/hooks/use-settings";
 
 const Invoices = () => {
   const { t } = useTranslation();
@@ -59,6 +61,9 @@ const Invoices = () => {
   const updateInvoice = useUpdateInvoice();
   const deleteInvoice = useDeleteInvoice();
   const { format: formatCurrency, formatSimple } = useCurrency();
+  const { getSetting } = useSettings();
+  const currencyCode = getSetting("currency", "EUR");
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
   // Build dynamic filter config with client options
   const invoiceFilters: FilterConfig[] = useMemo(() => {
@@ -819,6 +824,10 @@ const Invoices = () => {
   return (
     <AppLayout>
       <PageHeader title={t("invoices.title")} description={t("invoices.description")}>
+        <Button variant="outline" onClick={() => setExportDialogOpen(true)}>
+          <Download className="mr-2 h-4 w-4" />
+          Export
+        </Button>
         <Dialog
           open={dialogOpen}
           onOpenChange={(open) => {
@@ -927,6 +936,13 @@ const Invoices = () => {
         reservation={viewReservation}
         open={reservationDialogOpen}
         onOpenChange={setReservationDialogOpen}
+      />
+
+      <ExportInvoicesDialog
+        open={exportDialogOpen}
+        onOpenChange={setExportDialogOpen}
+        invoices={invoices}
+        currencyCode={currencyCode}
       />
     </AppLayout>
   );
