@@ -1,43 +1,75 @@
 
 
-## Fix Default Exchange Rate and Add Currency Input Selector to Fleet Dialogs
+# Invoice CSV Export with Date Picker (QuickBooks Online)
 
-### What's changing
+## Overview
+Add an "Export" button to the Invoices page that opens a dialog with a month/date-range picker. The tenant selects a period, and the system exports ALL invoices from that period as a QuickBooks Online-compatible CSV -- regardless of the current tab or "Hide paid" filter. The CSV will clearly indicate payment status (paid, pending, partial, overdue) and the correct outstanding amounts.
 
-**1. Fix the wrong XCG default exchange rate**
+## How It Works
 
-The current default rate for XCG is set to 1.79 (relative to USD), which is incorrect. The correct value for 1 XCG is approximately 0.56 USD (or 0.471714 EUR). The `DEFAULT_RATES_TO_USD` map will be updated to reflect the accurate rate.
+1. Tenant clicks the "Export" button (next to the "New Invoice" button in the page header area)
+2. A dialog opens with:
+   - A date range picker (start date and end date) to select the billing period
+   - A format selector (starting with "QuickBooks Online", extensible for Zoho later)
+   - A preview count showing how many invoices fall within the selected period
+   - An "Export CSV" button
+3. The system queries all invoices within the selected date range (by `created_at`), ignoring tab/hide-paid filters
+4. A CSV file is generated and downloaded
 
-**2. Remove hardcoded euro symbol from dialog labels**
+## CSV Structure (QuickBooks Online Format)
 
-Three dialogs currently show `Amount (€)` regardless of the tenant's base currency. These will be updated to dynamically show the base currency symbol from settings.
+Each invoice becomes a row with these columns from the sample template:
 
-**3. Add currency input selector to all three fleet dialogs**
+| Column | Source |
+|--------|--------|
+| `*InvoiceNo` | `invoice_number` |
+| `*Customer` | Client first + last name |
+| `*InvoiceDate` | `created_at` formatted DD/MM/YYYY |
+| `*DueDate` | `due_date` or created_at + 30 days |
+| `Terms` | "Net 30" |
+| `Memo` | Payment status label: "PAID", "PENDING", "PARTIAL - [amount] outstanding", "OVERDUE" |
+| `Item(Product/Service)` | "Vehicle Rental", "Damage Repair", or "Fuel Charge" based on `invoice_type` |
+| `ItemDescription` | Reservation number + vehicle info |
+| `ItemQuantity` | 1 |
+| `ItemRate` | subtotal |
+| `*ItemAmount` | subtotal |
+| `*ItemTaxCode` | Tax percentage (e.g. "9%") or "Exempt" if no tax |
+| `ItemTaxAmount` | tax_amount |
+| `Currency` | From tenant business settings |
 
-Each dialog (Road Tax, Insurance, Inspection) will get a small currency dropdown next to the amount field. When a tenant selects a different currency (e.g. XCG), a conversion preview will appear showing the equivalent in the base currency. On save, the amount is converted and stored in the base currency.
+The `Memo` field is the key differentiator for accountants to see payment status at a glance. For partial payments, it will show the exact outstanding balance.
 
-### Technical Details
+## Technical Details
 
-**File: `src/hooks/use-currency.ts`**
-- Update `DEFAULT_RATES_TO_USD` to use the correct XCG rate: `XCG: 0.56` (approximately 1 XCG = 0.56 USD, which gives 1 XCG = ~0.47 EUR)
-- Add a new exported helper function `convertToBaseCurrency(amount, fromCurrency, baseCurrency, settings)` that divides by the exchange rate to convert back to the base currency. This reuses the existing rate lookup logic.
+### New files
 
-**File: `src/components/fleet/VehicleRoadTaxDialog.tsx`**
-- Import `useCurrency`, `SUPPORTED_CURRENCIES`, and `formatCurrency`
-- Add `inputCurrency` state (defaults to base currency)
-- Replace hardcoded `Amount (€)` label with `Amount ({currencySymbol})`
-- Add a currency `Select` dropdown next to the amount input
-- Show a conversion preview below the amount when `inputCurrency` differs from base (e.g. "= EUR 100.00")
-- On submit, convert the entered amount to the base currency before saving
-- Append original payment info to the notes field (e.g. "Paid: cg179.00 XCG")
+**`src/lib/export/csv-utils.ts`**
+- `escapeCsvValue(value)`: Handles commas, quotes, newlines in cell values
+- `generateCsvString(headers, rows)`: Builds the CSV content string
+- `downloadCsv(content, filename)`: Triggers browser download via Blob URL
 
-**File: `src/components/fleet/VehicleInsuranceDialog.tsx`**
-- Same pattern as Road Tax: add `inputCurrency`, currency selector next to premium amount, conversion preview, convert on save
+**`src/lib/export/quickbooks-export.ts`**
+- `exportQuickBooksCSV(invoices: Invoice[], currencyCode: string)`: Maps invoices to QuickBooks CSV rows
+- Maps `invoice_type` to item names: rental -> "Vehicle Rental", damage -> "Damage Repair", fuel -> "Fuel Charge"
+- Calculates outstanding balance: `total_amount - (amount_paid || 0)`
+- Sets Memo based on `payment_status` with outstanding amount for partial
+- Formats dates as DD/MM/YYYY per QuickBooks convention
 
-**File: `src/components/fleet/VehiclePeriodicInspectionDialog.tsx`**
-- Same pattern: add `inputCurrency`, currency selector next to cost field, conversion preview, convert on save
+**`src/lib/export/index.ts`**
+- Export format registry with `id`, `label`, and `exportFn`
+- Starts with QuickBooks, easily extended by adding new entries
 
-### No database changes needed
+**`src/components/invoices/ExportInvoicesDialog.tsx`**
+- Dialog component with two date pickers (start/end date)
+- Format dropdown (QuickBooks Online selected by default)
+- Shows count of invoices in selected range
+- Fetches invoices for the date range from the already-loaded data
+- Calls the selected format's export function on confirm
 
-Amounts continue to be stored in the base currency. The tab views already use `formatBase()` from `useCurrency()` to display amounts correctly.
+### Modified files
+
+**`src/pages/Invoices.tsx`**
+- Add "Export" button (with Download icon) in the page header next to "New Invoice"
+- Import and render `ExportInvoicesDialog`
+- Pass full `invoices` array (unfiltered) and currency code to the dialog
 
