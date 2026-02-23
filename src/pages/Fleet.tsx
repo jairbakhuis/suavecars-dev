@@ -54,7 +54,8 @@ import { checkMaintenanceStatus } from "@/hooks/use-maintenance";
 import { VehicleReturnInspection } from "@/components/fleet/VehicleReturnInspection";
 import { VehicleDetailsDialog } from "@/components/fleet/VehicleDetailsDialog";
 import { useCurrency } from "@/hooks/use-currency";
-import { Plus, Car, Trash2, Edit, ClipboardCheck, AlertTriangle, Eye, Upload, X, Image, Wrench, AlertCircle, CheckCircle2, CalendarDays } from "lucide-react";
+import { Plus, Car, Trash2, Edit, ClipboardCheck, AlertTriangle, Eye, Upload, X, Image, Wrench, AlertCircle, CheckCircle2, CalendarDays, Download } from "lucide-react";
+import { ExportExpensesDialog } from "@/components/fleet/ExportExpensesDialog";
 import { FleetCalendarView } from "@/components/reservations/FleetCalendarView";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -132,6 +133,8 @@ const Fleet = () => {
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [filteredVehicles, setFilteredVehicles] = useState<Vehicle[]>([]);
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const currencyCode = settings.find((s) => s.key === "currency")?.value || "EUR";
 
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -551,6 +554,10 @@ const Fleet = () => {
   return (
     <AppLayout>
       <PageHeader title={t("fleet.title")} description={t("fleet.description")}>
+        <Button variant="outline" onClick={() => setExportDialogOpen(true)}>
+          <Download className="mr-2 h-4 w-4" />
+          Export Expenses
+        </Button>
         <Dialog open={modelDialogOpen} onOpenChange={(open) => {
           if (!open) closeModelDialog();
           else setModelDialogOpen(true);
@@ -1023,6 +1030,12 @@ const Fleet = () => {
         onOpenChange={(open) => {
           if (!open) setSelectedVehicle(null);
         }}
+      />
+
+      <ExportExpensesDialog
+        open={exportDialogOpen}
+        onOpenChange={setExportDialogOpen}
+        currencyCode={currencyCode}
       />
     </AppLayout>
   );
