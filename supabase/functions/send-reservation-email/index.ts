@@ -1015,8 +1015,8 @@ serve(async (req) => {
     <h2 style="margin: 0 0 15px 0; font-size: 16px; color: #64748b; text-transform: uppercase; letter-spacing: 1px;">Charges</h2>
     <table style="width: 100%;">
       <tr>
-        <td style="padding: 8px 0; border-bottom: 1px solid #eee;">Daily Rate: ${fmt(reservation.daily_rate || 0)}</td>
-        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">—</td>
+      <td style="padding: 8px 0; border-bottom: 1px solid #eee;">Vehicle Rental — ${days} day${days > 1 ? "s" : ""} × ${fmt(reservation.daily_rate || 0)}</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(days * (reservation.daily_rate || 0))}</td>
       </tr>
       ${extrasHtml}
       ${taxRate > 0 ? `
