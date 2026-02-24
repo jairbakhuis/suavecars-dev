@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/select";
 import { useVehicles } from "@/hooks/use-vehicles";
 import { useClients, useCreateClient } from "@/hooks/use-clients";
-import { useLocations } from "@/hooks/use-locations";
+import { useLocations, filterLocationsByTime } from "@/hooks/use-locations";
 import { useCarModels } from "@/hooks/use-car-models";
 import { useReservations } from "@/hooks/use-reservations";
 import { useActiveSeasons, getSeasonMultiplier } from "@/hooks/use-settings";
@@ -418,9 +418,12 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
               <SelectValue placeholder="Select location" />
             </SelectTrigger>
             <SelectContent>
-              {locations.map((location) => (
+              {filterLocationsByTime(locations, state.pickup_time).map((location) => (
                 <SelectItem key={location.id} value={location.id}>
                   {location.name}
+                  <span className="text-xs text-muted-foreground ml-1">
+                    ({location.opening_time || "08:00"}–{location.closing_time || "17:00"})
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -452,9 +455,12 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
               <SelectValue placeholder="Select location" />
             </SelectTrigger>
             <SelectContent>
-              {locations.map((location) => (
+              {filterLocationsByTime(locations, state.return_time).map((location) => (
                 <SelectItem key={location.id} value={location.id}>
                   {location.name}
+                  <span className="text-xs text-muted-foreground ml-1">
+                    ({location.opening_time || "08:00"}–{location.closing_time || "17:00"})
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
