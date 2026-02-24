@@ -90,12 +90,17 @@ function replaceContractPlaceholders(template: string, data: {
   const clientName = `${data.client?.first_name || ""} ${data.client?.last_name || ""}`.trim() || "N/A";
   const extrasList = data.extras.map((e: any) => e.rental_extras?.name || "Extra").join(", ") || "None";
 
+  const clientDob = data.client?.date_of_birth
+    ? new Date(data.client.date_of_birth).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+    : "N/A";
+
   const replacements: Record<string, string> = {
     "{customer_name}": clientName,
     "{customer_phone}": data.client?.phone || "N/A",
     "{customer_email}": data.client?.email || "N/A",
     "{customer_address}": data.client?.address || "N/A",
     "{customer_license}": data.client?.driver_license_number || "N/A",
+    "{customer_dob}": clientDob,
     "{company_name}": data.companyName,
     "{company_address}": data.companyAddress || "",
     "{company_phone}": data.companyPhone || "",
