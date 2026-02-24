@@ -780,6 +780,7 @@ const Fleet = () => {
                   <div className="flex-1 text-sm text-muted-foreground">
                     <p>{t("fleet.uploadImage")}</p>
                     <p className="text-xs mt-1">Max: 5MB. JPG, PNG, WebP</p>
+                    <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">Recommended: 1200×750px minimum to avoid pixelation</p>
                   </div>
                 </div>
               </div>
