@@ -1,41 +1,44 @@
 
 
-## WhatsApp Communication Button for Client Table
+## Split Email Attachments: Separate Invoice and Contract PDFs
 
-### What This Does
-Adds a WhatsApp button to each row in the Clients table. When clicked, a dropdown menu appears with these options:
+### Overview
+Currently, the reservation confirmation email sends a single PDF containing both the invoice (page 1) and contract (page 2). This change splits them into two separate PDF attachments, making it cleaner and more professional for customers.
 
-1. **Open Chat** -- Opens a blank WhatsApp conversation with the client
-2. **Send Reservation Info** -- Sends reservation details with a pre-filled message
-3. **Send Invoice Info** -- Sends the latest invoice details
-4. **Send Contract** -- Sends contract information
+### What Changes
 
-For clients with multiple active/confirmed reservations, a selection dialog will appear first so the tenant can pick which reservation's data to send.
+**Email attachments will go from:**
+- 1 attachment: `Rental-Documents-RES-XXX.pdf` (2 pages: invoice + contract)
 
-### How It Works
-This uses the existing `wa.me` click-to-chat approach (already implemented in `whatsapp-utils.ts`). No WhatsApp Business API is needed -- it simply opens WhatsApp Web/app with a pre-filled message containing the relevant details (reservation number, dates, amounts, etc.). The tenant can then manually attach any PDF documents if needed.
+**To:**
+- Attachment 1: `Invoice-INV-XXX.pdf` (invoice only)
+- Attachment 2: `Contract-CON-XXX.pdf` (contract with the tenant's dynamic template from Settings > Contract Template)
+
+The email body itself stays the same -- only the attachments change.
 
 ### Technical Details
 
-**New Component: `src/components/clients/WhatsAppDropdown.tsx`**
-- A dropdown menu component that receives a `Client` object
-- Fetches reservations for that client (filtered to confirmed/active/completed)
-- Fetches invoices and contracts linked to those reservations
-- Renders a green WhatsApp icon button with a `DropdownMenu` containing the action options
-- When "Open Chat" is clicked: opens `wa.me/{phone}` directly
-- When a document action is clicked with multiple reservations: shows a small dialog/popover to pick a reservation first
-- After reservation selection: composes a detailed pre-filled message with key info (reservation number, dates, vehicle, amounts) and opens WhatsApp
-- For invoices: includes invoice number, total amount, payment status, and balance
-- For contracts: includes contract number and reservation reference
+**Modified file: `supabase/functions/send-reservation-email/index.ts`**
 
-**Modified: `src/pages/Clients.tsx`**
-- Import the new `WhatsAppDropdown` component
-- Add the WhatsApp button to the Actions column, next to Edit and Delete buttons
-- Only shown when the client has a phone number
+1. **Split `generateDocumentPackagePDF` into two functions:**
+   - `generateInvoicePDF(data)` -- generates just the invoice page (lines 228-516 of the current function) and returns base64
+   - `generateContractPDF(data)` -- generates just the contract page using the tenant's dynamic template (lines 517-573) and returns base64
 
-**Modified: `src/lib/whatsapp-utils.ts`**
-- Add a new helper `openWhatsAppWithReservationSummary()` that composes a message with reservation details (dates, vehicle, pickup location, total)
-- Add a new helper `openWhatsAppWithInvoiceSummary()` that composes a message with invoice details (number, amount, balance, status)
+2. **Update the email sending section (around line 1147-1158):**
+   - Instead of one attachment, send two:
+   ```
+   attachments: [
+     { filename: `Invoice-${invoiceNumber}.pdf`, content: invoiceBase64 },
+     { filename: `Contract-${contractNumber}.pdf`, content: contractBase64 },
+   ]
+   ```
 
-No database changes are needed -- this leverages existing data from the `reservations`, `invoices`, and `contracts` tables that are already fetched via existing hooks.
+3. **Update the email body text** (line 965):
+   - Change "attached as a PDF" to "attached as separate PDF documents" to reflect two attachments
+
+4. **Contract PDF uses the dynamic template:**
+   - The contract template from Settings > Contract Template is already fetched and processed with `replaceContractPlaceholders` (lines 852-876)
+   - The contract PDF will render this processed template with proper headings, the tenant's logo, and signature lines -- same as it does now on page 2, just as its own standalone document with a proper header
+
+No database changes needed. No new files needed. The booking API (`booking-api/index.ts`) calls `send-reservation-email`, so the change applies to both admin-created and customer-created reservations automatically.
 
