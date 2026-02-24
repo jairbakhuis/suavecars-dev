@@ -4,6 +4,7 @@ import { LucideIcon } from "lucide-react";
 interface StatCardProps {
   title: string;
   value: string | number;
+  secondaryValue?: string;
   subtitle?: string;
   icon: LucideIcon;
   trend?: {
@@ -16,6 +17,7 @@ interface StatCardProps {
 export function StatCard({
   title,
   value,
+  secondaryValue,
   subtitle,
   icon: Icon,
   trend,
@@ -32,6 +34,9 @@ export function StatCard({
         <div className="min-w-0 flex-1 space-y-1">
           <p className="text-sm font-medium text-muted-foreground truncate">{title}</p>
           <p className="text-xl sm:text-2xl xl:text-3xl font-bold tracking-tight truncate">{value}</p>
+          {secondaryValue && (
+            <p className="text-xs text-muted-foreground/70 truncate">{secondaryValue}</p>
+          )}
           {subtitle && (
             <p className="text-xs xl:text-sm text-muted-foreground truncate">{subtitle}</p>
           )}
