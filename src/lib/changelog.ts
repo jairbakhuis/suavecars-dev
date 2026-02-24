@@ -11,6 +11,19 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.3.0",
+    date: "2026-02-24",
+    title: "Location Hours, Fleet Category & UX Improvements",
+    changes: [
+      "Added opening and closing time settings per pickup/drop-off location — tenants can now set operating hours (e.g. Airport 07:00–20:00)",
+      "Reservation time slots now filter available locations based on operating hours — customers and admins only see locations open at their selected time",
+      "Added Category column to the Fleet vehicle table with sorting support",
+      "Simplified config options — the confusing 'Value (system identifier)' field is now auto-generated from the display label",
+      "Added recommended image dimensions (1200×750px) hint to car model upload to prevent pixelation",
+      "Added tenant opening hours settings (weekdays, Saturday, Sunday) for display on the public website",
+    ],
+  },
+  {
     version: "1.2.0",
     date: "2026-02-24",
     title: "Export & Accounting Tools",
