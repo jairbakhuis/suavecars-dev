@@ -18,6 +18,7 @@ export interface ContractData {
   clientIdNumber?: string;
   clientLicenseNumber?: string;
   clientLicenseExpiry?: string;
+  clientDob?: string;
   // Vehicle info
   vehicleBrand: string;
   vehicleModel: string;
@@ -75,6 +76,7 @@ export function processContractTemplate(template: string, data: ContractData): s
     "{customer_email}": data.clientEmail || "N/A",
     "{customer_address}": data.clientAddress || "N/A",
     "{customer_license}": data.clientLicenseNumber || "N/A",
+    "{customer_dob}": data.clientDob || "N/A",
     "{company_name}": data.companyName || "Car Rental Company",
     "{company_address}": data.companyAddress || "",
     "{company_phone}": data.companyPhone || "",

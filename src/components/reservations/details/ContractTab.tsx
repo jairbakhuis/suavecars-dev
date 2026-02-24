@@ -156,6 +156,7 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
       clientIdNumber: client?.id_number || undefined,
       clientLicenseNumber: client?.driver_license_number || undefined,
       clientLicenseExpiry: client?.driver_license_expiry || undefined,
+      clientDob: client?.date_of_birth || undefined,
       vehicleBrand: carModel?.brand || "",
       vehicleModel: carModel?.model || "",
       vehicleYear: carModel?.year || undefined,
