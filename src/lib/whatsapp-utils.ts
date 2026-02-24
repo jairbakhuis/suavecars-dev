@@ -71,4 +71,95 @@ export function openWhatsAppCustom(
   openWhatsApp(phone, message);
 }
 
+/**
+ * Open WhatsApp with a reservation summary message
+ */
+export function openWhatsAppWithReservationSummary(
+  phone: string,
+  clientName: string,
+  reservation: {
+    reservation_number: string;
+    start_date: string;
+    end_date: string;
+    total_amount: number;
+    daily_rate: number;
+    status: string;
+    vehicleName?: string;
+    pickupLocation?: string;
+  }
+): void {
+  const lines = [
+    `Hi ${clientName},`,
+    ``,
+    `Here are your reservation details:`,
+    `📋 Reservation: ${reservation.reservation_number}`,
+    `📅 Period: ${new Date(reservation.start_date).toLocaleDateString()} - ${new Date(reservation.end_date).toLocaleDateString()}`,
+  ];
+  if (reservation.vehicleName) lines.push(`🚗 Vehicle: ${reservation.vehicleName}`);
+  if (reservation.pickupLocation) lines.push(`📍 Pickup: ${reservation.pickupLocation}`);
+  lines.push(`💰 Daily Rate: ${reservation.daily_rate.toFixed(2)}`);
+  lines.push(`💰 Total: ${reservation.total_amount.toFixed(2)}`);
+  lines.push(`📊 Status: ${reservation.status}`);
+  lines.push(``);
+  lines.push(`If you have any questions, feel free to reply.`);
+
+  openWhatsApp(phone, lines.join("\n"));
+}
+
+/**
+ * Open WhatsApp with an invoice summary message
+ */
+export function openWhatsAppWithInvoiceSummary(
+  phone: string,
+  clientName: string,
+  invoice: {
+    invoice_number: string;
+    total_amount: number;
+    amount_paid: number | null;
+    payment_status: string;
+  }
+): void {
+  const balance = Math.max(0, invoice.total_amount - (invoice.amount_paid || 0));
+  const lines = [
+    `Hi ${clientName},`,
+    ``,
+    `Here are your invoice details:`,
+    `📄 Invoice: ${invoice.invoice_number}`,
+    `💰 Total: ${invoice.total_amount.toFixed(2)}`,
+    `💳 Paid: ${(invoice.amount_paid || 0).toFixed(2)}`,
+    `📊 Balance: ${balance.toFixed(2)}`,
+    `📊 Status: ${invoice.payment_status}`,
+    ``,
+    `If you have any questions, feel free to reply.`,
+  ];
+
+  openWhatsApp(phone, lines.join("\n"));
+}
+
+/**
+ * Open WhatsApp with a contract summary message
+ */
+export function openWhatsAppWithContractSummary(
+  phone: string,
+  clientName: string,
+  contract: {
+    contract_number: string;
+    reservation_number?: string;
+    signed_at: string | null;
+  }
+): void {
+  const lines = [
+    `Hi ${clientName},`,
+    ``,
+    `Here are your contract details:`,
+    `📄 Contract: ${contract.contract_number}`,
+  ];
+  if (contract.reservation_number) lines.push(`📋 Reservation: ${contract.reservation_number}`);
+  lines.push(`✍️ Status: ${contract.signed_at ? "Signed" : "Pending signature"}`);
+  lines.push(``);
+  lines.push(`If you have any questions, feel free to reply.`);
+
+  openWhatsApp(phone, lines.join("\n"));
+}
+
 export type CommunicationPreference = "email" | "whatsapp" | "both";
