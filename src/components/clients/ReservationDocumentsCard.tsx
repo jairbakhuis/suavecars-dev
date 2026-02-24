@@ -368,6 +368,57 @@ export function ReservationDocumentsCard({
     };
   };
 
+  // Build rental invoice PDF data
+  const buildRentalInvoicePdfData = (): InvoicePDFData | null => {
+    if (!rentalInvoice) return null;
+    const enrichedInvoice: Invoice = {
+      ...rentalInvoice,
+      reservations: reservation,
+      clients: client,
+    };
+    return {
+      invoice: enrichedInvoice,
+      companyInfo: {
+        name: settings.companyName,
+        address: settings.companyAddress,
+        phone: settings.companyPhone,
+        email: settings.companyEmail,
+      },
+      taxRate: settings.taxRate,
+      currencyCode: settings.currencyCode || "EUR",
+      logoUrl: tenantLogoUrl || undefined,
+    };
+  };
+
+  const handleViewRentalInvoice = async () => {
+    const data = buildRentalInvoicePdfData();
+    if (!data) {
+      toast.error("Rental invoice not available");
+      return;
+    }
+    try {
+      await viewInvoicePdf(data);
+    } catch (error) {
+      console.error("Failed to view rental invoice:", error);
+      toast.error("Failed to view rental invoice");
+    }
+  };
+
+  const handleDownloadRentalInvoice = async () => {
+    const data = buildRentalInvoicePdfData();
+    if (!data) {
+      toast.error("Rental invoice not available");
+      return;
+    }
+    try {
+      await downloadInvoicePdf(data, `invoice-${rentalInvoice?.invoice_number}.pdf`);
+      toast.success("Rental invoice downloaded");
+    } catch (error) {
+      console.error("Failed to download rental invoice:", error);
+      toast.error("Failed to download rental invoice");
+    }
+  };
+
   const handleViewDamageInvoice = async () => {
     const data = buildDamageInvoicePdfData();
     if (!data) {
@@ -424,7 +475,7 @@ export function ReservationDocumentsCard({
       <Separator />
 
       {/* Documents Grid */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {/* Contract Document */}
         <Card className={contract ? "border-green-200 bg-green-50/30" : "border-dashed"}>
           <CardHeader className="pb-2">
@@ -462,6 +513,55 @@ export function ReservationDocumentsCard({
             ) : (
               <p className="text-xs text-muted-foreground text-center py-2">
                 No contract generated
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Rental Invoice */}
+        <Card className={rentalInvoice ? "border-purple-200 bg-purple-50/30" : "border-dashed"}>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <ClipboardCheck className="h-4 w-4" />
+              Rental Invoice
+              {rentalInvoice && (
+                <Badge 
+                  variant="outline" 
+                  className={`text-xs ml-auto ${
+                    rentalInvoice.payment_status === "paid" 
+                      ? "text-green-600" 
+                      : rentalInvoice.payment_status === "partial"
+                      ? "text-amber-600"
+                      : "text-muted-foreground"
+                  }`}
+                >
+                  {rentalInvoice.payment_status === "paid" && <CheckCircle2 className="h-3 w-3 mr-1" />}
+                  {rentalInvoice.payment_status}
+                </Badge>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {rentalInvoice ? (
+              <>
+                <div className="text-xs space-y-1 text-muted-foreground">
+                  <p>Invoice #: <span className="font-mono text-foreground">{rentalInvoice.invoice_number}</span></p>
+                  <p>Total: <span className="font-medium text-foreground">{formatCurrency(rentalInvoice.total_amount)}</span></p>
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleViewRentalInvoice}>
+                    <Eye className="h-3 w-3 mr-1" />
+                    View
+                  </Button>
+                  <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleDownloadRentalInvoice}>
+                    <Download className="h-3 w-3 mr-1" />
+                    PDF
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground text-center py-2">
+                No invoice generated
               </p>
             )}
           </CardContent>
