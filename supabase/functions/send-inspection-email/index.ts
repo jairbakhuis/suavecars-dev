@@ -388,7 +388,8 @@ async function generateReturnDocumentPDF(data: {
   inspectedBy?: string;
   signatureUrl?: string;
   signedAt?: string;
-}): string {
+  inspectionPhotos?: string[];
+}): Promise<string> {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -488,10 +489,64 @@ async function generateReturnDocumentPDF(data: {
   doc.text(formatFuelLevel(data.returnFuelLevel), margin + contentWidth * 0.7, y);
   y += 10;
 
-  // Damage Section
+  // Damage Diagram Section
   doc.setFontSize(11);
   doc.setFont("helvetica", "bold");
-  doc.text("New Damage Reported", margin, y);
+  doc.text("Damage Report - Vehicle Diagram", margin, y);
+  y += 8;
+
+  const diagramUrl = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/website-assets/vehicle-damage-diagram.png`;
+  const diagramBase64 = await fetchImageAsBase64(diagramUrl);
+  
+  const diagramX = margin;
+  const diagramY = y;
+  const diagramWidth = contentWidth;
+  const diagramHeight = 80;
+
+  if (diagramBase64) {
+    try {
+      doc.addImage(diagramBase64, "PNG", diagramX, diagramY, diagramWidth, diagramHeight);
+      
+      // Draw damage markers on diagram
+      const exteriorDamages = data.newDamages.filter((d: any) => d.marker_x != null && d.marker_y != null);
+      exteriorDamages.forEach((damage: any, index: number) => {
+        const markerX = diagramX + (damage.marker_x / 100) * diagramWidth;
+        const markerY = diagramY + (damage.marker_y / 100) * diagramHeight;
+        
+        doc.setFillColor(220, 38, 38);
+        doc.circle(markerX, markerY, 3, "F");
+        doc.setDrawColor(255, 255, 255);
+        doc.setLineWidth(0.5);
+        doc.circle(markerX, markerY, 3, "S");
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(6);
+        doc.setFont("helvetica", "bold");
+        doc.text((index + 1).toString(), markerX, markerY + 1.2, { align: "center" });
+      });
+    } catch (e) {
+      console.error("Failed to add damage diagram:", e);
+      doc.setDrawColor(150, 150, 150);
+      doc.roundedRect(diagramX, diagramY, diagramWidth, diagramHeight, 5, 5);
+      doc.setFontSize(10);
+      doc.setTextColor(100, 100, 100);
+      doc.text("Vehicle Diagram", diagramX + diagramWidth / 2, diagramY + diagramHeight / 2, { align: "center" });
+    }
+  } else {
+    doc.setDrawColor(150, 150, 150);
+    doc.roundedRect(diagramX, diagramY, diagramWidth, diagramHeight, 5, 5);
+    doc.setFontSize(10);
+    doc.setTextColor(100, 100, 100);
+    doc.text("Vehicle Diagram", diagramX + diagramWidth / 2, diagramY + diagramHeight / 2, { align: "center" });
+  }
+
+  y = diagramY + diagramHeight + 10;
+
+  // Damage Details Section
+  checkPageBreak(20);
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(51, 51, 51);
+  doc.text("New Damage Details", margin, y);
   y += 8;
 
   if (data.newDamages.length === 0) {
@@ -536,10 +591,72 @@ async function generateReturnDocumentPDF(data: {
       doc.text(damage.repair_cost ? `$${damage.repair_cost}` : "TBD", margin + 120, y);
       y += 6;
 
+      // Description
+      if (damage.description) {
+        doc.setTextColor(102, 102, 102);
+        const descLines = doc.splitTextToSize(`   ${damage.description}`, contentWidth - 15);
+        descLines.forEach((line: string) => {
+          checkPageBreak(6);
+          doc.text(line, margin + 15, y);
+          y += 5;
+        });
+        doc.setTextColor(51, 51, 51);
+      }
+
       doc.setDrawColor(229, 231, 235);
       doc.line(margin, y, pageWidth - margin, y);
       y += 3;
     });
+  }
+
+  // Inspection Photos Section
+  if (data.inspectionPhotos && data.inspectionPhotos.length > 0) {
+    y += 10;
+    checkPageBreak(50);
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(51, 51, 51);
+    doc.text("Inspection Photos", margin, y);
+    y += 8;
+
+    const photoWidth = 40;
+    const photoHeight = 30;
+    const photosPerRow = Math.floor(contentWidth / (photoWidth + 5));
+    let photoX = margin;
+    let photosInRow = 0;
+
+    for (let i = 0; i < data.inspectionPhotos.length; i++) {
+      if (photosInRow >= photosPerRow) {
+        photoX = margin;
+        photosInRow = 0;
+        y += photoHeight + 5;
+        checkPageBreak(photoHeight + 10);
+      }
+
+      const photoBase64 = await fetchImageAsBase64(data.inspectionPhotos[i]);
+      if (photoBase64) {
+        try {
+          const isJpeg = photoBase64.startsWith("data:image/jpeg");
+          doc.addImage(photoBase64, isJpeg ? "JPEG" : "PNG", photoX, y, photoWidth, photoHeight);
+        } catch (e) {
+          console.error("Failed to add inspection photo:", e);
+          doc.setDrawColor(200, 200, 200);
+          doc.rect(photoX, y, photoWidth, photoHeight);
+          doc.setFontSize(7);
+          doc.setTextColor(150, 150, 150);
+          doc.text("Photo", photoX + photoWidth / 2, y + photoHeight / 2, { align: "center" });
+        }
+      } else {
+        doc.setDrawColor(200, 200, 200);
+        doc.rect(photoX, y, photoWidth, photoHeight);
+        doc.setFontSize(7);
+        doc.setTextColor(150, 150, 150);
+        doc.text("Photo", photoX + photoWidth / 2, y + photoHeight / 2, { align: "center" });
+      }
+      photoX += photoWidth + 5;
+      photosInRow++;
+    }
+    y += photoHeight + 10;
   }
 
   y += 15;
@@ -566,19 +683,25 @@ async function generateReturnDocumentPDF(data: {
   const sigBoxWidth = (contentWidth - 20) / 2;
 
   if (data.signatureUrl) {
-    // Customer signed digitally - show signature and date
     doc.setFontSize(10);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(51, 51, 51);
     doc.text("Customer Signature:", margin, y);
     y += 5;
     
-    // Draw signature image
-    try {
-      doc.addImage(data.signatureUrl, "PNG", margin, y, 60, 25);
-      y += 28;
-    } catch (e) {
-      console.error("Failed to add signature image:", e);
+    const sigBase64 = await fetchImageAsBase64(data.signatureUrl);
+    if (sigBase64) {
+      try {
+        doc.addImage(sigBase64, "PNG", margin, y, 60, 25);
+        y += 28;
+      } catch (e) {
+        console.error("Failed to add signature image:", e);
+        doc.setFont("helvetica", "italic");
+        doc.setTextColor(102, 102, 102);
+        doc.text("[Digital signature on file]", margin, y);
+        y += 8;
+      }
+    } else {
       doc.setFont("helvetica", "italic");
       doc.setTextColor(102, 102, 102);
       doc.text("[Digital signature on file]", margin, y);
@@ -592,14 +715,12 @@ async function generateReturnDocumentPDF(data: {
     doc.setFont("helvetica", "normal");
     doc.text("Customer Signature", margin, y + 5);
     
-    // Show signed date
     y += 3;
     const signedDate = data.signedAt ? formatDate(data.signedAt) : formatDate(new Date().toISOString());
     doc.setFont("helvetica", "bold");
     doc.setTextColor(51, 51, 51);
     doc.text(`Signed: ${signedDate}`, pageWidth - margin - sigBoxWidth, y);
   } else {
-    // No digital signature - show blank signature boxes
     doc.setDrawColor(51, 51, 51);
     doc.line(margin, y, margin + sigBoxWidth, y);
     doc.setFontSize(8);
@@ -1017,6 +1138,7 @@ serve(async (req) => {
         inspectedBy: inspection?.inspected_by,
         signatureUrl: inspection?.signature_url,
         signedAt: inspection?.signed_at,
+        inspectionPhotos: inspection?.photos || [],
       });
 
       pdfAttachments.push({
