@@ -7,7 +7,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { CreateTenantDialog } from "@/components/platform/CreateTenantDialog";
 import { TenantDetailsDialog } from "@/components/platform/TenantDetailsDialog";
 import { useTenantWithVehicleCount, useDeleteTenant, useUpdateTenant } from "@/hooks/use-tenants";
-import { Plus, Building2, Globe, Trash2, Pencil, Check, X, LogIn, Info, FileText, Download } from "lucide-react";
+import { Plus, Building2, Globe, Trash2, Pencil, Check, X, LogIn, Info, FileText, Download, AlertTriangle, Clock } from "lucide-react";
+import { differenceInDays, isPast } from "date-fns";
 import { format } from "date-fns";
 import { useNavigate } from "react-router-dom";
 import { useAllTenantAgreements, getAgreementSignedUrl } from "@/hooks/use-tenant-agreement";
@@ -96,6 +97,7 @@ export default function TenantManagement() {
                 <th className="p-4 font-medium">Vehicles</th>
                 <th className="p-4 font-medium">Currency</th>
                 <th className="p-4 font-medium">Status</th>
+                <th className="p-4 font-medium">Trial</th>
                 <th className="p-4 font-medium">Agreement</th>
                 <th className="p-4 font-medium">Created</th>
                 <th className="p-4 font-medium w-24"></th>
@@ -103,9 +105,9 @@ export default function TenantManagement() {
             </thead>
             <tbody>
               {isLoading ? (
-                <tr><td colSpan={9} className="p-8 text-center text-muted-foreground">Loading...</td></tr>
+                <tr><td colSpan={10} className="p-8 text-center text-muted-foreground">Loading...</td></tr>
               ) : tenants.length === 0 ? (
-                <tr><td colSpan={9} className="p-8 text-center text-muted-foreground">No tenants yet</td></tr>
+                <tr><td colSpan={10} className="p-8 text-center text-muted-foreground">No tenants yet</td></tr>
               ) : (
                 tenants.map((t) => (
                   <tr key={t.id} className="border-b last:border-0 hover:bg-muted/50">
@@ -232,6 +234,37 @@ export default function TenantManagement() {
                           </SelectItem>
                         </SelectContent>
                       </Select>
+                    </td>
+                    <td className="p-4">
+                      {t.subscription_status === "trial" && (t as any).trial_ends_at ? (() => {
+                        const trialEnd = new Date((t as any).trial_ends_at);
+                        const daysLeft = differenceInDays(trialEnd, new Date());
+                        const expired = isPast(trialEnd);
+                        if (expired) {
+                          return (
+                            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium bg-destructive/15 text-destructive">
+                              <AlertTriangle className="h-3 w-3" />
+                              Expired — activate &amp; invoice
+                            </span>
+                          );
+                        }
+                        if (daysLeft <= 3) {
+                          return (
+                            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium bg-amber-100 text-amber-800">
+                              <Clock className="h-3 w-3" />
+                              {daysLeft}d left
+                            </span>
+                          );
+                        }
+                        return (
+                          <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium bg-muted text-muted-foreground">
+                            <Clock className="h-3 w-3" />
+                            {daysLeft}d left
+                          </span>
+                        );
+                      })() : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
                     </td>
                      <td className="p-4">
                        {(() => {
