@@ -152,6 +152,7 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
     clientEmail: client?.email || "",
     clientAddress: [client?.address, client?.city, client?.country].filter(Boolean).join(", ") || undefined,
     clientLicenseNumber: client?.driver_license_number || undefined,
+    clientDob: client?.date_of_birth || undefined,
     vehicleBrand: model?.brand || "",
     vehicleModel: model?.model || "",
     vehicleYear: model?.year || undefined,
