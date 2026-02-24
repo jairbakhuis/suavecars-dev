@@ -22,6 +22,7 @@ import {
   Client,
 } from "@/hooks/use-clients";
 import { ClientDetailsDialog } from "@/components/clients/ClientDetailsDialog";
+import { WhatsAppDropdown } from "@/components/clients/WhatsAppDropdown";
 import { Plus, Trash2, Edit, Phone, Mail } from "lucide-react";
 import { toast } from "sonner";
 
@@ -180,6 +181,7 @@ const Clients = () => {
       header: t("common.actions"),
       cell: (row: Client) => (
         <div className="flex gap-2">
+          {row.phone && <WhatsAppDropdown client={row} />}
           <Button
             variant="ghost"
             size="icon"
