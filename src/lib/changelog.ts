@@ -11,6 +11,17 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.5.0",
+    date: "2026-02-24",
+    title: "Email Attachments & Contract Deposit Fix",
+    changes: [
+      "Reservation confirmation emails now include 2 separate PDF attachments: Invoice and Contract (previously combined into one document)",
+      "Contract PDF uses the tenant's custom contract template from Settings → Contract Template with all dynamic placeholders",
+      "Fixed {deposit_amount} placeholder in contracts — now correctly shows the car model's deposit (e.g. €300) instead of always showing €0.00",
+      "Deposit amount is sourced from the reservation's actual deposit value, falling back to global settings if not set",
+    ],
+  },
+  {
     version: "1.4.0",
     date: "2026-02-24",
     title: "WhatsApp Client Communication",
