@@ -141,8 +141,15 @@ export function generateContractHtml(data: ContractData, customTemplate?: string
       letter-spacing: 2px;
     }
     .contract-content {
-      white-space: pre-wrap;
       font-size: 14px;
+      line-height: 1.6;
+    }
+    .contract-content h1, .contract-content h2, .contract-content h3 {
+      margin-top: 20px;
+      margin-bottom: 10px;
+    }
+    .contract-content p {
+      margin: 5px 0;
     }
     .acceptance-note {
       margin-top: 40px;
@@ -159,7 +166,7 @@ export function generateContractHtml(data: ContractData, customTemplate?: string
     <h1>Vehicle Rental Agreement</h1>
   </div>
   
-  <div class="contract-content">${processedText.replace(/\n/g, '<br>')}</div>
+  <div class="contract-content">${processedText}</div>
 
   <div class="acceptance-note">
     <p>By completing the online booking, the customer has read, understood, and agreed to all terms and conditions of this rental agreement.</p>

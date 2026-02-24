@@ -229,3 +229,33 @@ input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
 }
+
+/* TipTap Rich Text Editor */
+.tiptap {
+  outline: none;
+}
+.tiptap h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0.75rem 0 0.5rem;
+}
+.tiptap h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0.625rem 0 0.375rem;
+}
+.tiptap h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0.5rem 0 0.25rem;
+}
+.tiptap p {
+  margin: 0.25rem 0;
+}
+.tiptap ul, .tiptap ol {
+  padding-left: 1.5rem;
+  margin: 0.25rem 0;
+}
+.tiptap li {
+  margin: 0.125rem 0;
+}

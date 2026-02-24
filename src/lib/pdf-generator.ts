@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { ContractData, TERMS_AND_CONDITIONS, processContractTemplate } from "./contract-template";
 import { formatCurrencySimple } from "@/hooks/use-currency";
 import { addLogoToHeader } from "./pdf-logo-helper";
+import { renderHtmlToPdf } from "./pdf-html-renderer";
 
 export async function generateContractPdf(data: ContractData, customTemplate?: string, currencyCode?: string, logoUrl?: string): Promise<Blob> {
   const fmt = (amount: number) => formatCurrencySimple(amount, currencyCode || "EUR");
@@ -52,37 +53,12 @@ export async function generateContractPdf(data: ContractData, customTemplate?: s
     pdf.text(`Date: ${format(data.date, "MMMM d, yyyy")}`, pageWidth - margin, y, { align: "right" });
     y += 12;
 
-    // Render the custom template text
+    // Render the custom template (supports HTML from rich text editor)
     pdf.setFontSize(10);
     pdf.setFont("helvetica", "normal");
     pdf.setTextColor(51, 51, 51);
 
-    const lines = processedText.split("\n");
-    lines.forEach((line) => {
-      checkPageBreak(6);
-      
-      // Check if it's a header line (all caps or ends with specific patterns)
-      const isHeader = /^[A-Z][A-Z\s\/&]+$/.test(line.trim()) && line.trim().length > 2;
-      
-      if (isHeader) {
-        y += 4;
-        pdf.setFont("helvetica", "bold");
-        pdf.setFontSize(11);
-        pdf.text(line.trim(), margin, y);
-        y += 6;
-        pdf.setFont("helvetica", "normal");
-        pdf.setFontSize(10);
-      } else if (line.trim() === "") {
-        y += 3;
-      } else {
-        const wrappedLines = pdf.splitTextToSize(line, contentWidth);
-        wrappedLines.forEach((wLine: string) => {
-          checkPageBreak(5);
-          pdf.text(wLine, margin, y);
-          y += 5;
-        });
-      }
-    });
+    y = renderHtmlToPdf({ pdf, y, margin, contentWidth, checkPageBreak }, processedText);
 
     y += 10;
 

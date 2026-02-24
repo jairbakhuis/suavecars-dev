@@ -310,9 +310,10 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
                 </div>
               </TabsContent>
               <TabsContent value="contract" className="mt-4">
-                <div className="whitespace-pre-wrap font-mono text-sm bg-muted p-4 rounded-lg">
-                  {processedContract}
-                </div>
+                <div 
+                  className="prose prose-sm max-w-none dark:prose-invert bg-muted p-4 rounded-lg"
+                  dangerouslySetInnerHTML={{ __html: processedContract }}
+                />
               </TabsContent>
             </Tabs>
           </DialogContent>
@@ -487,9 +488,10 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
             </CardHeader>
             <CardContent>
               <ScrollArea className="h-48 rounded border p-3">
-                <div className="text-xs text-muted-foreground whitespace-pre-wrap">
-                  {processedContract}
-                </div>
+                <div 
+                  className="prose prose-xs max-w-none dark:prose-invert text-xs text-muted-foreground"
+                  dangerouslySetInnerHTML={{ __html: processedContract }}
+                />
               </ScrollArea>
             </CardContent>
           </Card>
