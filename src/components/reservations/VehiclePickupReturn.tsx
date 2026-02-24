@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,7 @@ import { Progress } from "@/components/ui/progress";
 import {
   useReservationInspections,
   useCreateVehicleInspection,
+  uploadInspectionPhoto,
   FuelLevel,
 } from "@/hooks/use-vehicle-inspections";
 import {
@@ -54,6 +55,10 @@ import {
   Car,
   Armchair,
   CreditCard,
+  Camera,
+  Upload,
+  X,
+  Image,
 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -142,6 +147,9 @@ export function VehiclePickupReturn({
   // Wizard step state - dynamic based on whether payment step is needed
   const [currentStep, setCurrentStep] = useState(1);
   const [damageMarkers, setDamageMarkers] = useState<DamageMarker[]>([]);
+  const [inspectionPhotos, setInspectionPhotos] = useState<string[]>([]);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
 
   // Step 1: Inspection form
   const [form, setForm] = useState({
@@ -260,6 +268,30 @@ export function VehiclePickupReturn({
     }
   };
 
+  const handleInspectionPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setUploadingPhotos(true);
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of Array.from(files)) {
+        const url = await uploadInspectionPhoto(file, reservation.id);
+        uploadedUrls.push(url);
+      }
+      setInspectionPhotos(prev => [...prev, ...uploadedUrls]);
+      toast.success(`${uploadedUrls.length} photo(s) uploaded`);
+    } catch (error) {
+      toast.error("Failed to upload photos");
+    } finally {
+      setUploadingPhotos(false);
+      if (photoInputRef.current) photoInputRef.current.value = "";
+    }
+  };
+
+  const removeInspectionPhoto = (index: number) => {
+    setInspectionPhotos(prev => prev.filter((_, i) => i !== index));
+  };
+
   const validateStep1 = () => {
     if (!form.mileage) {
       toast.error("Please enter the mileage");
@@ -288,7 +320,7 @@ export function VehiclePickupReturn({
         fuel_level: form.fuel_level,
         exterior_condition: form.exterior_condition || null,
         interior_condition: form.interior_condition || null,
-        photos: [],
+        photos: inspectionPhotos,
         notes: form.notes || null,
         inspected_by: form.inspected_by || null,
         inspected_at: new Date().toISOString(),
@@ -721,6 +753,67 @@ export function VehiclePickupReturn({
                     images: d.images,
                   }))}
                 />
+
+                {/* Inspection Photos */}
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <Camera className="h-4 w-4" />
+                      {isReturn ? "Return" : "Pickup"} Inspection Photos ({inspectionPhotos.length})
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <p className="text-sm text-muted-foreground">
+                      Upload photos of the vehicle condition during {isReturn ? "return" : "pickup"}. These will be attached to the inspection report.
+                    </p>
+                    
+                    <input
+                      ref={photoInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={handleInspectionPhotoUpload}
+                    />
+                    
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => photoInputRef.current?.click()}
+                      disabled={uploadingPhotos}
+                    >
+                      {uploadingPhotos ? (
+                        <>Uploading...</>
+                      ) : (
+                        <>
+                          <Upload className="mr-2 h-4 w-4" />
+                          Upload Photos
+                        </>
+                      )}
+                    </Button>
+
+                    {inspectionPhotos.length > 0 && (
+                      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
+                        {inspectionPhotos.map((url, index) => (
+                          <div key={index} className="relative group">
+                            <img
+                              src={url}
+                              alt={`Inspection photo ${index + 1}`}
+                              className="w-full h-20 object-cover rounded-md border"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeInspectionPhoto(index)}
+                              className="absolute top-1 right-1 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
               </div>
             )}
 

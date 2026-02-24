@@ -282,6 +282,7 @@ export function ReservationDocumentsCard({
       companyPhone: settings.companyPhone,
       inspectedBy: returnInspection.inspected_by || undefined,
       logoUrl: tenantLogoUrl || undefined,
+      inspectionPhotos: returnInspection.photos || undefined,
     };
   };
 
@@ -401,6 +402,7 @@ export function ReservationDocumentsCard({
       amountRemaining: rentalInvoice ? rentalInvoice.total_amount - (rentalInvoice.amount_paid || 0) : undefined,
       currencyCode: settings.currencyCode || "EUR",
       logoUrl: tenantLogoUrl || undefined,
+      inspectionPhotos: pickupInspection.photos || undefined,
     };
   };
 

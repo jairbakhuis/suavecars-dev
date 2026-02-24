@@ -333,6 +333,7 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
       companyPhone: companyPhone || undefined,
       inspectedBy: returnInspection.inspected_by || undefined,
       logoUrl: tenantLogoUrl || undefined,
+      inspectionPhotos: returnInspection.photos || undefined,
     };
   };
 
