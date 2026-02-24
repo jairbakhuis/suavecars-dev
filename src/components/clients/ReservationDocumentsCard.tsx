@@ -412,9 +412,10 @@ export function ReservationDocumentsCard({
       toast.error("Pickup document not available");
       return;
     }
+    // Open window synchronously to avoid popup blockers
+    const newWindow = window.open("", "_blank");
     try {
       const { generatePickupDocumentPdf } = await import("@/lib/pickup-document-generator");
-      const newWindow = window.open("", "_blank");
       const blob = await generatePickupDocumentPdf(data);
       const url = URL.createObjectURL(blob);
       if (newWindow) {
@@ -422,6 +423,7 @@ export function ReservationDocumentsCard({
       }
     } catch (error) {
       console.error("Failed to view pickup document:", error);
+      if (newWindow) newWindow.close();
       toast.error("Failed to view pickup document");
     }
   };
