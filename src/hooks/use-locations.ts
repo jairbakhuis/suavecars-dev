@@ -10,6 +10,8 @@ export interface PickupLocation {
   phone: string | null;
   email: string | null;
   operating_hours: string | null;
+  opening_time: string | null;
+  closing_time: string | null;
   is_active: boolean | null;
   latitude: number | null;
   longitude: number | null;
@@ -18,6 +20,28 @@ export interface PickupLocation {
   requires_customer_address: boolean | null;
   created_at: string;
   updated_at: string;
+}
+
+/**
+ * Filter locations that are open at the given time (HH:MM format).
+ * If a location has no opening/closing time set, it's considered always open.
+ */
+export function filterLocationsByTime(locations: PickupLocation[], time: string | undefined): PickupLocation[] {
+  if (!time) return locations;
+  const minutes = timeToMinutes(time);
+  if (minutes === null) return locations;
+  return locations.filter((loc) => {
+    const open = timeToMinutes(loc.opening_time || "");
+    const close = timeToMinutes(loc.closing_time || "");
+    if (open === null || close === null) return true; // no hours set = always open
+    return minutes >= open && minutes <= close;
+  });
+}
+
+function timeToMinutes(time: string): number | null {
+  const match = time.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return null;
+  return parseInt(match[1]) * 60 + parseInt(match[2]);
 }
 
 export function useLocations() {

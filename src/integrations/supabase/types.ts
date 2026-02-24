@@ -781,6 +781,7 @@ export type Database = {
         Row: {
           address: string | null
           city: string | null
+          closing_time: string | null
           created_at: string
           dropoff_fee: number | null
           email: string | null
@@ -789,6 +790,7 @@ export type Database = {
           latitude: number | null
           longitude: number | null
           name: string
+          opening_time: string | null
           operating_hours: string | null
           phone: string | null
           pickup_fee: number | null
@@ -799,6 +801,7 @@ export type Database = {
         Insert: {
           address?: string | null
           city?: string | null
+          closing_time?: string | null
           created_at?: string
           dropoff_fee?: number | null
           email?: string | null
@@ -807,6 +810,7 @@ export type Database = {
           latitude?: number | null
           longitude?: number | null
           name: string
+          opening_time?: string | null
           operating_hours?: string | null
           phone?: string | null
           pickup_fee?: number | null
@@ -817,6 +821,7 @@ export type Database = {
         Update: {
           address?: string | null
           city?: string | null
+          closing_time?: string | null
           created_at?: string
           dropoff_fee?: number | null
           email?: string | null
@@ -825,6 +830,7 @@ export type Database = {
           latitude?: number | null
           longitude?: number | null
           name?: string
+          opening_time?: string | null
           operating_hours?: string | null
           phone?: string | null
           pickup_fee?: number | null

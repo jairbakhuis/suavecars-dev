@@ -30,7 +30,7 @@ import {
 } from "@/hooks/use-locations";
 import { useCurrency } from "@/hooks/use-currency";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Loader2, MapPin } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2, MapPin, Clock } from "lucide-react";
 
 type Location = PickupLocation;
 
@@ -51,6 +51,8 @@ export function LocationsSettingsTab() {
     email: "",
     pickup_fee: "",
     dropoff_fee: "",
+    opening_time: "08:00",
+    closing_time: "17:00",
     requires_customer_address: false,
   });
 
@@ -74,6 +76,8 @@ export function LocationsSettingsTab() {
           email: formData.email || null,
           pickup_fee: pickupFee,
           dropoff_fee: dropoffFee,
+          opening_time: formData.opening_time || "08:00",
+          closing_time: formData.closing_time || "17:00",
           requires_customer_address: formData.requires_customer_address,
         });
         toast.success(t("settings.locationUpdated"));
@@ -85,6 +89,8 @@ export function LocationsSettingsTab() {
           phone: formData.phone || null,
           email: formData.email || null,
           operating_hours: null,
+          opening_time: formData.opening_time || "08:00",
+          closing_time: formData.closing_time || "17:00",
           is_active: true,
           latitude: null,
           longitude: null,
@@ -96,7 +102,7 @@ export function LocationsSettingsTab() {
       }
       setDialogOpen(false);
       setEditingLocation(null);
-      setFormData({ name: "", address: "", city: "", phone: "", email: "", pickup_fee: "", dropoff_fee: "", requires_customer_address: false });
+      setFormData({ name: "", address: "", city: "", phone: "", email: "", pickup_fee: "", dropoff_fee: "", opening_time: "08:00", closing_time: "17:00", requires_customer_address: false });
     } catch (error) {
       toast.error(t("settings.locationSaveFailed"));
     }
@@ -112,6 +118,8 @@ export function LocationsSettingsTab() {
       email: location.email || "",
       pickup_fee: location.pickup_fee?.toString() || "0",
       dropoff_fee: location.dropoff_fee?.toString() || "0",
+      opening_time: location.opening_time || "08:00",
+      closing_time: location.closing_time || "17:00",
       requires_customer_address: location.requires_customer_address ?? false,
     });
     setDialogOpen(true);
@@ -160,7 +168,7 @@ export function LocationsSettingsTab() {
             setDialogOpen(open);
             if (!open) {
               setEditingLocation(null);
-              setFormData({ name: "", address: "", city: "", phone: "", email: "", pickup_fee: "", dropoff_fee: "", requires_customer_address: false });
+              setFormData({ name: "", address: "", city: "", phone: "", email: "", pickup_fee: "", dropoff_fee: "", opening_time: "08:00", closing_time: "17:00", requires_customer_address: false });
             }
           }}>
             <DialogTrigger asChild>
@@ -240,6 +248,33 @@ export function LocationsSettingsTab() {
                 <p className="text-xs text-muted-foreground">
                   {t("settings.leaveFeeZeroHint")}
                 </p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5" />
+                      {t("settings.openingTime", "Opening time")}
+                    </Label>
+                    <Input
+                      type="time"
+                      value={formData.opening_time}
+                      onChange={(e) => setFormData({ ...formData, opening_time: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5" />
+                      {t("settings.closingTime", "Closing time")}
+                    </Label>
+                    <Input
+                      type="time"
+                      value={formData.closing_time}
+                      onChange={(e) => setFormData({ ...formData, closing_time: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t("settings.operatingHoursHint", "Locations will only be available for pickup/dropoff within these hours.")}
+                </p>
                 <div className="flex items-center justify-between rounded-lg border p-3">
                   <div className="space-y-0.5">
                     <Label htmlFor="requires-customer-address" className="cursor-pointer">
@@ -280,6 +315,7 @@ export function LocationsSettingsTab() {
               <TableRow>
                 <TableHead>{t("settings.locations")}</TableHead>
                 <TableHead>{t("settings.address", "Address")}</TableHead>
+                <TableHead>{t("settings.hours", "Hours")}</TableHead>
                 <TableHead>{t("settings.pickupFee")}</TableHead>
                 <TableHead>{t("settings.dropoffFee")}</TableHead>
                 <TableHead>{t("common.active")}</TableHead>
@@ -295,6 +331,9 @@ export function LocationsSettingsTab() {
                       <Badge variant="outline" className="text-xs">{t("settings.customerProvides", "Customer provides")}</Badge>
                     ) : "—")}
                     {location.city && `, ${location.city}`}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground text-sm">
+                    {location.opening_time || "08:00"} – {location.closing_time || "17:00"}
                   </TableCell>
                   <TableCell>{formatFee(location.pickup_fee)}</TableCell>
                   <TableCell>{formatFee(location.dropoff_fee)}</TableCell>
