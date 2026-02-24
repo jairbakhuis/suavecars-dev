@@ -4,6 +4,7 @@ import { ContractData, TERMS_AND_CONDITIONS, processContractTemplate } from "./c
 import vehicleDiagramImage from "@/assets/vehicle-damage-diagram.png";
 import { formatCurrencySimple } from "@/hooks/use-currency";
 import { addLogoToHeader } from "./pdf-logo-helper";
+import { renderHtmlToPdf } from "./pdf-html-renderer";
 
 export interface InvoiceData {
   invoiceNumber: string;
@@ -295,37 +296,12 @@ async function generateContractPage(doc: jsPDF, data: ContractData, customTempla
     doc.text(`Date: ${format(data.date, "MMMM d, yyyy")}`, pageWidth - margin, y, { align: "right" });
     y += 12;
 
-    // Render the custom template text
+    // Render the custom template (supports HTML from rich text editor)
     doc.setFontSize(10);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(51, 51, 51);
 
-    const lines = processedText.split("\n");
-    lines.forEach((line) => {
-      checkPageBreak(6);
-
-      // Check if it's a header line
-      const isHeader = /^[A-Z][A-Z\s\/&]+$/.test(line.trim()) && line.trim().length > 2;
-
-      if (isHeader) {
-        y += 4;
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(11);
-        doc.text(line.trim(), margin, y);
-        y += 6;
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(10);
-      } else if (line.trim() === "") {
-        y += 3;
-      } else {
-        const wrappedLines = doc.splitTextToSize(line, contentWidth);
-        wrappedLines.forEach((wLine: string) => {
-          checkPageBreak(5);
-          doc.text(wLine, margin, y);
-          y += 5;
-        });
-      }
-    });
+    y = renderHtmlToPdf({ pdf: doc, y, margin, contentWidth, checkPageBreak }, processedText);
   } else {
     // Fallback to structured format when no custom template
     // Header
@@ -867,16 +843,21 @@ export function generateDocumentPackageHtml(data: DocumentPackageData): string {
   let contractContent = "";
   if (customTemplate) {
     const processedText = processContractTemplate(customTemplate, contract);
-    contractContent = processedText.split("\n").map((line: string) => {
-      const isHeader = /^[A-Z][A-Z\s\/&]+$/.test(line.trim()) && line.trim().length > 2;
-      if (isHeader) {
-        return `<h3 style="color: #333; margin: 15px 0 10px 0;">${line.trim()}</h3>`;
-      } else if (line.trim() === "") {
-        return "<br/>";
-      } else {
-        return `<p style="margin: 5px 0;">${line}</p>`;
-      }
-    }).join("");
+    // If it's HTML (from the rich text editor), use directly; otherwise convert plain text
+    if (/<[a-z][\s\S]*>/i.test(processedText)) {
+      contractContent = processedText;
+    } else {
+      contractContent = processedText.split("\n").map((line: string) => {
+        const isHeader = /^[A-Z][A-Z\s\/&]+$/.test(line.trim()) && line.trim().length > 2;
+        if (isHeader) {
+          return `<h3 style="color: #333; margin: 15px 0 10px 0;">${line.trim()}</h3>`;
+        } else if (line.trim() === "") {
+          return "<br/>";
+        } else {
+          return `<p style="margin: 5px 0;">${line}</p>`;
+        }
+      }).join("");
+    }
   } else {
     const termsHtml = TERMS_AND_CONDITIONS.map((term: string) => `<li style="margin-bottom: 5px;">${term}</li>`).join("");
     contractContent = `

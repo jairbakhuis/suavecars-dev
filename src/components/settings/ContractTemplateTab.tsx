@@ -2,8 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { RichTextEditor } from "@/components/settings/RichTextEditor";
 import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
 import { toast } from "sonner";
 import { RotateCcw, Eye, Save } from "lucide-react";
@@ -46,45 +46,26 @@ const AVAILABLE_PLACEHOLDERS = [
   { key: "{current_date}", description: "Today's date" },
 ];
 
-const DEFAULT_TEMPLATE = `Contract/Agreement
-
-This agreement is between {customer_name} and {company_name}.
-
-Rental Period
-
-The rental period shall commence on {pickup_date} and end on {dropoff_date}. The Vehicle must be returned by {dropoff_date} on the agreed-upon date.
-
-Rental Fees
-
-The Renter agrees to pay a total of {total} for the rental period. A security deposit of {deposit_amount} is required and will be refunded upon the return of the Vehicle, provided no damage has occurred.
-
-Condition of the Vehicle
-
-The Vehicle ({vehicle_brand} {vehicle_model}, License Plate: {vehicle_plate}) is provided in good working condition. The Renter agrees to return the Vehicle in the same condition, subject to normal wear and tear. Any damages will be the responsibility of the Renter.
-
-Use of the Vehicle
-
-The Vehicle may only be used for lawful purposes and by the Renter or authorized drivers. The Renter must not use the Vehicle for towing, racing, or illegal activities.
-
-Insurance and Liability
-
-The Renter agrees to maintain valid insurance during the rental period. The Renter is responsible for any damage, theft, or loss not covered by insurance.
-
-Fuel Policy
-
-The Vehicle must be returned with the same fuel level as at the start of the rental. A refueling fee will apply if the Vehicle is not returned with the appropriate fuel level.
-
-Return of the Vehicle
-
-The Renter agrees to return the Vehicle on the agreed date and time. Late returns may result in additional charges.
-
-Signatures
-
-Customer: ____________________     Date: {current_date}
-
-For {company_name}: ____________________     Date: {current_date}
-
-Contract Number: {contract_number}`;
+const DEFAULT_TEMPLATE = `<h1>Contract/Agreement</h1>
+<p>This agreement is between <strong>{customer_name}</strong> and <strong>{company_name}</strong>.</p>
+<h2>Rental Period</h2>
+<p>The rental period shall commence on {pickup_date} and end on {dropoff_date}. The Vehicle must be returned by {dropoff_date} on the agreed-upon date.</p>
+<h2>Rental Fees</h2>
+<p>The Renter agrees to pay a total of <strong>{total}</strong> for the rental period. A security deposit of <strong>{deposit_amount}</strong> is required and will be refunded upon the return of the Vehicle, provided no damage has occurred.</p>
+<h2>Condition of the Vehicle</h2>
+<p>The Vehicle ({vehicle_brand} {vehicle_model}, License Plate: {vehicle_plate}) is provided in good working condition. The Renter agrees to return the Vehicle in the same condition, subject to normal wear and tear. Any damages will be the responsibility of the Renter.</p>
+<h2>Use of the Vehicle</h2>
+<p>The Vehicle may only be used for lawful purposes and by the Renter or authorized drivers. The Renter must not use the Vehicle for towing, racing, or illegal activities.</p>
+<h2>Insurance and Liability</h2>
+<p>The Renter agrees to maintain valid insurance during the rental period. The Renter is responsible for any damage, theft, or loss not covered by insurance.</p>
+<h2>Fuel Policy</h2>
+<p>The Vehicle must be returned with the same fuel level as at the start of the rental. A refueling fee will apply if the Vehicle is not returned with the appropriate fuel level.</p>
+<h2>Return of the Vehicle</h2>
+<p>The Renter agrees to return the Vehicle on the agreed date and time. Late returns may result in additional charges.</p>
+<h2>Signatures</h2>
+<p>Customer: ____________________&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Date: {current_date}</p>
+<p>For {company_name}: ____________________&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Date: {current_date}</p>
+<p>Contract Number: {contract_number}</p>`;
 
 export function ContractTemplateTab() {
   const { t } = useTranslation();
@@ -206,9 +187,10 @@ export function ContractTemplateTab() {
                   <DialogHeader>
                     <DialogTitle>{t("settings.contractPreview")}</DialogTitle>
                   </DialogHeader>
-                  <div className="whitespace-pre-wrap font-mono text-sm bg-muted p-4 rounded-lg">
-                    {getPreviewText()}
-                  </div>
+                  <div 
+                    className="prose prose-sm max-w-none dark:prose-invert bg-muted p-4 rounded-lg"
+                    dangerouslySetInnerHTML={{ __html: getPreviewText() }}
+                  />
                 </DialogContent>
               </Dialog>
               <Button 
@@ -228,11 +210,9 @@ export function ContractTemplateTab() {
           </div>
         </CardHeader>
         <CardContent>
-          <Textarea
-            value={template}
-            onChange={(e) => handleTemplateChange(e.target.value)}
-            className="min-h-[500px] font-mono text-sm"
-            placeholder="Enter your contract template here..."
+          <RichTextEditor
+            content={template}
+            onChange={handleTemplateChange}
           />
         </CardContent>
       </Card>
