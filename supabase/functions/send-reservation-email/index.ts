@@ -564,6 +564,151 @@ function generateInvoicePDF(data: {
 }
 
 // =====================
+// HTML-to-PDF renderer for contract templates (edge function version)
+// =====================
+function stripHtml(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"');
+}
+
+function renderHtmlContractToPdf(
+  pdf: jsPDF,
+  html: string,
+  margin: number,
+  contentWidth: number,
+  startY: number,
+  pageHeight: number
+): number {
+  let y = startY;
+
+  const checkPageBreak = (needed: number) => {
+    if (y + needed > pageHeight - margin) {
+      pdf.addPage();
+      y = margin;
+    }
+  };
+
+  // Remove <ul>/<ol> wrappers but keep <li>
+  let normalized = html
+    .replace(/<\/?(ul|ol)[^>]*>/gi, "")
+    .replace(/\n/g, "");
+
+  // Split into block-level elements
+  const blockRegex = /<(h[1-3]|p|li)([^>]*)>([\s\S]*?)<\/\1>/gi;
+  const blocks: Array<{ tag: string; content: string }> = [];
+  let match;
+
+  while ((match = blockRegex.exec(normalized)) !== null) {
+    blocks.push({ tag: match[1].toLowerCase(), content: match[3] });
+  }
+
+  // If no blocks found, fall back to plain text
+  if (blocks.length === 0) {
+    const plainText = stripHtml(html);
+    const lines = pdf.splitTextToSize(plainText, contentWidth);
+    for (const line of lines) {
+      checkPageBreak(5);
+      pdf.text(line, margin, y);
+      y += 5;
+    }
+    return y;
+  }
+
+  const isOrderedList = /<ol[\s>]/i.test(html);
+  let listCounter = 0;
+
+  for (const block of blocks) {
+    const plainText = stripHtml(block.content).trim();
+    if (!plainText && block.tag !== "li") {
+      y += 3;
+      continue;
+    }
+
+    const isBold = /<(strong|b)>/i.test(block.content);
+    const isItalic = /<(em|i)>/i.test(block.content);
+
+    switch (block.tag) {
+      case "h1":
+        checkPageBreak(10);
+        y += 6;
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(14);
+        pdf.text(plainText, margin, y);
+        y += 8;
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(10);
+        break;
+
+      case "h2":
+        checkPageBreak(8);
+        y += 5;
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(12);
+        pdf.text(plainText, margin, y);
+        y += 7;
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(10);
+        break;
+
+      case "h3":
+        checkPageBreak(7);
+        y += 4;
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(11);
+        pdf.text(plainText, margin, y);
+        y += 6;
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(10);
+        break;
+
+      case "li":
+        checkPageBreak(6);
+        listCounter++;
+        const bullet = isOrderedList ? `${listCounter}. ` : "• ";
+        const liIndent = margin + 5;
+        const liWidth = contentWidth - 5;
+        pdf.setFontSize(10);
+        if (isBold) pdf.setFont("helvetica", "bold");
+        else pdf.setFont("helvetica", "normal");
+        const liWrapped = pdf.splitTextToSize(bullet + plainText, liWidth);
+        for (const line of liWrapped) {
+          checkPageBreak(5);
+          pdf.text(line, liIndent, y);
+          y += 5;
+        }
+        pdf.setFont("helvetica", "normal");
+        break;
+
+      default: // p
+        checkPageBreak(6);
+        pdf.setFontSize(10);
+        if (isBold && isItalic) pdf.setFont("helvetica", "bolditalic");
+        else if (isBold) pdf.setFont("helvetica", "bold");
+        else if (isItalic) pdf.setFont("helvetica", "italic");
+        else pdf.setFont("helvetica", "normal");
+        
+        const pWrapped = pdf.splitTextToSize(plainText, contentWidth);
+        for (const line of pWrapped) {
+          checkPageBreak(5);
+          pdf.text(line, margin, y);
+          y += 5;
+        }
+        y += 1;
+        pdf.setFont("helvetica", "normal");
+        break;
+    }
+  }
+
+  return y;
+}
+
+// =====================
 // Generate Contract PDF (standalone, using dynamic template)
 // =====================
 function generateContractPDF(data: {
@@ -616,40 +761,41 @@ function generateContractPDF(data: {
   doc.text(`Reservation: ${data.reservationNumber}`, pageWidth - margin, y, { align: "right" });
   y += 10;
 
-  // Render the contract template text
+  // Render the contract template text (HTML-aware)
   const contractText = data.contractTemplateText || "";
-  const paragraphs = contractText.split("\n");
   
   doc.setFontSize(10);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(51, 51, 51);
 
-  for (const paragraph of paragraphs) {
-    const trimmed = paragraph.trim();
-    
-    if (trimmed === "") {
-      y += 4;
-      continue;
-    }
-
-    const isHeading = trimmed === trimmed.toUpperCase() && trimmed.length > 2 && trimmed.length < 60 && !trimmed.startsWith("{");
-    const looksLikeTitle = !trimmed.includes(".") && trimmed.length < 50 && paragraphs.indexOf(paragraph) > 0;
-    
-    if (isHeading || looksLikeTitle) {
-      checkPageBreak(14);
-      y += 4;
-      doc.setFontSize(12);
-      doc.setFont("helvetica", "bold");
-      doc.text(trimmed, margin, y);
-      y += 8;
-      doc.setFontSize(10);
-      doc.setFont("helvetica", "normal");
-    } else {
-      const lines = doc.splitTextToSize(trimmed, contentWidth);
-      const blockHeight = lines.length * 5;
-      checkPageBreak(blockHeight);
-      doc.text(lines, margin, y);
-      y += blockHeight + 2;
+  // Check if the template contains HTML tags
+  if (/<[a-z][\s\S]*>/i.test(contractText)) {
+    // HTML-aware rendering
+    y = renderHtmlContractToPdf(doc, contractText, margin, contentWidth, y, pageHeight);
+  } else {
+    // Plain text fallback
+    const paragraphs = contractText.split("\n");
+    for (const paragraph of paragraphs) {
+      const trimmed = paragraph.trim();
+      if (trimmed === "") { y += 4; continue; }
+      
+      const isHeading = trimmed === trimmed.toUpperCase() && trimmed.length > 2 && trimmed.length < 60;
+      if (isHeading) {
+        if (y + 14 > pageHeight - margin) { doc.addPage(); y = margin; }
+        y += 4;
+        doc.setFontSize(12);
+        doc.setFont("helvetica", "bold");
+        doc.text(trimmed, margin, y);
+        y += 8;
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "normal");
+      } else {
+        const lines = doc.splitTextToSize(trimmed, contentWidth);
+        const blockHeight = lines.length * 5;
+        if (y + blockHeight > pageHeight - margin) { doc.addPage(); y = margin; }
+        doc.text(lines, margin, y);
+        y += blockHeight + 2;
+      }
     }
   }
 
