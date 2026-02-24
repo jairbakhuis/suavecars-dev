@@ -80,19 +80,23 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
   const deleteOption = useDeleteConfigOption();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingOption, setEditingOption] = useState<ConfigOption | null>(null);
-  const [formData, setFormData] = useState({ value: "", label: "", icon: null as string | null });
+  const [formData, setFormData] = useState({ label: "", icon: null as string | null });
+
+  const generateValue = (label: string) => label.trim().toLowerCase().replace(/\s+/g, "_");
 
   const handleSubmit = async () => {
-    if (!formData.value.trim() || !formData.label.trim()) {
+    if (!formData.label.trim()) {
       toast.error(t("settings.valueLabelRequired"));
       return;
     }
+
+    const generatedValue = generateValue(formData.label);
 
     try {
       if (editingOption) {
         await updateOption.mutateAsync({
           id: editingOption.id,
-          value: formData.value.toLowerCase().replace(/\s+/g, "_"),
+          value: generatedValue,
           label: formData.label,
           icon: formData.icon,
         });
@@ -100,7 +104,7 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
       } else {
         await createOption.mutateAsync({
           category,
-          value: formData.value.toLowerCase().replace(/\s+/g, "_"),
+          value: generatedValue,
           label: formData.label,
           icon: formData.icon,
           sort_order: options.length + 1,
@@ -109,7 +113,7 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
       }
       setDialogOpen(false);
       setEditingOption(null);
-      setFormData({ value: "", label: "", icon: null });
+      setFormData({ label: "", icon: null });
     } catch (error) {
       toast.error(t("settings.optionSaveFailed"));
     }
@@ -117,7 +121,7 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
 
   const handleEdit = (option: ConfigOption) => {
     setEditingOption(option);
-    setFormData({ value: option.value, label: option.label, icon: option.icon ?? null });
+    setFormData({ label: option.label, icon: option.icon ?? null });
     setDialogOpen(true);
   };
 
@@ -158,7 +162,7 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
           setDialogOpen(open);
           if (!open) {
             setEditingOption(null);
-            setFormData({ value: "", label: "", icon: null });
+            setFormData({ label: "", icon: null });
           }
         }}>
           <DialogTrigger asChild>
@@ -177,17 +181,8 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
                 <Input
                   value={formData.label}
                   onChange={(e) => setFormData({ ...formData, label: e.target.value })}
+                  placeholder="e.g. Diesel, Manual, Full Coverage"
                 />
-              </div>
-              <div className="space-y-2">
-                <Label>{t("settings.valueIdentifier")}</Label>
-                <Input
-                  value={formData.value}
-                  onChange={(e) => setFormData({ ...formData, value: e.target.value })}
-                />
-                <p className="text-xs text-muted-foreground">
-                  {t("settings.valueIdentifierHint")}
-                </p>
               </div>
               <div className="space-y-2">
                 <Label>Icon (optional)</Label>
@@ -209,7 +204,6 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
         <TableHeader>
           <TableRow>
             <TableHead>{t("settings.displayLabel")}</TableHead>
-            <TableHead>{t("settings.valueIdentifier")}</TableHead>
             <TableHead>Icon</TableHead>
             <TableHead>{t("common.active")}</TableHead>
             <TableHead className="w-24">{t("common.actions")}</TableHead>
@@ -218,7 +212,7 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
         <TableBody>
           {options.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={5} className="text-center text-muted-foreground">
+              <TableCell colSpan={4} className="text-center text-muted-foreground">
                 {t("settings.noOptionsConfigured")}
               </TableCell>
             </TableRow>
@@ -226,9 +220,6 @@ function OptionsTable({ category, descriptionKey }: { category: string; descript
             options.map((option) => (
               <TableRow key={option.id}>
                 <TableCell className="font-medium">{option.label}</TableCell>
-                <TableCell className="text-muted-foreground font-mono text-sm">
-                  {option.value}
-                </TableCell>
                 <TableCell>
                   {option.icon ? (
                     <span className="text-muted-foreground">{renderIcon(option.icon, "h-4 w-4")}</span>
