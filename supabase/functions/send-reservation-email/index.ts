@@ -156,9 +156,7 @@ async function loadLogoAsBase64(url: string): Promise<string | null> {
 
 function addLogoToDoc(doc: any, logoBase64: string, x: number, y: number, maxHeight: number = 15, maxWidth: number = 40): number {
   try {
-    // We can't easily get dimensions in Deno, so use sensible defaults
     const format = logoBase64.includes("image/png") ? "PNG" : "JPEG";
-    // Use maxWidth x maxHeight as a reasonable size
     doc.addImage(logoBase64, format, x, y, maxWidth, maxHeight);
     return maxHeight;
   } catch (e) {
@@ -167,11 +165,12 @@ function addLogoToDoc(doc: any, logoBase64: string, x: number, y: number, maxHei
   }
 }
 
-function generateDocumentPackagePDF(data: {
-  // Invoice data
+// =====================
+// Generate Invoice PDF (standalone)
+// =====================
+function generateInvoicePDF(data: {
   invoiceNumber: string;
   invoiceDate: Date;
-  // Contract data
   contractNumber: string;
   reservationNumber: string;
   client: any;
@@ -186,7 +185,6 @@ function generateDocumentPackagePDF(data: {
   extras: any[];
   pickupFee: number;
   dropoffFee: number;
-  // Settings
   companyName: string;
   companyAddress?: string;
   companyPhone?: string;
@@ -197,18 +195,14 @@ function generateDocumentPackagePDF(data: {
   depositEnabled: boolean;
   depositAmount: number;
   currencySymbol: string;
-  // Downpayment
   downpaymentEnabled: boolean;
   downpaymentAmount: number;
   downpaymentBankName?: string;
   downpaymentBankAccount?: string;
   downpaymentBicSwift?: string;
   reservationStatus?: string;
-  contractTemplateText?: string;
-  // Payment info
   paymentStatus?: string;
   amountPaid?: number;
-  // Logo
   logoBase64?: string | null;
 }): string {
   const cs = data.currencySymbol || "$";
@@ -219,18 +213,13 @@ function generateDocumentPackagePDF(data: {
   const margin = 20;
   const contentWidth = pageWidth - margin * 2;
 
-  // Calculate days
   const start = new Date(data.startDate);
   const end = new Date(data.endDate);
   const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
   const rentalSubtotal = days * data.dailyRate;
 
-  // =====================
-  // PAGE 1: INVOICE
-  // =====================
   let y = margin;
 
-  // Helper for page breaks
   const checkPageBreak = (requiredHeight: number) => {
     if (y + requiredHeight > pageHeight - margin) {
       doc.addPage();
@@ -242,7 +231,6 @@ function generateDocumentPackagePDF(data: {
   if (data.logoBase64) {
     const logoHeight = addLogoToDoc(doc, data.logoBase64, margin, y, 15, 40);
     if (logoHeight > 0) {
-      // Title next to logo
       doc.setFontSize(24);
       doc.setFont("helvetica", "bold");
       doc.text("INVOICE", pageWidth - margin, y + 10, { align: "right" });
@@ -514,13 +502,35 @@ function generateDocumentPackagePDF(data: {
   y += 5;
   doc.text("Thank you for your business!", margin, y);
 
-  // =====================
-  // PAGE 2: CONTRACT (from settings template)
-  // =====================
-  doc.addPage();
-  y = margin;
+  return doc.output("datauristring").split(",")[1];
+}
 
-  // Add logo to contract page too
+// =====================
+// Generate Contract PDF (standalone, using dynamic template)
+// =====================
+function generateContractPDF(data: {
+  contractNumber: string;
+  reservationNumber: string;
+  companyName: string;
+  contractTemplateText: string;
+  logoBase64?: string | null;
+}): string {
+  const doc = new jsPDF();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 20;
+  const contentWidth = pageWidth - margin * 2;
+
+  let y = margin;
+
+  const checkPageBreak = (requiredHeight: number) => {
+    if (y + requiredHeight > pageHeight - margin) {
+      doc.addPage();
+      y = margin;
+    }
+  };
+
+  // Add logo
   if (data.logoBase64) {
     const logoHeight = addLogoToDoc(doc, data.logoBase64, margin, y, 15, 40);
     if (logoHeight > 0) {
@@ -528,10 +538,28 @@ function generateDocumentPackagePDF(data: {
     }
   }
 
-  // Use the contract template text (already has placeholders replaced)
+  // Header
+  doc.setFontSize(16);
+  doc.setFont("helvetica", "bold");
+  doc.text("VEHICLE RENTAL AGREEMENT", pageWidth / 2, y, { align: "center" });
+  y += 8;
+
+  // Line under header
+  doc.setDrawColor(51, 51, 51);
+  doc.setLineWidth(0.5);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 6;
+
+  // Contract & reservation info
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(102, 102, 102);
+  doc.text(`Contract: ${data.contractNumber}`, margin, y);
+  doc.text(`Reservation: ${data.reservationNumber}`, pageWidth - margin, y, { align: "right" });
+  y += 10;
+
+  // Render the contract template text
   const contractText = data.contractTemplateText || "";
-  
-  // Split into paragraphs
   const paragraphs = contractText.split("\n");
   
   doc.setFontSize(10);
@@ -546,7 +574,6 @@ function generateDocumentPackagePDF(data: {
       continue;
     }
 
-    // Detect headings (short lines that look like titles - all uppercase or very short standalone lines)
     const isHeading = trimmed === trimmed.toUpperCase() && trimmed.length > 2 && trimmed.length < 60 && !trimmed.startsWith("{");
     const looksLikeTitle = !trimmed.includes(".") && trimmed.length < 50 && paragraphs.indexOf(paragraph) > 0;
     
@@ -560,7 +587,6 @@ function generateDocumentPackagePDF(data: {
       doc.setFontSize(10);
       doc.setFont("helvetica", "normal");
     } else {
-      // Regular paragraph text
       const lines = doc.splitTextToSize(trimmed, contentWidth);
       const blockHeight = lines.length * 5;
       checkPageBreak(blockHeight);
@@ -569,7 +595,6 @@ function generateDocumentPackagePDF(data: {
     }
   }
 
-  // Convert to base64
   return doc.output("datauristring").split(",")[1];
 }
 
@@ -723,7 +748,7 @@ serve(async (req) => {
       );
     }
 
-    // Handle contract email with PDF attachment
+    // Handle contract email with PDF attachments
     // Fetch contract
     let contract;
     if (contractId) {
@@ -790,22 +815,19 @@ serve(async (req) => {
     const depositEnabled = getSetting("deposit_enabled") === "true";
     const depositAmount = depositEnabled ? parseFloat(getSetting("deposit_amount", "0")) : 0;
     const baseCurrencyCode = getSetting("currency", "EUR");
-    // Use the customer's display currency if provided, otherwise use base currency
     const currencyCode = displayCurrency || baseCurrencyCode;
     const currencySymbols: Record<string, string> = { EUR: "€", USD: "$", XCG: "cg" };
     const cs = currencySymbols[currencyCode] || currencyCode + " ";
 
-    // Calculate exchange rate from base currency to display currency
+    // Calculate exchange rate
     const DEFAULT_RATES_TO_USD: Record<string, number> = { USD: 1, EUR: 0.92, XCG: 1.79 };
     let exchangeRate = 1;
     if (currencyCode !== baseCurrencyCode) {
-      // Check if tenant configured a rate
       const rateSetting = getSetting(`exchange_rate_${currencyCode}`);
       if (rateSetting) {
         const rate = parseFloat(rateSetting);
         if (!isNaN(rate) && rate > 0) exchangeRate = rate;
       } else {
-        // Use default rates
         const fromToUsd = DEFAULT_RATES_TO_USD[baseCurrencyCode] || 1;
         const toToUsd = DEFAULT_RATES_TO_USD[currencyCode] || 1;
         exchangeRate = toToUsd / fromToUsd;
@@ -821,11 +843,11 @@ serve(async (req) => {
     const downpaymentBicSwift = getSetting("downpayment_bic_swift");
     const downpaymentAmount = parseFloat(getSetting("downpayment_amount", "0"));
     
-    // Email settings for Reply-To functionality
+    // Email settings
     const emailSenderName = getSetting("email_sender_name", companyName);
     const emailReplyTo = getSetting("email_reply_to", companyEmail);
 
-    // Build manage reservation URL dynamically based on tenant
+    // Build manage reservation URL
     const siteUrl = Deno.env.get("SITE_URL") || getSetting("site_url", "https://saas.suavecars.com");
     const hasValidCustomDomain = tenantData?.custom_domain && tenantData.custom_domain.includes(".");
     const baseUrl = hasValidCustomDomain
@@ -888,9 +910,9 @@ serve(async (req) => {
       }
     }
 
-    // Generate 2-page PDF (Invoice + Contract)
-    console.log("Generating 2-page PDF document package...");
-    const pdfBase64 = generateDocumentPackagePDF({
+    // Generate separate Invoice and Contract PDFs
+    console.log("Generating separate Invoice and Contract PDFs...");
+    const invoiceBase64 = generateInvoicePDF({
       invoiceNumber: invoice?.invoice_number || "PENDING",
       invoiceDate: new Date(),
       contractNumber: contract.contract_number,
@@ -927,12 +949,19 @@ serve(async (req) => {
       downpaymentBankAccount,
       downpaymentBicSwift,
       reservationStatus: reservation.status,
-      contractTemplateText,
       paymentStatus: invoice?.payment_status || "pending",
       amountPaid: convert(invoice?.amount_paid || 0),
       logoBase64,
     });
-    console.log("PDF document package generated successfully");
+
+    const contractBase64 = generateContractPDF({
+      contractNumber: contract.contract_number,
+      reservationNumber: reservation.reservation_number,
+      companyName,
+      contractTemplateText,
+      logoBase64,
+    });
+    console.log("Invoice and Contract PDFs generated successfully");
 
     // Build email HTML
     const startDateFormatted = formatDate(reservation.start_date);
@@ -962,7 +991,7 @@ serve(async (req) => {
 
   <div style="padding: 20px 0;">
     <p>Dear ${client?.first_name || "Customer"},</p>
-    <p>Thank you for your reservation! Please find your rental documents (Invoice and Contract) attached as a PDF.</p>
+    <p>Thank you for your reservation! Please find your Invoice and Contract attached as separate PDF documents.</p>
   </div>
 
   <div style="background: #f8fafc; border-radius: 8px; padding: 20px; margin: 20px 0;">
@@ -1124,12 +1153,12 @@ serve(async (req) => {
     if (!resendApiKey) {
       console.log("RESEND_API_KEY not configured. Email would be sent to:", targetEmail);
       console.log("Email subject: Rental Documents - " + reservation.reservation_number);
-      console.log("2-page PDF document package generated and would be attached");
+      console.log("Separate Invoice and Contract PDFs generated and would be attached");
 
       return new Response(
         JSON.stringify({
           success: true,
-          message: "Email logged (RESEND_API_KEY not configured). PDF document package was generated.",
+          message: "Email logged (RESEND_API_KEY not configured). Separate Invoice and Contract PDFs were generated.",
           recipientEmail: targetEmail,
           pdfGenerated: true,
         }),
@@ -1142,7 +1171,7 @@ serve(async (req) => {
     const Resend = resendModule.Resend;
     const resend = new Resend(resendApiKey);
 
-    console.log("Sending email with 2-page PDF attachment...");
+    console.log("Sending email with separate Invoice and Contract PDF attachments...");
     
     const emailOptions: any = {
       from: `${emailSenderName} <noreply@suavecars.com>`,
@@ -1151,8 +1180,12 @@ serve(async (req) => {
       html: emailHtml,
       attachments: [
         {
-          filename: `Rental-Documents-${reservation.reservation_number}.pdf`,
-          content: pdfBase64,
+          filename: `Invoice-${invoice?.invoice_number || reservation.reservation_number}.pdf`,
+          content: invoiceBase64,
+        },
+        {
+          filename: `Contract-${contract.contract_number}.pdf`,
+          content: contractBase64,
         },
       ],
     };
@@ -1168,7 +1201,7 @@ serve(async (req) => {
       throw new Error(`Failed to send email: ${emailError.message}`);
     }
 
-    console.log("Email sent successfully with 2-page PDF attachment to:", targetEmail);
+    console.log("Email sent successfully with separate Invoice and Contract PDFs to:", targetEmail);
 
     // Send admin notification email to the reply-to address
     if (emailReplyTo && emailReplyTo !== targetEmail) {
@@ -1253,14 +1286,13 @@ serve(async (req) => {
         console.log("Admin notification sent to:", emailReplyTo);
       } catch (adminErr: any) {
         console.error("Failed to send admin notification:", adminErr.message);
-        // Don't fail the whole request if admin email fails
       }
     }
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: "Email sent successfully with rental documents attached",
+        message: "Email sent successfully with separate Invoice and Contract PDFs attached",
         recipientEmail: targetEmail,
         pdfGenerated: true,
       }),
