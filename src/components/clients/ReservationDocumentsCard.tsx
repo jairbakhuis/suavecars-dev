@@ -11,11 +11,9 @@ import { VehicleInspection } from "@/hooks/use-vehicle-inspections";
 import { DamageReport } from "@/hooks/use-damage-reports";
 import { Invoice } from "@/hooks/use-invoices";
 import { InvoiceDetailsDialog } from "@/components/invoices/InvoiceDetailsDialog";
-import { ContractData } from "@/lib/contract-template";
+import { ContractData, generateContractHtml } from "@/lib/contract-template";
 import { useCurrency, formatCurrency as formatCurrencyUtil } from "@/hooks/use-currency";
 import {
-  downloadDocumentPackagePdf,
-  generateDocumentPackageHtml,
   DocumentPackageData,
   InvoiceData,
   DamageMarkerData,
@@ -27,10 +25,16 @@ import {
   ReturnDamageMarker,
 } from "@/lib/return-document-generator";
 import {
+  downloadPickupDocument,
+  PickupDocumentData,
+  ExistingDamageData,
+} from "@/lib/pickup-document-generator";
+import {
   downloadInvoicePdf,
   viewInvoicePdf,
   InvoicePDFData,
 } from "@/lib/invoice-pdf-generator";
+import { downloadContractPdf } from "@/lib/pdf-generator";
 import { Client } from "@/hooks/use-clients";
 import {
   Download,
@@ -281,14 +285,26 @@ export function ReservationDocumentsCard({
     };
   };
 
+  // Build contract-only data from the document package data
+  const buildContractOnlyData = (): { contractData: ContractData; customTemplate?: string; currencyCode: string; logoUrl?: string } | null => {
+    const data = buildDocumentPackageData();
+    if (!data) return null;
+    return {
+      contractData: data.contract,
+      customTemplate: data.customTemplate,
+      currencyCode: data.currencyCode,
+      logoUrl: data.logoUrl,
+    };
+  };
+
   // Handlers
   const handleViewContract = () => {
-    const data = buildDocumentPackageData();
-    if (!data) {
+    const result = buildContractOnlyData();
+    if (!result) {
       toast.error("Contract document not available");
       return;
     }
-    const html = generateDocumentPackageHtml(data);
+    const html = generateContractHtml(result.contractData, result.customTemplate);
     const newWindow = window.open("", "_blank");
     if (newWindow) {
       newWindow.document.write(html);
@@ -297,14 +313,14 @@ export function ReservationDocumentsCard({
   };
 
   const handleDownloadContract = async () => {
-    const data = buildDocumentPackageData();
-    if (!data) {
+    const result = buildContractOnlyData();
+    if (!result) {
       toast.error("Contract document not available");
       return;
     }
     try {
-      await downloadDocumentPackagePdf(data);
-      toast.success("Contract package downloaded");
+      await downloadContractPdf(result.contractData, `Contract-${contract?.contract_number}.pdf`, result.customTemplate, result.currencyCode, result.logoUrl);
+      toast.success("Contract downloaded");
     } catch (error) {
       toast.error("Failed to download contract");
     }
@@ -335,6 +351,90 @@ export function ReservationDocumentsCard({
       toast.success("Return report downloaded");
     } catch (error) {
       toast.error("Failed to download return report");
+    }
+  };
+
+  // Build pickup document data
+  const buildPickupDocumentData = (): PickupDocumentData | null => {
+    if (!pickupInspection || !vehicle || !carModel || !contract) return null;
+
+    const existingDamages: ExistingDamageData[] = damageReports
+      .filter((d) => {
+        const reportDate = new Date(d.reported_at);
+        const pickupDate = new Date(pickupInspection.inspected_at);
+        return Math.abs(reportDate.getTime() - pickupDate.getTime()) < 5 * 60 * 1000;
+      })
+      .map((d) => ({
+        id: d.id,
+        damage_type: d.damage_type,
+        severity: d.severity,
+        description: d.description,
+        location_on_vehicle: d.location_on_vehicle,
+        marker_x: d.marker_x,
+        marker_y: d.marker_y,
+        reported_at: d.reported_at,
+      }));
+
+    return {
+      reservationNumber: reservation.reservation_number,
+      contractNumber: contract.contract_number,
+      vehicleName,
+      licensePlate: vehicle.license_plate,
+      clientName: `${client.first_name} ${client.last_name}`,
+      clientPhone: client.phone,
+      clientEmail: client.email || undefined,
+      pickupDate: new Date(pickupInspection.inspected_at),
+      returnDate: new Date(reservation.end_date),
+      pickupMileage: pickupInspection.mileage,
+      fuelLevel: pickupInspection.fuel_level,
+      existingDamages,
+      signatureUrl: pickupInspection.signature_url || undefined,
+      signedAt: pickupInspection.signed_at ? new Date(pickupInspection.signed_at) : undefined,
+      companyName: settings.companyName,
+      companyAddress: settings.companyAddress,
+      companyPhone: settings.companyPhone,
+      inspectedBy: pickupInspection.inspected_by || undefined,
+      totalAmount: reservation.total_amount,
+      depositAmount: reservation.deposit_amount || undefined,
+      paymentStatus: rentalInvoice?.payment_status === "paid" ? "paid" : rentalInvoice?.payment_status === "partial" ? "partial" : "pending",
+      amountPaid: rentalInvoice?.amount_paid || undefined,
+      amountRemaining: rentalInvoice ? rentalInvoice.total_amount - (rentalInvoice.amount_paid || 0) : undefined,
+      currencyCode: settings.currencyCode || "EUR",
+      logoUrl: tenantLogoUrl || undefined,
+    };
+  };
+
+  const handleViewPickupDocument = async () => {
+    const data = buildPickupDocumentData();
+    if (!data) {
+      toast.error("Pickup document not available");
+      return;
+    }
+    try {
+      const { generatePickupDocumentPdf } = await import("@/lib/pickup-document-generator");
+      const newWindow = window.open("", "_blank");
+      const blob = await generatePickupDocumentPdf(data);
+      const url = URL.createObjectURL(blob);
+      if (newWindow) {
+        newWindow.location.href = url;
+      }
+    } catch (error) {
+      console.error("Failed to view pickup document:", error);
+      toast.error("Failed to view pickup document");
+    }
+  };
+
+  const handleDownloadPickupDocument = async () => {
+    const data = buildPickupDocumentData();
+    if (!data) {
+      toast.error("Pickup document not available");
+      return;
+    }
+    try {
+      await downloadPickupDocument(data, `Pickup-${reservation.reservation_number}.pdf`);
+      toast.success("Pickup inspection downloaded");
+    } catch (error) {
+      toast.error("Failed to download pickup document");
     }
   };
 
@@ -599,11 +699,11 @@ export function ReservationDocumentsCard({
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleViewContract}>
+                  <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleViewPickupDocument}>
                     <Eye className="h-3 w-3 mr-1" />
                     View
                   </Button>
-                  <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleDownloadContract}>
+                  <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleDownloadPickupDocument}>
                     <Download className="h-3 w-3 mr-1" />
                     PDF
                   </Button>
