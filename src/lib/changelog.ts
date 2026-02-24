@@ -11,6 +11,15 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.5.1",
+    date: "2026-02-24",
+    title: "Contract Template Save Button",
+    changes: [
+      "Replaced auto-save on the Contract Template editor with a manual Save button — no more unwanted saves while editing",
+      "Save button highlights when there are unsaved changes and shows 'Saved' when up to date",
+    ],
+  },
+  {
     version: "1.5.0",
     date: "2026-02-24",
     title: "Email Attachments & Contract Deposit Fix",
