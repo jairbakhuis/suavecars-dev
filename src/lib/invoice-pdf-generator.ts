@@ -1,8 +1,15 @@
 import jsPDF from "jspdf";
 import { format } from "date-fns";
 import { Invoice } from "@/hooks/use-invoices";
-import { formatCurrencySimple, getCurrencyConfig } from "@/hooks/use-currency";
+import { formatCurrencySimple } from "@/hooks/use-currency";
 import { addLogoToHeader } from "./pdf-logo-helper";
+
+export interface InvoiceLineItem {
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  total: number;
+}
 
 export interface InvoicePDFData {
   invoice: Invoice;
@@ -15,334 +22,443 @@ export interface InvoicePDFData {
   taxRate?: number;
   currencyCode?: string;
   logoUrl?: string;
+  extras?: InvoiceLineItem[];
 }
 
+// Color constants — neutral palette
+const BLACK = [33, 33, 33] as const;
+const DARK_GRAY = [68, 68, 68] as const;
+const MID_GRAY = [120, 120, 120] as const;
+const LIGHT_GRAY = [200, 200, 200] as const;
+const TABLE_HEADER_BG = [240, 240, 240] as const;
+const ROW_ALT_BG = [248, 248, 248] as const;
+
 export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
-  const { invoice, companyInfo, taxRate = 0, currencyCode = "EUR", logoUrl } = data;
+  const { invoice, companyInfo, taxRate = 0, currencyCode = "EUR", logoUrl, extras = [] } = data;
   const fmt = (amount: number) => formatCurrencySimple(amount, currencyCode);
-  const doc = new jsPDF({
-    orientation: "portrait",
-    unit: "mm",
-    format: "a4",
-  });
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 20;
+  const margin = 18;
   const contentWidth = pageWidth - margin * 2;
   let y = margin;
 
-  // Add logo
-  const logoHeight = await addLogoToHeader(doc, logoUrl, margin, y);
-  if (logoHeight > 0) y += logoHeight + 5;
-
-  const checkPageBreak = (requiredHeight: number) => {
-    if (y + requiredHeight > pageHeight - margin) {
+  const checkPageBreak = (needed: number) => {
+    if (y + needed > pageHeight - 20) {
       doc.addPage();
       y = margin;
     }
   };
 
-  // Get related data
+  // Helper to draw a horizontal line
+  const drawLine = (yPos: number, weight = 0.3) => {
+    doc.setDrawColor(...LIGHT_GRAY);
+    doc.setLineWidth(weight);
+    doc.line(margin, yPos, pageWidth - margin, yPos);
+  };
+
+  // ── HEADER ──────────────────────────────────────────────────
+  // Logo on left, company info on right
+  const logoHeight = await addLogoToHeader(doc, logoUrl, margin, y);
+  const headerStartY = y;
+
+  // Company info block (right-aligned)
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...BLACK);
+  doc.text(companyInfo.name, pageWidth - margin, y + 2, { align: "right" });
+  y = headerStartY + 7;
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...MID_GRAY);
+
+  const companyLines: string[] = [];
+  if (companyInfo.address) companyLines.push(companyInfo.address);
+  const contactParts: string[] = [];
+  if (companyInfo.phone) contactParts.push(`Tel: ${companyInfo.phone}`);
+  if (companyInfo.email) contactParts.push(companyInfo.email);
+  if (contactParts.length > 0) companyLines.push(contactParts.join(" | "));
+
+  companyLines.forEach((line) => {
+    doc.text(line, pageWidth - margin, y, { align: "right" });
+    y += 3.5;
+  });
+
+  // Make sure y accounts for logo height
+  y = Math.max(y, headerStartY + logoHeight + 2) + 4;
+
+  // Thick separator
+  doc.setDrawColor(...BLACK);
+  doc.setLineWidth(0.8);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 8;
+
+  // ── TITLE + INVOICE INFO ───────────────────────────────────
+  doc.setFontSize(18);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...BLACK);
+  const titleText = invoice.invoice_type === "damage" ? "DAMAGE INVOICE" : "RENTAL INVOICE";
+  doc.text(titleText, margin, y);
+
+  // Invoice # and Date on the right
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...DARK_GRAY);
+  doc.text(`Invoice #: ${invoice.invoice_number}`, pageWidth - margin, y - 5, { align: "right" });
+  doc.text(`Date: ${format(new Date(invoice.created_at), "MMMM d, yyyy")}`, pageWidth - margin, y, { align: "right" });
+  if (invoice.due_date) {
+    doc.text(`Due: ${format(new Date(invoice.due_date), "MMMM d, yyyy")}`, pageWidth - margin, y + 5, { align: "right" });
+  }
+  y += 10;
+
+  drawLine(y, 0.4);
+  y += 8;
+
+  // ── DATA ────────────────────────────────────────────────────
   const reservation = invoice.reservations;
   const client = invoice.clients;
   const vehicle = reservation?.vehicles;
   const carModel = vehicle?.car_models;
 
-  // Header - INVOICE
-  doc.setFontSize(24);
-  doc.setFont("helvetica", "bold");
-  doc.text("INVOICE", pageWidth / 2, y, { align: "center" });
-  y += 12;
-
-  // Invoice type badge for damage invoices
-  if (invoice.invoice_type === "damage") {
+  // Helper to draw a section heading
+  const sectionHeading = (title: string) => {
+    checkPageBreak(20);
     doc.setFontSize(10);
     doc.setFont("helvetica", "bold");
-    doc.setTextColor(220, 38, 38);
-    doc.text("DAMAGE INVOICE", pageWidth / 2, y, { align: "center" });
-    doc.setTextColor(51, 51, 51);
+    doc.setTextColor(...BLACK);
+    doc.text(title, margin, y);
+    y += 1.5;
+    doc.setDrawColor(...BLACK);
+    doc.setLineWidth(0.4);
+    doc.line(margin, y, margin + 50, y);
+    y += 5;
+  };
+
+  // Helper to draw a key-value row (two-column layout)
+  const infoRow = (label: string, value: string, xOffset = 0) => {
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(label, margin + xOffset, y);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...BLACK);
+    doc.text(value, margin + xOffset + 42, y);
+  };
+
+  const halfWidth = contentWidth / 2;
+
+  // ── RESERVATION SUMMARY ────────────────────────────────────
+  if (reservation) {
+    sectionHeading("RESERVATION SUMMARY");
+
+    const pickupLoc = reservation.pickup_location?.name || "—";
+    const dropoffLoc = reservation.return_location?.name || pickupLoc;
+    const startDate = format(new Date(reservation.start_date), "MMM d, yyyy");
+    const endDate = format(new Date(reservation.end_date), "MMM d, yyyy");
+
+    // Two-column info
+    infoRow("Pickup Location:", pickupLoc);
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...MID_GRAY);
+    doc.text("Start Date:", margin + halfWidth, y);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...BLACK);
+    doc.text(startDate, margin + halfWidth + 42, y);
+    y += 5;
+
+    infoRow("Dropoff Location:", dropoffLoc);
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...MID_GRAY);
+    doc.text("End Date:", margin + halfWidth, y);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...BLACK);
+    doc.text(endDate, margin + halfWidth + 42, y);
+    y += 5;
+
+    // Reservation number
+    infoRow("Reservation #:", reservation.reservation_number);
     y += 8;
   }
 
-  // Invoice number and date
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(102, 102, 102);
-  doc.text(`Invoice #: ${invoice.invoice_number}`, margin, y);
-  doc.text(`Date: ${format(new Date(invoice.created_at), "MMMM d, yyyy")}`, pageWidth - margin, y, { align: "right" });
-  y += 6;
-  
-  if (invoice.due_date) {
-    doc.text(`Due Date: ${format(new Date(invoice.due_date), "MMMM d, yyyy")}`, pageWidth - margin, y, { align: "right" });
-    y += 6;
-  }
-  
-  // Payment status
-  const statusColors: Record<string, [number, number, number]> = {
-    paid: [34, 197, 94],
-    pending: [234, 179, 8],
-    partial: [249, 115, 22],
-    overdue: [239, 68, 68],
-    refunded: [168, 85, 247],
-  };
-  const statusColor = statusColors[invoice.payment_status] || [102, 102, 102];
-  doc.setTextColor(...statusColor);
-  doc.setFont("helvetica", "bold");
-  doc.text(`Status: ${invoice.payment_status === "partial" ? "PARTIALLY PAID" : invoice.payment_status.toUpperCase()}`, pageWidth - margin, y, { align: "right" });
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(51, 51, 51);
-  y += 12;
+  // ── VEHICLE INFORMATION ────────────────────────────────────
+  if (vehicle || carModel) {
+    sectionHeading("VEHICLE INFORMATION");
 
-  // Line separator
-  doc.setDrawColor(221, 221, 221);
-  doc.setLineWidth(0.5);
-  doc.line(margin, y, pageWidth - margin, y);
-  y += 10;
+    const licensePlate = vehicle?.license_plate || "—";
+    const brandModel = carModel ? `${carModel.brand} ${carModel.model}`.trim() : "—";
 
-  // Company info
-  doc.setFontSize(11);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(51, 51, 51);
-  doc.text(companyInfo.name, margin, y);
-  y += 5;
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(102, 102, 102);
-  if (companyInfo.address) {
-    doc.text(companyInfo.address, margin, y);
-    y += 4;
+    infoRow("Unit / License Nr.:", licensePlate);
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...MID_GRAY);
+    doc.text("Brand & Model:", margin + halfWidth, y);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...BLACK);
+    doc.text(brandModel, margin + halfWidth + 42, y);
+    y += 8;
   }
-  if (companyInfo.phone) {
-    doc.text(`Phone: ${companyInfo.phone}`, margin, y);
-    y += 4;
-  }
-  if (companyInfo.email) {
-    doc.text(`Email: ${companyInfo.email}`, margin, y);
-    y += 4;
-  }
-  y += 8;
 
-  // Bill To section
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(102, 102, 102);
-  doc.text("BILL TO", margin, y);
-  y += 6;
-  doc.setTextColor(51, 51, 51);
-  doc.setFontSize(11);
-  const clientName = client 
-    ? `${client.first_name} ${client.last_name}`.trim() 
-    : "N/A";
-  doc.text(clientName, margin, y);
-  y += 5;
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(102, 102, 102);
-  if (client?.address) {
-    doc.text(client.address, margin, y);
-    y += 4;
-  }
-  doc.text(`Phone: ${client?.phone || "N/A"}`, margin, y);
-  y += 4;
-  if (client?.email) {
-    doc.text(`Email: ${client.email}`, margin, y);
-    y += 4;
-  }
-  y += 8;
+  // ── RENTER INFORMATION ─────────────────────────────────────
+  if (client) {
+    sectionHeading("RENTER INFORMATION");
 
-  // Reference numbers
-  doc.setFontSize(9);
-  doc.setTextColor(102, 102, 102);
-  if (reservation) {
-    doc.text(`Reservation: ${reservation.reservation_number}`, margin, y);
-    y += 6;
+    const clientName = `${client.first_name} ${client.last_name}`.trim();
 
-    // Vehicle and rental period
-    const vehicleName = carModel 
-      ? `${carModel.brand || ""} ${carModel.model || ""}`.trim() 
-      : "N/A";
-    const licensePlate = vehicle?.license_plate || "N/A";
-    if (vehicleName || licensePlate !== "N/A") {
-      doc.text(`Vehicle: ${vehicleName || "N/A"} (${licensePlate})`, margin, y);
-      y += 5;
+    // Row 1: Name + License
+    infoRow("Name:", clientName);
+    if (client.driver_license_number) {
+      doc.setFontSize(8.5);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(...MID_GRAY);
+      doc.text("Driver's License Nr.:", margin + halfWidth, y);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...BLACK);
+      doc.text(client.driver_license_number, margin + halfWidth + 42, y);
     }
-    doc.text(
-      `Rental Period: ${format(new Date(reservation.start_date), "MMM d, yyyy")} - ${format(new Date(reservation.end_date), "MMM d, yyyy")}`,
-      margin,
-      y
-    );
+    y += 5;
+
+    // Row 2: DOB + Email
+    if (client.date_of_birth) {
+      infoRow("Date of Birth:", format(new Date(client.date_of_birth), "MMM d, yyyy"));
+    }
+    if (client.email) {
+      doc.setFontSize(8.5);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(...MID_GRAY);
+      doc.text("Email:", margin + halfWidth, y);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...BLACK);
+      doc.text(client.email, margin + halfWidth + 42, y);
+    }
+    y += 5;
+
+    // Row 3: Phone + Address
+    if (client.phone) {
+      infoRow("Phone:", client.phone);
+    }
+    const addressParts = [client.address, client.city, client.country].filter(Boolean);
+    if (addressParts.length > 0) {
+      doc.setFontSize(8.5);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(...MID_GRAY);
+      doc.text("Address:", margin + halfWidth, y);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...BLACK);
+      const addressText = addressParts.join(", ");
+      const addrLines = doc.splitTextToSize(addressText, halfWidth - 44);
+      addrLines.forEach((line: string, idx: number) => {
+        doc.text(line, margin + halfWidth + 42, y + idx * 4);
+      });
+    }
     y += 10;
   }
-  y += 2;
 
-  // Items table header
-  doc.setFillColor(245, 245, 245);
-  doc.rect(margin, y - 4, contentWidth, 10, "F");
-  doc.setFontSize(9);
+  // ── CHARGES TABLE ──────────────────────────────────────────
+  sectionHeading("CHARGES");
+
+  // Table columns
+  const col1X = margin; // Description
+  const col2X = margin + contentWidth * 0.55; // QTY
+  const col3X = margin + contentWidth * 0.68; // Unit Price
+  const col4X = pageWidth - margin; // Amount (right-aligned)
+
+  // Table header
+  doc.setFillColor(...TABLE_HEADER_BG);
+  doc.rect(margin, y - 4, contentWidth, 8, "F");
+  doc.setFontSize(8);
   doc.setFont("helvetica", "bold");
-  doc.setTextColor(51, 51, 51);
-  doc.text("Description", margin + 3, y + 2);
-  doc.text("Amount", pageWidth - margin - 3, y + 2, { align: "right" });
-  y += 10;
+  doc.setTextColor(...DARK_GRAY);
+  doc.text("Description", col1X + 3, y);
+  doc.text("QTY", col2X, y, { align: "center" });
+  doc.text("Unit Price", col3X, y, { align: "center" });
+  doc.text("Amount", col4X - 3, y, { align: "right" });
+  y += 7;
 
-  // Line items
-  doc.setFont("helvetica", "normal");
-  
+  // Build line items
+  const lineItems: InvoiceLineItem[] = [];
+
   if (invoice.invoice_type === "rental" && reservation) {
-    // Calculate days
     const start = new Date(reservation.start_date);
     const end = new Date(reservation.end_date);
     const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
     const dailyRate = reservation.daily_rate || 0;
-    const rentalAmount = days * dailyRate;
 
-    // Main rental item
-    doc.setTextColor(51, 51, 51);
-    doc.text(`Vehicle Rental (${days} days @ ${fmt(dailyRate)}/day)`, margin + 3, y);
-    doc.text(fmt(rentalAmount), pageWidth - margin - 3, y, { align: "right" });
-    y += 6;
-    doc.setDrawColor(229, 231, 235);
-    doc.setLineWidth(0.1);
-    doc.line(margin, y - 1, pageWidth - margin, y - 1);
+    lineItems.push({
+      description: "Daily Car Rental Rate",
+      quantity: days,
+      unitPrice: dailyRate,
+      total: days * dailyRate,
+    });
   } else if (invoice.invoice_type === "damage") {
-    // Damage invoice
-    doc.setTextColor(51, 51, 51);
-    doc.text("Damage Repair Costs", margin + 3, y);
-    doc.text(fmt(invoice.subtotal), pageWidth - margin - 3, y, { align: "right" });
-    y += 6;
-    doc.setDrawColor(229, 231, 235);
-    doc.setLineWidth(0.1);
-    doc.line(margin, y - 1, pageWidth - margin, y - 1);
-
-    // Show deposit applied if any
-    if (invoice.deposit_applied && invoice.deposit_applied > 0) {
-      checkPageBreak(8);
-      doc.setTextColor(34, 197, 94);
-      doc.text("Deposit Applied", margin + 3, y);
-      doc.text(`-${fmt(invoice.deposit_applied)}`, pageWidth - margin - 3, y, { align: "right" });
-      doc.setTextColor(51, 51, 51);
-      y += 6;
-      doc.line(margin, y - 1, pageWidth - margin, y - 1);
-    }
+    lineItems.push({
+      description: "Damage Repair Costs",
+      quantity: 1,
+      unitPrice: invoice.subtotal,
+      total: invoice.subtotal,
+    });
   }
 
+  // Add extras
+  extras.forEach((extra) => lineItems.push(extra));
+
+  // Render line items
+  let rowIndex = 0;
+  lineItems.forEach((item) => {
+    checkPageBreak(7);
+    if (rowIndex % 2 === 1) {
+      doc.setFillColor(...ROW_ALT_BG);
+      doc.rect(margin, y - 3.5, contentWidth, 6, "F");
+    }
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...BLACK);
+    doc.text(item.description, col1X + 3, y);
+    doc.text(String(item.quantity), col2X, y, { align: "center" });
+    doc.text(fmt(item.unitPrice), col3X, y, { align: "center" });
+    doc.text(fmt(item.total), col4X - 3, y, { align: "right" });
+    y += 6;
+    rowIndex++;
+  });
+
+  // Thin line before totals
+  y += 2;
+  drawLine(y, 0.3);
   y += 6;
 
-  // Totals section
-  const totalsX = pageWidth - margin - 60;
+  // ── TOTALS ─────────────────────────────────────────────────
+  const totalsLabelX = col3X - 10;
 
   // Subtotal
-  doc.setFontSize(9);
-  doc.setTextColor(102, 102, 102);
-  doc.text("Subtotal:", totalsX, y);
-  doc.setTextColor(51, 51, 51);
-  doc.text(fmt(invoice.subtotal), pageWidth - margin - 3, y, { align: "right" });
+  doc.setFontSize(8.5);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...DARK_GRAY);
+  doc.text("Subtotal", totalsLabelX, y, { align: "right" });
+  doc.setTextColor(...BLACK);
+  doc.text(fmt(invoice.subtotal), col4X - 3, y, { align: "right" });
   y += 6;
 
-  // Tax (if applicable)
+  // Tax
   if (invoice.tax_amount && invoice.tax_amount > 0) {
-    doc.setTextColor(102, 102, 102);
-    doc.text(`Tax${taxRate ? ` (${taxRate}%)` : ""}:`, totalsX, y);
-    doc.setTextColor(51, 51, 51);
-    doc.text(fmt(invoice.tax_amount), pageWidth - margin - 3, y, { align: "right" });
+    doc.setTextColor(...DARK_GRAY);
+    doc.text(`Tax${taxRate ? ` (${taxRate}%)` : ""}`, totalsLabelX, y, { align: "right" });
+    doc.setTextColor(...BLACK);
+    doc.text(fmt(invoice.tax_amount), col4X - 3, y, { align: "right" });
     y += 6;
   }
 
-  // Discount (if applicable)
+  // Discount
   if (invoice.discount_amount && invoice.discount_amount > 0) {
-    doc.setTextColor(34, 197, 94);
-    doc.text("Discount:", totalsX, y);
-    doc.text(`-${fmt(invoice.discount_amount)}`, pageWidth - margin - 3, y, { align: "right" });
-    doc.setTextColor(51, 51, 51);
+    doc.setTextColor(34, 139, 34);
+    doc.text("Discount", totalsLabelX, y, { align: "right" });
+    doc.text(`-${fmt(invoice.discount_amount)}`, col4X - 3, y, { align: "right" });
+    doc.setTextColor(...BLACK);
     y += 6;
   }
 
-  // Total line
-  y += 2;
-  doc.setDrawColor(51, 51, 51);
-  doc.setLineWidth(0.5);
-  doc.line(totalsX - 10, y, pageWidth - margin, y);
-  y += 8;
-  doc.setFontSize(12);
+  // Deposit applied (damage invoices)
+  if (invoice.invoice_type === "damage" && invoice.deposit_applied && invoice.deposit_applied > 0) {
+    doc.setTextColor(34, 139, 34);
+    doc.text("Deposit Applied", totalsLabelX, y, { align: "right" });
+    doc.text(`-${fmt(invoice.deposit_applied)}`, col4X - 3, y, { align: "right" });
+    doc.setTextColor(...BLACK);
+    y += 6;
+  }
+
+  // TOTAL DUE — bold line + larger text
+  y += 1;
+  doc.setDrawColor(...BLACK);
+  doc.setLineWidth(0.6);
+  doc.line(totalsLabelX - 30, y, pageWidth - margin, y);
+  y += 7;
+
+  doc.setFontSize(11);
   doc.setFont("helvetica", "bold");
-  doc.text("TOTAL:", totalsX, y);
-  doc.text(fmt(invoice.total_amount), pageWidth - margin - 3, y, { align: "right" });
+  doc.setTextColor(...BLACK);
+  doc.text("TOTAL DUE", totalsLabelX, y, { align: "right" });
+  doc.text(fmt(invoice.total_amount), col4X - 3, y, { align: "right" });
   y += 10;
 
-  // Payment status and amount paid section
+  // Amount paid / balance due
   const amountPaid = invoice.amount_paid || 0;
   const remainingBalance = Math.max(0, invoice.total_amount - amountPaid);
 
-  if (amountPaid > 0 || invoice.payment_status === "partial") {
-    y += 4;
-    doc.setFontSize(10);
-    doc.setTextColor(34, 197, 94);
-    doc.text("Amount Paid:", totalsX, y);
-    doc.text(fmt(amountPaid), pageWidth - margin - 3, y, { align: "right" });
+  if (amountPaid > 0) {
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(34, 139, 34);
+    doc.text("Amount Paid:", totalsLabelX, y, { align: "right" });
+    doc.text(fmt(amountPaid), col4X - 3, y, { align: "right" });
     y += 6;
 
     if (remainingBalance > 0) {
-      doc.setTextColor(220, 38, 38);
-      doc.text("Balance Due:", totalsX, y);
-      doc.text(fmt(remainingBalance), pageWidth - margin - 3, y, { align: "right" });
-      doc.setTextColor(51, 51, 51);
+      doc.setTextColor(180, 40, 40);
+      doc.setFont("helvetica", "bold");
+      doc.text("Balance Due:", totalsLabelX, y, { align: "right" });
+      doc.text(fmt(remainingBalance), col4X - 3, y, { align: "right" });
+      doc.setTextColor(...BLACK);
       y += 6;
     }
   }
 
-  // Deposit note (for rental invoices)
+  // Security deposit note
   if (invoice.invoice_type === "rental" && reservation?.deposit_amount && reservation.deposit_amount > 0) {
     y += 4;
-    doc.setFontSize(9);
+    doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
-    doc.setTextColor(102, 102, 102);
-    doc.text(`Security Deposit (refundable): ${fmt(reservation.deposit_amount)}`, totalsX - 30, y);
-    y += 8;
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`Security Deposit (refundable): ${fmt(reservation.deposit_amount)}`, totalsLabelX - 20, y, { align: "right" });
+    y += 6;
   }
 
   // Payment info
   if (invoice.paid_at) {
-    y += 5;
-    doc.setTextColor(34, 197, 94);
+    y += 4;
+    doc.setFontSize(8.5);
+    doc.setTextColor(34, 139, 34);
     doc.setFont("helvetica", "bold");
-    doc.text(`Paid on ${format(new Date(invoice.paid_at), "MMMM d, yyyy")}`, margin, y);
-    if (invoice.payment_method) {
-      doc.setFont("helvetica", "normal");
-      doc.text(` via ${invoice.payment_method}`, margin + 60, y);
-    }
-    doc.setTextColor(51, 51, 51);
+    let paidText = `Paid on ${format(new Date(invoice.paid_at), "MMMM d, yyyy")}`;
+    if (invoice.payment_method) paidText += ` via ${invoice.payment_method}`;
+    doc.text(paidText, margin, y);
+    doc.setTextColor(...BLACK);
     y += 8;
   }
 
   // Notes
   if (invoice.notes) {
-    y += 10;
-    checkPageBreak(20);
-    doc.setFontSize(10);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(102, 102, 102);
-    doc.text("NOTES", margin, y);
     y += 6;
-    doc.setFontSize(9);
+    checkPageBreak(20);
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...DARK_GRAY);
+    doc.text("NOTES", margin, y);
+    y += 5;
     doc.setFont("helvetica", "normal");
-    doc.setTextColor(51, 51, 51);
+    doc.setTextColor(...BLACK);
     const noteLines = doc.splitTextToSize(invoice.notes, contentWidth);
     noteLines.forEach((line: string) => {
       checkPageBreak(5);
       doc.text(line, margin, y);
-      y += 5;
+      y += 4;
     });
   }
 
-  // Payment terms
-  y += 15;
-  checkPageBreak(20);
-  doc.setFontSize(9);
-  doc.setTextColor(102, 102, 102);
-  doc.text("Payment Terms: Due upon receipt", margin, y);
-  y += 5;
-  doc.text("Thank you for your business!", margin, y);
+  // ── FOOTER ─────────────────────────────────────────────────
+  y += 14;
+  checkPageBreak(12);
+  drawLine(y, 0.3);
+  y += 6;
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...MID_GRAY);
+  doc.text(
+    `Thank you for choosing ${companyInfo.name}. Please retain this invoice for your records.`,
+    pageWidth / 2,
+    y,
+    { align: "center" }
+  );
 
   return doc.output("blob");
 }
@@ -351,7 +467,6 @@ export async function viewInvoicePdf(data: InvoicePDFData): Promise<void> {
   const blob = await generateInvoicePdf(data);
   const url = URL.createObjectURL(blob);
   window.open(url, "_blank");
-  // Note: URL is not revoked immediately so the browser can load the PDF
 }
 
 export async function downloadInvoicePdf(data: InvoicePDFData, filename?: string): Promise<void> {
