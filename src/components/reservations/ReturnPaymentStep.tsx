@@ -74,12 +74,13 @@ export function ReturnPaymentStep({
   // Calculate total damage costs
   const totalDamageCost = damageMarkers.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
   
-  // Calculate net amounts
-  const depositToRefund = form.refundDeposit ? form.depositRefundAmount : 0;
-  const depositApplied = form.applyDepositToDamages ? Math.min(form.depositAppliedAmount, depositReceived) : 0;
+  // Calculate net amounts - ensure deposit is never double-counted
+  const depositApplied = form.applyDepositToDamages ? Math.min(form.depositAppliedAmount, depositReceived, totalDamageCost) : 0;
+  const remainingDepositAfterDamages = Math.max(0, depositReceived - depositApplied);
   const remainingDamageCost = Math.max(0, totalDamageCost - depositApplied);
   
-  const fuelDepositApplied = form.applyDepositToFuel ? Math.min(form.depositAppliedToFuel, depositReceived) : 0;
+  const fuelDepositApplied = form.applyDepositToFuel ? Math.min(form.depositAppliedToFuel, remainingDepositAfterDamages, fuelCharge) : 0;
+  const remainingDepositAfterAll = Math.max(0, remainingDepositAfterDamages - fuelDepositApplied);
   const remainingFuelCost = Math.max(0, fuelCharge - fuelDepositApplied);
 
   const totalToCollect = 
@@ -89,6 +90,28 @@ export function ReturnPaymentStep({
   
   const updateTotals = (updates: Partial<ReturnPaymentFormData>) => {
     const newForm = { ...form, ...updates };
+    
+    // Recalculate cascading deposit allocation
+    const dmgApplied = newForm.applyDepositToDamages ? Math.min(newForm.depositAppliedAmount, depositReceived, totalDamageCost) : 0;
+    const remainingAfterDmg = Math.max(0, depositReceived - dmgApplied);
+    const fuelApplied = newForm.applyDepositToFuel ? Math.min(newForm.depositAppliedToFuel, remainingAfterDmg, fuelCharge) : 0;
+    const remainingAfterAll = Math.max(0, remainingAfterDmg - fuelApplied);
+    
+    // Correct the deposit amounts to prevent double-counting
+    newForm.depositAppliedAmount = dmgApplied;
+    newForm.depositAppliedToFuel = fuelApplied;
+    
+    // Update refund amount based on actual remaining deposit
+    if (newForm.refundDeposit) {
+      newForm.depositRefundAmount = remainingAfterAll;
+    }
+    
+    // Update remaining amounts to collect
+    const remDmg = Math.max(0, totalDamageCost - dmgApplied);
+    const remFuel = Math.max(0, fuelCharge - fuelApplied);
+    if (newForm.collectDamagePayment) newForm.damagePaymentAmount = remDmg;
+    if (newForm.collectFuelPayment) newForm.fuelPaymentAmount = remFuel;
+    
     const toCollect = 
       (newForm.collectRemainingRental ? newForm.remainingRentalAmount : 0) +
       (newForm.collectDamagePayment ? newForm.damagePaymentAmount : 0) +
@@ -172,14 +195,24 @@ export function ReturnPaymentStep({
                     <Switch
                       id="apply-deposit"
                       checked={form.applyDepositToDamages}
-                      onCheckedChange={(checked) =>
+                      onCheckedChange={(checked) => {
+                        const dmgApplied = checked ? Math.min(depositReceived, totalDamageCost) : 0;
+                        const remainAfterDmg = Math.max(0, depositReceived - dmgApplied);
+                        const fuelApplied = fuelCharge > 0 && remainAfterDmg > 0 ? Math.min(remainAfterDmg, fuelCharge) : 0;
+                        const totalCharges = totalDamageCost + fuelCharge;
                         updateTotals({
                           applyDepositToDamages: checked,
-                          depositAppliedAmount: checked ? Math.min(depositReceived, totalDamageCost) : 0,
-                          refundDeposit: !checked && depositReceived > 0,
-                          depositRefundAmount: !checked ? depositReceived : Math.max(0, depositReceived - totalDamageCost),
-                        })
-                      }
+                          depositAppliedAmount: dmgApplied,
+                          applyDepositToFuel: fuelApplied > 0,
+                          depositAppliedToFuel: fuelApplied,
+                          refundDeposit: depositReceived > (dmgApplied + fuelApplied),
+                          depositRefundAmount: Math.max(0, depositReceived - dmgApplied - fuelApplied),
+                          collectDamagePayment: totalDamageCost > dmgApplied,
+                          damagePaymentAmount: Math.max(0, totalDamageCost - dmgApplied),
+                          collectFuelPayment: fuelCharge > fuelApplied,
+                          fuelPaymentAmount: Math.max(0, fuelCharge - fuelApplied),
+                        });
+                      }}
                     />
                     <Label htmlFor="apply-deposit" className="font-medium">
                       Apply deposit to damage charges
@@ -541,6 +574,12 @@ export function ReturnPaymentStep({
               <div className="flex justify-between text-muted-foreground">
                 <span>Deposit Applied to Damages</span>
                 <span>{formatCurrency(form.depositAppliedAmount)}</span>
+              </div>
+            )}
+            {form.applyDepositToFuel && form.depositAppliedToFuel > 0 && (
+              <div className="flex justify-between text-muted-foreground">
+                <span>Deposit Applied to Fuel</span>
+                <span>{formatCurrency(form.depositAppliedToFuel)}</span>
               </div>
             )}
             {form.refundDeposit && form.depositRefundAmount > 0 && (
