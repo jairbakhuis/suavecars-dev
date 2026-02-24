@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
 import { languages } from "@/i18n/config";
 import { toast } from "sonner";
-import { Loader2, Percent, Banknote, Globe, Coins, MessageCircle, Upload, X, ImageIcon, Clock, Fuel, CalendarIcon } from "lucide-react";
+import { Loader2, Percent, Banknote, Globe, Coins, MessageCircle, Upload, X, ImageIcon, Clock, Fuel, CalendarIcon, MapPin } from "lucide-react";
 import { SUPPORTED_CURRENCIES, formatCurrencySimple } from "@/hooks/use-currency";
 import { EmailSettingsCard } from "./EmailSettingsCard";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,6 +46,7 @@ export function GeneralSettingsTab() {
   const [openingHoursWeekdays, setOpeningHoursWeekdays] = useState("8:00 - 17:00");
   const [openingHoursSaturday, setOpeningHoursSaturday] = useState("8:00 - 17:00");
   const [openingHoursSunday, setOpeningHoursSunday] = useState("Closed");
+  const [businessAddress, setBusinessAddress] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Track initial values to avoid saving on first render
@@ -106,6 +107,9 @@ export function GeneralSettingsTab() {
     if (ohSaturday) setOpeningHoursSaturday(ohSaturday.value);
     const ohSunday = settings?.find((s) => s.key === "opening_hours_sunday");
     if (ohSunday) setOpeningHoursSunday(ohSunday.value);
+
+    const addressSetting = settings?.find((s) => s.key === "business_address");
+    if (addressSetting) setBusinessAddress(addressSetting.value);
 
     const langSetting = settings?.find((s) => s.key === "website_language");
     if (langSetting?.value && langSetting.value !== i18n.language) {
@@ -361,6 +365,35 @@ export function GeneralSettingsTab() {
                 {t("settings.replaceLogo")}
               </Button>
             )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Business Address */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <MapPin className="h-5 w-5" />
+            {t("settings.businessAddress", "Business Address")}
+          </CardTitle>
+          <CardDescription>
+            {t("settings.businessAddressDescription", "Your business address will be shown in the footer of the client-facing website.")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 max-w-sm">
+            <div className="space-y-2">
+              <Label htmlFor="business-address">{t("settings.addressAndNumber", "Address + Number")}</Label>
+              <Input
+                id="business-address"
+                value={businessAddress}
+                onChange={(e) => setBusinessAddress(e.target.value)}
+                onBlur={() => {
+                  if (businessAddress !== undefined) autoSave("business_address", businessAddress, { is_public: true });
+                }}
+                placeholder="123 Main Street"
+              />
+            </div>
           </div>
         </CardContent>
       </Card>
