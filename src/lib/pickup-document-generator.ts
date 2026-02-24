@@ -51,6 +51,7 @@ export interface PickupDocumentData {
   amountRemaining?: number;
   currencyCode?: string;
   logoUrl?: string;
+  inspectionPhotos?: string[];
 }
 
 export async function generatePickupDocumentPdf(data: PickupDocumentData): Promise<Blob> {
@@ -376,6 +377,49 @@ export async function generatePickupDocumentPdf(data: PickupDocumentData): Promi
   }
 
   y = compactDiagramY + compactDiagramHeight + 8;
+
+  // Inspection Photos Section
+  if (data.inspectionPhotos && data.inspectionPhotos.length > 0) {
+    checkPageBreak(50);
+    pdf.setFontSize(11);
+    pdf.setFont("helvetica", "bold");
+    pdf.setTextColor(51, 51, 51);
+    pdf.text("Inspection Photos", margin, y);
+    y += 6;
+
+    const photoWidth = 40;
+    const photoHeight = 30;
+    const photosPerRow = Math.floor(contentWidth / (photoWidth + 5));
+    let photoX = margin;
+
+    for (let i = 0; i < data.inspectionPhotos.length; i++) {
+      if (i > 0 && i % photosPerRow === 0) {
+        photoX = margin;
+        y += photoHeight + 5;
+        checkPageBreak(photoHeight + 10);
+      }
+
+      try {
+        const photoResponse = await fetch(data.inspectionPhotos[i]);
+        const photoBlob = await photoResponse.blob();
+        const photoBase64 = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.readAsDataURL(photoBlob);
+        });
+        pdf.addImage(photoBase64, "JPEG", photoX, y, photoWidth, photoHeight);
+      } catch (e) {
+        // Draw placeholder if image fails
+        pdf.setDrawColor(200, 200, 200);
+        pdf.rect(photoX, y, photoWidth, photoHeight);
+        pdf.setFontSize(7);
+        pdf.setTextColor(150, 150, 150);
+        pdf.text("Photo", photoX + photoWidth / 2, y + photoHeight / 2, { align: "center" });
+      }
+      photoX += photoWidth + 5;
+    }
+    y += photoHeight + 10;
+  }
 
   // Acknowledgment section
   pdf.setDrawColor(221, 221, 221);

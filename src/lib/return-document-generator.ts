@@ -43,6 +43,7 @@ export interface ReturnDocumentData {
   companyPhone?: string;
   inspectedBy?: string;
   logoUrl?: string;
+  inspectionPhotos?: string[];
 }
 
 export async function generateReturnDocumentPdf(data: ReturnDocumentData): Promise<Blob> {
@@ -246,6 +247,49 @@ export async function generateReturnDocumentPdf(data: ReturnDocumentData): Promi
   }
 
   y += 15;
+
+  // Inspection Photos Section
+  if (data.inspectionPhotos && data.inspectionPhotos.length > 0) {
+    checkPageBreak(50);
+    pdf.setFontSize(11);
+    pdf.setFont("helvetica", "bold");
+    pdf.setTextColor(51, 51, 51);
+    pdf.text("Inspection Photos", margin, y);
+    y += 6;
+
+    const photoWidth = 40;
+    const photoHeight = 30;
+    const photosPerRow = Math.floor(contentWidth / (photoWidth + 5));
+    let photoX = margin;
+
+    for (let i = 0; i < data.inspectionPhotos.length; i++) {
+      if (i > 0 && i % photosPerRow === 0) {
+        photoX = margin;
+        y += photoHeight + 5;
+        checkPageBreak(photoHeight + 10);
+      }
+
+      try {
+        const photoResponse = await fetch(data.inspectionPhotos[i]);
+        const photoBlob = await photoResponse.blob();
+        const photoBase64 = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.readAsDataURL(photoBlob);
+        });
+        pdf.addImage(photoBase64, "JPEG", photoX, y, photoWidth, photoHeight);
+      } catch (e) {
+        pdf.setDrawColor(200, 200, 200);
+        pdf.rect(photoX, y, photoWidth, photoHeight);
+        pdf.setFontSize(7);
+        pdf.setTextColor(150, 150, 150);
+        pdf.text("Photo", photoX + photoWidth / 2, y + photoHeight / 2, { align: "center" });
+      }
+      photoX += photoWidth + 5;
+    }
+    y += photoHeight + 10;
+  }
+
   checkPageBreak(60);
 
   // Acknowledgment section
@@ -270,7 +314,14 @@ export async function generateReturnDocumentPdf(data: ReturnDocumentData): Promi
   
   if (data.signatureUrl) {
     try {
-      pdf.addImage(data.signatureUrl, "PNG", margin, y - 25, sigBoxWidth, 25);
+      const sigResponse = await fetch(data.signatureUrl);
+      const sigBlob = await sigResponse.blob();
+      const sigBase64 = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.readAsDataURL(sigBlob);
+      });
+      pdf.addImage(sigBase64, "PNG", margin, y - 25, sigBoxWidth, 25);
     } catch (e) {
       console.error("Failed to add signature image:", e);
     }
