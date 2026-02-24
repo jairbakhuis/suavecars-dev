@@ -411,6 +411,18 @@ const Fleet = () => {
       },
     },
     {
+      header: t("fleet.category", "Category"),
+      cell: (row: typeof vehicles[0]) =>
+        row.car_models?.category || "-",
+      className: "hidden sm:table-cell",
+      sortable: true,
+      sortFn: (a: typeof vehicles[0], b: typeof vehicles[0]) => {
+        const aCat = a.car_models?.category || "";
+        const bCat = b.car_models?.category || "";
+        return aCat.localeCompare(bCat);
+      },
+    },
+    {
       header: t("fleet.color"),
       accessorKey: "color" as const,
       className: "hidden sm:table-cell",
