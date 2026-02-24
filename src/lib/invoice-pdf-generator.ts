@@ -464,9 +464,16 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
 }
 
 export async function viewInvoicePdf(data: InvoicePDFData): Promise<void> {
+  // Open the window synchronously (in user click context) to avoid popup blockers
+  const newWindow = window.open("", "_blank");
   const blob = await generateInvoicePdf(data);
   const url = URL.createObjectURL(blob);
-  window.open(url, "_blank");
+  if (newWindow) {
+    newWindow.location.href = url;
+  } else {
+    // Fallback: download if popup was still blocked
+    window.location.href = url;
+  }
 }
 
 export async function downloadInvoicePdf(data: InvoicePDFData, filename?: string): Promise<void> {
