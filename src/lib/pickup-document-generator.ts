@@ -330,8 +330,52 @@ export async function generatePickupDocumentPdf(data: PickupDocumentData): Promi
     });
   }
 
-  y += 15;
-  checkPageBreak(60);
+  y += 10;
+  checkPageBreak(75);
+
+  // Compact damage diagram before signature
+  pdf.setFontSize(10);
+  pdf.setFont("helvetica", "bold");
+  pdf.setTextColor(51, 51, 51);
+  pdf.text("Vehicle Condition at Pickup", margin, y);
+  y += 5;
+
+  const compactDiagramX = margin;
+  const compactDiagramY = y;
+  const compactDiagramWidth = contentWidth * 0.6;
+  const compactDiagramHeight = 45;
+
+  try {
+    const response = await fetch(vehicleDiagramImage);
+    const blob = await response.blob();
+    const base64 = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.readAsDataURL(blob);
+    });
+
+    pdf.addImage(base64, "PNG", compactDiagramX, compactDiagramY, compactDiagramWidth, compactDiagramHeight);
+
+    exteriorDamages.forEach((damage) => {
+      if (damage.marker_x !== null && damage.marker_y !== null) {
+        const mx = compactDiagramX + (damage.marker_x / 100) * compactDiagramWidth;
+        const my = compactDiagramY + (damage.marker_y / 100) * compactDiagramHeight;
+        pdf.setFillColor(245, 158, 11);
+        pdf.circle(mx, my, 2.5, "F");
+        pdf.setDrawColor(255, 255, 255);
+        pdf.setLineWidth(0.4);
+        pdf.circle(mx, my, 2.5, "S");
+        pdf.setTextColor(255, 255, 255);
+        pdf.setFontSize(5);
+        pdf.setFont("helvetica", "bold");
+        pdf.text("E", mx, my + 1, { align: "center" });
+      }
+    });
+  } catch (error) {
+    console.error("Failed to load compact vehicle diagram:", error);
+  }
+
+  y = compactDiagramY + compactDiagramHeight + 8;
 
   // Acknowledgment section
   pdf.setDrawColor(221, 221, 221);
