@@ -400,7 +400,14 @@ export async function generatePickupDocumentPdf(data: PickupDocumentData): Promi
 
   if (data.signatureUrl) {
     try {
-      pdf.addImage(data.signatureUrl, "PNG", margin, y - 25, sigBoxWidth, 25);
+      const sigResponse = await fetch(data.signatureUrl);
+      const sigBlob = await sigResponse.blob();
+      const sigBase64 = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.readAsDataURL(sigBlob);
+      });
+      pdf.addImage(sigBase64, "PNG", margin, y - 25, sigBoxWidth, 25);
     } catch (e) {
       console.error("Failed to add signature image:", e);
     }
