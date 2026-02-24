@@ -2,6 +2,28 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { jsPDF } from "https://esm.sh/jspdf@2.5.1";
 
+async function fetchImageAsBase64(url: string): Promise<string | null> {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    const arrayBuffer = await response.arrayBuffer();
+    const uint8Array = new Uint8Array(arrayBuffer);
+    let binary = "";
+    for (let i = 0; i < uint8Array.length; i++) {
+      binary += String.fromCharCode(uint8Array[i]);
+    }
+    const base64 = btoa(binary);
+    // Detect format from URL or content type
+    const contentType = response.headers.get("content-type") || "";
+    const isJpeg = contentType.includes("jpeg") || contentType.includes("jpg") || url.includes(".jpg") || url.includes(".jpeg");
+    const prefix = isJpeg ? "data:image/jpeg;base64," : "data:image/png;base64,";
+    return prefix + base64;
+  } catch (e) {
+    console.error("Failed to fetch image as base64:", e);
+    return null;
+  }
+}
+
 function formatFuelLevel(level: string): string {
   const map: Record<string, string> = {
     empty: "Empty", two_eighths: "2/8", quarter: "2/8", three_eighths: "3/8",
@@ -41,7 +63,7 @@ function formatDateShort(dateStr: string): string {
   });
 }
 
-function generatePickupDocumentPDF(data: {
+async function generatePickupDocumentPDF(data: {
   reservationNumber: string;
   contractNumber: string;
   vehicleName: string;
@@ -299,12 +321,20 @@ function generatePickupDocumentPDF(data: {
     doc.text("Customer Signature:", margin, y);
     y += 5;
     
-    // Draw signature image
-    try {
-      doc.addImage(data.signatureUrl, "PNG", margin, y, 60, 25);
-      y += 28;
-    } catch (e) {
-      console.error("Failed to add signature image:", e);
+    // Fetch signature image as base64
+    const sigBase64 = await fetchImageAsBase64(data.signatureUrl);
+    if (sigBase64) {
+      try {
+        doc.addImage(sigBase64, "PNG", margin, y, 60, 25);
+        y += 28;
+      } catch (e) {
+        console.error("Failed to add signature image:", e);
+        doc.setFont("helvetica", "italic");
+        doc.setTextColor(102, 102, 102);
+        doc.text("[Digital signature on file]", margin, y);
+        y += 8;
+      }
+    } else {
       doc.setFont("helvetica", "italic");
       doc.setTextColor(102, 102, 102);
       doc.text("[Digital signature on file]", margin, y);
@@ -339,7 +369,7 @@ function generatePickupDocumentPDF(data: {
   return doc.output("datauristring").split(",")[1];
 }
 
-function generateReturnDocumentPDF(data: {
+async function generateReturnDocumentPDF(data: {
   reservationNumber: string;
   vehicleName: string;
   licensePlate: string;
@@ -856,7 +886,7 @@ serve(async (req) => {
       const paymentStatus = rentalInvoice?.payment_status || "pending";
       const amountPaid = rentalInvoice?.amount_paid || 0;
 
-      const pickupPdf = generatePickupDocumentPDF({
+      const pickupPdf = await generatePickupDocumentPDF({
         reservationNumber: reservation.reservation_number,
         contractNumber: contract?.contract_number || "N/A",
         vehicleName,
@@ -968,7 +998,7 @@ serve(async (req) => {
         .eq("reservation_id", reservationId)
         .gte("reported_at", pickupInspection?.inspected_at || reservation.start_date);
 
-      const returnPdf = generateReturnDocumentPDF({
+      const returnPdf = await generateReturnDocumentPDF({
         reservationNumber: reservation.reservation_number,
         vehicleName,
         licensePlate: vehicle?.license_plate || "N/A",
