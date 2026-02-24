@@ -11,6 +11,17 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.4.0",
+    date: "2026-02-24",
+    title: "WhatsApp Client Communication",
+    changes: [
+      "Added WhatsApp button to the Clients table — quickly message any client directly from the admin panel",
+      "WhatsApp dropdown menu with options: Open Chat, Send Reservation Info, Send Invoice Info, Send Contract",
+      "Pre-filled messages include key details like reservation numbers, dates, vehicle info, amounts, and payment status",
+      "Smart reservation selector — if a client has multiple active reservations, you choose which one to send info about",
+    ],
+  },
+  {
     version: "1.3.0",
     date: "2026-02-24",
     title: "Location Hours, Fleet Category & UX Improvements",
