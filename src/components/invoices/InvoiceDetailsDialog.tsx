@@ -75,7 +75,11 @@ export function InvoiceDetailsDialog({
         .from("invoices")
         .select(`
           *,
-          reservations(*, vehicles(*, car_models(*))),
+          reservations(*,
+            vehicles(*, car_models(*)),
+            pickup_location:pickup_locations!reservations_pickup_location_id_fkey(*),
+            return_location:pickup_locations!reservations_return_location_id_fkey(*)
+          ),
           clients(*)
         `)
         .eq("id", invoiceId)
@@ -85,11 +89,26 @@ export function InvoiceDetailsDialog({
     },
     enabled: !!invoiceId && open,
   });
+
+  // Fetch reservation extras for the charges table
+  const reservationId = invoice?.reservations?.id;
+  const { data: reservationExtras = [] } = useQuery({
+    queryKey: ["reservation-extras-for-invoice", reservationId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("reservation_extras")
+        .select("*, rental_extras:rental_extras(*)")
+        .eq("reservation_id", reservationId!);
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!reservationId,
+  });
   const updateInvoice = useUpdateInvoice();
   const updateReservation = useUpdateReservation();
   const { getSetting } = useSettings();
   const { format: formatCurrency, currencyCode, formatSimple } = useCurrency();
-  const { tenantLogoUrl } = useTenant();
+  const { tenantLogoUrl, tenantName } = useTenant();
   const [isEditing, setIsEditing] = useState(false);
   const [isRecordingPayment, setIsRecordingPayment] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>("pending");
@@ -133,11 +152,19 @@ export function InvoiceDetailsDialog({
   const depositReceived = reservation?.deposit_received || false;
 
   const companyInfo = {
-    name: getSetting("company_name") || "Car Rental Company",
-    address: getSetting("company_address") || undefined,
-    phone: getSetting("company_phone") || undefined,
-    email: getSetting("company_email") || undefined,
+    name: getSetting("business_name") || tenantName || "Car Rental Company",
+    address: getSetting("business_address") || undefined,
+    phone: getSetting("business_phone") || undefined,
+    email: getSetting("business_email") || undefined,
   };
+
+  // Build extras line items for the PDF
+  const extrasLineItems = reservationExtras.map((re: any) => ({
+    description: re.rental_extras?.name || "Extra",
+    quantity: re.quantity || 1,
+    unitPrice: re.unit_price || 0,
+    total: re.total_price || 0,
+  }));
 
   const taxRate = parseFloat(getSetting("tax_rate") || "0");
 
@@ -249,6 +276,7 @@ export function InvoiceDetailsDialog({
         taxRate,
         currencyCode,
         logoUrl: tenantLogoUrl || undefined,
+        extras: extrasLineItems,
       });
     } catch (error) {
       toast.error("Failed to view PDF");
@@ -266,6 +294,7 @@ export function InvoiceDetailsDialog({
         taxRate,
         currencyCode,
         logoUrl: tenantLogoUrl || undefined,
+        extras: extrasLineItems,
       });
       toast.success("Invoice downloaded");
     } catch (error) {
