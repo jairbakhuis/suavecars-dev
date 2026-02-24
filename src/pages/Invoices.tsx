@@ -50,6 +50,7 @@ import { toast } from "sonner";
 import { useCurrency } from "@/hooks/use-currency";
 import { ExportInvoicesDialog } from "@/components/invoices/ExportInvoicesDialog";
 import { useSettings } from "@/hooks/use-settings";
+import { useXcgConversion } from "@/hooks/use-xcg-conversion";
 
 const Invoices = () => {
   const { t } = useTranslation();
@@ -64,7 +65,7 @@ const Invoices = () => {
   const { getSetting } = useSettings();
   const currencyCode = getSetting("currency", "EUR");
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
-
+  const { showXcg, formatXcg } = useXcgConversion();
   // Build dynamic filter config with client options
   const invoiceFilters: FilterConfig[] = useMemo(() => {
     // Get unique clients from invoices
@@ -438,7 +439,10 @@ const Invoices = () => {
       header: "Total",
       accessorKey: "total_amount" as const,
       cell: (row: Invoice) => (
-        <span className="font-medium">{formatCurrency(row.total_amount)}</span>
+        <div>
+          <span className="font-medium">{formatCurrency(row.total_amount)}</span>
+          {showXcg && <div className="text-xs text-muted-foreground/70">{formatXcg(row.total_amount)}</div>}
+        </div>
       ),
       sortable: true,
     },
@@ -446,7 +450,10 @@ const Invoices = () => {
       header: "Paid",
       accessorKey: "amount_paid" as const,
       cell: (row: Invoice) => (
-        <span className="text-emerald-600">{formatCurrency(row.amount_paid || 0)}</span>
+        <div>
+          <span className="text-emerald-600">{formatCurrency(row.amount_paid || 0)}</span>
+          {showXcg && <div className="text-xs text-muted-foreground/70">{formatXcg(row.amount_paid || 0)}</div>}
+        </div>
       ),
       sortable: true,
     },
@@ -454,10 +461,15 @@ const Invoices = () => {
       header: "Balance",
       cell: (row: Invoice) => {
         const balance = getInvoiceBalance(row);
-        return balance > 0 ? (
-          <span className="font-medium text-amber-600">{formatCurrency(balance)}</span>
-        ) : (
-          <span className="text-muted-foreground">{formatCurrency(0)}</span>
+        return (
+          <div>
+            {balance > 0 ? (
+              <span className="font-medium text-amber-600">{formatCurrency(balance)}</span>
+            ) : (
+              <span className="text-muted-foreground">{formatCurrency(0)}</span>
+            )}
+            {showXcg && balance > 0 && <div className="text-xs text-muted-foreground/70">{formatXcg(balance)}</div>}
+          </div>
         );
       },
       sortable: true,
@@ -864,12 +876,14 @@ const Invoices = () => {
         <StatCard
           title={t("invoices.totalRevenue", "Total Revenue")}
           value={formatCurrency(totalRevenue)}
+          secondaryValue={showXcg ? formatXcg(totalRevenue) : undefined}
           subtitle={`${invoices.length} ${invoices.length === 1 ? "invoice" : "invoices"}`}
           icon={DollarSign}
         />
         <StatCard
           title={t("invoices.totalPaid")}
           value={formatCurrency(totalPaid)}
+          secondaryValue={showXcg ? formatXcg(totalPaid) : undefined}
           subtitle={`${paidCount} paid`}
           icon={Receipt}
           className="[&_.text-accent]:text-emerald-600 [&_.bg-accent\\/10]:bg-emerald-500/10 [&_.bg-accent\\/20]:bg-emerald-500/20"
@@ -877,6 +891,7 @@ const Invoices = () => {
         <StatCard
           title={t("invoices.totalPending")}
           value={formatCurrency(totalPending)}
+          secondaryValue={showXcg ? formatXcg(totalPending) : undefined}
           subtitle={`${pendingCount} pending`}
           icon={Clock}
           className="[&_.text-accent]:text-amber-600 [&_.bg-accent\\/10]:bg-amber-500/10 [&_.bg-accent\\/20]:bg-amber-500/20"
@@ -884,6 +899,7 @@ const Invoices = () => {
         <StatCard
           title={t("invoices.totalOverdue")}
           value={formatCurrency(totalOverdue)}
+          secondaryValue={showXcg ? formatXcg(totalOverdue) : undefined}
           subtitle={overdueCount > 0 ? `${overdueCount} overdue` : "None overdue"}
           icon={AlertTriangle}
           className="[&_.text-accent]:text-red-600 [&_.bg-accent\\/10]:bg-red-500/10 [&_.bg-accent\\/20]:bg-red-500/20"

@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { StatCard } from "@/components/ui/stat-card";
 import { TrendingUp, TrendingDown, DollarSign, Car, Calendar, Users } from "lucide-react";
 import { useCurrency } from "@/hooks/use-currency";
+import { useXcgConversion } from "@/hooks/use-xcg-conversion";
 
 interface DashboardFinancialSummaryProps {
   totalIncome: number;
@@ -30,6 +31,7 @@ export function DashboardFinancialSummary({
 }: DashboardFinancialSummaryProps) {
   const { t } = useTranslation();
   const { format: formatCurrency } = useCurrency();
+  const { showXcg, formatXcg } = useXcgConversion();
 
   const netProfit = totalIncome - totalCosts;
 
@@ -48,6 +50,7 @@ export function DashboardFinancialSummary({
       <StatCard
         title={t("dashboard.totalIncome")}
         value={isLoading ? "..." : formatCurrency(totalIncome)}
+        secondaryValue={!isLoading && showXcg ? formatXcg(totalIncome) : undefined}
         subtitle={incomeSubtitle}
         icon={TrendingUp}
         className="bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-800"
@@ -55,6 +58,7 @@ export function DashboardFinancialSummary({
       <StatCard
         title={t("dashboard.totalCosts")}
         value={isLoading ? "..." : formatCurrency(totalCosts)}
+        secondaryValue={!isLoading && showXcg ? formatXcg(totalCosts) : undefined}
         subtitle={costsSubtitle}
         icon={TrendingDown}
         className="bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-800"
@@ -62,6 +66,7 @@ export function DashboardFinancialSummary({
       <StatCard
         title={t("dashboard.netProfit")}
         value={isLoading ? "..." : formatCurrency(netProfit)}
+        secondaryValue={!isLoading && showXcg ? formatXcg(netProfit) : undefined}
         subtitle={netProfit >= 0 ? t("dashboard.profit") : t("dashboard.loss")}
         icon={DollarSign}
         className={
