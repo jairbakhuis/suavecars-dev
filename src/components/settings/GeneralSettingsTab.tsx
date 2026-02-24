@@ -43,6 +43,9 @@ export function GeneralSettingsTab() {
   const [exchangeRates, setExchangeRates] = useState<Record<string, string>>({});
   const [gracePeriodHours, setGracePeriodHours] = useState("0");
   const [minReservationDays, setMinReservationDays] = useState("1");
+  const [openingHoursWeekdays, setOpeningHoursWeekdays] = useState("8:00 - 17:00");
+  const [openingHoursSaturday, setOpeningHoursSaturday] = useState("8:00 - 17:00");
+  const [openingHoursSunday, setOpeningHoursSunday] = useState("Closed");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Track initial values to avoid saving on first render
@@ -96,6 +99,13 @@ export function GeneralSettingsTab() {
 
     const minResDaysSetting = settings?.find((s) => s.key === "min_reservation_days");
     if (minResDaysSetting) setMinReservationDays(minResDaysSetting.value);
+
+    const ohWeekdays = settings?.find((s) => s.key === "opening_hours_weekdays");
+    if (ohWeekdays) setOpeningHoursWeekdays(ohWeekdays.value);
+    const ohSaturday = settings?.find((s) => s.key === "opening_hours_saturday");
+    if (ohSaturday) setOpeningHoursSaturday(ohSaturday.value);
+    const ohSunday = settings?.find((s) => s.key === "opening_hours_sunday");
+    if (ohSunday) setOpeningHoursSunday(ohSunday.value);
 
     const langSetting = settings?.find((s) => s.key === "website_language");
     if (langSetting?.value && langSetting.value !== i18n.language) {
@@ -792,6 +802,56 @@ export function GeneralSettingsTab() {
                 {t("settings.minReservationDaysHint", "Customers on your website won't be able to book for fewer days. Admins can still create shorter reservations.")}
               </p>
             </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Opening Hours */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="h-5 w-5" />
+            {t("settings.openingHours", "Opening Hours")}
+          </CardTitle>
+          <CardDescription>
+            {t("settings.openingHoursDescription", "Set your business opening hours. These are displayed on your website and used for pickup/return time selection. Use format like '8:00 - 17:00' or 'Closed'.")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 max-w-sm">
+            <div className="space-y-2">
+              <Label htmlFor="oh-weekdays">{t("settings.openingHoursWeekdays", "Monday – Friday")}</Label>
+              <Input
+                id="oh-weekdays"
+                value={openingHoursWeekdays}
+                onChange={(e) => setOpeningHoursWeekdays(e.target.value)}
+                onBlur={() => autoSave("opening_hours_weekdays", openingHoursWeekdays, { is_public: true })}
+                placeholder="8:00 - 17:00"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="oh-saturday">{t("settings.openingHoursSaturday", "Saturday")}</Label>
+              <Input
+                id="oh-saturday"
+                value={openingHoursSaturday}
+                onChange={(e) => setOpeningHoursSaturday(e.target.value)}
+                onBlur={() => autoSave("opening_hours_saturday", openingHoursSaturday, { is_public: true })}
+                placeholder="8:00 - 12:00"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="oh-sunday">{t("settings.openingHoursSunday", "Sunday")}</Label>
+              <Input
+                id="oh-sunday"
+                value={openingHoursSunday}
+                onChange={(e) => setOpeningHoursSunday(e.target.value)}
+                onBlur={() => autoSave("opening_hours_sunday", openingHoursSunday, { is_public: true })}
+                placeholder="Closed"
+              />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {t("settings.openingHoursHint", "Use format '8:00 - 17:00' or type 'Closed' for days you are not open.")}
+            </p>
           </div>
         </CardContent>
       </Card>
