@@ -813,7 +813,10 @@ serve(async (req) => {
     const companyEmail = getSetting("business_email", getSetting("company_email"));
     const taxRate = parseFloat(getSetting("tax_rate", "0"));
     const depositEnabled = getSetting("deposit_enabled") === "true";
-    const depositAmount = depositEnabled ? parseFloat(getSetting("deposit_amount", "0")) : 0;
+    // Use the reservation's deposit_amount (set from car model) first, fall back to global setting
+    const reservationDeposit = parseFloat(reservation.deposit_amount || "0");
+    const settingsDeposit = parseFloat(getSetting("deposit_amount", "0"));
+    const depositAmount = depositEnabled ? (reservationDeposit > 0 ? reservationDeposit : settingsDeposit) : 0;
     const baseCurrencyCode = getSetting("currency", "EUR");
     const currencyCode = displayCurrency || baseCurrencyCode;
     const currencySymbols: Record<string, string> = { EUR: "€", USD: "$", XCG: "cg" };
