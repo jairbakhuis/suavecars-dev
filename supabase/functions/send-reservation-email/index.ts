@@ -162,8 +162,18 @@ async function loadLogoAsBase64(url: string): Promise<string | null> {
 function addLogoToDoc(doc: any, logoBase64: string, x: number, y: number, maxHeight: number = 15, maxWidth: number = 40): number {
   try {
     const format = logoBase64.includes("image/png") ? "PNG" : "JPEG";
-    doc.addImage(logoBase64, format, x, y, maxWidth, maxHeight);
-    return maxHeight;
+    // Get image dimensions to preserve aspect ratio
+    const imgProps = doc.getImageProperties(logoBase64);
+    const aspectRatio = imgProps.width / imgProps.height;
+    let renderWidth = maxWidth;
+    let renderHeight = renderWidth / aspectRatio;
+    // If height exceeds max, scale down by height instead
+    if (renderHeight > maxHeight) {
+      renderHeight = maxHeight;
+      renderWidth = renderHeight * aspectRatio;
+    }
+    doc.addImage(logoBase64, format, x, y, renderWidth, renderHeight);
+    return renderHeight;
   } catch (e) {
     console.error("Failed to add logo to PDF:", e);
     return 0;
