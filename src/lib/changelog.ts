@@ -11,6 +11,17 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.2.0",
+    date: "2026-02-24",
+    title: "Export & Accounting Tools",
+    changes: [
+      "Added invoice CSV export for QuickBooks Online — export all invoices for a selected date range with payment status and outstanding balances",
+      "Added expense/bill CSV export from Fleet page — export maintenance, road tax, APK, and insurance costs for QuickBooks Online",
+      "Supplier mapping for expenses: maintenance uses service provider, road tax defaults to Belastingdienst, APK uses inspection station, insurance uses provider",
+      "Export dialogs include date range picker, format selector, and record count preview",
+    ],
+  },
+  {
     version: "1.1.0",
     date: "2026-02-22",
     title: "Bug Fixes & Improvements",
