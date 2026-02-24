@@ -1,75 +1,41 @@
 
 
-# Invoice CSV Export with Date Picker (QuickBooks Online)
+## WhatsApp Communication Button for Client Table
 
-## Overview
-Add an "Export" button to the Invoices page that opens a dialog with a month/date-range picker. The tenant selects a period, and the system exports ALL invoices from that period as a QuickBooks Online-compatible CSV -- regardless of the current tab or "Hide paid" filter. The CSV will clearly indicate payment status (paid, pending, partial, overdue) and the correct outstanding amounts.
+### What This Does
+Adds a WhatsApp button to each row in the Clients table. When clicked, a dropdown menu appears with these options:
 
-## How It Works
+1. **Open Chat** -- Opens a blank WhatsApp conversation with the client
+2. **Send Reservation Info** -- Sends reservation details with a pre-filled message
+3. **Send Invoice Info** -- Sends the latest invoice details
+4. **Send Contract** -- Sends contract information
 
-1. Tenant clicks the "Export" button (next to the "New Invoice" button in the page header area)
-2. A dialog opens with:
-   - A date range picker (start date and end date) to select the billing period
-   - A format selector (starting with "QuickBooks Online", extensible for Zoho later)
-   - A preview count showing how many invoices fall within the selected period
-   - An "Export CSV" button
-3. The system queries all invoices within the selected date range (by `created_at`), ignoring tab/hide-paid filters
-4. A CSV file is generated and downloaded
+For clients with multiple active/confirmed reservations, a selection dialog will appear first so the tenant can pick which reservation's data to send.
 
-## CSV Structure (QuickBooks Online Format)
+### How It Works
+This uses the existing `wa.me` click-to-chat approach (already implemented in `whatsapp-utils.ts`). No WhatsApp Business API is needed -- it simply opens WhatsApp Web/app with a pre-filled message containing the relevant details (reservation number, dates, amounts, etc.). The tenant can then manually attach any PDF documents if needed.
 
-Each invoice becomes a row with these columns from the sample template:
+### Technical Details
 
-| Column | Source |
-|--------|--------|
-| `*InvoiceNo` | `invoice_number` |
-| `*Customer` | Client first + last name |
-| `*InvoiceDate` | `created_at` formatted DD/MM/YYYY |
-| `*DueDate` | `due_date` or created_at + 30 days |
-| `Terms` | "Net 30" |
-| `Memo` | Payment status label: "PAID", "PENDING", "PARTIAL - [amount] outstanding", "OVERDUE" |
-| `Item(Product/Service)` | "Vehicle Rental", "Damage Repair", or "Fuel Charge" based on `invoice_type` |
-| `ItemDescription` | Reservation number + vehicle info |
-| `ItemQuantity` | 1 |
-| `ItemRate` | subtotal |
-| `*ItemAmount` | subtotal |
-| `*ItemTaxCode` | Tax percentage (e.g. "9%") or "Exempt" if no tax |
-| `ItemTaxAmount` | tax_amount |
-| `Currency` | From tenant business settings |
+**New Component: `src/components/clients/WhatsAppDropdown.tsx`**
+- A dropdown menu component that receives a `Client` object
+- Fetches reservations for that client (filtered to confirmed/active/completed)
+- Fetches invoices and contracts linked to those reservations
+- Renders a green WhatsApp icon button with a `DropdownMenu` containing the action options
+- When "Open Chat" is clicked: opens `wa.me/{phone}` directly
+- When a document action is clicked with multiple reservations: shows a small dialog/popover to pick a reservation first
+- After reservation selection: composes a detailed pre-filled message with key info (reservation number, dates, vehicle, amounts) and opens WhatsApp
+- For invoices: includes invoice number, total amount, payment status, and balance
+- For contracts: includes contract number and reservation reference
 
-The `Memo` field is the key differentiator for accountants to see payment status at a glance. For partial payments, it will show the exact outstanding balance.
+**Modified: `src/pages/Clients.tsx`**
+- Import the new `WhatsAppDropdown` component
+- Add the WhatsApp button to the Actions column, next to Edit and Delete buttons
+- Only shown when the client has a phone number
 
-## Technical Details
+**Modified: `src/lib/whatsapp-utils.ts`**
+- Add a new helper `openWhatsAppWithReservationSummary()` that composes a message with reservation details (dates, vehicle, pickup location, total)
+- Add a new helper `openWhatsAppWithInvoiceSummary()` that composes a message with invoice details (number, amount, balance, status)
 
-### New files
-
-**`src/lib/export/csv-utils.ts`**
-- `escapeCsvValue(value)`: Handles commas, quotes, newlines in cell values
-- `generateCsvString(headers, rows)`: Builds the CSV content string
-- `downloadCsv(content, filename)`: Triggers browser download via Blob URL
-
-**`src/lib/export/quickbooks-export.ts`**
-- `exportQuickBooksCSV(invoices: Invoice[], currencyCode: string)`: Maps invoices to QuickBooks CSV rows
-- Maps `invoice_type` to item names: rental -> "Vehicle Rental", damage -> "Damage Repair", fuel -> "Fuel Charge"
-- Calculates outstanding balance: `total_amount - (amount_paid || 0)`
-- Sets Memo based on `payment_status` with outstanding amount for partial
-- Formats dates as DD/MM/YYYY per QuickBooks convention
-
-**`src/lib/export/index.ts`**
-- Export format registry with `id`, `label`, and `exportFn`
-- Starts with QuickBooks, easily extended by adding new entries
-
-**`src/components/invoices/ExportInvoicesDialog.tsx`**
-- Dialog component with two date pickers (start/end date)
-- Format dropdown (QuickBooks Online selected by default)
-- Shows count of invoices in selected range
-- Fetches invoices for the date range from the already-loaded data
-- Calls the selected format's export function on confirm
-
-### Modified files
-
-**`src/pages/Invoices.tsx`**
-- Add "Export" button (with Download icon) in the page header next to "New Invoice"
-- Import and render `ExportInvoicesDialog`
-- Pass full `invoices` array (unfiltered) and currency code to the dialog
+No database changes are needed -- this leverages existing data from the `reservations`, `invoices`, and `contracts` tables that are already fetched via existing hooks.
 
