@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
 import { toast } from "sonner";
-import { RotateCcw, Eye } from "lucide-react";
+import { RotateCcw, Eye, Save } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -91,14 +91,17 @@ export function ContractTemplateTab() {
   const updateSetting = useUpdateBusinessSetting();
   
   const [template, setTemplate] = useState("");
-  const debounceRef = useRef<NodeJS.Timeout | null>(null);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [savedTemplate, setSavedTemplate] = useState("");
 
   useEffect(() => {
     const contractSetting = settings.find((s) => s.key === "contract_template");
     if (contractSetting) {
       setTemplate(contractSetting.value);
+      setSavedTemplate(contractSetting.value);
     } else if (settings.length > 0) {
       setTemplate(DEFAULT_TEMPLATE);
+      setSavedTemplate(DEFAULT_TEMPLATE);
     }
   }, [settings]);
 
@@ -108,6 +111,8 @@ export function ContractTemplateTab() {
         key: "contract_template",
         value,
       });
+      setSavedTemplate(value);
+      setHasUnsavedChanges(false);
       toast.success(t("settings.contractTemplateSaved"));
     } catch (error) {
       toast.error(t("settings.contractTemplateFailed"));
@@ -116,16 +121,10 @@ export function ContractTemplateTab() {
 
   const handleTemplateChange = (value: string) => {
     setTemplate(value);
-    // Debounce auto-save for textarea (1.5s after last keystroke)
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      saveTemplate(value);
-    }, 1500);
+    setHasUnsavedChanges(value !== savedTemplate);
   };
 
-  const handleTemplateBlur = () => {
-    // Save immediately on blur, cancel any pending debounce
-    if (debounceRef.current) clearTimeout(debounceRef.current);
+  const handleSave = () => {
     saveTemplate(template);
   };
 
@@ -137,11 +136,7 @@ export function ContractTemplateTab() {
   const insertPlaceholder = (placeholder: string) => {
     const newTemplate = template + placeholder;
     setTemplate(newTemplate);
-    // Debounce save after inserting placeholder
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      saveTemplate(newTemplate);
-    }, 1500);
+    setHasUnsavedChanges(newTemplate !== savedTemplate);
   };
 
   const getPreviewText = () => {
@@ -214,6 +209,15 @@ export function ContractTemplateTab() {
                   </div>
                 </DialogContent>
               </Dialog>
+              <Button 
+                variant={hasUnsavedChanges ? "default" : "outline"} 
+                size="sm" 
+                onClick={handleSave}
+                disabled={!hasUnsavedChanges || updateSetting.isPending}
+              >
+                <Save className="mr-2 h-4 w-4" />
+                {updateSetting.isPending ? "Saving..." : hasUnsavedChanges ? "Save Changes" : "Saved"}
+              </Button>
               <Button variant="outline" size="sm" onClick={handleReset}>
                 <RotateCcw className="mr-2 h-4 w-4" />
                 {t("settings.resetToDefault")}
@@ -225,7 +229,6 @@ export function ContractTemplateTab() {
           <Textarea
             value={template}
             onChange={(e) => handleTemplateChange(e.target.value)}
-            onBlur={handleTemplateBlur}
             className="min-h-[500px] font-mono text-sm"
             placeholder="Enter your contract template here..."
           />
