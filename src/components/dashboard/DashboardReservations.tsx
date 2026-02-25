@@ -170,9 +170,8 @@ export function DashboardReservations({
     {
       header: t("common.actions", "Actions"),
       cell: (row: Reservation) => {
-        const activityType = getActivityType(row);
-        const canPickup = activityType === "pickup" && (row.status === "confirmed" || row.status === "pending");
-        const canReturn = activityType === "return" && row.status === "active";
+        const canPickup = row.status === "confirmed" || row.status === "pending";
+        const canReturn = row.status === "active";
         if (!canPickup && !canReturn) return null;
         return (
           <Button
