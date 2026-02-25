@@ -88,7 +88,8 @@ async function generatePickupDocumentPDF(data: {
   signatureUrl?: string;
   signedAt?: string;
   currencySymbol?: string;
-}): string {
+  inspectionPhotos?: string[];
+}): Promise<string> {
   const cs = data.currencySymbol || "€";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
   const doc = new jsPDF();
@@ -367,6 +368,49 @@ async function generatePickupDocumentPDF(data: {
 
     doc.line(pageWidth - margin - sigBoxWidth, y, pageWidth - margin, y);
     doc.text("Date", pageWidth - margin - sigBoxWidth, y + 5);
+  }
+
+  // Inspection Photos Section
+  if (data.inspectionPhotos && data.inspectionPhotos.length > 0) {
+    y += 10;
+    checkPageBreak(50);
+
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(51, 51, 51);
+    doc.text("Inspection Photos", margin, y);
+    y += 8;
+
+    const photoWidth = 40;
+    const photoHeight = 30;
+    const photosPerRow = Math.floor(contentWidth / (photoWidth + 5));
+    let photoX = margin;
+    let photosInRow = 0;
+
+    for (let i = 0; i < data.inspectionPhotos.length; i++) {
+      if (photosInRow >= photosPerRow) {
+        photoX = margin;
+        photosInRow = 0;
+        y += photoHeight + 5;
+        checkPageBreak(photoHeight + 10);
+      }
+
+      const photoBase64 = await fetchImageAsBase64(data.inspectionPhotos[i]);
+      if (photoBase64) {
+        try {
+          doc.addImage(photoBase64, "JPEG", photoX, y, photoWidth, photoHeight);
+        } catch (e) {
+          doc.setDrawColor(200, 200, 200);
+          doc.rect(photoX, y, photoWidth, photoHeight);
+          doc.setFontSize(7);
+          doc.setTextColor(150, 150, 150);
+          doc.text("Photo", photoX + photoWidth / 2 - 5, y + photoHeight / 2);
+        }
+      }
+      photoX += photoWidth + 5;
+      photosInRow++;
+    }
+    y += photoHeight + 10;
   }
 
   return doc.output("datauristring").split(",")[1];
@@ -1090,6 +1134,7 @@ serve(async (req) => {
         signatureUrl: inspection?.signature_url || contract?.signature_url,
         signedAt: inspection?.signed_at || contract?.signed_at,
         currencySymbol,
+        inspectionPhotos: inspection?.photos || [],
       });
 
       pdfAttachments.push({
