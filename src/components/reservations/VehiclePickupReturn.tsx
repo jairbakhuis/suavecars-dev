@@ -398,73 +398,65 @@ export function VehiclePickupReturn({
             });
           }
 
-          // Create damage invoice if damages were reported
-          // Get tax rate from settings
+          // Create Final Settlement invoice
           const returnTaxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
+          const totalDamageCost = damageMarkers.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
+          const depositAppliedToDamages = returnPaymentForm.applyDepositToDamages ? returnPaymentForm.depositAppliedAmount : 0;
+          const depositAppliedToFuel = returnPaymentForm.applyDepositToFuel ? returnPaymentForm.depositAppliedToFuel : 0;
+          const totalDepositApplied = depositAppliedToDamages + depositAppliedToFuel;
+          const depositRefunded = returnPaymentForm.refundDeposit ? returnPaymentForm.depositRefundAmount : 0;
+          const depositHeld = reservation.deposit_amount || 0;
 
-          if (damageMarkers.length > 0) {
+          const totalCharges = totalDamageCost + fuelCharge;
+          const hasSomethingToSettle = totalCharges > 0 || depositHeld > 0;
+
+          if (hasSomethingToSettle) {
             try {
-              const totalDamageCost = damageMarkers.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
-              const depositApplied = returnPaymentForm.applyDepositToDamages ? returnPaymentForm.depositAppliedAmount : 0;
-              const damagePaymentReceived = returnPaymentForm.collectDamagePayment ? returnPaymentForm.damagePaymentAmount : 0;
-              const damageSubtotal = totalDamageCost;
-              const damageTaxAmount = returnTaxRate > 0 ? damageSubtotal * (returnTaxRate / 100) : 0;
-              const damageGrossTotal = damageSubtotal + damageTaxAmount;
-              const damageTotal = Math.max(0, damageGrossTotal - depositApplied);
-              
+              const settlementSubtotal = totalCharges;
+              const settlementTax = returnTaxRate > 0 ? settlementSubtotal * (returnTaxRate / 100) : 0;
+              const grossTotal = settlementSubtotal + settlementTax;
+              const netAmount = grossTotal - totalDepositApplied;
+              // Positive = customer owes, Negative = refund due
+              const totalAmount = Math.max(0, netAmount);
+
+              const totalPaymentReceived =
+                (returnPaymentForm.collectDamagePayment ? returnPaymentForm.damagePaymentAmount : 0) +
+                (returnPaymentForm.collectFuelPayment ? returnPaymentForm.fuelPaymentAmount : 0);
+
+              const isFullySettled = totalDepositApplied >= grossTotal || 
+                (totalAmount > 0 && totalPaymentReceived >= totalAmount) ||
+                (totalAmount === 0);
+
+              // Build detailed notes
+              const noteLines: string[] = ["Final Settlement"];
+              noteLines.push(`Deposit held: ${depositHeld}`);
+              if (fuelCharge > 0) noteLines.push(`Fuel surcharge: ${fuelCharge} (${pickupFuelLabel} → ${returnFuelLabel}, ${fuelDifferenceEighths} × 1/8 tank)`);
+              if (totalDamageCost > 0) noteLines.push(`Damage costs: ${totalDamageCost} (${damageMarkers.length} item(s))`);
+              if (totalDepositApplied > 0) noteLines.push(`Deposit applied to charges: ${totalDepositApplied}`);
+              if (depositRefunded > 0) noteLines.push(`Deposit refunded: ${depositRefunded} via ${returnPaymentForm.paymentMethod || "n/a"}`);
+              if (totalAmount > 0 && totalPaymentReceived > 0) noteLines.push(`Amount collected from customer: ${totalPaymentReceived} via ${returnPaymentForm.paymentMethod || "n/a"}`);
+              if (totalAmount > 0 && totalPaymentReceived < totalAmount) noteLines.push(`Amount still due from customer: ${totalAmount - totalPaymentReceived}`);
+
               await createInvoice.mutateAsync({
                 reservation_id: reservation.id,
                 client_id: reservation.client_id,
-                subtotal: damageSubtotal,
-                tax_amount: damageTaxAmount,
+                subtotal: settlementSubtotal,
+                tax_amount: settlementTax,
                 discount_amount: 0,
-                total_amount: damageTotal,
-                amount_paid: damagePaymentReceived,
-                payment_status: damagePaymentReceived >= damageTotal && damageTotal > 0 ? "paid" : depositApplied >= damageGrossTotal ? "paid" : damagePaymentReceived > 0 ? "partial" : "pending",
+                total_amount: totalAmount,
+                amount_paid: totalPaymentReceived,
+                payment_status: isFullySettled ? "paid" : totalPaymentReceived > 0 ? "partial" : "pending",
                 due_date: null,
-                paid_at: (damagePaymentReceived >= damageTotal && damageTotal > 0) || depositApplied >= damageGrossTotal ? new Date().toISOString() : null,
+                paid_at: isFullySettled ? new Date().toISOString() : null,
                 payment_method: returnPaymentForm.paymentMethod || null,
-                notes: `Damage charges from return inspection. ${damageMarkers.length} damage(s) reported.${depositApplied > 0 ? ` Deposit of ${depositApplied} applied.` : ""}`,
-                invoice_type: "damage",
-                deposit_received: 0,
-                deposit_applied: depositApplied,
+                notes: noteLines.join("\n"),
+                invoice_type: "settlement",
+                deposit_received: depositHeld,
+                deposit_applied: totalDepositApplied,
               });
-            } catch (dmgInvErr) {
-              console.error("Failed to create damage invoice:", dmgInvErr);
-              toast.error("Failed to create damage invoice");
-            }
-          }
-
-          // Create fuel invoice if fuel charge applies
-          if (fuelCharge > 0) {
-            try {
-              const fuelDepositApplied = returnPaymentForm.applyDepositToFuel ? returnPaymentForm.depositAppliedToFuel : 0;
-              const fuelPaymentReceived = returnPaymentForm.collectFuelPayment ? returnPaymentForm.fuelPaymentAmount : 0;
-              const fuelSubtotal = fuelCharge;
-              const fuelTaxAmount = returnTaxRate > 0 ? fuelSubtotal * (returnTaxRate / 100) : 0;
-              const fuelGrossTotal = fuelSubtotal + fuelTaxAmount;
-              const fuelTotal = Math.max(0, fuelGrossTotal - fuelDepositApplied);
-              
-              await createInvoice.mutateAsync({
-                reservation_id: reservation.id,
-                client_id: reservation.client_id,
-                subtotal: fuelSubtotal,
-                tax_amount: fuelTaxAmount,
-                discount_amount: 0,
-                total_amount: fuelTotal,
-                amount_paid: fuelPaymentReceived,
-                payment_status: fuelPaymentReceived >= fuelTotal && fuelTotal > 0 ? "paid" : fuelDepositApplied >= fuelGrossTotal ? "paid" : fuelPaymentReceived > 0 ? "partial" : "pending",
-                due_date: null,
-                paid_at: (fuelPaymentReceived >= fuelTotal && fuelTotal > 0) || fuelDepositApplied >= fuelGrossTotal ? new Date().toISOString() : null,
-                payment_method: returnPaymentForm.paymentMethod || null,
-                notes: `Fuel charge: ${pickupFuelLabel} → ${returnFuelLabel} (${fuelDifferenceEighths} × 1/8 tank).${fuelDepositApplied > 0 ? ` Deposit of ${fuelDepositApplied} applied.` : ""}`,
-                invoice_type: "fuel",
-                deposit_received: 0,
-                deposit_applied: fuelDepositApplied,
-              });
-            } catch (fuelInvErr) {
-              console.error("Failed to create fuel invoice:", fuelInvErr);
-              toast.error("Failed to create fuel invoice");
+            } catch (settlementErr) {
+              console.error("Failed to create settlement invoice:", settlementErr);
+              toast.error("Failed to create settlement invoice");
             }
           }
         }

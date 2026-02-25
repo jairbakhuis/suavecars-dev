@@ -346,9 +346,9 @@ export function InvoiceDetailsDialog({
           <DialogTitle className="flex items-center gap-2">
             <Receipt className="h-5 w-5" />
             Invoice {invoice.invoice_number}
-            <Badge variant={invoice.invoice_type === "damage" ? "destructive" : "secondary"}>
+            <Badge variant={invoice.invoice_type === "damage" ? "destructive" : invoice.invoice_type === "settlement" ? "default" : "secondary"}>
               {invoice.invoice_type === "damage" && <AlertTriangle className="h-3 w-3 mr-1" />}
-              {invoice.invoice_type}
+              {invoice.invoice_type === "settlement" ? "Final Settlement" : invoice.invoice_type}
             </Badge>
           </DialogTitle>
         </DialogHeader>
@@ -731,7 +731,7 @@ export function InvoiceDetailsDialog({
                       <span>-{formatCurrency(invoice.discount_amount)}</span>
                     </div>
                   )}
-                  {invoice.invoice_type === "damage" && invoice.deposit_applied && invoice.deposit_applied > 0 && (
+                  {(invoice.invoice_type === "damage" || invoice.invoice_type === "settlement") && invoice.deposit_applied && invoice.deposit_applied > 0 && (
                     <div className="flex justify-between text-green-600">
                       <span>Deposit Applied</span>
                       <span>-{formatCurrency(invoice.deposit_applied)}</span>

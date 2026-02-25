@@ -111,6 +111,7 @@ const Invoices = () => {
           { label: "Rental", value: "rental" },
           { label: "Damage", value: "damage" },
           { label: "Fuel", value: "fuel" },
+          { label: "Settlement", value: "settlement" },
         ],
       },
       {
@@ -348,6 +349,7 @@ const Invoices = () => {
       case "rental": return <Car className="h-3 w-3" />;
       case "damage": return <AlertTriangle className="h-3 w-3" />;
       case "fuel": return <Fuel className="h-3 w-3" />;
+      case "settlement": return <Receipt className="h-3 w-3" />;
       default: return <Receipt className="h-3 w-3" />;
     }
   };
@@ -357,6 +359,7 @@ const Invoices = () => {
       case "rental": return "bg-emerald-500/10 text-emerald-700 border-emerald-200 dark:text-emerald-400 dark:border-emerald-800";
       case "damage": return "bg-red-500/10 text-red-700 border-red-200 dark:text-red-400 dark:border-red-800";
       case "fuel": return "bg-amber-500/10 text-amber-700 border-amber-200 dark:text-amber-400 dark:border-amber-800";
+      case "settlement": return "bg-blue-500/10 text-blue-700 border-blue-200 dark:text-blue-400 dark:border-blue-800";
       default: return "";
     }
   };
