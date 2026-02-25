@@ -56,7 +56,20 @@ export default function Terms() {
     fetchTerms();
   }, [t, tenantId]);
 
+  const isHtml = (content: string) => /<[a-z][\s\S]*>/i.test(content);
+
   const formatContent = (content: string) => {
+    // If the content is HTML (from the rich text editor), render it directly
+    if (isHtml(content)) {
+      return (
+        <div
+          className="prose prose-sm max-w-none text-muted-foreground [&_h1]:text-foreground [&_h2]:text-foreground [&_h3]:text-foreground [&_h4]:text-foreground [&_strong]:text-foreground"
+          dangerouslySetInnerHTML={{ __html: content }}
+        />
+      );
+    }
+
+    // Fallback: plain-text formatting
     const sections = content.split("\n\n");
     return sections.map((section, index) => {
       const lines = section.split("\n");
