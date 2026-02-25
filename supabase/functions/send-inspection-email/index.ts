@@ -87,7 +87,10 @@ async function generatePickupDocumentPDF(data: {
   amountRemaining?: number;
   signatureUrl?: string;
   signedAt?: string;
+  currencySymbol?: string;
 }): string {
+  const cs = data.currencySymbol || "€";
+  const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -178,9 +181,9 @@ async function generatePickupDocumentPDF(data: {
   doc.setFont("helvetica", "normal");
   doc.text(`Expected Return: ${formatDateShort(data.returnDate)}`, margin, y);
   y += 5;
-  doc.text(`Total Amount: $${data.totalAmount.toLocaleString()}`, margin, y);
+  doc.text(`Total Amount: ${fmt(data.totalAmount)}`, margin, y);
   if (data.depositAmount && data.depositAmount > 0) {
-    doc.text(`Security Deposit: $${data.depositAmount.toLocaleString()}`, pageWidth / 2, y);
+    doc.text(`Security Deposit: ${fmt(data.depositAmount)}`, pageWidth / 2, y);
   }
   y += 10;
 
@@ -215,17 +218,17 @@ async function generatePickupDocumentPDF(data: {
   doc.setFont("helvetica", "normal");
 
   if (data.paymentStatus === "paid") {
-    doc.text(`Amount Paid: $${data.totalAmount.toLocaleString()}`, margin + badgeWidth + 5, y);
+    doc.text(`Amount Paid: ${fmt(data.totalAmount)}`, margin + badgeWidth + 5, y);
   } else if (data.paymentStatus === "partial") {
     const amountPaid = data.amountPaid || 0;
     const amountRemaining = data.amountRemaining || (data.totalAmount - amountPaid);
-    doc.text(`Amount Paid: $${amountPaid.toLocaleString()}`, margin + badgeWidth + 5, y);
+    doc.text(`Amount Paid: ${fmt(amountPaid)}`, margin + badgeWidth + 5, y);
     y += 5;
     doc.setTextColor(220, 38, 38);
-    doc.text(`Remaining Balance: $${amountRemaining.toLocaleString()}`, margin, y);
+    doc.text(`Remaining Balance: ${fmt(amountRemaining)}`, margin, y);
     doc.setTextColor(51, 51, 51);
   } else {
-    doc.text(`Amount Due: $${data.totalAmount.toLocaleString()}`, margin + badgeWidth + 5, y);
+    doc.text(`Amount Due: ${fmt(data.totalAmount)}`, margin + badgeWidth + 5, y);
   }
   y += 10;
 
@@ -389,6 +392,7 @@ async function generateReturnDocumentPDF(data: {
   signatureUrl?: string;
   signedAt?: string;
   inspectionPhotos?: string[];
+  currencySymbol?: string;
 }): Promise<string> {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -588,7 +592,7 @@ async function generateReturnDocumentPDF(data: {
 
       doc.setTextColor(51, 51, 51);
       doc.text(damage.location_on_vehicle || "N/A", margin + 85, y);
-      doc.text(damage.repair_cost ? `$${damage.repair_cost}` : "TBD", margin + 120, y);
+      doc.text(damage.repair_cost ? `${data.currencySymbol || "€"}${damage.repair_cost}` : "TBD", margin + 120, y);
       y += 6;
 
       // Description
@@ -1040,6 +1044,11 @@ serve(async (req) => {
       .eq("invoice_type", "rental")
       .single();
 
+    // Resolve currency symbol from tenant settings
+    const currencyCode = getSetting("currency", "EUR");
+    const currencySymbolMap: Record<string, string> = { EUR: "€", USD: "$", GBP: "£", ANG: "ƒ" };
+    const currencySymbol = currencySymbolMap[currencyCode] || currencyCode + " ";
+
     let pdfAttachments: { filename: string; content: string }[] = [];
     let emailSubject = "";
     let emailHtml = "";
@@ -1080,6 +1089,7 @@ serve(async (req) => {
         amountRemaining: reservation.total_amount - amountPaid,
         signatureUrl: inspection?.signature_url || contract?.signature_url,
         signedAt: inspection?.signed_at || contract?.signed_at,
+        currencySymbol,
       });
 
       pdfAttachments.push({
@@ -1188,6 +1198,7 @@ serve(async (req) => {
         signatureUrl: inspection?.signature_url,
         signedAt: inspection?.signed_at,
         inspectionPhotos: inspection?.photos || [],
+        currencySymbol,
       });
 
       pdfAttachments.push({
@@ -1205,10 +1216,8 @@ serve(async (req) => {
         .limit(1)
         .single();
 
-      // Fetch currency settings
-      const currencyCode = getSetting("currency", "EUR");
-      const currencySymbolMap: Record<string, string> = { EUR: "€", USD: "$", GBP: "£", ANG: "ƒ" };
-      const cs = currencySymbolMap[currencyCode] || currencyCode + " ";
+      // Use already-resolved currency settings
+      const cs = currencySymbol;
       const taxRate = parseFloat(getSetting("tax_rate", "0"));
 
       if (settlementInvoice) {
