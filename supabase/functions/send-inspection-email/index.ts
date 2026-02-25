@@ -911,8 +911,14 @@ function generateSettlementPDF(data: {
   y += 7;
 
   if (data.fuelSurcharge > 0) {
-    const fuelLabel = data.fuelDescription ? `Fuel surcharge (${data.fuelDescription})` : "Fuel surcharge";
-    addRow(fuelLabel, `−${fmt(data.fuelSurcharge)}`, [220, 38, 38]);
+    addRow("Fuel surcharge", `−${fmt(data.fuelSurcharge)}`, [220, 38, 38]);
+    if (data.fuelDescription) {
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(140, 140, 140);
+      doc.text(`(${data.fuelDescription})`, labelX + 2, y - 1);
+      y += 4;
+    }
   } else {
     addRow("Fuel surcharge:", "None", [34, 139, 34]);
   }
@@ -923,9 +929,7 @@ function generateSettlementPDF(data: {
     addRow("Damage costs:", "None", [34, 139, 34]);
   }
 
-  if (data.taxAmount > 0) {
-    addRow(`Tax (${data.taxRate}%)`, `−${fmt(data.taxAmount)}`, [102, 102, 102]);
-  }
+  // No tax line on settlement deductions
 
   // Separator
   y += 3;

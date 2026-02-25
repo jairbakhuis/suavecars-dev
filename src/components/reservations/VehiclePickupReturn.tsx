@@ -413,8 +413,8 @@ export function VehiclePickupReturn({
           if (hasSomethingToSettle) {
             try {
               const settlementSubtotal = totalCharges;
-              const settlementTax = returnTaxRate > 0 ? settlementSubtotal * (returnTaxRate / 100) : 0;
-              const grossTotal = settlementSubtotal + settlementTax;
+              // No tax on settlement deductions — charges are gross amounts
+              const grossTotal = settlementSubtotal;
               const netAmount = grossTotal - totalDepositApplied;
               // Positive = customer owes, Negative = refund due
               const totalAmount = Math.max(0, netAmount);
@@ -441,7 +441,7 @@ export function VehiclePickupReturn({
                 reservation_id: reservation.id,
                 client_id: reservation.client_id,
                 subtotal: settlementSubtotal,
-                tax_amount: settlementTax,
+                tax_amount: 0,
                 discount_amount: 0,
                 total_amount: totalAmount,
                 amount_paid: totalPaymentReceived,
