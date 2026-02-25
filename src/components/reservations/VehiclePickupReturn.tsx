@@ -403,57 +403,67 @@ export function VehiclePickupReturn({
           const returnTaxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
 
           if (damageMarkers.length > 0) {
-            const totalDamageCost = damageMarkers.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
-            const depositApplied = returnPaymentForm.applyDepositToDamages ? returnPaymentForm.depositAppliedAmount : 0;
-            const damagePaymentReceived = returnPaymentForm.collectDamagePayment ? returnPaymentForm.damagePaymentAmount : 0;
-            const damageSubtotal = Math.max(0, totalDamageCost - depositApplied);
-            const damageTaxAmount = returnTaxRate > 0 ? damageSubtotal * (returnTaxRate / 100) : 0;
-            const damageTotal = damageSubtotal + damageTaxAmount;
-            
-            await createInvoice.mutateAsync({
-              reservation_id: reservation.id,
-              client_id: reservation.client_id,
-              subtotal: damageSubtotal,
-              tax_amount: damageTaxAmount,
-              discount_amount: 0,
-              total_amount: damageTotal,
-              amount_paid: damagePaymentReceived,
-              payment_status: damagePaymentReceived >= damageTotal ? "paid" : damagePaymentReceived > 0 ? "partial" : "pending",
-              due_date: null,
-              paid_at: damagePaymentReceived >= damageTotal ? new Date().toISOString() : null,
-              payment_method: returnPaymentForm.paymentMethod || null,
-              notes: `Damage charges from return inspection. ${damageMarkers.length} damage(s) reported.${depositApplied > 0 ? ` Deposit of ${depositApplied} applied.` : ""}`,
-              invoice_type: "damage",
-              deposit_received: 0,
-              deposit_applied: depositApplied,
-            });
+            try {
+              const totalDamageCost = damageMarkers.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
+              const depositApplied = returnPaymentForm.applyDepositToDamages ? returnPaymentForm.depositAppliedAmount : 0;
+              const damagePaymentReceived = returnPaymentForm.collectDamagePayment ? returnPaymentForm.damagePaymentAmount : 0;
+              const damageSubtotal = Math.max(0, totalDamageCost - depositApplied);
+              const damageTaxAmount = returnTaxRate > 0 ? damageSubtotal * (returnTaxRate / 100) : 0;
+              const damageTotal = damageSubtotal + damageTaxAmount;
+              
+              await createInvoice.mutateAsync({
+                reservation_id: reservation.id,
+                client_id: reservation.client_id,
+                subtotal: damageSubtotal,
+                tax_amount: damageTaxAmount,
+                discount_amount: 0,
+                total_amount: damageTotal,
+                amount_paid: damagePaymentReceived,
+                payment_status: damagePaymentReceived >= damageTotal ? "paid" : damagePaymentReceived > 0 ? "partial" : "pending",
+                due_date: null,
+                paid_at: damagePaymentReceived >= damageTotal ? new Date().toISOString() : null,
+                payment_method: returnPaymentForm.paymentMethod || null,
+                notes: `Damage charges from return inspection. ${damageMarkers.length} damage(s) reported.${depositApplied > 0 ? ` Deposit of ${depositApplied} applied.` : ""}`,
+                invoice_type: "damage",
+                deposit_received: 0,
+                deposit_applied: depositApplied,
+              });
+            } catch (dmgInvErr) {
+              console.error("Failed to create damage invoice:", dmgInvErr);
+              toast.error("Failed to create damage invoice");
+            }
           }
 
           // Create fuel invoice if fuel charge applies
           if (fuelCharge > 0) {
-            const fuelDepositApplied = returnPaymentForm.applyDepositToFuel ? returnPaymentForm.depositAppliedToFuel : 0;
-            const fuelPaymentReceived = returnPaymentForm.collectFuelPayment ? returnPaymentForm.fuelPaymentAmount : 0;
-            const fuelSubtotal = Math.max(0, fuelCharge - fuelDepositApplied);
-            const fuelTaxAmount = returnTaxRate > 0 ? fuelSubtotal * (returnTaxRate / 100) : 0;
-            const fuelTotal = fuelSubtotal + fuelTaxAmount;
-            
-            await createInvoice.mutateAsync({
-              reservation_id: reservation.id,
-              client_id: reservation.client_id,
-              subtotal: fuelSubtotal,
-              tax_amount: fuelTaxAmount,
-              discount_amount: 0,
-              total_amount: fuelTotal,
-              amount_paid: fuelPaymentReceived,
-              payment_status: fuelPaymentReceived >= fuelTotal ? "paid" : fuelPaymentReceived > 0 ? "partial" : "pending",
-              due_date: null,
-              paid_at: fuelPaymentReceived >= fuelTotal ? new Date().toISOString() : null,
-              payment_method: returnPaymentForm.paymentMethod || null,
-              notes: `Fuel charge: ${pickupFuelLabel} → ${returnFuelLabel} (${fuelDifferenceEighths} × 1/8 tank).${fuelDepositApplied > 0 ? ` Deposit of ${fuelDepositApplied} applied.` : ""}`,
-              invoice_type: "fuel" as any,
-              deposit_received: 0,
-              deposit_applied: fuelDepositApplied,
-            });
+            try {
+              const fuelDepositApplied = returnPaymentForm.applyDepositToFuel ? returnPaymentForm.depositAppliedToFuel : 0;
+              const fuelPaymentReceived = returnPaymentForm.collectFuelPayment ? returnPaymentForm.fuelPaymentAmount : 0;
+              const fuelSubtotal = Math.max(0, fuelCharge - fuelDepositApplied);
+              const fuelTaxAmount = returnTaxRate > 0 ? fuelSubtotal * (returnTaxRate / 100) : 0;
+              const fuelTotal = fuelSubtotal + fuelTaxAmount;
+              
+              await createInvoice.mutateAsync({
+                reservation_id: reservation.id,
+                client_id: reservation.client_id,
+                subtotal: fuelSubtotal,
+                tax_amount: fuelTaxAmount,
+                discount_amount: 0,
+                total_amount: fuelTotal,
+                amount_paid: fuelPaymentReceived,
+                payment_status: fuelPaymentReceived >= fuelTotal ? "paid" : fuelPaymentReceived > 0 ? "partial" : "pending",
+                due_date: null,
+                paid_at: fuelPaymentReceived >= fuelTotal ? new Date().toISOString() : null,
+                payment_method: returnPaymentForm.paymentMethod || null,
+                notes: `Fuel charge: ${pickupFuelLabel} → ${returnFuelLabel} (${fuelDifferenceEighths} × 1/8 tank).${fuelDepositApplied > 0 ? ` Deposit of ${fuelDepositApplied} applied.` : ""}`,
+                invoice_type: "fuel",
+                deposit_received: 0,
+                deposit_applied: fuelDepositApplied,
+              });
+            } catch (fuelInvErr) {
+              console.error("Failed to create fuel invoice:", fuelInvErr);
+              toast.error("Failed to create fuel invoice");
+            }
           }
         }
       } else {
