@@ -407,9 +407,10 @@ export function VehiclePickupReturn({
               const totalDamageCost = damageMarkers.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
               const depositApplied = returnPaymentForm.applyDepositToDamages ? returnPaymentForm.depositAppliedAmount : 0;
               const damagePaymentReceived = returnPaymentForm.collectDamagePayment ? returnPaymentForm.damagePaymentAmount : 0;
-              const damageSubtotal = Math.max(0, totalDamageCost - depositApplied);
+              const damageSubtotal = totalDamageCost;
               const damageTaxAmount = returnTaxRate > 0 ? damageSubtotal * (returnTaxRate / 100) : 0;
-              const damageTotal = damageSubtotal + damageTaxAmount;
+              const damageGrossTotal = damageSubtotal + damageTaxAmount;
+              const damageTotal = Math.max(0, damageGrossTotal - depositApplied);
               
               await createInvoice.mutateAsync({
                 reservation_id: reservation.id,
@@ -419,9 +420,9 @@ export function VehiclePickupReturn({
                 discount_amount: 0,
                 total_amount: damageTotal,
                 amount_paid: damagePaymentReceived,
-                payment_status: damagePaymentReceived >= damageTotal ? "paid" : damagePaymentReceived > 0 ? "partial" : "pending",
+                payment_status: damagePaymentReceived >= damageTotal && damageTotal > 0 ? "paid" : depositApplied >= damageGrossTotal ? "paid" : damagePaymentReceived > 0 ? "partial" : "pending",
                 due_date: null,
-                paid_at: damagePaymentReceived >= damageTotal ? new Date().toISOString() : null,
+                paid_at: (damagePaymentReceived >= damageTotal && damageTotal > 0) || depositApplied >= damageGrossTotal ? new Date().toISOString() : null,
                 payment_method: returnPaymentForm.paymentMethod || null,
                 notes: `Damage charges from return inspection. ${damageMarkers.length} damage(s) reported.${depositApplied > 0 ? ` Deposit of ${depositApplied} applied.` : ""}`,
                 invoice_type: "damage",
@@ -439,9 +440,10 @@ export function VehiclePickupReturn({
             try {
               const fuelDepositApplied = returnPaymentForm.applyDepositToFuel ? returnPaymentForm.depositAppliedToFuel : 0;
               const fuelPaymentReceived = returnPaymentForm.collectFuelPayment ? returnPaymentForm.fuelPaymentAmount : 0;
-              const fuelSubtotal = Math.max(0, fuelCharge - fuelDepositApplied);
+              const fuelSubtotal = fuelCharge;
               const fuelTaxAmount = returnTaxRate > 0 ? fuelSubtotal * (returnTaxRate / 100) : 0;
-              const fuelTotal = fuelSubtotal + fuelTaxAmount;
+              const fuelGrossTotal = fuelSubtotal + fuelTaxAmount;
+              const fuelTotal = Math.max(0, fuelGrossTotal - fuelDepositApplied);
               
               await createInvoice.mutateAsync({
                 reservation_id: reservation.id,
@@ -451,9 +453,9 @@ export function VehiclePickupReturn({
                 discount_amount: 0,
                 total_amount: fuelTotal,
                 amount_paid: fuelPaymentReceived,
-                payment_status: fuelPaymentReceived >= fuelTotal ? "paid" : fuelPaymentReceived > 0 ? "partial" : "pending",
+                payment_status: fuelPaymentReceived >= fuelTotal && fuelTotal > 0 ? "paid" : fuelDepositApplied >= fuelGrossTotal ? "paid" : fuelPaymentReceived > 0 ? "partial" : "pending",
                 due_date: null,
-                paid_at: fuelPaymentReceived >= fuelTotal ? new Date().toISOString() : null,
+                paid_at: (fuelPaymentReceived >= fuelTotal && fuelTotal > 0) || fuelDepositApplied >= fuelGrossTotal ? new Date().toISOString() : null,
                 payment_method: returnPaymentForm.paymentMethod || null,
                 notes: `Fuel charge: ${pickupFuelLabel} → ${returnFuelLabel} (${fuelDifferenceEighths} × 1/8 tank).${fuelDepositApplied > 0 ? ` Deposit of ${fuelDepositApplied} applied.` : ""}`,
                 invoice_type: "fuel",
