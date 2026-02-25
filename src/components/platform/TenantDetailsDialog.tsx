@@ -5,9 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useQuery } from "@tanstack/react-query";
 import { Separator } from "@/components/ui/separator";
 import { useUpdateTenant } from "@/hooks/use-tenants";
-import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn, FileText, Download, Shield, Send, Eye } from "lucide-react";
+import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn, FileText, Download, Shield, Send, Eye, MailPlus } from "lucide-react";
 import { format } from "date-fns";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useNavigate } from "react-router-dom";
@@ -48,9 +49,48 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
   const [billingCurrency, setBillingCurrency] = useState("USD");
   const [subscriptionStatus, setSubscriptionStatus] = useState("trial");
   const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [isResendingInvite, setIsResendingInvite] = useState(false);
   const [pdfViewerOpen, setPdfViewerOpen] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [isLoadingPdf, setIsLoadingPdf] = useState(false);
+
+  // Fetch the owner email for this tenant
+  const { data: ownerEmail } = useQuery({
+    queryKey: ["tenant-owner-email", tenant?.id],
+    queryFn: async () => {
+      if (!tenant) return null;
+      const { data } = await supabase
+        .from("authorized_admin_emails")
+        .select("email")
+        .eq("tenant_id", tenant.id)
+        .eq("role", "admin")
+        .limit(1)
+        .single();
+      return data?.email || null;
+    },
+    enabled: !!tenant?.id,
+  });
+
+  const handleResendInvitation = async () => {
+    if (!tenant || !ownerEmail) return;
+    setIsResendingInvite(true);
+    try {
+      const { error } = await supabase.functions.invoke("send-admin-invite", {
+        body: {
+          email: ownerEmail,
+          role: "admin",
+          businessName: tenant.name,
+          tenantSlug: tenant.slug,
+        },
+      });
+      if (error) throw error;
+      toast.success(`Invitation resent to ${ownerEmail}`);
+    } catch (err) {
+      toast.error("Failed to resend invitation: " + (err instanceof Error ? err.message : "Unknown error"));
+    } finally {
+      setIsResendingInvite(false);
+    }
+  };
 
   const handleViewAgreement = async () => {
     if (!agreement?.signature_url) return;
@@ -347,6 +387,37 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
             </div>
           )}
         </div>
+
+        {/* Resend Invitation */}
+        {ownerEmail && (
+          <>
+            <Separator />
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <MailPlus className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm font-medium">Owner Invitation</span>
+              </div>
+              <div className="flex items-center justify-between rounded-lg border p-3">
+                <div className="text-xs text-muted-foreground">
+                  Invite email: <span className="font-medium text-foreground">{ownerEmail}</span>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleResendInvitation}
+                  disabled={isResendingInvite}
+                >
+                  {isResendingInvite ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  {isResendingInvite ? "Sending…" : "Resend Invitation"}
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
 
         <Separator />
 
