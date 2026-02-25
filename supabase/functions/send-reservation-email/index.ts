@@ -303,8 +303,8 @@ function generateInvoicePDF(data: {
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(...DARK_GRAY);
-  doc.text(`Invoice #: ${data.invoiceNumber}`, pageWidth - margin, y - 5, { align: "right" });
-  doc.text(`Date: ${formatDate(data.invoiceDate.toISOString())}`, pageWidth - margin, y, { align: "right" });
+  doc.text(`Invoice #: ${data.invoiceNumber}`, pageWidth - margin, y - 4, { align: "right" });
+  doc.text(`Date: ${formatDate(data.invoiceDate.toISOString())}`, pageWidth - margin, y + 1, { align: "right" });
   y += 10;
 
   drawLine(y, 0.4);
