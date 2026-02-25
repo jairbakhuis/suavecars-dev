@@ -98,7 +98,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   doc.setFontSize(18);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(...BLACK);
-  const titleText = invoice.invoice_type === "damage" ? "DAMAGE INVOICE" : "RENTAL INVOICE";
+  const titleText = invoice.invoice_type === "settlement" ? "FINAL SETTLEMENT" : invoice.invoice_type === "damage" ? "DAMAGE INVOICE" : "RENTAL INVOICE";
   doc.text(titleText, margin, y);
 
   // Invoice # and Date on the right
@@ -280,7 +280,51 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   // Build line items
   const lineItems: InvoiceLineItem[] = [];
 
-  if (invoice.invoice_type === "rental" && reservation) {
+  if (invoice.invoice_type === "settlement") {
+    // Parse settlement notes to build line items
+    const notes = invoice.notes || "";
+    const noteLines = notes.split("\n");
+    
+    // Extract fuel and damage from notes
+    const fuelLine = noteLines.find(l => l.startsWith("Fuel surcharge:"));
+    const damageLine = noteLines.find(l => l.startsWith("Damage costs:"));
+    
+    if (fuelLine) {
+      const fuelMatch = fuelLine.match(/Fuel surcharge:\s*([\d.]+)/);
+      const fuelAmount = fuelMatch ? parseFloat(fuelMatch[1]) : 0;
+      if (fuelAmount > 0) {
+        const fuelDesc = fuelLine.replace(/Fuel surcharge:\s*[\d.]+\s*/, "").replace(/^\(/, "").replace(/\)$/, "");
+        lineItems.push({
+          description: `Fuel Surcharge${fuelDesc ? ` (${fuelDesc})` : ""}`,
+          quantity: 1,
+          unitPrice: fuelAmount,
+          total: fuelAmount,
+        });
+      }
+    }
+    if (damageLine) {
+      const damageMatch = damageLine.match(/Damage costs:\s*([\d.]+)/);
+      const damageAmount = damageMatch ? parseFloat(damageMatch[1]) : 0;
+      if (damageAmount > 0) {
+        const damageDesc = damageLine.replace(/Damage costs:\s*[\d.]+\s*/, "").replace(/^\(/, "").replace(/\)$/, "");
+        lineItems.push({
+          description: `Damage Costs${damageDesc ? ` (${damageDesc})` : ""}`,
+          quantity: 1,
+          unitPrice: damageAmount,
+          total: damageAmount,
+        });
+      }
+    }
+    // If no line items parsed, use subtotal as generic charge
+    if (lineItems.length === 0 && invoice.subtotal > 0) {
+      lineItems.push({
+        description: "Return Charges",
+        quantity: 1,
+        unitPrice: invoice.subtotal,
+        total: invoice.subtotal,
+      });
+    }
+  } else if (invoice.invoice_type === "rental" && reservation) {
     const start = new Date(reservation.start_date);
     const end = new Date(reservation.end_date);
     const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
@@ -358,8 +402,8 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     y += 6;
   }
 
-  // Deposit applied (damage invoices)
-  if (invoice.invoice_type === "damage" && invoice.deposit_applied && invoice.deposit_applied > 0) {
+  // Deposit applied (damage/settlement invoices)
+  if ((invoice.invoice_type === "damage" || invoice.invoice_type === "settlement") && invoice.deposit_applied && invoice.deposit_applied > 0) {
     doc.setTextColor(34, 139, 34);
     doc.text("Deposit Applied", totalsLabelX, y, { align: "right" });
     doc.text(`-${fmt(invoice.deposit_applied)}`, col4X - 3, y, { align: "right" });
@@ -400,6 +444,40 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
       doc.text(fmt(remainingBalance), col4X - 3, y, { align: "right" });
       doc.setTextColor(...BLACK);
       y += 6;
+    }
+  }
+
+  // Deposit refund note (settlement invoices)
+  if (invoice.invoice_type === "settlement" && invoice.notes) {
+    const refundLine = invoice.notes.split("\n").find(l => l.startsWith("Deposit refunded:"));
+    if (refundLine) {
+      y += 4;
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(34, 139, 34);
+      doc.text(`💰 ${refundLine}`, margin, y);
+      doc.setTextColor(...BLACK);
+      y += 8;
+    }
+    const collectLine = invoice.notes.split("\n").find(l => l.startsWith("Amount collected from customer:"));
+    if (collectLine) {
+      y += (refundLine ? 0 : 4);
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(...DARK_GRAY);
+      doc.text(`${collectLine}`, margin, y);
+      doc.setTextColor(...BLACK);
+      y += 8;
+    }
+    const dueLine = invoice.notes.split("\n").find(l => l.startsWith("Amount still due from customer:"));
+    if (dueLine) {
+      y += (refundLine || collectLine ? 0 : 4);
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(180, 40, 40);
+      doc.text(`⚠ ${dueLine}`, margin, y);
+      doc.setTextColor(...BLACK);
+      y += 8;
     }
   }
 

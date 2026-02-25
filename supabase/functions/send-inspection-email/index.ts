@@ -734,7 +734,7 @@ async function generateReturnDocumentPDF(data: {
   return doc.output("datauristring").split(",")[1];
 }
 
-function generateDamageInvoicePDF(data: {
+function generateSettlementPDF(data: {
   invoiceNumber: string;
   reservationNumber: string;
   clientName: string;
@@ -742,15 +742,29 @@ function generateDamageInvoicePDF(data: {
   clientEmail?: string;
   vehicleName: string;
   licensePlate: string;
-  damages: any[];
-  totalDamageCost: number;
-  depositApplied: number;
-  amountDue: number;
   companyName: string;
   companyAddress?: string;
   companyPhone?: string;
   companyEmail?: string;
+  depositHeld: number;
+  fuelSurcharge: number;
+  fuelDescription?: string;
+  damageCosts: number;
+  damageCount: number;
+  depositApplied: number;
+  depositRefunded: number;
+  refundMethod?: string;
+  amountDueFromCustomer: number;
+  amountCollected: number;
+  paymentMethod?: string;
+  paymentStatus: string;
+  taxAmount: number;
+  taxRate: number;
+  currencySymbol: string;
+  notes?: string;
 }): string {
+  const cs = data.currencySymbol || "€";
+  const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 20;
@@ -758,12 +772,11 @@ function generateDamageInvoicePDF(data: {
   let y = margin;
 
   // Header
-  doc.setFontSize(24);
+  doc.setFontSize(22);
   doc.setFont("helvetica", "bold");
-  doc.text("DAMAGE INVOICE", pageWidth / 2, y, { align: "center" });
+  doc.text("FINAL SETTLEMENT", pageWidth / 2, y, { align: "center" });
   y += 12;
 
-  // Invoice number and date
   doc.setFontSize(10);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(102, 102, 102);
@@ -771,7 +784,6 @@ function generateDamageInvoicePDF(data: {
   doc.text(`Date: ${formatDateShort(new Date().toISOString())}`, pageWidth - margin, y, { align: "right" });
   y += 12;
 
-  // Line separator
   doc.setDrawColor(221, 221, 221);
   doc.setLineWidth(0.5);
   doc.line(margin, y, pageWidth - margin, y);
@@ -786,21 +798,12 @@ function generateDamageInvoicePDF(data: {
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(102, 102, 102);
-  if (data.companyAddress) {
-    doc.text(data.companyAddress, margin, y);
-    y += 4;
-  }
-  if (data.companyPhone) {
-    doc.text(`Phone: ${data.companyPhone}`, margin, y);
-    y += 4;
-  }
-  if (data.companyEmail) {
-    doc.text(`Email: ${data.companyEmail}`, margin, y);
-    y += 4;
-  }
+  if (data.companyAddress) { doc.text(data.companyAddress, margin, y); y += 4; }
+  if (data.companyPhone) { doc.text(`Phone: ${data.companyPhone}`, margin, y); y += 4; }
+  if (data.companyEmail) { doc.text(`Email: ${data.companyEmail}`, margin, y); y += 4; }
   y += 8;
 
-  // Bill To section
+  // Bill To
   doc.setFontSize(10);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(102, 102, 102);
@@ -813,91 +816,137 @@ function generateDamageInvoicePDF(data: {
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(102, 102, 102);
-  doc.text(`Phone: ${data.clientPhone}`, margin, y);
-  y += 4;
-  if (data.clientEmail) {
-    doc.text(`Email: ${data.clientEmail}`, margin, y);
-    y += 4;
-  }
+  doc.text(`Phone: ${data.clientPhone}`, margin, y); y += 4;
+  if (data.clientEmail) { doc.text(`Email: ${data.clientEmail}`, margin, y); y += 4; }
   y += 8;
 
-  // Reference numbers
+  // Reference
   doc.setFontSize(9);
   doc.setTextColor(102, 102, 102);
-  doc.text(`Reservation: ${data.reservationNumber}`, margin, y);
-  y += 6;
+  doc.text(`Reservation: ${data.reservationNumber}`, margin, y); y += 5;
+  doc.text(`Vehicle: ${data.vehicleName} (${data.licensePlate})`, margin, y); y += 12;
 
-  // Vehicle info
-  doc.text(`Vehicle: ${data.vehicleName} (${data.licensePlate})`, margin, y);
-  y += 12;
-
-  // Damage items table header
-  doc.setFillColor(245, 245, 245);
-  doc.rect(margin, y - 4, contentWidth, 10, "F");
-  doc.setFontSize(9);
+  // Settlement Breakdown
+  doc.setFontSize(12);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(51, 51, 51);
-  doc.text("Description", margin + 3, y + 2);
-  doc.text("Severity", pageWidth - margin - 70, y + 2, { align: "right" });
-  doc.text("Amount", pageWidth - margin - 3, y + 2, { align: "right" });
+  doc.text("Settlement Breakdown", margin, y);
   y += 10;
 
-  // Damage items
-  doc.setFont("helvetica", "normal");
-  data.damages.forEach((damage: any) => {
-    doc.setTextColor(51, 51, 51);
-    const desc = `${damage.damage_type.replace("_", " ")} - ${damage.description || "No description"}`;
-    const descLines = doc.splitTextToSize(desc, contentWidth - 80);
-    doc.text(descLines[0], margin + 3, y);
-    
-    doc.text(damage.severity, pageWidth - margin - 70, y, { align: "right" });
-    doc.text(`$${(damage.repair_cost || 0).toFixed(2)}`, pageWidth - margin - 3, y, { align: "right" });
-    y += 6;
-    
-    if (descLines.length > 1) {
-      for (let i = 1; i < descLines.length; i++) {
-        doc.text(descLines[i], margin + 3, y);
-        y += 5;
-      }
-    }
-    
-    doc.setDrawColor(229, 231, 235);
-    doc.setLineWidth(0.1);
-    doc.line(margin, y - 1, pageWidth - margin, y - 1);
-  });
+  const labelX = margin + 5;
+  const valueX = pageWidth - margin - 5;
 
-  y += 6;
+  const addRow = (label: string, value: string, color: [number, number, number] = [51, 51, 51], bold = false) => {
+    doc.setFontSize(10);
+    doc.setFont("helvetica", bold ? "bold" : "normal");
+    doc.setTextColor(102, 102, 102);
+    doc.text(label, labelX, y);
+    doc.setTextColor(color[0], color[1], color[2]);
+    doc.setFont("helvetica", bold ? "bold" : "normal");
+    doc.text(value, valueX, y, { align: "right" });
+    y += 7;
+  };
 
-  // Totals section
-  const totalsX = pageWidth - margin - 60;
+  // Deposit held
+  addRow("Deposit held:", fmt(data.depositHeld));
 
-  // Total damages
-  doc.setFontSize(9);
+  // Separator
+  doc.setDrawColor(229, 231, 235);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 7;
+
+  // Charges
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "bold");
   doc.setTextColor(102, 102, 102);
-  doc.text("Total Damage Cost:", totalsX, y);
-  doc.setTextColor(51, 51, 51);
-  doc.text(`$${data.totalDamageCost.toFixed(2)}`, pageWidth - margin - 3, y, { align: "right" });
-  y += 6;
+  doc.text("Deductions:", labelX, y);
+  y += 7;
+
+  if (data.fuelSurcharge > 0) {
+    const fuelLabel = data.fuelDescription ? `Fuel surcharge (${data.fuelDescription})` : "Fuel surcharge";
+    addRow(fuelLabel, `−${fmt(data.fuelSurcharge)}`, [220, 38, 38]);
+  } else {
+    addRow("Fuel surcharge:", "None", [34, 139, 34]);
+  }
+
+  if (data.damageCosts > 0) {
+    addRow(`Damage costs (${data.damageCount} item${data.damageCount !== 1 ? "s" : ""})`, `−${fmt(data.damageCosts)}`, [220, 38, 38]);
+  } else {
+    addRow("Damage costs:", "None", [34, 139, 34]);
+  }
+
+  if (data.taxAmount > 0) {
+    addRow(`Tax (${data.taxRate}%)`, `−${fmt(data.taxAmount)}`, [102, 102, 102]);
+  }
+
+  // Separator
+  y += 3;
+  doc.setDrawColor(51, 51, 51);
+  doc.setLineWidth(0.5);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 10;
 
   // Deposit applied
   if (data.depositApplied > 0) {
-    doc.setTextColor(34, 139, 34);
-    doc.text("Deposit Applied:", totalsX, y);
-    doc.text(`-$${data.depositApplied.toFixed(2)}`, pageWidth - margin - 3, y, { align: "right" });
-    doc.setTextColor(51, 51, 51);
-    y += 6;
+    addRow("Deposit applied to charges:", fmt(data.depositApplied), [34, 139, 34]);
   }
 
-  // Amount due
-  y += 2;
-  doc.setDrawColor(51, 51, 51);
-  doc.setLineWidth(0.5);
-  doc.line(totalsX - 10, y, pageWidth - margin, y);
-  y += 8;
-  doc.setFontSize(12);
+  // Result
+  if (data.depositRefunded > 0) {
+    addRow("Deposit refunded:", fmt(data.depositRefunded), [34, 139, 34], true);
+    if (data.refundMethod) {
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(102, 102, 102);
+      doc.text(`Refund method: ${data.refundMethod}`, labelX, y);
+      y += 7;
+    }
+  }
+
+  if (data.amountDueFromCustomer > 0) {
+    addRow("Amount due from customer:", fmt(data.amountDueFromCustomer), [220, 38, 38], true);
+    if (data.amountCollected > 0) {
+      addRow("Amount collected:", fmt(data.amountCollected), [34, 139, 34]);
+      if (data.paymentMethod) {
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(102, 102, 102);
+        doc.text(`Payment method: ${data.paymentMethod}`, labelX, y);
+        y += 7;
+      }
+      const remaining = data.amountDueFromCustomer - data.amountCollected;
+      if (remaining > 0) {
+        addRow("Remaining balance:", fmt(remaining), [220, 38, 38], true);
+      }
+    }
+  }
+
+  // Status badge
+  y += 10;
+  const statusLabel = data.paymentStatus === "paid" ? "SETTLED" : data.paymentStatus === "partial" ? "PARTIALLY SETTLED" : "PENDING";
+  const statusColor: [number, number, number] = data.paymentStatus === "paid" ? [34, 197, 94] : data.paymentStatus === "partial" ? [245, 158, 11] : [239, 68, 68];
+  
+  const badgeWidth = 40;
+  doc.setFillColor(statusColor[0], statusColor[1], statusColor[2]);
+  doc.roundedRect(pageWidth / 2 - badgeWidth / 2, y - 4, badgeWidth, 8, 2, 2, "F");
+  doc.setFontSize(9);
   doc.setFont("helvetica", "bold");
-  doc.text("AMOUNT DUE:", totalsX, y);
-  doc.text(`$${data.amountDue.toFixed(2)}`, pageWidth - margin - 3, y, { align: "right" });
+  doc.setTextColor(255, 255, 255);
+  doc.text(statusLabel, pageWidth / 2, y + 1, { align: "center" });
+
+  y += 20;
+
+  // Footer
+  doc.setDrawColor(221, 221, 221);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 8;
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(120, 120, 120);
+  doc.text(
+    `Thank you for choosing ${data.companyName}. Please retain this document for your records.`,
+    pageWidth / 2, y, { align: "center" }
+  );
 
   return doc.output("datauristring").split(",")[1];
 }
@@ -1146,49 +1195,87 @@ serve(async (req) => {
         content: returnPdf,
       });
 
-      // If there are new damages, also generate and attach damage invoice
-      if (newDamages && newDamages.length > 0) {
-        const { data: damageInvoice } = await supabase
-          .from("invoices")
-          .select("*")
-          .eq("reservation_id", reservationId)
-          .eq("invoice_type", "damage")
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .single();
+      // Fetch settlement invoice and attach as PDF
+      const { data: settlementInvoice } = await supabase
+        .from("invoices")
+        .select("*")
+        .eq("reservation_id", reservationId)
+        .eq("invoice_type", "settlement")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .single();
 
-        if (damageInvoice) {
-          const totalDamageCost = newDamages.reduce((sum: number, d: any) => sum + (d.repair_cost || 0), 0);
-          const depositApplied = damageInvoice.deposit_applied || 0;
-          const amountDue = damageInvoice.total_amount;
+      // Fetch currency settings
+      const currencyCode = getSetting("currency", "EUR");
+      const currencySymbolMap: Record<string, string> = { EUR: "€", USD: "$", GBP: "£", ANG: "ƒ" };
+      const cs = currencySymbolMap[currencyCode] || currencyCode + " ";
+      const taxRate = parseFloat(getSetting("tax_rate", "0"));
 
-          const damagePdf = generateDamageInvoicePDF({
-            invoiceNumber: damageInvoice.invoice_number,
-            reservationNumber: reservation.reservation_number,
-            clientName: `${client?.first_name || ""} ${client?.last_name || ""}`.trim(),
-            clientPhone: client?.phone || "N/A",
-            clientEmail: client?.email,
-            vehicleName,
-            licensePlate: vehicle?.license_plate || "N/A",
-            damages: newDamages,
-            totalDamageCost,
-            depositApplied,
-            amountDue,
-            companyName,
-            companyAddress,
-            companyPhone,
-            companyEmail,
-          });
+      if (settlementInvoice) {
+        // Parse notes to extract settlement details
+        const notes = settlementInvoice.notes || "";
+        const noteLines = notes.split("\n");
 
-          pdfAttachments.push({
-            filename: `Damage-Invoice-${damageInvoice.invoice_number}.pdf`,
-            content: damagePdf,
-          });
-        }
+        const parseAmount = (line: string): number => {
+          const match = line.match(/:\s*([\d.]+)/);
+          return match ? parseFloat(match[1]) : 0;
+        };
+
+        const depositHeld = parseAmount(noteLines.find((l: string) => l.startsWith("Deposit held:")) || "");
+        const fuelLine = noteLines.find((l: string) => l.startsWith("Fuel surcharge:")) || "";
+        const fuelSurcharge = parseAmount(fuelLine);
+        const fuelDesc = fuelLine.replace(/Fuel surcharge:\s*[\d.]+\s*/, "").replace(/^\(/, "").replace(/\)$/, "");
+        const damageLine = noteLines.find((l: string) => l.startsWith("Damage costs:")) || "";
+        const damageCosts = parseAmount(damageLine);
+        const damageCountMatch = damageLine.match(/(\d+)\s*item/);
+        const damageCount = damageCountMatch ? parseInt(damageCountMatch[1]) : 0;
+        const depositApplied = parseAmount(noteLines.find((l: string) => l.startsWith("Deposit applied")) || "");
+        const depositRefunded = parseAmount(noteLines.find((l: string) => l.startsWith("Deposit refunded:")) || "");
+        const refundMethodMatch = (noteLines.find((l: string) => l.startsWith("Deposit refunded:")) || "").match(/via\s+(.+)/);
+        const refundMethod = refundMethodMatch ? refundMethodMatch[1] : undefined;
+        const amountCollected = parseAmount(noteLines.find((l: string) => l.startsWith("Amount collected")) || "");
+        const collectMethodMatch = (noteLines.find((l: string) => l.startsWith("Amount collected")) || "").match(/via\s+(.+)/);
+        const collectMethod = collectMethodMatch ? collectMethodMatch[1] : undefined;
+
+        const settlementPdf = generateSettlementPDF({
+          invoiceNumber: settlementInvoice.invoice_number,
+          reservationNumber: reservation.reservation_number,
+          clientName: `${client?.first_name || ""} ${client?.last_name || ""}`.trim(),
+          clientPhone: client?.phone || "N/A",
+          clientEmail: client?.email,
+          vehicleName,
+          licensePlate: vehicle?.license_plate || "N/A",
+          companyName,
+          companyAddress,
+          companyPhone,
+          companyEmail,
+          depositHeld,
+          fuelSurcharge,
+          fuelDescription: fuelDesc || undefined,
+          damageCosts,
+          damageCount,
+          depositApplied,
+          depositRefunded,
+          refundMethod,
+          amountDueFromCustomer: settlementInvoice.total_amount,
+          amountCollected,
+          paymentMethod: collectMethod || settlementInvoice.payment_method,
+          paymentStatus: settlementInvoice.payment_status,
+          taxAmount: settlementInvoice.tax_amount || 0,
+          taxRate,
+          currencySymbol: cs,
+          notes: settlementInvoice.notes,
+        });
+
+        pdfAttachments.push({
+          filename: `Settlement-${settlementInvoice.invoice_number}.pdf`,
+          content: settlementPdf,
+        });
       }
 
       const distanceTraveled = (inspection?.mileage || 0) - (pickupInspection?.mileage || 0);
       const hasDamages = newDamages && newDamages.length > 0;
+      const hasSettlement = !!settlementInvoice;
 
       emailSubject = `Vehicle Return Confirmation - ${reservation.reservation_number}`;
       emailHtml = `
@@ -1206,7 +1293,7 @@ serve(async (req) => {
 
   <div style="padding: 20px 0;">
     <p>Dear ${client?.first_name || "Customer"},</p>
-    <p>Your vehicle has been successfully returned. Please find your return report attached.</p>
+    <p>Your vehicle has been successfully returned. Please find your return report${hasSettlement ? " and final settlement" : ""} attached.</p>
   </div>
 
   <div style="background: #f8fafc; border-radius: 8px; padding: 20px; margin: 20px 0;">
@@ -1236,7 +1323,7 @@ serve(async (req) => {
     <h2 style="margin: 0 0 10px 0; font-size: 14px; color: #991b1b;">⚠️ Damage Report</h2>
     <p style="margin: 0; font-size: 14px; color: #7f1d1d;">
       ${newDamages.length} new damage(s) were reported during the return inspection. 
-      A separate damage invoice is attached for your review.
+      Details are included in the final settlement attached.
     </p>
   </div>
   ` : `
@@ -1251,7 +1338,7 @@ serve(async (req) => {
   <div style="background: #fef3c7; border-radius: 8px; padding: 20px; margin: 20px 0; border-left: 4px solid #f59e0b;">
     <h2 style="margin: 0 0 10px 0; font-size: 14px; color: #92400e;">📎 Documents Attached</h2>
     <p style="margin: 0; font-size: 14px; color: #78350f;">
-      Your return report${hasDamages ? " and damage invoice are" : " is"} attached. Please keep for your records.
+      Your return report${hasSettlement ? " and final settlement are" : " is"} attached. Please keep for your records.
     </p>
   </div>
 
