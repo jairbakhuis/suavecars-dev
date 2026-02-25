@@ -1265,6 +1265,18 @@ serve(async (req) => {
         <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(days * (reservation.daily_rate || 0))}</td>
       </tr>
       ${extrasHtml}
+      ${pickupFee > 0 ? `
+      <tr>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee;">Pickup Fee (${pickupLocation?.name || "Location"})</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(pickupFee)}</td>
+      </tr>
+      ` : ""}
+      ${dropoffFee > 0 ? `
+      <tr>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee;">Drop-off Fee (${returnLocation?.name || "Location"})</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(dropoffFee)}</td>
+      </tr>
+      ` : ""}
       ${taxRate > 0 ? `
       <tr>
         <td style="padding: 8px 0; border-bottom: 1px solid #eee; color: #64748b;">Subtotal</td>
