@@ -26,6 +26,26 @@ export default function SetPassword() {
     const verifyToken = async () => {
       setIsVerifying(true);
       
+      // 1. Check for PKCE code in query params (modern Supabase flow)
+      const urlParams = new URLSearchParams(window.location.search);
+      const code = urlParams.get("code");
+      
+      if (code) {
+        console.log("Found PKCE code, exchanging for session...");
+        const { error: codeError } = await supabase.auth.exchangeCodeForSession(code);
+        if (codeError) {
+          console.error("PKCE exchange error:", codeError);
+          setError(t("auth.invalidInvitationLink"));
+        } else {
+          setIsValidToken(true);
+          // Clean up URL
+          window.history.replaceState({}, "", window.location.pathname);
+        }
+        setIsVerifying(false);
+        return;
+      }
+
+      // 2. Check for existing session
       const { data: { session }, error } = await supabase.auth.getSession();
       
       if (error) {
@@ -41,12 +61,13 @@ export default function SetPassword() {
         return;
       }
 
+      // 3. Check for hash fragment tokens (legacy flow)
       const hashParams = new URLSearchParams(window.location.hash.substring(1));
       const accessToken = hashParams.get("access_token");
       const refreshToken = hashParams.get("refresh_token");
       const type = hashParams.get("type");
 
-      if (accessToken && type === "invite") {
+      if (accessToken && (type === "invite" || type === "recovery" || type === "signup")) {
         const { error: sessionError } = await supabase.auth.setSession({
           access_token: accessToken,
           refresh_token: refreshToken || "",
@@ -59,7 +80,8 @@ export default function SetPassword() {
           setIsValidToken(true);
         }
       } else {
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        // 4. Wait briefly for Supabase auth listener to process
+        await new Promise(resolve => setTimeout(resolve, 1500));
         
         const { data: { session: retrySession } } = await supabase.auth.getSession();
         if (retrySession) {
