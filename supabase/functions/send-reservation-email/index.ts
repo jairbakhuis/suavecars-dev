@@ -218,6 +218,7 @@ function generateInvoicePDF(data: {
   reservationStatus?: string;
   paymentStatus?: string;
   amountPaid?: number;
+  discountAmount: number;
   logoBase64?: string | null;
 }): string {
   const cs = data.currencySymbol || "$";
@@ -473,6 +474,15 @@ function generateInvoicePDF(data: {
   doc.setTextColor(...BLACK);
   doc.text(fmt(data.subtotal), col4X - 3, y, { align: "right" });
   y += 6;
+
+  // Discount
+  if (data.discountAmount > 0) {
+    doc.setTextColor(22, 101, 52);
+    doc.text("Discount", totalsLabelX, y, { align: "right" });
+    doc.text(`-${fmt(data.discountAmount)}`, col4X - 3, y, { align: "right" });
+    y += 6;
+    doc.setTextColor(...DARK_GRAY);
+  }
 
   // Tax
   if (data.taxRate > 0 && data.taxAmount > 0) {
@@ -1084,7 +1094,9 @@ serve(async (req) => {
     const end = new Date(reservation.end_date);
     const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
     const rentalSubtotal = days * (reservation.daily_rate || 0);
-    const subtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal;
+    const grossSubtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal;
+    const discountAmount = parseFloat(invoice?.discount_amount || "0");
+    const subtotal = grossSubtotal - discountAmount;
     const taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
     const totalWithTax = subtotal + taxAmount;
 
@@ -1156,7 +1168,8 @@ serve(async (req) => {
       companyEmail,
       taxRate,
       taxAmount: convert(taxAmount),
-      subtotal: convert(subtotal),
+      subtotal: convert(grossSubtotal),
+      discountAmount: convert(discountAmount),
       depositEnabled,
       depositAmount: convert(depositAmount),
       currencySymbol: cs,
@@ -1277,11 +1290,19 @@ serve(async (req) => {
         <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(dropoffFee)}</td>
       </tr>
       ` : ""}
-      ${taxRate > 0 ? `
+      ${taxRate > 0 || discountAmount > 0 ? `
       <tr>
         <td style="padding: 8px 0; border-bottom: 1px solid #eee; color: #64748b;">Subtotal</td>
-        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(subtotal)}</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(grossSubtotal)}</td>
       </tr>
+      ` : ''}
+      ${discountAmount > 0 ? `
+      <tr>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; color: #166534;">Discount</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right; color: #166534;">-${fmt(discountAmount)}</td>
+      </tr>
+      ` : ''}
+      ${taxRate > 0 ? `
       <tr>
         <td style="padding: 8px 0; border-bottom: 1px solid #eee; color: #64748b;">Tax (${taxRate}%)</td>
         <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(taxAmount)}</td>
