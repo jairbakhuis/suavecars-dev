@@ -89,9 +89,10 @@ export function ReservationDocumentsCard({
   const { tenantLogoUrl } = useTenant();
   const formatCurrency = (amount: number) => formatCurrencyUtil(amount, currencyCode);
 
-  // Separate rental and damage invoices
+  // Separate rental, damage, and settlement invoices
   const rentalInvoice = invoices.find((inv) => inv.invoice_type === "rental");
   const damageInvoice = invoices.find((inv) => inv.invoice_type === "damage");
+  const settlementInvoice = invoices.find((inv) => inv.invoice_type === "settlement");
 
   // Use the same invoice dialog everywhere (Invoices page + here)
   const [invoiceDialogOpen, setInvoiceDialogOpen] = useState(false);
@@ -446,18 +447,36 @@ export function ReservationDocumentsCard({
     return level.replace("_", " ").replace(/\b\w/g, (l) => l.toUpperCase());
   };
 
-  // Build damage invoice PDF data - enrich with reservation and client data from props
+  // Build damage invoice PDF data
   const buildDamageInvoicePdfData = (): InvoicePDFData | null => {
     if (!damageInvoice) return null;
-    
-    // Always use the complete reservation and client from component props
-    // The invoice's own reservations/clients may be incomplete (missing nested vehicle data)
     const enrichedInvoice: Invoice = {
       ...damageInvoice,
-      reservations: reservation, // Always use prop - has complete vehicle/car_model data
-      clients: client, // Always use prop - complete client data
+      reservations: reservation,
+      clients: client,
     };
-    
+    return {
+      invoice: enrichedInvoice,
+      companyInfo: {
+        name: settings.companyName,
+        address: settings.companyAddress,
+        phone: settings.companyPhone,
+        email: settings.companyEmail,
+      },
+      taxRate: settings.taxRate,
+      currencyCode: settings.currencyCode || "EUR",
+      logoUrl: tenantLogoUrl || undefined,
+    };
+  };
+
+  // Build settlement invoice PDF data
+  const buildSettlementInvoicePdfData = (): InvoicePDFData | null => {
+    if (!settlementInvoice) return null;
+    const enrichedInvoice: Invoice = {
+      ...settlementInvoice,
+      reservations: reservation,
+      clients: client,
+    };
     return {
       invoice: enrichedInvoice,
       companyInfo: {
@@ -549,6 +568,35 @@ export function ReservationDocumentsCard({
     } catch (error) {
       console.error("Failed to download damage invoice:", error);
       toast.error("Failed to download damage invoice");
+    }
+  };
+
+  const handleViewSettlementInvoice = async () => {
+    const data = buildSettlementInvoicePdfData();
+    if (!data) {
+      toast.error("Settlement invoice not available");
+      return;
+    }
+    try {
+      await viewInvoicePdf(data);
+    } catch (error) {
+      console.error("Failed to view settlement invoice:", error);
+      toast.error("Failed to view settlement invoice");
+    }
+  };
+
+  const handleDownloadSettlementInvoice = async () => {
+    const data = buildSettlementInvoicePdfData();
+    if (!data) {
+      toast.error("Settlement invoice not available");
+      return;
+    }
+    try {
+      await downloadInvoicePdf(data, `Settlement-${settlementInvoice?.invoice_number}.pdf`);
+      toast.success("Settlement invoice downloaded");
+    } catch (error) {
+      console.error("Failed to download settlement invoice:", error);
+      toast.error("Failed to download settlement invoice");
     }
   };
 
@@ -822,6 +870,60 @@ export function ReservationDocumentsCard({
                   View
                 </Button>
                 <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleDownloadDamageInvoice}>
+                  <Download className="h-3 w-3 mr-1" />
+                  PDF
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Final Settlement Card */}
+        {settlementInvoice && (
+          <Card className="border-blue-200 bg-blue-50/30">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <ClipboardCheck className="h-4 w-4 text-blue-600" />
+                Final Settlement
+                <Badge 
+                  variant="outline" 
+                  className={`text-xs ml-auto ${
+                    settlementInvoice.payment_status === "paid" 
+                      ? "text-green-600" 
+                      : settlementInvoice.payment_status === "partial"
+                      ? "text-amber-600"
+                      : "text-muted-foreground"
+                  }`}
+                >
+                  {settlementInvoice.payment_status === "paid" && <CheckCircle2 className="h-3 w-3 mr-1" />}
+                  {settlementInvoice.payment_status}
+                </Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="text-xs space-y-1 text-muted-foreground">
+                <p>Invoice #: <span className="font-mono text-foreground">{settlementInvoice.invoice_number}</span></p>
+                {settlementInvoice.deposit_received && settlementInvoice.deposit_received > 0 && (
+                  <p>Deposit held: <span className="font-medium text-foreground">{formatCurrency(settlementInvoice.deposit_received)}</span></p>
+                )}
+                {settlementInvoice.subtotal > 0 && (
+                  <p>Total charges: <span className="font-medium text-foreground">{formatCurrency(settlementInvoice.subtotal)}</span></p>
+                )}
+                {settlementInvoice.deposit_applied && settlementInvoice.deposit_applied > 0 && (
+                  <p>Deposit applied: <span className="text-green-600">-{formatCurrency(settlementInvoice.deposit_applied)}</span></p>
+                )}
+                {settlementInvoice.total_amount > 0 ? (
+                  <p>Amount due: <span className="font-medium text-destructive">{formatCurrency(settlementInvoice.total_amount)}</span></p>
+                ) : (
+                  <p className="text-green-600 font-medium">Fully settled via deposit</p>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleViewSettlementInvoice}>
+                  <Eye className="h-3 w-3 mr-1" />
+                  View
+                </Button>
+                <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleDownloadSettlementInvoice}>
                   <Download className="h-3 w-3 mr-1" />
                   PDF
                 </Button>
