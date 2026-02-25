@@ -27,6 +27,7 @@ export default function Vehicles() {
   const pickupDateParam = searchParams.get("pickup");
   const returnDateParam = searchParams.get("return");
   const locationParam = searchParams.get("location");
+  const returnLocationParam = searchParams.get("returnLocation");
   const pickupTimeParam = searchParams.get("pickupTime");
   const returnTimeParam = searchParams.get("returnTime");
   
@@ -271,6 +272,7 @@ export default function Vehicles() {
                     pickupDate={pickupDate}
                     returnDate={returnDate}
                     locationId={locationParam || undefined}
+                    returnLocationId={returnLocationParam || undefined}
                     pickupTime={pickupTimeParam || undefined}
                     returnTime={returnTimeParam || undefined}
                     carCategories={carCategories}
@@ -292,6 +294,7 @@ function VehicleCard({
   pickupDate,
   returnDate,
   locationId,
+  returnLocationId,
   pickupTime,
   returnTime,
   carCategories,
@@ -312,6 +315,7 @@ function VehicleCard({
   pickupDate?: Date;
   returnDate?: Date;
   locationId?: string;
+  returnLocationId?: string;
   pickupTime?: string;
   returnTime?: string;
   carCategories: { name: string; icon: string | null }[];
@@ -327,6 +331,7 @@ function VehicleCard({
     if (pickupTime) params.set("pickupTime", pickupTime);
     if (returnTime) params.set("returnTime", returnTime);
     if (locationId) params.set("location", locationId);
+    if (returnLocationId) params.set("returnLocation", returnLocationId);
     const queryString = params.toString();
     return `${basePath}/vehicles/${carModel.id}${queryString ? `?${queryString}` : ''}`;
   };

@@ -446,7 +446,19 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
           })()}
         </div>
         <div className="space-y-2">
-          <Label>Return Location</Label>
+          <div className="flex items-center justify-between">
+            <Label>Return Location</Label>
+            <Button
+              type="button"
+              variant={state.return_location_id === state.pickup_location_id && state.pickup_location_id ? "default" : "outline"}
+              size="sm"
+              className="h-6 text-xs"
+              onClick={() => setState((prev) => ({ ...prev, return_location_id: prev.pickup_location_id }))}
+              disabled={!state.pickup_location_id}
+            >
+              Same as pickup
+            </Button>
+          </div>
           <Select
             value={state.return_location_id}
             onValueChange={(value) => setState((prev) => ({ ...prev, return_location_id: value }))}
