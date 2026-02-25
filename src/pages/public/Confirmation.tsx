@@ -29,7 +29,7 @@ export default function Confirmation() {
       if (!id) return null;
       const { data, error } = await supabase
         .from("reservations")
-        .select(`*, clients(*), vehicles!reservations_vehicle_id_fkey(id, license_plate, car_models(brand, model, category, image_url)), pickup_locations!reservations_pickup_location_id_fkey(*), reservation_extras(*, rental_extras(name))`)
+        .select(`*, clients(*), vehicles!reservations_vehicle_id_fkey(id, license_plate, car_models(brand, model, category, image_url)), pickup_locations:pickup_location_id(*), return_locations:return_location_id(*), reservation_extras(*, rental_extras(name))`)
         .eq("id", id)
         .single();
       if (error) throw error;
@@ -66,6 +66,7 @@ export default function Confirmation() {
   const vehicle = reservation.vehicles as any;
   const client = reservation.clients as any;
   const location = reservation.pickup_locations as any;
+  const returnLoc = reservation.return_locations as any;
   const extras = reservation.reservation_extras as any[];
 
   return (
@@ -120,6 +121,14 @@ export default function Confirmation() {
                   <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1"><MapPin className="h-4 w-4" />{t("public.confirmation.pickupLocation")}</div>
                   <p className="font-medium">{location.name}</p>
                   <p className="text-sm text-muted-foreground">{location.address}</p>
+                </div>
+              )}
+
+              {returnLoc && (
+                <div className="pt-2">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1"><MapPin className="h-4 w-4" />{t("public.confirmation.returnLocation", "Return Location")}</div>
+                  <p className="font-medium">{returnLoc.name}</p>
+                  <p className="text-sm text-muted-foreground">{returnLoc.address}</p>
                 </div>
               )}
 

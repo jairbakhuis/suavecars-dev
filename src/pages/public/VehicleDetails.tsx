@@ -36,6 +36,7 @@ export default function VehicleDetails() {
   const pickupDateParam = searchParams.get("pickup");
   const returnDateParam = searchParams.get("return");
   const locationParam = searchParams.get("location");
+  const returnLocationParam = searchParams.get("returnLocation");
   const pickupTimeParam = searchParams.get("pickupTime") || "09:00";
   const returnTimeParam = searchParams.get("returnTime") || "09:00";
 
@@ -67,6 +68,7 @@ export default function VehicleDetails() {
     params.set("pickupTime", pickupTime);
     params.set("returnTime", returnTime);
     if (locationParam) params.set("location", locationParam);
+    if (returnLocationParam) params.set("returnLocation", returnLocationParam);
     navigate(`${basePath}/checkout?${params.toString()}`);
   };
 

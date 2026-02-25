@@ -89,6 +89,8 @@ async function generatePickupDocumentPDF(data: {
   signedAt?: string;
   currencySymbol?: string;
   inspectionPhotos?: string[];
+  pickupLocationName?: string;
+  returnLocationName?: string;
 }): Promise<string> {
   const cs = data.currencySymbol || "€";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
@@ -142,7 +144,15 @@ async function generatePickupDocumentPDF(data: {
   doc.text(`Contract: ${data.contractNumber}`, pageWidth / 2, y);
   y += 5;
   doc.text(`Pickup Date: ${formatDate(data.pickupDate)}`, margin, y);
-  y += 8;
+  y += 5;
+  if (data.pickupLocationName) {
+    doc.text(`Pickup Location: ${data.pickupLocationName}`, margin, y);
+    if (data.returnLocationName) {
+      doc.text(`Return Location: ${data.returnLocationName}`, pageWidth / 2, y);
+    }
+    y += 5;
+  }
+  y += 3;
 
   // Vehicle & Client info
   doc.setFontSize(11);
@@ -1029,7 +1039,8 @@ serve(async (req) => {
         *,
         clients(*),
         vehicles(*, car_models(*)),
-        pickup_locations:pickup_location_id(name, address)
+        pickup_locations:pickup_location_id(name, address),
+        return_locations:return_location_id(name, address)
       `)
       .eq("id", reservationId)
       .single();
@@ -1139,6 +1150,8 @@ serve(async (req) => {
         signedAt: inspection?.signed_at || contract?.signed_at,
         currencySymbol,
         inspectionPhotos: inspection?.photos || [],
+        pickupLocationName: reservation.pickup_locations?.name,
+        returnLocationName: reservation.return_locations?.name,
       });
 
       pdfAttachments.push({

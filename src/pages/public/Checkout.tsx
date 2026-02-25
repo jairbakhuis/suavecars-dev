@@ -46,6 +46,7 @@ export default function Checkout() {
   const pickupTime = searchParams.get("pickupTime") || "09:00";
   const returnTime = searchParams.get("returnTime") || "09:00";
   const locationId = searchParams.get("location") || undefined;
+  const returnLocationParam = searchParams.get("returnLocation") || undefined;
 
   const pickupDate = useMemo(() => {
     const raw = searchParams.get("pickup");
@@ -71,6 +72,8 @@ export default function Checkout() {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pickupLocationDetails, setPickupLocationDetails] = useState("");
+  const [returnLocationId, setReturnLocationId] = useState<string>(returnLocationParam || locationId || "");
+  const [sameAsPickup, setSameAsPickup] = useState(!returnLocationParam || returnLocationParam === locationId);
 
   const { data: vehicle, isLoading: vehicleLoading } = usePublicVehicle(vehicleId || undefined);
   const { data: extras, isLoading: extrasLoading } = usePublicExtras();
@@ -89,6 +92,8 @@ export default function Checkout() {
   const gracePeriodHours = parseFloat(settings.find((s) => s.key === "grace_period_hours")?.value || "0");
   const days = pickupDate && returnDate ? calculateRentalDays(pickupDate, returnDate, gracePeriodHours) : 1;
   const selectedLocation = locations?.find((l) => l.id === locationId);
+  const effectiveReturnLocationId = sameAsPickup ? locationId : returnLocationId;
+  const selectedReturnLocation = locations?.find((l) => l.id === effectiveReturnLocationId);
 
   // Calculate extras pricing
   const extrasWithPrices = useMemo(() => {
@@ -316,6 +321,7 @@ export default function Checkout() {
         total_amount: totalAmount,
         deposit_amount: globalDepositAmount,
         pickup_location_id: locationId || null,
+        return_location_id: effectiveReturnLocationId || null,
         status: downpaymentEnabled ? "pending" : "confirmed",
         notes: customerData.notes || null,
         communication_preference: customerData.communicationPreference || "email",
@@ -587,30 +593,43 @@ export default function Checkout() {
                       <span className="text-muted-foreground">({days} {t("common.days")})</span>
                     </div>
 
-                    {/* Location */}
-                    {selectedLocation && (
+                    {/* Locations */}
+                    {(selectedLocation || selectedReturnLocation) && (
                       <div className="space-y-2">
-                        <div className="flex items-center gap-2 text-sm">
-                          <MapPin className="h-4 w-4 text-muted-foreground" />
-                          <span>{selectedLocation.name}</span>
-                        </div>
-                        {selectedLocation.requires_customer_address && (
-                          <div className="ml-6 space-y-1">
-                            <Label className="text-xs font-medium">
-                              {t("public.checkout.locationDetails", "Address / Hotel Name")}
-                              <span className="text-destructive ml-1">*</span>
-                            </Label>
-                            <Input
-                              value={pickupLocationDetails}
-                              onChange={(e) => setPickupLocationDetails(e.target.value)}
-                              placeholder={t("public.checkout.locationDetailsPlaceholder", "Enter your hotel name or address")}
-                              className={`text-sm ${locationAddressMissing && termsAccepted ? "border-destructive" : ""}`}
-                            />
-                            {locationAddressMissing && termsAccepted && (
-                              <p className="text-xs text-destructive">
-                                {t("public.checkout.locationDetailsRequired", "This field is required for the selected pickup location.")}
-                              </p>
+                        {selectedLocation && (
+                          <div>
+                            <div className="flex items-center gap-2 text-sm">
+                              <MapPin className="h-4 w-4 text-muted-foreground" />
+                              <span className="font-medium">{t("public.confirmation.pickupLocation", "Pickup")}:</span>
+                              <span>{selectedLocation.name}</span>
+                            </div>
+                            {selectedLocation.requires_customer_address && (
+                              <div className="ml-6 space-y-1 mt-1">
+                                <Label className="text-xs font-medium">
+                                  {t("public.checkout.locationDetails", "Address / Hotel Name")}
+                                  <span className="text-destructive ml-1">*</span>
+                                </Label>
+                                <Input
+                                  value={pickupLocationDetails}
+                                  onChange={(e) => setPickupLocationDetails(e.target.value)}
+                                  placeholder={t("public.checkout.locationDetailsPlaceholder", "Enter your hotel name or address")}
+                                  className={`text-sm ${locationAddressMissing && termsAccepted ? "border-destructive" : ""}`}
+                                />
+                                {locationAddressMissing && termsAccepted && (
+                                  <p className="text-xs text-destructive">
+                                    {t("public.checkout.locationDetailsRequired", "This field is required for the selected pickup location.")}
+                                  </p>
+                                )}
+                              </div>
                             )}
+                          </div>
+                        )}
+                        {selectedReturnLocation && (
+                          <div className="flex items-center gap-2 text-sm">
+                            <MapPin className="h-4 w-4 text-muted-foreground" />
+                            <span className="font-medium">{t("public.confirmation.returnLocation", "Return")}:</span>
+                            <span>{selectedReturnLocation.name}</span>
+                            {sameAsPickup && <span className="text-xs text-muted-foreground">({t("booking.searchForm.sameAsPickup", "Same as pickup")})</span>}
                           </div>
                         )}
                       </div>

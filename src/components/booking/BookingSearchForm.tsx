@@ -42,6 +42,8 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
   const [pickupTime, setPickupTime] = useState<string>("09:00");
   const [returnTime, setReturnTime] = useState<string>("09:00");
   const [pickupLocation, setPickupLocation] = useState<string>("");
+  const [returnLocation, setReturnLocation] = useState<string>("");
+  const [sameAsPickup, setSameAsPickup] = useState(true);
 
   const handleSearch = () => {
     const params = new URLSearchParams();
@@ -50,6 +52,8 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
     if (pickupTime) params.set("pickupTime", pickupTime);
     if (returnTime) params.set("returnTime", returnTime);
     if (pickupLocation) params.set("location", pickupLocation);
+    const effectiveReturnLocation = sameAsPickup ? pickupLocation : returnLocation;
+    if (effectiveReturnLocation) params.set("returnLocation", effectiveReturnLocation);
     
     navigate(`${basePath}/vehicles?${params.toString()}`);
   };
@@ -64,7 +68,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
     )}>
       <div className={cn(
         "grid gap-4",
-        isHero ? "md:grid-cols-3 lg:grid-cols-6" : "md:grid-cols-3 lg:grid-cols-6"
+        isHero ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-2 lg:grid-cols-4"
       )}>
         <div className="space-y-2">
           <label className="text-sm font-medium">{t("booking.searchForm.pickupDate")}</label>
@@ -92,10 +96,6 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
               />
             </PopoverContent>
           </Popover>
-        </div>
-
-        <div className="space-y-2">
-          <label className="text-sm font-medium">{t("booking.searchForm.pickupTime")}</label>
           <TimeSelect value={pickupTime} onChange={setPickupTime} placeholder={t("booking.searchForm.time")} />
         </div>
 
@@ -129,16 +129,15 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
               />
             </PopoverContent>
           </Popover>
-        </div>
-
-        <div className="space-y-2">
-          <label className="text-sm font-medium">{t("booking.searchForm.returnTime")}</label>
           <TimeSelect value={returnTime} onChange={setReturnTime} placeholder={t("booking.searchForm.time")} />
         </div>
 
         <div className="space-y-2">
           <label className="text-sm font-medium">{t("booking.searchForm.pickupLocation")}</label>
-          <Select value={pickupLocation} onValueChange={setPickupLocation}>
+          <Select value={pickupLocation} onValueChange={(val) => {
+            setPickupLocation(val);
+            if (sameAsPickup) setReturnLocation(val);
+          }}>
             <SelectTrigger className="w-full">
               <div className="flex items-center gap-2 flex-1 min-w-0">
                 <MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -154,6 +153,41 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
               ))}
             </SelectContent>
           </Select>
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium">{t("booking.searchForm.returnLocation", "Return Location")}</label>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant={sameAsPickup ? "default" : "outline"}
+                size="sm"
+                className="text-xs h-7 shrink-0"
+                onClick={() => {
+                  setSameAsPickup(!sameAsPickup);
+                  if (!sameAsPickup) setReturnLocation(pickupLocation);
+                }}
+              >
+                {t("booking.searchForm.sameAsPickup", "Same as pickup")}
+              </Button>
+            </div>
+            {!sameAsPickup && (
+              <Select value={returnLocation} onValueChange={setReturnLocation}>
+                <SelectTrigger className="w-full">
+                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                    <MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <SelectValue placeholder={t("booking.searchForm.anyLocation")} />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any">{t("booking.searchForm.anyLocation")}</SelectItem>
+                  {locations?.map((location) => (
+                    <SelectItem key={location.id} value={location.id}>
+                      {location.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
         </div>
 
         <div className={cn("space-y-2", isHero && "md:self-end")}>
