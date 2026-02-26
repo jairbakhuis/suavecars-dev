@@ -412,7 +412,13 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
           <Label>Pickup Location</Label>
           <Select
             value={state.pickup_location_id}
-            onValueChange={(value) => setState((prev) => ({ ...prev, pickup_location_id: value, pickup_location_details: "" }))}
+            onValueChange={(value) => setState((prev) => ({ 
+              ...prev, 
+              pickup_location_id: value, 
+              pickup_location_details: "",
+              // Auto-fill return location to match pickup
+              return_location_id: prev.return_location_id || value,
+            }))}
           >
             <SelectTrigger>
               <SelectValue placeholder="Select location" />

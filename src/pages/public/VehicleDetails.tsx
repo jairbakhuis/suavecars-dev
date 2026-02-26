@@ -1,16 +1,24 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useBasePath } from "@/hooks/use-base-path";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { PriceSummary } from "@/components/booking/PriceSummary";
 import { AvailabilityCalendar } from "@/components/booking/AvailabilityCalendar";
 import { TimeSelect } from "@/components/booking/TimeSelect";
-import { usePublicCarModel, useCarModelAvailability } from "@/hooks/use-public-data";
+import { usePublicCarModel, useCarModelAvailability, usePublicLocations } from "@/hooks/use-public-data";
 import { useCurrency } from "@/hooks/use-currency";
 import { useSettings } from "@/hooks/use-settings";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { 
   Car, 
   Users, 
@@ -20,7 +28,8 @@ import {
   ArrowLeft,
   Sparkles,
   Calendar,
-  Shield
+  Shield,
+  MapPin
 } from "lucide-react";
 import { calculateRentalDays } from "@/lib/pricing-utils";
 import { DateRange } from "react-day-picker";
@@ -42,6 +51,9 @@ export default function VehicleDetails() {
 
   const [pickupTime, setPickupTime] = useState(pickupTimeParam);
   const [returnTime, setReturnTime] = useState(returnTimeParam);
+  const [pickupLocation, setPickupLocation] = useState(locationParam || "");
+  const [returnLocation, setReturnLocation] = useState(returnLocationParam || locationParam || "");
+  const [pickupLocationDetails, setPickupLocationDetails] = useState("");
 
   const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
     if (pickupDateParam && returnDateParam) {
@@ -51,6 +63,19 @@ export default function VehicleDetails() {
   });
 
   const { data: carModel, isLoading } = usePublicCarModel(id);
+  const { data: locations } = usePublicLocations();
+
+  // Auto-fill return location when pickup changes
+  useEffect(() => {
+    if (pickupLocation) {
+      setReturnLocation(pickupLocation);
+    }
+  }, [pickupLocation]);
+
+  const selectedPickupLocationData = locations?.find((l) => l.id === pickupLocation);
+  const selectedReturnLocationData = locations?.find((l) => l.id === returnLocation);
+  const showPickupAddressInput = selectedPickupLocationData?.requires_customer_address;
+  const showReturnAddressInput = selectedReturnLocationData?.requires_customer_address && returnLocation !== pickupLocation;
   const { format: formatCurrency } = useCurrency();
   const { getSetting } = useSettings();
   const cutoffHours = getSetting("modification_cutoff_hours", "24");
@@ -67,8 +92,9 @@ export default function VehicleDetails() {
     params.set("return", dateRange.to.toISOString());
     params.set("pickupTime", pickupTime);
     params.set("returnTime", returnTime);
-    if (locationParam) params.set("location", locationParam);
-    if (returnLocationParam) params.set("returnLocation", returnLocationParam);
+    if (pickupLocation) params.set("location", pickupLocation);
+    if (returnLocation) params.set("returnLocation", returnLocation);
+    if (pickupLocationDetails) params.set("locationDetails", pickupLocationDetails);
     navigate(`${basePath}/checkout?${params.toString()}`);
   };
 
@@ -200,6 +226,67 @@ export default function VehicleDetails() {
                   <TimeSelect value={returnTime} onChange={setReturnTime} />
                 </div>
               </div>
+
+              {/* Location Selection */}
+              {locations && locations.length > 0 && (
+                <div className="mt-6 pt-6 border-t" style={{ borderColor: `hsl(var(--dynamic-border, var(--border)))` }}>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">{t("booking.searchForm.pickupLocation")}</label>
+                      <Select value={pickupLocation} onValueChange={(val) => {
+                        setPickupLocation(val);
+                        setReturnLocation(val);
+                      }}>
+                        <SelectTrigger className="w-full">
+                          <div className="flex items-center gap-2 flex-1 min-w-0">
+                            <MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
+                            <SelectValue placeholder={t("booking.searchForm.anyLocation")} />
+                          </div>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {locations.map((location) => (
+                            <SelectItem key={location.id} value={location.id}>
+                              {location.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {showPickupAddressInput && (
+                        <Input
+                          placeholder={t("booking.searchForm.enterLocation", "Enter address or hotel name")}
+                          value={pickupLocationDetails}
+                          onChange={(e) => setPickupLocationDetails(e.target.value)}
+                          className="mt-2"
+                        />
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">{t("booking.searchForm.returnLocation", "Return Location")}</label>
+                      <Select value={returnLocation} onValueChange={setReturnLocation}>
+                        <SelectTrigger className="w-full">
+                          <div className="flex items-center gap-2 flex-1 min-w-0">
+                            <MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
+                            <SelectValue placeholder={t("booking.searchForm.anyLocation")} />
+                          </div>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {locations.map((location) => (
+                            <SelectItem key={location.id} value={location.id}>
+                              {location.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {showReturnAddressInput && (
+                        <Input
+                          placeholder={t("booking.searchForm.enterLocation", "Enter address or hotel name")}
+                          className="mt-2"
+                        />
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
