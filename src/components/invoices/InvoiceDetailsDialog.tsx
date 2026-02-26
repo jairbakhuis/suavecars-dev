@@ -32,6 +32,7 @@ import { useUpdateReservation } from "@/hooks/use-reservations";
 import { useSettings } from "@/hooks/use-settings";
 import { useCurrency } from "@/hooks/use-currency";
 import { downloadInvoicePdf, viewInvoicePdf } from "@/lib/invoice-pdf-generator";
+import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { supabase } from "@/integrations/supabase/client";
 import { openWhatsAppWithDocument } from "@/lib/whatsapp-utils";
 import {
@@ -109,6 +110,13 @@ export function InvoiceDetailsDialog({
   const { getSetting } = useSettings();
   const { format: formatCurrency, currencyCode, formatSimple } = useCurrency();
   const { tenantLogoUrl, tenantName } = useTenant();
+  const { showDual, dualCurrencyCode } = useDualCurrency();
+  const dualRate = (() => {
+    if (!showDual || !dualCurrencyCode) return undefined;
+    const rateSetting = getSetting(`exchange_rate_${dualCurrencyCode}`, "");
+    const parsed = parseFloat(rateSetting);
+    return !isNaN(parsed) && parsed > 0 ? parsed : undefined;
+  })();
   const [isEditing, setIsEditing] = useState(false);
   const [isRecordingPayment, setIsRecordingPayment] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>("pending");
@@ -277,6 +285,8 @@ export function InvoiceDetailsDialog({
         currencyCode,
         logoUrl: tenantLogoUrl || undefined,
         extras: extrasLineItems,
+        dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
+        dualCurrencyRate: dualRate,
       });
     } catch (error) {
       toast.error("Failed to view PDF");
@@ -295,6 +305,8 @@ export function InvoiceDetailsDialog({
         currencyCode,
         logoUrl: tenantLogoUrl || undefined,
         extras: extrasLineItems,
+        dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
+        dualCurrencyRate: dualRate,
       });
       toast.success("Invoice downloaded");
     } catch (error) {
