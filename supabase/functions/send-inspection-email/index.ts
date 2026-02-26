@@ -91,9 +91,11 @@ async function generatePickupDocumentPDF(data: {
   inspectionPhotos?: string[];
   pickupLocationName?: string;
   returnLocationName?: string;
+  dualCurrencyFmt?: (amount: number) => string;
 }): Promise<string> {
   const cs = data.currencySymbol || "€";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
+  const fmtWithDual = (amount: number) => fmt(amount) + (data.dualCurrencyFmt ? data.dualCurrencyFmt(amount) : "");
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -192,9 +194,9 @@ async function generatePickupDocumentPDF(data: {
   doc.setFont("helvetica", "normal");
   doc.text(`Expected Return: ${formatDateShort(data.returnDate)}`, margin, y);
   y += 5;
-  doc.text(`Total Amount: ${fmt(data.totalAmount)}`, margin, y);
+  doc.text(`Total Amount: ${fmtWithDual(data.totalAmount)}`, margin, y);
   if (data.depositAmount && data.depositAmount > 0) {
-    doc.text(`Security Deposit: ${fmt(data.depositAmount)}`, pageWidth / 2, y);
+    doc.text(`Security Deposit: ${fmtWithDual(data.depositAmount)}`, pageWidth / 2, y);
   }
   y += 10;
 
@@ -229,17 +231,17 @@ async function generatePickupDocumentPDF(data: {
   doc.setFont("helvetica", "normal");
 
   if (data.paymentStatus === "paid") {
-    doc.text(`Amount Paid: ${fmt(data.totalAmount)}`, margin + badgeWidth + 5, y);
+    doc.text(`Amount Paid: ${fmtWithDual(data.totalAmount)}`, margin + badgeWidth + 5, y);
   } else if (data.paymentStatus === "partial") {
     const amountPaid = data.amountPaid || 0;
     const amountRemaining = data.amountRemaining || (data.totalAmount - amountPaid);
-    doc.text(`Amount Paid: ${fmt(amountPaid)}`, margin + badgeWidth + 5, y);
+    doc.text(`Amount Paid: ${fmtWithDual(amountPaid)}`, margin + badgeWidth + 5, y);
     y += 5;
     doc.setTextColor(220, 38, 38);
-    doc.text(`Remaining Balance: ${fmt(amountRemaining)}`, margin, y);
+    doc.text(`Remaining Balance: ${fmtWithDual(amountRemaining)}`, margin, y);
     doc.setTextColor(51, 51, 51);
   } else {
-    doc.text(`Amount Due: ${fmt(data.totalAmount)}`, margin + badgeWidth + 5, y);
+    doc.text(`Amount Due: ${fmtWithDual(data.totalAmount)}`, margin + badgeWidth + 5, y);
   }
   y += 10;
 
@@ -820,9 +822,11 @@ function generateSettlementPDF(data: {
   taxRate: number;
   currencySymbol: string;
   notes?: string;
+  dualCurrencyFmt?: (amount: number) => string;
 }): string {
   const cs = data.currencySymbol || "€";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
+  const fmtWithDual = (amount: number) => fmt(amount) + (data.dualCurrencyFmt ? data.dualCurrencyFmt(amount) : "");
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 20;
@@ -906,7 +910,7 @@ function generateSettlementPDF(data: {
   };
 
   // Deposit held
-  addRow("Deposit held:", fmt(data.depositHeld));
+  addRow("Deposit held:", fmtWithDual(data.depositHeld));
 
   // Separator
   doc.setDrawColor(229, 231, 235);
@@ -921,7 +925,7 @@ function generateSettlementPDF(data: {
   y += 7;
 
   if (data.fuelSurcharge > 0) {
-    addRow("Fuel surcharge", `−${fmt(data.fuelSurcharge)}`, [220, 38, 38]);
+    addRow("Fuel surcharge", `−${fmtWithDual(data.fuelSurcharge)}`, [220, 38, 38]);
     if (data.fuelDescription) {
       doc.setFontSize(8);
       doc.setFont("helvetica", "normal");
@@ -934,7 +938,7 @@ function generateSettlementPDF(data: {
   }
 
   if (data.damageCosts > 0) {
-    addRow(`Damage costs (${data.damageCount} item${data.damageCount !== 1 ? "s" : ""})`, `−${fmt(data.damageCosts)}`, [220, 38, 38]);
+    addRow(`Damage costs (${data.damageCount} item${data.damageCount !== 1 ? "s" : ""})`, `−${fmtWithDual(data.damageCosts)}`, [220, 38, 38]);
   } else {
     addRow("Damage costs:", "None", [34, 139, 34]);
   }
@@ -950,12 +954,12 @@ function generateSettlementPDF(data: {
 
   // Deposit applied
   if (data.depositApplied > 0) {
-    addRow("Deposit applied to charges:", fmt(data.depositApplied), [34, 139, 34]);
+    addRow("Deposit applied to charges:", fmtWithDual(data.depositApplied), [34, 139, 34]);
   }
 
   // Result
   if (data.depositRefunded > 0) {
-    addRow("Deposit refunded:", fmt(data.depositRefunded), [34, 139, 34], true);
+    addRow("Deposit refunded:", fmtWithDual(data.depositRefunded), [34, 139, 34], true);
     if (data.refundMethod) {
       doc.setFontSize(9);
       doc.setFont("helvetica", "normal");
@@ -966,9 +970,9 @@ function generateSettlementPDF(data: {
   }
 
   if (data.amountDueFromCustomer > 0) {
-    addRow("Amount due from customer:", fmt(data.amountDueFromCustomer), [220, 38, 38], true);
+    addRow("Amount due from customer:", fmtWithDual(data.amountDueFromCustomer), [220, 38, 38], true);
     if (data.amountCollected > 0) {
-      addRow("Amount collected:", fmt(data.amountCollected), [34, 139, 34]);
+      addRow("Amount collected:", fmtWithDual(data.amountCollected), [34, 139, 34]);
       if (data.paymentMethod) {
         doc.setFontSize(9);
         doc.setFont("helvetica", "normal");
@@ -1105,8 +1109,26 @@ serve(async (req) => {
 
     // Resolve currency symbol from tenant settings
     const currencyCode = getSetting("currency", "EUR");
-    const currencySymbolMap: Record<string, string> = { EUR: "€", USD: "$", GBP: "£", ANG: "ƒ" };
+    const currencySymbolMap: Record<string, string> = { EUR: "€", USD: "$", GBP: "£", ANG: "ƒ", XCG: "ƒ" };
     const currencySymbol = currencySymbolMap[currencyCode] || currencyCode + " ";
+
+    // Dual currency settings
+    const dualEnabled = getSetting("dual_currency_enabled") === "true";
+    const dualCurrencyCode = getSetting("dual_currency_code");
+    const DEFAULT_RATES: Record<string, number> = { USD: 1, EUR: 0.92, XCG: 1.79 };
+    let dualRate = 0;
+    let dualSymbol = "";
+    if (dualEnabled && dualCurrencyCode && dualCurrencyCode !== currencyCode) {
+      const rateStr = getSetting(`exchange_rate_${dualCurrencyCode}`);
+      if (rateStr) {
+        const parsed = parseFloat(rateStr);
+        dualRate = !isNaN(parsed) && parsed > 0 ? parsed : (DEFAULT_RATES[dualCurrencyCode] || 1) / (DEFAULT_RATES[currencyCode] || 1);
+      } else {
+        dualRate = (DEFAULT_RATES[dualCurrencyCode] || 1) / (DEFAULT_RATES[currencyCode] || 1);
+      }
+      dualSymbol = currencySymbolMap[dualCurrencyCode] || dualCurrencyCode + " ";
+    }
+    const fmtDual = (amount: number) => dualRate > 0 ? ` (${dualSymbol}${(amount * dualRate).toFixed(2)})` : "";
 
     let pdfAttachments: { filename: string; content: string }[] = [];
     let emailSubject = "";
@@ -1152,6 +1174,7 @@ serve(async (req) => {
         inspectionPhotos: inspection?.photos || [],
         pickupLocationName: reservation.pickup_locations?.name,
         returnLocationName: reservation.return_locations?.name,
+        dualCurrencyFmt: dualRate > 0 ? (amount: number) => ` (${dualSymbol}${(amount * dualRate).toFixed(2)})` : undefined,
       });
 
       pdfAttachments.push({
@@ -1336,6 +1359,7 @@ serve(async (req) => {
           taxRate,
           currencySymbol: cs,
           notes: settlementInvoice.notes,
+          dualCurrencyFmt: dualRate > 0 ? (amount: number) => ` (${dualSymbol}${(amount * dualRate).toFixed(2)})` : undefined,
         });
 
         pdfAttachments.push({
