@@ -23,6 +23,8 @@ export interface InvoicePDFData {
   currencyCode?: string;
   logoUrl?: string;
   extras?: InvoiceLineItem[];
+  dualCurrencyCode?: string;
+  dualCurrencyRate?: number;
 }
 
 // Color constants — neutral palette
@@ -34,8 +36,9 @@ const TABLE_HEADER_BG = [240, 240, 240] as const;
 const ROW_ALT_BG = [248, 248, 248] as const;
 
 export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
-  const { invoice, companyInfo, taxRate = 0, currencyCode = "EUR", logoUrl, extras = [] } = data;
+  const { invoice, companyInfo, taxRate = 0, currencyCode = "EUR", logoUrl, extras = [], dualCurrencyCode, dualCurrencyRate } = data;
   const fmt = (amount: number) => formatCurrencySimple(amount, currencyCode);
+  const fmtDual = dualCurrencyCode && dualCurrencyRate ? (amount: number) => formatCurrencySimple(amount * dualCurrencyRate, dualCurrencyCode) : null;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
 
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -423,6 +426,13 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   doc.setTextColor(...BLACK);
   doc.text("TOTAL DUE", totalsLabelX, y, { align: "right" });
   doc.text(fmt(invoice.total_amount), col4X - 3, y, { align: "right" });
+  if (fmtDual) {
+    y += 5;
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`(${fmtDual(invoice.total_amount)})`, col4X - 3, y, { align: "right" });
+  }
   y += 10;
 
   // Amount paid / balance due

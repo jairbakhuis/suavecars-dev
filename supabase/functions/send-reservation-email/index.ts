@@ -220,9 +220,14 @@ function generateInvoicePDF(data: {
   amountPaid?: number;
   discountAmount: number;
   logoBase64?: string | null;
+  dualCurrencySymbol?: string;
+  dualCurrencyRate?: number;
 }): string {
   const cs = data.currencySymbol || "$";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
+  const fmtDual = data.dualCurrencySymbol && data.dualCurrencyRate
+    ? (amount: number) => `${data.dualCurrencySymbol}${(amount * data.dualCurrencyRate!).toFixed(2)}`
+    : null;
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -505,6 +510,13 @@ function generateInvoicePDF(data: {
   doc.setTextColor(...BLACK);
   doc.text("TOTAL DUE", totalsLabelX, y, { align: "right" });
   doc.text(fmt(data.totalAmount), col4X - 3, y, { align: "right" });
+  if (fmtDual) {
+    y += 5;
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`(${fmtDual(data.totalAmount)})`, col4X - 3, y, { align: "right" });
+  }
   y += 10;
 
   // Payment status
@@ -1062,6 +1074,25 @@ serve(async (req) => {
     }
     const convert = (amount: number) => amount * exchangeRate;
     const fmt = (amount: number) => `${cs}${convert(amount).toFixed(2)}`;
+
+    // Dual currency settings
+    const dualCurrencyEnabled = getSetting("dual_currency_enabled") === "true";
+    const dualCurrencyCode = getSetting("dual_currency_code", "");
+    let fmtDual: ((amount: number) => string) | null = null;
+    if (dualCurrencyEnabled && dualCurrencyCode && dualCurrencyCode !== baseCurrencyCode) {
+      const dualCs = currencySymbols[dualCurrencyCode] || dualCurrencyCode + " ";
+      const dualRateSetting = getSetting(`exchange_rate_${dualCurrencyCode}`);
+      let dualRate = 1;
+      if (dualRateSetting) {
+        const parsed = parseFloat(dualRateSetting);
+        if (!isNaN(parsed) && parsed > 0) dualRate = parsed;
+      } else {
+        const fromToUsd = DEFAULT_RATES_TO_USD[baseCurrencyCode] || 1;
+        const toToUsd = DEFAULT_RATES_TO_USD[dualCurrencyCode] || 1;
+        dualRate = toToUsd / fromToUsd;
+      }
+      fmtDual = (amount: number) => `${dualCs}${(amount * dualRate).toFixed(2)}`;
+    }
     
     // Downpayment settings
     const downpaymentEnabled = getSetting("downpayment_enabled") === "true";
@@ -1182,6 +1213,14 @@ serve(async (req) => {
       paymentStatus: invoice?.payment_status || "pending",
       amountPaid: convert(invoice?.amount_paid || 0),
       logoBase64,
+      dualCurrencySymbol: fmtDual ? (currencySymbols[dualCurrencyCode] || dualCurrencyCode + " ") : undefined,
+      dualCurrencyRate: fmtDual ? (() => {
+        const r = getSetting(`exchange_rate_${dualCurrencyCode}`);
+        if (r) { const p = parseFloat(r); if (!isNaN(p) && p > 0) return p; }
+        const fromU = DEFAULT_RATES_TO_USD[baseCurrencyCode] || 1;
+        const toU = DEFAULT_RATES_TO_USD[dualCurrencyCode] || 1;
+        return toU / fromU;
+      })() : undefined,
     });
 
     const contractBase64 = generateContractPDF({
@@ -1310,7 +1349,9 @@ serve(async (req) => {
       ` : ''}
       <tr>
         <td style="padding: 12px 0; font-size: 18px; font-weight: bold;">TOTAL</td>
-        <td style="padding: 12px 0; font-size: 18px; font-weight: bold; text-align: right;">${fmt(totalWithTax)}</td>
+        <td style="padding: 12px 0; font-size: 18px; font-weight: bold; text-align: right;">
+          ${fmt(totalWithTax)}${fmtDual ? `<br><span style="font-size: 13px; color: #64748b; font-weight: normal;">(${fmtDual(totalWithTax)})</span>` : ""}
+        </td>
       </tr>
       ${invoice?.payment_status === "paid" ? `
       <tr>

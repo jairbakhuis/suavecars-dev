@@ -41,6 +41,8 @@ export function GeneralSettingsTab() {
   const [downpaymentAmount, setDownpaymentAmount] = useState("");
   const [fuelPricePerEighth, setFuelPricePerEighth] = useState("");
   const [exchangeRates, setExchangeRates] = useState<Record<string, string>>({});
+  const [dualCurrencyEnabled, setDualCurrencyEnabled] = useState(false);
+  const [dualCurrencyCode, setDualCurrencyCode] = useState("");
   const [gracePeriodHours, setGracePeriodHours] = useState("0");
   const [minReservationDays, setMinReservationDays] = useState("1");
   const [openingHoursWeekdays, setOpeningHoursWeekdays] = useState("8:00 - 17:00");
@@ -94,6 +96,11 @@ export function GeneralSettingsTab() {
       if (rateSetting) rates[c.code] = rateSetting.value;
     });
     setExchangeRates(rates);
+
+    const dcEnabled = settings?.find((s) => s.key === "dual_currency_enabled");
+    if (dcEnabled) setDualCurrencyEnabled(dcEnabled.value === "true");
+    const dcCode = settings?.find((s) => s.key === "dual_currency_code");
+    if (dcCode) setDualCurrencyCode(dcCode.value);
 
     const gracePeriodSetting = settings?.find((s) => s.key === "grace_period_hours");
     if (gracePeriodSetting) setGracePeriodHours(gracePeriodSetting.value);
@@ -491,6 +498,62 @@ export function GeneralSettingsTab() {
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Dual Currency Display */}
+          <div className="space-y-3 border-t pt-4">
+            <div className="flex items-center justify-between max-w-sm">
+              <div>
+                <Label className="text-base font-medium">{t("settings.dualCurrency", "Dual Currency Display")}</Label>
+                <p className="text-sm text-muted-foreground">
+                  {t("settings.dualCurrencyDescription", "Show a secondary currency alongside your base currency in the dashboard, invoices, and emails.")}
+                </p>
+              </div>
+              <Switch
+                checked={dualCurrencyEnabled}
+                onCheckedChange={async (enabled) => {
+                  setDualCurrencyEnabled(enabled);
+                  try {
+                    await updateSetting.mutateAsync({ key: "dual_currency_enabled", value: enabled.toString() });
+                    toast.success(t("settings.saved"));
+                  } catch {
+                    toast.error(t("settings.saveFailed"));
+                    setDualCurrencyEnabled(!enabled);
+                  }
+                }}
+              />
+            </div>
+            {dualCurrencyEnabled && (
+              <div className="max-w-sm">
+                <Label>{t("settings.secondaryCurrency", "Secondary Currency")}</Label>
+                <Select
+                  value={dualCurrencyCode}
+                  onValueChange={async (code) => {
+                    setDualCurrencyCode(code);
+                    try {
+                      await updateSetting.mutateAsync({ key: "dual_currency_code", value: code });
+                      toast.success(t("settings.saved"));
+                    } catch {
+                      toast.error(t("settings.saveFailed"));
+                    }
+                  }}
+                >
+                  <SelectTrigger className="mt-1">
+                    <SelectValue placeholder={t("settings.selectCurrency", "Select currency")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SUPPORTED_CURRENCIES.filter((c) => c.code !== currency).map((curr) => (
+                      <SelectItem key={curr.code} value={curr.code}>
+                        <span className="flex items-center gap-2">
+                          <span className="font-mono">{curr.symbol}</span>
+                          <span>{curr.code} - {curr.name}</span>
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

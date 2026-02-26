@@ -36,6 +36,8 @@ import {
 } from "@/lib/invoice-pdf-generator";
 import { downloadContractPdf } from "@/lib/pdf-generator";
 import { Client } from "@/hooks/use-clients";
+import { useDualCurrency } from "@/hooks/use-dual-currency";
+import { useSettings } from "@/hooks/use-settings";
 import {
   Download,
   Eye,
@@ -87,6 +89,14 @@ export function ReservationDocumentsCard({
   const vehicleName = `${carModel?.brand || ""} ${carModel?.model || ""}`.trim();
   const currencyCode = settings.currencyCode || "EUR";
   const { tenantLogoUrl } = useTenant();
+  const { showDual, dualCurrencyCode } = useDualCurrency();
+  const { getSetting: getSettingFn } = useSettings();
+  const dualRate = (() => {
+    if (!showDual || !dualCurrencyCode) return undefined;
+    const rateSetting = getSettingFn(`exchange_rate_${dualCurrencyCode}`, "");
+    const parsed = parseFloat(rateSetting);
+    return !isNaN(parsed) && parsed > 0 ? parsed : undefined;
+  })();
   const formatCurrency = (amount: number) => formatCurrencyUtil(amount, currencyCode);
 
   // Separate rental, damage, and settlement invoices
@@ -466,6 +476,8 @@ export function ReservationDocumentsCard({
       taxRate: settings.taxRate,
       currencyCode: settings.currencyCode || "EUR",
       logoUrl: tenantLogoUrl || undefined,
+      dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
+      dualCurrencyRate: dualRate,
     };
   };
 
@@ -488,6 +500,8 @@ export function ReservationDocumentsCard({
       taxRate: settings.taxRate,
       currencyCode: settings.currencyCode || "EUR",
       logoUrl: tenantLogoUrl || undefined,
+      dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
+      dualCurrencyRate: dualRate,
     };
   };
 
@@ -510,6 +524,8 @@ export function ReservationDocumentsCard({
       taxRate: settings.taxRate,
       currencyCode: settings.currencyCode || "EUR",
       logoUrl: tenantLogoUrl || undefined,
+      dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
+      dualCurrencyRate: dualRate,
     };
   };
 
