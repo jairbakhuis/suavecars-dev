@@ -162,7 +162,7 @@ export function InvoiceDetailsDialog({
   const companyInfo = {
     name: getSetting("business_name") || tenantName || "Car Rental Company",
     address: getSetting("business_address") || undefined,
-    phone: getSetting("business_phone") || undefined,
+    phone: getSetting("whatsapp_number") || undefined,
     email: getSetting("business_email") || undefined,
   };
 

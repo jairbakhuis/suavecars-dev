@@ -16,6 +16,7 @@ import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-setti
 import { languages } from "@/i18n/config";
 import { toast } from "sonner";
 import { Loader2, Percent, Banknote, Globe, Coins, MessageCircle, Upload, X, ImageIcon, Clock, Fuel, CalendarIcon, MapPin } from "lucide-react";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { SUPPORTED_CURRENCIES, formatCurrencySimple } from "@/hooks/use-currency";
 import { EmailSettingsCard } from "./EmailSettingsCard";
 import { supabase } from "@/integrations/supabase/client";
@@ -626,15 +627,24 @@ export function GeneralSettingsTab() {
         <CardContent>
           <div className="grid gap-4 max-w-sm">
             <div className="space-y-2">
-              <Label htmlFor="whatsapp-number">{t("settings.phoneNumber")}</Label>
-              <Input
-                id="whatsapp-number"
-                type="tel"
+              <Label>{t("settings.phoneNumber")}</Label>
+              <PhoneInput
                 value={whatsappNumber}
-                onChange={(e) => setWhatsappNumber(e.target.value)}
-                onBlur={handleWhatsappBlur}
-                placeholder="+31612345678"
+                onChange={(val) => {
+                  setWhatsappNumber(val);
+                }}
+                placeholder="612345678"
               />
+              <div className="pt-1">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleWhatsappBlur}
+                  disabled={!whatsappNumber}
+                >
+                  {t("common.save", "Save")}
+                </Button>
+              </div>
             </div>
           </div>
         </CardContent>
