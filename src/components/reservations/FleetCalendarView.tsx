@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   format,
   addDays,
+  addMonths,
   startOfWeek,
   endOfWeek,
   startOfMonth,
@@ -12,6 +13,7 @@ import {
   isWeekend,
   isBefore,
   isAfter,
+  isSameMonth,
   max as dateMax,
   min as dateMin,
 } from "date-fns";
@@ -35,7 +37,7 @@ interface FleetCalendarViewProps {
   onVehicleClick?: (vehicle: Vehicle) => void;
 }
 
-type ViewMode = "week" | "month";
+type ViewMode = "week" | "month" | "half-year";
 
 const STATUS_COLORS: Record<string, string> = {
   confirmed: "bg-blue-500",
@@ -72,6 +74,9 @@ export function FleetCalendarView({
     if (viewMode === "week") {
       start = startOfWeek(currentDate, { weekStartsOn: 1 });
       end = endOfWeek(currentDate, { weekStartsOn: 1 });
+    } else if (viewMode === "half-year") {
+      start = startOfMonth(currentDate);
+      end = endOfMonth(addMonths(currentDate, 5));
     } else {
       start = startOfMonth(currentDate);
       end = endOfMonth(currentDate);
@@ -90,8 +95,13 @@ export function FleetCalendarView({
   );
 
   const navigate = (direction: number) => {
-    const offset = viewMode === "week" ? 7 : 30;
-    setCurrentDate((d) => addDays(d, direction * offset));
+    if (viewMode === "week") {
+      setCurrentDate((d) => addDays(d, direction * 7));
+    } else if (viewMode === "half-year") {
+      setCurrentDate((d) => addMonths(d, direction * 6));
+    } else {
+      setCurrentDate((d) => addMonths(d, direction));
+    }
   };
 
   const goToToday = () => setCurrentDate(new Date());
@@ -118,7 +128,7 @@ export function FleetCalendarView({
     return { left: `${left}px`, width: `${width}px` };
   };
 
-  const MIN_COL_WIDTH = viewMode === "week" ? 120 : 44;
+  const MIN_COL_WIDTH = viewMode === "week" ? 120 : viewMode === "half-year" ? 20 : 44;
 
   // Measure container to stretch columns
   const [containerWidth, setContainerWidth] = useState(0);
@@ -179,6 +189,14 @@ export function FleetCalendarView({
             >
               {t("calendar.month")}
             </Button>
+            <Button
+              variant={viewMode === "half-year" ? "default" : "ghost"}
+              size="sm"
+              className="h-7 px-3 text-xs"
+              onClick={() => setViewMode("half-year")}
+            >
+              {t("calendar.halfYear")}
+            </Button>
           </div>
         </div>
 
@@ -218,24 +236,60 @@ export function FleetCalendarView({
             {/* Scrollable date grid */}
             <div ref={measureRef} className="flex-1 overflow-x-auto">
               <div style={{ minWidth: days.length * COL_WIDTH }}>
+                {/* Month separator headers for half-year view */}
+                {viewMode === "half-year" && (
+                  <div className="h-6 border-b bg-muted/70 flex">
+                    {(() => {
+                      const monthGroups: { label: string; span: number }[] = [];
+                      let currentMonth = "";
+                      days.forEach((day) => {
+                        const label = format(day, "MMM yyyy", { locale });
+                        if (label !== currentMonth) {
+                          monthGroups.push({ label, span: 1 });
+                          currentMonth = label;
+                        } else {
+                          monthGroups[monthGroups.length - 1].span++;
+                        }
+                      });
+                      return monthGroups.map((g) => (
+                        <div
+                          key={g.label}
+                          className="flex-shrink-0 flex items-center justify-center border-r text-[10px] font-semibold text-muted-foreground"
+                          style={{ width: g.span * COL_WIDTH }}
+                        >
+                          {g.label}
+                        </div>
+                      ));
+                    })()}
+                  </div>
+                )}
                 {/* Date headers */}
-                <div className="h-10 border-b bg-muted/50 flex">
+                <div className={cn("border-b bg-muted/50 flex", viewMode === "half-year" ? "h-6" : "h-10")}>
                   {days.map((day) => (
                     <div
                       key={day.toISOString()}
                       className={cn(
                         "flex-shrink-0 flex flex-col items-center justify-center border-r text-xs",
                         isToday(day) && "bg-primary/10 font-bold text-primary",
-                        isWeekend(day) && !isToday(day) && "bg-muted/80"
+                        isWeekend(day) && !isToday(day) && "bg-muted/80",
+                        viewMode === "half-year" && day.getDate() === 1 && "border-l-2 border-l-muted-foreground/30"
                       )}
                       style={{ width: COL_WIDTH }}
                     >
-                      <span className="leading-none">
-                        {format(day, viewMode === "week" ? "EEE" : "E", { locale })}
-                      </span>
-                      <span className="leading-none mt-0.5 text-[10px]">
-                        {format(day, "d", { locale })}
-                      </span>
+                      {viewMode === "half-year" ? (
+                        <span className="leading-none text-[9px]">
+                          {day.getDate()}
+                        </span>
+                      ) : (
+                        <>
+                          <span className="leading-none">
+                            {format(day, viewMode === "week" ? "EEE" : "E", { locale })}
+                          </span>
+                          <span className="leading-none mt-0.5 text-[10px]">
+                            {format(day, "d", { locale })}
+                          </span>
+                        </>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -254,7 +308,8 @@ export function FleetCalendarView({
                           className={cn(
                             "flex-shrink-0 border-r h-full",
                             isToday(day) && "bg-primary/5",
-                            isWeekend(day) && !isToday(day) && "bg-muted/40"
+                            isWeekend(day) && !isToday(day) && "bg-muted/40",
+                            viewMode === "half-year" && day.getDate() === 1 && "border-l-2 border-l-muted-foreground/30"
                           )}
                           style={{ width: COL_WIDTH }}
                         />
