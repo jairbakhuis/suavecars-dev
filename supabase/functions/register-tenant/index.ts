@@ -120,19 +120,7 @@ Deno.serve(async (req) => {
       // OAuth user already exists — just use their ID
       userId = existingUserId;
     } else {
-      // Check if email already exists
-      const { data: existingUsers } = await supabase.auth.admin.listUsers();
-      const emailExists = existingUsers?.users?.some(
-        (u) => u.email?.toLowerCase() === email.toLowerCase()
-      );
-      if (emailExists) {
-        return new Response(
-          JSON.stringify({ error: "An account with this email already exists. Please sign in instead." }),
-          { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      // Create auth user (email NOT auto-confirmed)
+      // Create auth user (email NOT auto-confirmed) - let Supabase handle duplicate detection
       const { data: authData, error: authError } = await supabase.auth.admin.createUser({
         email: email.toLowerCase().trim(),
         password,
@@ -145,6 +133,13 @@ Deno.serve(async (req) => {
 
       if (authError || !authData.user) {
         console.error("Auth user creation failed:", authError);
+        const errorMsg = authError?.message?.toLowerCase() || "";
+        if (errorMsg.includes("already") || errorMsg.includes("duplicate") || errorMsg.includes("exists")) {
+          return new Response(
+            JSON.stringify({ error: "An account with this email already exists. Please sign in instead." }),
+            { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
         return new Response(
           JSON.stringify({ error: authError?.message || "Failed to create user account" }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
