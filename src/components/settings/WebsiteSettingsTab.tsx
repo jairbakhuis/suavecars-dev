@@ -946,15 +946,6 @@ export function WebsiteSettingsTab() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="social_whatsapp">WhatsApp Number</Label>
-              <Input
-                id="social_whatsapp"
-                defaultValue={getSetting("social_whatsapp")}
-                onBlur={(e) => handleUpdateSetting("social_whatsapp", e.target.value)}
-                placeholder="+31612345678"
-              />
-            </div>
-            <div className="space-y-2">
               <Label htmlFor="social_google_maps">Google Maps URL</Label>
               <Input
                 id="social_google_maps"
@@ -1018,23 +1009,10 @@ export function WebsiteSettingsTab() {
             <Phone className="h-5 w-5" />
             Contact Information
           </CardTitle>
-          <CardDescription>Contact details displayed throughout the website.</CardDescription>
+          <CardDescription>Contact details displayed throughout the website. Phone number is managed in General Settings → WhatsApp Number.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="business_phone" className="flex items-center gap-2">
-                <Phone className="h-4 w-4" />
-                Phone
-              </Label>
-              <Input
-                id="business_phone"
-                type="tel"
-                defaultValue={getSetting("business_phone")}
-                onBlur={(e) => handleUpdateSetting("business_phone", e.target.value)}
-                placeholder="+1 234 567 890"
-              />
-            </div>
             <div className="space-y-2">
               <Label htmlFor="business_email" className="flex items-center gap-2">
                 <Mail className="h-4 w-4" />
@@ -1059,6 +1037,29 @@ export function WebsiteSettingsTab() {
               defaultValue={getSetting("business_address")}
               onBlur={(e) => handleUpdateSetting("business_address", e.target.value)}
               placeholder="123 Main Street, Amsterdam, Netherlands"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* WhatsApp Button Toggle */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <MessageSquare className="h-5 w-5" />
+            WhatsApp Chat Button
+          </CardTitle>
+          <CardDescription>Show a floating WhatsApp button on your public website so customers can easily chat with you. The phone number is set in General Settings.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between max-w-sm">
+            <div className="space-y-0.5">
+              <Label>Show WhatsApp Button</Label>
+              <p className="text-xs text-muted-foreground">Displays a floating chat button in the bottom-right corner.</p>
+            </div>
+            <Switch
+              checked={getSetting("whatsapp_button_enabled") === "true"}
+              onCheckedChange={(checked) => handleUpdateSetting("whatsapp_button_enabled", checked ? "true" : "false")}
             />
           </div>
         </CardContent>

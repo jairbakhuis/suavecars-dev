@@ -17,6 +17,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { useTranslation } from "react-i18next";
 
 import { CurrencySwitcher } from "@/components/public/CurrencySwitcher";
+import { FloatingWhatsAppButton } from "@/components/public/FloatingWhatsAppButton";
 import { useBasePath } from "@/hooks/use-base-path";
 
 interface PublicLayoutProps {
@@ -66,7 +67,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
     settings.find((s) => s.key === key)?.value || defaultValue;
 
   const businessName = tenantName || getSetting("business_name", "Car Rental");
-  const businessPhone = getSetting("business_phone", "");
+  const businessPhone = getSetting("whatsapp_number", "");
   const businessEmail = getSetting("business_email", "");
   const businessAddress = getSetting("business_address", "");
   const logoUrl = getSetting("website_logo_url");
@@ -356,7 +357,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
           </div>
         </footer>
       </div>
+      <FloatingWhatsAppButton settings={settings} />
     </DynamicTheme>
-    
   );
 }
