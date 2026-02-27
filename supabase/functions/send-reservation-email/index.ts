@@ -899,7 +899,8 @@ serve(async (req) => {
       };
       
       const senderName = getEmailSetting("email_sender_name", getEmailSetting("business_name", getEmailSetting("company_name", "Car Rental")));
-      const replyToAddr = getEmailSetting("email_reply_to", getEmailSetting("business_email", getEmailSetting("company_email")));
+      const replyToAddr = (getEmailSetting("email_reply_to", getEmailSetting("business_email", getEmailSetting("company_email"))) || "").trim() || undefined;
+      console.log("[custom-email] reply_to resolved to:", replyToAddr || "(none)");
 
       const customEmailHtml = `
 <!DOCTYPE html>
@@ -968,7 +969,7 @@ serve(async (req) => {
 
       // Add Reply-To if configured
       if (replyToAddr) {
-        emailOptions.replyTo = replyToAddr;
+        emailOptions.reply_to = replyToAddr;
       }
 
       const { error: emailError } = await resend.emails.send(emailOptions);
@@ -1103,7 +1104,8 @@ serve(async (req) => {
     
     // Email settings
     const emailSenderName = getSetting("email_sender_name", companyName);
-    const emailReplyTo = getSetting("email_reply_to", companyEmail);
+    const emailReplyTo = (getSetting("email_reply_to", companyEmail) || "").trim() || undefined;
+    console.log("[rental-docs-email] reply_to resolved to:", emailReplyTo || "(none)");
 
     // Build manage reservation URL
     const siteUrl = Deno.env.get("SITE_URL") || getSetting("site_url", "https://saas.suavecars.com");
@@ -1483,7 +1485,7 @@ serve(async (req) => {
 
     // Add Reply-To if configured
     if (emailReplyTo) {
-      emailOptions.replyTo = emailReplyTo;
+      emailOptions.reply_to = emailReplyTo;
     }
 
     const { error: emailError } = await resend.emails.send(emailOptions);

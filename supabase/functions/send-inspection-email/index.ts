@@ -1080,7 +1080,8 @@ serve(async (req) => {
     const companyPhone = getSetting("business_phone", getSetting("company_phone"));
     const companyEmail = getSetting("business_email", getSetting("company_email"));
     const emailSenderName = getSetting("email_sender_name", companyName);
-    const emailReplyTo = getSetting("email_reply_to", companyEmail);
+    const emailReplyTo = (getSetting("email_reply_to", companyEmail) || "").trim() || undefined;
+    console.log("[inspection-email] reply_to resolved to:", emailReplyTo || "(none)");
 
     // Fetch contract
     const { data: contract } = await supabase
@@ -1477,7 +1478,7 @@ serve(async (req) => {
     };
 
     if (emailReplyTo) {
-      emailOptions.replyTo = emailReplyTo;
+      emailOptions.reply_to = emailReplyTo;
     }
 
     const { error: emailError } = await resend.emails.send(emailOptions);

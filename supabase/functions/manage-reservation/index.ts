@@ -352,7 +352,8 @@ async function sendNotificationEmail(
 
     const companyName = getSetting("business_name", getSetting("company_name", "Car Rental"));
     const senderName = getSetting("email_sender_name", companyName);
-    const replyTo = getSetting("email_reply_to", getSetting("business_email", getSetting("company_email")));
+    const replyTo = (getSetting("email_reply_to", getSetting("business_email", getSetting("company_email"))) || "").trim() || undefined;
+    console.log("[manage-reservation] reply_to resolved to:", replyTo || "(none)");
     const currencyCode = getSetting("currency", "EUR");
     const currencySymbols: Record<string, string> = { EUR: "€", USD: "$", XCG: "ƒ" };
     const cs = currencySymbols[currencyCode] || currencyCode + " ";
@@ -415,7 +416,7 @@ async function sendNotificationEmail(
       subject,
       html,
     };
-    if (replyTo) emailOptions.replyTo = replyTo;
+    if (replyTo) emailOptions.reply_to = replyTo;
     await resend.emails.send(emailOptions);
     console.log(`${type} email sent to client:`, client.email);
 
