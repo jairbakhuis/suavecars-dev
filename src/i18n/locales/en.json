@@ -1076,6 +1076,7 @@
     "today": "Today",
     "week": "Week",
     "month": "Month",
+    "halfYear": "6 Months",
     "maintenance": "Maintenance",
     "blocked": "Vehicle is blocked for maintenance",
     "noVehicles": "No vehicles found"
