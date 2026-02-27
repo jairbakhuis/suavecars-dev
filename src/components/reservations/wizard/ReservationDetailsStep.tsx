@@ -60,14 +60,15 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
     country: "",
   });
 
-  // Filter vehicles that are available for the selected date range
+  // Filter vehicles that are available for the selected date range (including times)
   const getAvailableVehicles = () => {
     if (!state.start_date || !state.end_date) {
       return vehicles.filter((v) => v.status !== "maintenance");
     }
 
-    const startDate = state.start_date;
-    const endDate = state.end_date;
+    // Use combined date+time for accurate overlap detection
+    const startDateTime = combineDateAndTime(state.start_date, state.pickup_time);
+    const endDateTime = combineDateAndTime(state.end_date, state.return_time);
 
     return vehicles.filter((vehicle) => {
       if (vehicle.status === "maintenance") return false;
@@ -80,7 +81,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
 
         const reservationStart = new Date(reservation.start_date);
         const reservationEnd = new Date(reservation.end_date);
-        return startDate <= reservationEnd && reservationStart <= endDate;
+        return startDateTime < reservationEnd && reservationStart < endDateTime;
       });
 
       return !hasConflict;
