@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
       // OAuth user already exists — just use their ID
       userId = existingUserId;
     } else {
-      // Create auth user (email NOT auto-confirmed) - let Supabase handle duplicate detection
+      // Try to create auth user first
       const { data: authData, error: authError } = await supabase.auth.admin.createUser({
         email: email.toLowerCase().trim(),
         password,
@@ -131,22 +131,77 @@ Deno.serve(async (req) => {
         },
       });
 
-      if (authError || !authData.user) {
+      if (authError) {
         console.error("Auth user creation failed:", authError);
+        const errorCode = (authError as any)?.code || "";
         const errorMsg = authError?.message?.toLowerCase() || "";
-        if (errorMsg.includes("already") || errorMsg.includes("duplicate") || errorMsg.includes("exists")) {
+
+        // If user already exists, check if they have any tenant memberships
+        if (errorCode === "email_exists" || errorMsg.includes("already") || errorMsg.includes("exists")) {
+          // Look up the existing user and check if they have tenants
+          const { data: listData } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1 });
+          // Search by email from all users
+          const { data: allUsers } = await supabase.auth.admin.listUsers({ perPage: 1000 });
+          const existingUser = allUsers?.users?.find(
+            (u) => u.email?.toLowerCase() === email.toLowerCase().trim()
+          );
+
+          if (existingUser) {
+            // Check if user has any tenant memberships
+            const { data: memberships } = await supabase
+              .from("tenant_memberships")
+              .select("id")
+              .eq("user_id", existingUser.id)
+              .limit(1);
+
+            if (!memberships || memberships.length === 0) {
+              // User exists but has no tenants — delete and recreate
+              await supabase.auth.admin.deleteUser(existingUser.id);
+              // Clean up any leftover data
+              await supabase.from("profiles").delete().eq("user_id", existingUser.id);
+              await supabase.from("user_roles").delete().eq("user_id", existingUser.id);
+              await supabase.from("authorized_admin_emails").delete().eq("email", email.toLowerCase().trim());
+
+              // Recreate
+              const { data: newAuthData, error: newAuthError } = await supabase.auth.admin.createUser({
+                email: email.toLowerCase().trim(),
+                password,
+                email_confirm: false,
+                user_metadata: {
+                  first_name: firstName?.trim() || "",
+                  last_name: lastName?.trim() || "",
+                },
+              });
+
+              if (newAuthError || !newAuthData.user) {
+                console.error("Retry auth user creation failed:", newAuthError);
+                return new Response(
+                  JSON.stringify({ error: newAuthError?.message || "Failed to create user account" }),
+                  { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+                );
+              }
+              userId = newAuthData.user.id;
+            } else {
+              return new Response(
+                JSON.stringify({ error: "An account with this email already exists. Please sign in instead." }),
+                { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+              );
+            }
+          } else {
+            return new Response(
+              JSON.stringify({ error: "An account with this email already exists. Please sign in instead." }),
+              { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+        } else {
           return new Response(
-            JSON.stringify({ error: "An account with this email already exists. Please sign in instead." }),
-            { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            JSON.stringify({ error: authError?.message || "Failed to create user account" }),
+            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
-        return new Response(
-          JSON.stringify({ error: authError?.message || "Failed to create user account" }),
-          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+      } else {
+        userId = authData.user!.id;
       }
-
-      userId = authData.user.id;
     }
 
     // 2. Create tenant record
