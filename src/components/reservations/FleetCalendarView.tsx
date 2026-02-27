@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
   format,
@@ -61,7 +61,7 @@ export function FleetCalendarView({
 }: FleetCalendarViewProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language === "nl" ? nl : enUS;
-  const scrollRef = useRef<HTMLDivElement>(null);
+  
 
   const [viewMode, setViewMode] = useState<ViewMode>("week");
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -106,19 +106,42 @@ export function FleetCalendarView({
     });
   };
 
-  const getBarStyle = (reservation: Reservation) => {
+  const getBarStyle = (reservation: Reservation, colWidth: number) => {
     const rStart = new Date(reservation.start_date);
     const rEnd = new Date(reservation.end_date);
     const visibleStart = dateMax([rStart, startDate]);
     const visibleEnd = dateMin([rEnd, endDate]);
     const startOffset = differenceInDays(visibleStart, startDate);
     const duration = differenceInDays(visibleEnd, visibleStart) + 1;
-    const left = startOffset * COL_WIDTH;
-    const width = duration * COL_WIDTH;
+    const left = startOffset * colWidth;
+    const width = duration * colWidth;
     return { left: `${left}px`, width: `${width}px` };
   };
 
-  const COL_WIDTH = viewMode === "week" ? 120 : 44;
+  const MIN_COL_WIDTH = viewMode === "week" ? 120 : 44;
+
+  // Measure container to stretch columns
+  const [containerWidth, setContainerWidth] = useState(0);
+  const measureRef = useRef<HTMLDivElement>(null);
+
+  const COL_WIDTH = useMemo(() => {
+    if (containerWidth <= 0) return MIN_COL_WIDTH;
+    const naturalWidth = containerWidth / days.length;
+    return Math.max(MIN_COL_WIDTH, naturalWidth);
+  }, [containerWidth, days.length, MIN_COL_WIDTH]);
+
+  // Observe container size
+  useEffect(() => {
+    const el = measureRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setContainerWidth(entry.contentRect.width);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -193,7 +216,7 @@ export function FleetCalendarView({
             </div>
 
             {/* Scrollable date grid */}
-            <div ref={scrollRef} className="flex-1 overflow-x-auto">
+            <div ref={measureRef} className="flex-1 overflow-x-auto">
               <div style={{ minWidth: days.length * COL_WIDTH }}>
                 {/* Date headers */}
                 <div className="h-10 border-b bg-muted/50 flex">
@@ -276,7 +299,7 @@ export function FleetCalendarView({
                       {/* Reservation bars */}
                       {!isMaintenance &&
                         vehicleReservations.map((res) => {
-                          const barStyle = getBarStyle(res);
+                          const barStyle = getBarStyle(res, COL_WIDTH);
                           const clientName = res.clients
                             ? `${res.clients.first_name} ${res.clients.last_name}`
                             : "—";
