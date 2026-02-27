@@ -277,14 +277,65 @@ Deno.serve(async (req) => {
 
     // 6. Send confirmation email only for new (non-OAuth) users
     if (!existingUserId && email && password) {
-      const { error: inviteError } = await supabase.auth.admin.generateLink({
+      const resendApiKey = Deno.env.get("RESEND_API_KEY");
+
+      // Generate confirmation link
+      const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
         type: "signup",
         email: email.toLowerCase().trim(),
         password,
       });
 
-      if (inviteError) {
-        console.error("Failed to generate confirmation link:", inviteError);
+      if (linkError) {
+        console.error("Failed to generate confirmation link:", linkError);
+      } else if (resendApiKey && linkData?.properties?.action_link) {
+        const confirmLink = linkData.properties.action_link;
+        const PLATFORM_URL = "https://saas.suavecars.com";
+
+        // Send confirmation email via Resend
+        try {
+          const emailResponse = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${resendApiKey}`,
+            },
+            body: JSON.stringify({
+              from: `SuaveCars <noreply@suavecars.com>`,
+              to: [email.toLowerCase().trim()],
+              subject: `Verify your ${companyName.trim()} account`,
+              html: `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; padding: 40px; margin: 0;">
+  <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; padding: 40px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+    <h1 style="color: #18181b; margin-top: 0;">Welcome to SuaveCars!</h1>
+    <p style="color: #3f3f46; line-height: 1.6;">
+      Your rental business <strong>${companyName.trim()}</strong> has been created. Please verify your email to get started.
+    </p>
+    <div style="margin: 24px 0;">
+      <a href="${confirmLink}" style="display: inline-block; background: #18181b; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 500;">Verify Email & Get Started</a>
+    </div>
+    <p style="color: #a1a1aa; font-size: 13px; margin-top: 32px;">
+      This link expires in 24 hours. If you didn't create this account, you can safely ignore this email.
+    </p>
+  </div>
+</body>
+</html>`,
+            }),
+          });
+
+          if (!emailResponse.ok) {
+            const errorText = await emailResponse.text();
+            console.error("Resend email send failed:", errorText);
+          } else {
+            console.log("Confirmation email sent to:", email);
+          }
+        } catch (emailErr) {
+          console.error("Failed to send confirmation email:", emailErr);
+        }
+      } else {
+        console.error("Cannot send confirmation email: missing RESEND_API_KEY or action_link");
       }
     }
 
