@@ -249,7 +249,7 @@ export function GeneralSettingsTab() {
   };
 
   const handleWhatsappBlur = () => {
-    if (whatsappNumber) autoSave("whatsapp_number", whatsappNumber);
+    if (whatsappNumber) autoSave("whatsapp_number", whatsappNumber, { is_public: true });
   };
 
   const handleDownpaymentFieldBlur = (key: string, value: string) => {
