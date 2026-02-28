@@ -481,8 +481,7 @@ const Invoices = () => {
       header: "Paid",
       accessorKey: "amount_paid" as const,
       cell: (row: Invoice) => {
-        const totals = reservationTotals.get(row.reservation_id);
-        const paid = totals?.paid ?? (row.amount_paid || 0);
+        const paid = row.amount_paid || 0;
         return (
           <div>
             <span className="text-emerald-600">{formatCurrency(paid)}</span>
@@ -492,16 +491,13 @@ const Invoices = () => {
       },
       sortable: true,
       sortFn: (a: Invoice, b: Invoice) => {
-        const aPaid = reservationTotals.get(a.reservation_id)?.paid ?? (a.amount_paid || 0);
-        const bPaid = reservationTotals.get(b.reservation_id)?.paid ?? (b.amount_paid || 0);
-        return aPaid - bPaid;
+        return (a.amount_paid || 0) - (b.amount_paid || 0);
       },
     },
     {
       header: "Balance",
       cell: (row: Invoice) => {
-        const totals = reservationTotals.get(row.reservation_id);
-        const balance = totals?.balance ?? getInvoiceBalance(row);
+        const balance = getInvoiceBalance(row);
         return (
           <div>
             {balance > 0 ? (
@@ -515,9 +511,7 @@ const Invoices = () => {
       },
       sortable: true,
       sortFn: (a: Invoice, b: Invoice) => {
-        const aBal = reservationTotals.get(a.reservation_id)?.balance ?? getInvoiceBalance(a);
-        const bBal = reservationTotals.get(b.reservation_id)?.balance ?? getInvoiceBalance(b);
-        return aBal - bBal;
+        return getInvoiceBalance(a) - getInvoiceBalance(b);
       },
     },
     {
