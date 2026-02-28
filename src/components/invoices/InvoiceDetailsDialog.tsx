@@ -110,12 +110,21 @@ export function InvoiceDetailsDialog({
   const { getSetting } = useSettings();
   const { format: formatCurrency, currencyCode, formatSimple } = useCurrency();
   const { tenantLogoUrl, tenantName } = useTenant();
-  const { showDual, dualCurrencyCode } = useDualCurrency();
+  const { showDual, dualCurrencyCode, formatDual } = useDualCurrency();
   const dualRate = (() => {
     if (!showDual || !dualCurrencyCode) return undefined;
     const rateSetting = getSetting(`exchange_rate_${dualCurrencyCode}`, "");
     const parsed = parseFloat(rateSetting);
-    return !isNaN(parsed) && parsed > 0 ? parsed : undefined;
+    if (!isNaN(parsed) && parsed > 0) return parsed;
+    // Fallback: derive rate from formatDual (same logic as useDualCurrency hook)
+    const testResult = formatDual(1);
+    if (!testResult) return undefined;
+    // Use default rates as fallback
+    const DEFAULT_RATES: Record<string, number> = { USD: 1, EUR: 0.92, XCG: 1.79 };
+    const baseCurrency = currencyCode || "EUR";
+    const fromToUsd = DEFAULT_RATES[baseCurrency] || 1;
+    const toToUsd = DEFAULT_RATES[dualCurrencyCode] || 1;
+    return toToUsd / fromToUsd;
   })();
   const [isEditing, setIsEditing] = useState(false);
   const [isRecordingPayment, setIsRecordingPayment] = useState(false);

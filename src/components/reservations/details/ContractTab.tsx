@@ -71,10 +71,10 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
 
   // Get custom template and company info from settings
   const customTemplate = settings.find((s) => s.key === "contract_template")?.value;
-  const companyName = settings.find((s) => s.key === "company_name")?.value || "Car Rental Company";
-  const companyAddress = settings.find((s) => s.key === "company_address")?.value;
-  const companyPhone = settings.find((s) => s.key === "company_phone")?.value;
-  const companyEmail = settings.find((s) => s.key === "company_email")?.value;
+  const companyName = settings.find((s) => s.key === "business_name")?.value || "Car Rental Company";
+  const companyAddress = settings.find((s) => s.key === "business_address")?.value;
+  const companyPhone = settings.find((s) => s.key === "business_phone")?.value || settings.find((s) => s.key === "whatsapp_number")?.value;
+  const companyEmail = settings.find((s) => s.key === "business_email")?.value;
   const taxRateSetting = settings.find((s) => s.key === "tax_rate")?.value;
   const taxRate = taxRateSetting ? parseFloat(taxRateSetting) : 0;
   const currencyCode = settings.find((s) => s.key === "currency")?.value || "EUR";
@@ -146,6 +146,10 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
     const contractData: ContractData = {
       contractNumber: contract?.contract_number || reservation.reservation_number,
       date: new Date(),
+      companyName,
+      companyAddress,
+      companyPhone,
+      companyEmail,
       clientName: `${client?.first_name || ""} ${client?.last_name || ""}`.trim(),
       clientPhone: client?.phone || "",
       clientEmail: client?.email || "",

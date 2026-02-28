@@ -75,10 +75,10 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
 
   // Get settings values
   const contractTemplate = settings.find((s) => s.key === "contract_template")?.value || DEFAULT_TEMPLATE;
-  const companyName = settings.find((s) => s.key === "company_name")?.value || "Car Rental Company";
-  const companyAddress = settings.find((s) => s.key === "company_address")?.value || "";
-  const companyPhone = settings.find((s) => s.key === "company_phone")?.value || "";
-  const companyEmail = settings.find((s) => s.key === "company_email")?.value || "";
+  const companyName = settings.find((s) => s.key === "business_name")?.value || "Car Rental Company";
+  const companyAddress = settings.find((s) => s.key === "business_address")?.value || "";
+  const companyPhone = settings.find((s) => s.key === "business_phone")?.value || settings.find((s) => s.key === "whatsapp_number")?.value || "";
+  const companyEmail = settings.find((s) => s.key === "business_email")?.value || "";
   const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
   const depositEnabled = settings.find((s) => s.key === "deposit_enabled")?.value === "true";
   const depositAmount = depositEnabled ? parseFloat(settings.find((s) => s.key === "deposit_amount")?.value || "0") : 0;

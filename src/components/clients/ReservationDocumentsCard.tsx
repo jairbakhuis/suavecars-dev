@@ -89,13 +89,19 @@ export function ReservationDocumentsCard({
   const vehicleName = `${carModel?.brand || ""} ${carModel?.model || ""}`.trim();
   const currencyCode = settings.currencyCode || "EUR";
   const { tenantLogoUrl } = useTenant();
-  const { showDual, dualCurrencyCode } = useDualCurrency();
+  const { showDual, dualCurrencyCode, formatDual } = useDualCurrency();
   const { getSetting: getSettingFn } = useSettings();
   const dualRate = (() => {
     if (!showDual || !dualCurrencyCode) return undefined;
     const rateSetting = getSettingFn(`exchange_rate_${dualCurrencyCode}`, "");
     const parsed = parseFloat(rateSetting);
-    return !isNaN(parsed) && parsed > 0 ? parsed : undefined;
+    if (!isNaN(parsed) && parsed > 0) return parsed;
+    // Fallback: use default rates (same logic as useDualCurrency hook)
+    const DEFAULT_RATES: Record<string, number> = { USD: 1, EUR: 0.92, XCG: 1.79 };
+    const baseCurrency = currencyCode || "EUR";
+    const fromToUsd = DEFAULT_RATES[baseCurrency] || 1;
+    const toToUsd = DEFAULT_RATES[dualCurrencyCode] || 1;
+    return toToUsd / fromToUsd;
   })();
   const formatCurrency = (amount: number) => formatCurrencyUtil(amount, currencyCode);
 
@@ -172,6 +178,10 @@ export function ReservationDocumentsCard({
     const contractData: ContractData = {
       contractNumber: contract.contract_number,
       date: new Date(contract.created_at),
+      companyName: settings.companyName,
+      companyAddress: settings.companyAddress,
+      companyPhone: settings.companyPhone,
+      companyEmail: settings.companyEmail,
       clientName: `${client.first_name} ${client.last_name}`.trim(),
       clientPhone: client.phone,
       clientEmail: client.email || "",
