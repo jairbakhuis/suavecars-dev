@@ -834,6 +834,356 @@ function generateContractPDF(data: {
   return doc.output("datauristring").split(",")[1];
 }
 
+// =====================
+// Generate Merged PDF (Invoice + Contract in one document)
+// =====================
+function generateMergedPDF(invoiceData: Parameters<typeof generateInvoicePDF>[0], contractData: Parameters<typeof generateContractPDF>[0]): string {
+  // Generate invoice PDF first (returns base64 but we need the doc)
+  // We'll generate both and combine by creating the invoice then appending contract pages
+  const doc = new jsPDF();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 18;
+  const contentWidth = pageWidth - margin * 2;
+
+  // ── Re-use invoice rendering logic ──
+  const cs = invoiceData.currencySymbol || "$";
+  const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
+  const fmtDual = invoiceData.dualCurrencySymbol && invoiceData.dualCurrencyRate
+    ? (amount: number) => `${invoiceData.dualCurrencySymbol}${(amount * invoiceData.dualCurrencyRate!).toFixed(2)}`
+    : null;
+
+  const start = new Date(invoiceData.startDate);
+  const end = new Date(invoiceData.endDate);
+  const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
+  const rentalSubtotal = days * invoiceData.dailyRate;
+
+  let y = margin;
+
+  const BLACK: [number, number, number] = [33, 33, 33];
+  const DARK_GRAY: [number, number, number] = [68, 68, 68];
+  const MID_GRAY: [number, number, number] = [120, 120, 120];
+  const LIGHT_GRAY: [number, number, number] = [200, 200, 200];
+  const TABLE_HEADER_BG: [number, number, number] = [240, 240, 240];
+  const ROW_ALT_BG: [number, number, number] = [248, 248, 248];
+
+  const checkPageBreak = (requiredHeight: number) => {
+    if (y + requiredHeight > pageHeight - 20) {
+      doc.addPage();
+      y = margin;
+    }
+  };
+
+  const drawLine = (yPos: number, weight = 0.3) => {
+    doc.setDrawColor(...LIGHT_GRAY);
+    doc.setLineWidth(weight);
+    doc.line(margin, yPos, pageWidth - margin, yPos);
+  };
+
+  // ── HEADER ──
+  const headerStartY = y;
+  let logoRenderedHeight = 0;
+  if (invoiceData.logoBase64) {
+    logoRenderedHeight = addLogoToDoc(doc, invoiceData.logoBase64, margin, y, 15, 40);
+  }
+
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...BLACK);
+  doc.text(invoiceData.companyName, pageWidth - margin, headerStartY + 2, { align: "right" });
+  let companyY = headerStartY + 7;
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...MID_GRAY);
+  if (invoiceData.companyAddress) { doc.text(invoiceData.companyAddress, pageWidth - margin, companyY, { align: "right" }); companyY += 3.5; }
+  const contactParts: string[] = [];
+  if (invoiceData.companyPhone) contactParts.push(`Tel: ${invoiceData.companyPhone}`);
+  if (invoiceData.companyEmail) contactParts.push(invoiceData.companyEmail);
+  if (contactParts.length > 0) { doc.text(contactParts.join(" | "), pageWidth - margin, companyY, { align: "right" }); companyY += 3.5; }
+
+  y = Math.max(companyY, headerStartY + logoRenderedHeight + 2) + 4;
+  doc.setDrawColor(...BLACK);
+  doc.setLineWidth(0.8);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 8;
+
+  // ── TITLE ──
+  doc.setFontSize(18);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...BLACK);
+  doc.text("INVOICE & CONTRACT", margin, y);
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...DARK_GRAY);
+  doc.text(`Invoice #: ${invoiceData.invoiceNumber}`, pageWidth - margin, y - 4, { align: "right" });
+  doc.text(`Date: ${formatDate(invoiceData.invoiceDate.toISOString())}`, pageWidth - margin, y + 1, { align: "right" });
+  y += 10;
+  drawLine(y, 0.4);
+  y += 8;
+
+  const halfWidth = contentWidth / 2;
+
+  const sectionHeading = (title: string) => {
+    checkPageBreak(20);
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...BLACK);
+    doc.text(title, margin, y);
+    y += 1.5;
+    doc.setDrawColor(...BLACK);
+    doc.setLineWidth(0.4);
+    doc.line(margin, y, margin + 50, y);
+    y += 5;
+  };
+
+  const infoRow = (label: string, value: string, xOffset = 0) => {
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(label, margin + xOffset, y);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...BLACK);
+    doc.text(value, margin + xOffset + 42, y);
+  };
+
+  const infoRowRight = (label: string, value: string) => {
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(label, margin + halfWidth, y);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...BLACK);
+    doc.text(value, margin + halfWidth + 42, y);
+  };
+
+  // ── RESERVATION SUMMARY ──
+  sectionHeading("RESERVATION SUMMARY");
+  const pickupLocName = invoiceData.pickupLocation?.name || "—";
+  const dropoffLocName = invoiceData.returnLocation?.name || pickupLocName;
+  infoRow("Pickup Location:", pickupLocName);
+  infoRowRight("Start Date:", formatDate(invoiceData.startDate));
+  y += 5;
+  infoRow("Dropoff Location:", dropoffLocName);
+  infoRowRight("End Date:", formatDate(invoiceData.endDate));
+  y += 5;
+  infoRow("Reservation #:", invoiceData.reservationNumber);
+  infoRowRight("Contract #:", invoiceData.contractNumber);
+  y += 8;
+
+  // ── VEHICLE INFORMATION ──
+  sectionHeading("VEHICLE INFORMATION");
+  const licensePlate = invoiceData.vehicle?.license_plate || "—";
+  const brandModel = invoiceData.carModel ? `${invoiceData.carModel.brand} ${invoiceData.carModel.model}`.trim() : "—";
+  infoRow("Unit / License Nr.:", licensePlate);
+  infoRowRight("Brand & Model:", brandModel);
+  y += 8;
+
+  // ── RENTER INFORMATION ──
+  if (invoiceData.client) {
+    sectionHeading("RENTER INFORMATION");
+    const clientName = `${invoiceData.client.first_name || ""} ${invoiceData.client.last_name || ""}`.trim() || "N/A";
+    infoRow("Name:", clientName);
+    if (invoiceData.client.driver_license_number) infoRowRight("Driver's License Nr.:", invoiceData.client.driver_license_number);
+    y += 5;
+    if (invoiceData.client.date_of_birth) infoRow("Date of Birth:", formatDate(invoiceData.client.date_of_birth));
+    if (invoiceData.client.email) infoRowRight("Email:", invoiceData.client.email);
+    y += 5;
+    if (invoiceData.client.phone) infoRow("Phone:", invoiceData.client.phone);
+    const addressParts = [invoiceData.client.address, invoiceData.client.city, invoiceData.client.country].filter(Boolean);
+    if (addressParts.length > 0) infoRowRight("Address:", addressParts.join(", "));
+    y += 10;
+  }
+
+  // ── CHARGES TABLE ──
+  sectionHeading("CHARGES");
+  const col1X = margin;
+  const col2X = margin + contentWidth * 0.55;
+  const col3X = margin + contentWidth * 0.68;
+  const col4X = pageWidth - margin;
+
+  doc.setFillColor(...TABLE_HEADER_BG);
+  doc.rect(margin, y - 4, contentWidth, 8, "F");
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...DARK_GRAY);
+  doc.text("Description", col1X + 3, y);
+  doc.text("QTY", col2X, y, { align: "center" });
+  doc.text("Unit Price", col3X, y, { align: "center" });
+  doc.text("Amount", col4X - 3, y, { align: "right" });
+  y += 7;
+
+  let rowIndex = 0;
+  const drawRow = (desc: string, qty: number, unitPrice: number, total: number) => {
+    checkPageBreak(7);
+    if (rowIndex % 2 === 1) {
+      doc.setFillColor(...ROW_ALT_BG);
+      doc.rect(margin, y - 3.5, contentWidth, 6, "F");
+    }
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...BLACK);
+    doc.text(desc, col1X + 3, y);
+    doc.text(String(qty), col2X, y, { align: "center" });
+    doc.text(fmt(unitPrice), col3X, y, { align: "center" });
+    doc.text(fmt(total), col4X - 3, y, { align: "right" });
+    y += 6;
+    rowIndex++;
+  };
+
+  drawRow(`Daily Car Rental Rate`, days, invoiceData.dailyRate, rentalSubtotal);
+  if (invoiceData.extras && invoiceData.extras.length > 0) {
+    for (const extra of invoiceData.extras) {
+      drawRow(extra.rental_extras?.name || "Extra", extra.quantity || 1, extra.unit_price, extra.total_price);
+    }
+  }
+  if (invoiceData.pickupFee > 0) drawRow(`Pickup Fee (${invoiceData.pickupLocation?.name || "Location"})`, 1, invoiceData.pickupFee, invoiceData.pickupFee);
+  if (invoiceData.dropoffFee > 0) drawRow(`Drop-off Fee (${invoiceData.returnLocation?.name || "Location"})`, 1, invoiceData.dropoffFee, invoiceData.dropoffFee);
+
+  y += 2;
+  drawLine(y, 0.3);
+  y += 6;
+
+  const totalsLabelX = col3X - 10;
+  doc.setFontSize(8.5);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...DARK_GRAY);
+  doc.text("Subtotal", totalsLabelX, y, { align: "right" });
+  doc.setTextColor(...BLACK);
+  doc.text(fmt(invoiceData.subtotal), col4X - 3, y, { align: "right" });
+  y += 6;
+
+  if (invoiceData.discountAmount > 0) {
+    doc.setTextColor(22, 101, 52);
+    doc.text("Discount", totalsLabelX, y, { align: "right" });
+    doc.text(`-${fmt(invoiceData.discountAmount)}`, col4X - 3, y, { align: "right" });
+    y += 6;
+    doc.setTextColor(...DARK_GRAY);
+  }
+
+  if (invoiceData.taxRate > 0 && invoiceData.taxAmount > 0) {
+    doc.setTextColor(...DARK_GRAY);
+    doc.text(`Tax (${invoiceData.taxRate}%)`, totalsLabelX, y, { align: "right" });
+    doc.setTextColor(...BLACK);
+    doc.text(fmt(invoiceData.taxAmount), col4X - 3, y, { align: "right" });
+    y += 6;
+  }
+
+  y += 1;
+  doc.setDrawColor(...BLACK);
+  doc.setLineWidth(0.6);
+  doc.line(totalsLabelX - 30, y, pageWidth - margin, y);
+  y += 7;
+
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...BLACK);
+  doc.text("TOTAL DUE", totalsLabelX, y, { align: "right" });
+  doc.text(fmt(invoiceData.totalAmount), col4X - 3, y, { align: "right" });
+  if (fmtDual) {
+    y += 5;
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`(${fmtDual(invoiceData.totalAmount)})`, col4X - 3, y, { align: "right" });
+  }
+  y += 10;
+
+  // Payment status
+  const paidAmount = invoiceData.amountPaid || 0;
+  if (invoiceData.paymentStatus === "paid") {
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(22, 101, 52);
+    doc.text("✓ PAID IN FULL", totalsLabelX, y, { align: "right" });
+    y += 8;
+  } else if (paidAmount > 0) {
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(34, 139, 34);
+    doc.text("Amount Paid:", totalsLabelX, y, { align: "right" });
+    doc.text(fmt(paidAmount), col4X - 3, y, { align: "right" });
+    y += 6;
+    const remaining = Math.max(0, invoiceData.totalAmount - paidAmount);
+    if (remaining > 0) {
+      doc.setTextColor(180, 40, 40);
+      doc.setFont("helvetica", "bold");
+      doc.text("Balance Due:", totalsLabelX, y, { align: "right" });
+      doc.text(fmt(remaining), col4X - 3, y, { align: "right" });
+      y += 6;
+    }
+  }
+
+  if (invoiceData.depositEnabled && invoiceData.depositAmount > 0) {
+    y += 4;
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`Security Deposit (refundable): ${fmt(invoiceData.depositAmount)}`, totalsLabelX - 20, y, { align: "right" });
+    y += 8;
+  }
+
+  // ── CONTRACT SECTION (new page) ──────────────────────────────
+  doc.addPage();
+  y = margin;
+
+  // Add logo to contract page too
+  if (contractData.logoBase64) {
+    const logoH = addLogoToDoc(doc, contractData.logoBase64, margin, y, 15, 40);
+    if (logoH > 0) y += logoH + 6;
+  }
+
+  doc.setFontSize(16);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...BLACK);
+  doc.text("VEHICLE RENTAL AGREEMENT", pageWidth / 2, y, { align: "center" });
+  y += 8;
+  doc.setDrawColor(51, 51, 51);
+  doc.setLineWidth(0.5);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 6;
+
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(102, 102, 102);
+  doc.text(`Contract: ${contractData.contractNumber}`, margin, y);
+  doc.text(`Reservation: ${contractData.reservationNumber}`, pageWidth - margin, y, { align: "right" });
+  y += 10;
+
+  const contractText = contractData.contractTemplateText || "";
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(51, 51, 51);
+
+  if (/<[a-z][\s\S]*>/i.test(contractText)) {
+    y = renderHtmlContractToPdf(doc, contractText, margin, contentWidth, y, pageHeight);
+  } else {
+    const paragraphs = contractText.split("\n");
+    for (const paragraph of paragraphs) {
+      const trimmed = paragraph.trim();
+      if (trimmed === "") { y += 4; continue; }
+      const isHeading = trimmed === trimmed.toUpperCase() && trimmed.length > 2 && trimmed.length < 60;
+      if (isHeading) {
+        if (y + 14 > pageHeight - margin) { doc.addPage(); y = margin; }
+        y += 4;
+        doc.setFontSize(12);
+        doc.setFont("helvetica", "bold");
+        doc.text(trimmed, margin, y);
+        y += 8;
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "normal");
+      } else {
+        const lines = doc.splitTextToSize(trimmed, contentWidth);
+        const blockHeight = lines.length * 5;
+        if (y + blockHeight > pageHeight - margin) { doc.addPage(); y = margin; }
+        doc.text(lines, margin, y);
+        y += blockHeight + 2;
+      }
+    }
+  }
+
+  return doc.output("datauristring").split(",")[1];
+}
+
 serve(async (req) => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
@@ -1172,9 +1522,12 @@ serve(async (req) => {
       }
     }
 
-    // Generate separate Invoice and Contract PDFs
-    console.log("Generating separate Invoice and Contract PDFs...");
-    const invoiceBase64 = generateInvoicePDF({
+    // Check document mode setting
+    const documentMode = getSetting("document_mode", "separate");
+    const isMergedMode = documentMode === "merged";
+
+    // Build common invoice data
+    const invoicePdfData = {
       invoiceNumber: invoice?.invoice_number || "PENDING",
       invoiceDate: new Date(),
       contractNumber: contract.contract_number,
@@ -1223,16 +1576,44 @@ serve(async (req) => {
         const toU = DEFAULT_RATES_TO_USD[dualCurrencyCode] || 1;
         return toU / fromU;
       })() : undefined,
-    });
+    };
 
-    const contractBase64 = generateContractPDF({
+    const contractPdfData = {
       contractNumber: contract.contract_number,
       reservationNumber: reservation.reservation_number,
       companyName,
       contractTemplateText,
       logoBase64,
-    });
-    console.log("Invoice and Contract PDFs generated successfully");
+    };
+
+    let attachments: Array<{ filename: string; content: string }>;
+
+    if (isMergedMode) {
+      console.log("Generating MERGED Invoice + Contract PDF...");
+      const mergedBase64 = generateMergedPDF(invoicePdfData, contractPdfData);
+      attachments = [
+        {
+          filename: `Rental-Package-${reservation.reservation_number}.pdf`,
+          content: mergedBase64,
+        },
+      ];
+      console.log("Merged PDF generated successfully");
+    } else {
+      console.log("Generating separate Invoice and Contract PDFs...");
+      const invoiceBase64 = generateInvoicePDF(invoicePdfData);
+      const contractBase64 = generateContractPDF(contractPdfData);
+      attachments = [
+        {
+          filename: `Invoice-${invoice?.invoice_number || reservation.reservation_number}.pdf`,
+          content: invoiceBase64,
+        },
+        {
+          filename: `Contract-${contract.contract_number}.pdf`,
+          content: contractBase64,
+        },
+      ];
+      console.log("Invoice and Contract PDFs generated successfully");
+    }
 
     // Build email HTML
     const startDateFormatted = formatDate(reservation.start_date);
@@ -1262,7 +1643,7 @@ serve(async (req) => {
 
   <div style="padding: 20px 0;">
     <p>Dear ${client?.first_name || "Customer"},</p>
-    <p>Thank you for your reservation! Please find your Invoice and Contract attached as separate PDF documents.</p>
+    <p>Thank you for your reservation! Please find your rental documents attached${isMergedMode ? " as a combined PDF document" : " as separate PDF documents"}.</p>
   </div>
 
   <div style="background: #f8fafc; border-radius: 8px; padding: 20px; margin: 20px 0;">
@@ -1471,16 +1852,7 @@ serve(async (req) => {
       to: [targetEmail],
       subject: `Rental Documents - ${reservation.reservation_number}`,
       html: emailHtml,
-      attachments: [
-        {
-          filename: `Invoice-${invoice?.invoice_number || reservation.reservation_number}.pdf`,
-          content: invoiceBase64,
-        },
-        {
-          filename: `Contract-${contract.contract_number}.pdf`,
-          content: contractBase64,
-        },
-      ],
+      attachments,
     };
 
     // Add Reply-To if configured
