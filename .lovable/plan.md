@@ -1,39 +1,43 @@
 
 
-## Plan: Separate Settlements from Invoices & Prevent Double-Counting
+## Plan: Redesign Hero Booking Calendar with Range Selection & Location Toggle
 
-### Changes to `src/pages/Invoices.tsx`
+### What changes
 
-**1. Exclude settlements from stats (lines 327-341)**
-- Filter out `invoice_type === 'settlement'` from `totalRevenue`, `totalPaid`, `totalPending`, `totalOverdue` calculations
+**1. Replace two separate date popovers with a single range calendar popover**
+- Remove the two individual pickup/return date pickers (each opening their own calendar)
+- Add one "Select Dates" button that opens a popover containing a `DayPicker` in `mode="range"` with `numberOfMonths={2}` (side-by-side months, matching the reference image)
+- First click sets pickup date, second click sets return date — both fields update automatically
+- Show a summary below the calendar like "X days selected"
+- Remove the month/year dropdown caption for this calendar — use the standard prev/next month navigation (matching the reference image style)
+- Enforce `minReservationDays` on the range selection
+- Disable past dates
 
-**2. Exclude settlements from main tabs (lines 143-148)**
-- In `tabFilteredInvoices`, always exclude settlements unless `activeTab === 'settlements'`
-- The "All" tab shows only rental/damage/fuel
+**2. Reorganize the form layout**
+- **Row 1**: Date range button (full width) — clicking opens the 2-month range calendar
+- **Row 2**: Pickup time + Return time (side by side, grid-cols-2)
+- **Row 3**: Pickup location (full width, single select)
+- **Row 4** (conditional): "Return to a different location" toggle — only shown when tenant has 2+ locations. When toggled on, show a return location dropdown below it
+- **Row 5** (conditional): Address input if location requires it
+- **Row 6**: Search button
 
-**3. Add "Settlements" tab (line 923)**
-- Add `<TabsTrigger value="settlements">Settlements</TabsTrigger>` after Fuel
+**3. "Return to a different location" toggle**
+- Add a `Switch` or clickable text toggle: "Return to a different location"
+- Only render this toggle when `locations?.length >= 2`
+- When off: return location is auto-set to pickup location (hidden from user)
+- When on: show return location select dropdown
+- Default state: off
 
-**4. Update Paid/Balance columns to show reservation-level aggregates (lines 454-490)**
-- Build a `reservationTotals` map: for each `reservation_id`, sum `amount_paid` and `(total_amount - amount_paid)` across all non-settlement invoices
-- **Paid column**: Show aggregate paid for that reservation
-- **Balance column**: Show aggregate outstanding balance for that reservation
-- Color-code: green if fully paid, amber if balance remains
+### Files to modify
 
-**5. Settlement tab columns**
-- When `activeTab === 'settlements'`, use different column definitions showing: Settlement #, Reservation, Client, Deposit Held, Total Charges, Deposit Applied, Net Result, Date
+- **`src/components/booking/BookingSearchForm.tsx`** — full redesign of the form structure: replace two date popovers with one range calendar popover, add `differentReturnLocation` toggle state, conditionally render return location select
+- **`src/i18n/locales/en.json`** and **`src/i18n/locales/nl.json`** — add translation keys for "Return to a different location", "days selected", updated date range labels
 
-**6. Remove "Settlement" from the filter dropdown options (line 114)** since it has its own tab now
+### Implementation details
 
-### Changes to `src/pages/Dashboard.tsx`
-
-**7. Exclude settlements from income calculations (lines 62-93)**
-- Add `.filter(i => i.invoice_type !== 'settlement')` to `paidInvoiceIncome` calculation (line 64)
-
-**8. Exclude settlements from per-vehicle income (lines 117-127)**
-- Add `.filter(i => i.invoice_type !== 'settlement')` to the vehicle income loop
-
-### Summary of double-counting prevention
-- Settlement invoices are excluded from: stat cards, dashboard income, revenue breakdown per vehicle, and the "All" invoice tab
-- Settlements remain viewable in their own dedicated tab as read-only summaries
+- Use `react-day-picker`'s `DateRange` type and `mode="range"` directly (same pattern as `AvailabilityCalendar.tsx`)
+- The range calendar popover will use the standard `DayPicker` caption (not the `CustomCaption` with dropdowns) — showing month/year text with chevron nav arrows, matching the reference
+- Style the selected range start/end with the dynamic accent color (`hsl(var(--dynamic-accent))`) and range middle with a lighter shade
+- On mobile, the 2-month calendar can stack vertically (already handled by DayPicker's responsive classNames)
+- The date range button displays both dates when selected: "Feb 9 → Mar 25" format
 
