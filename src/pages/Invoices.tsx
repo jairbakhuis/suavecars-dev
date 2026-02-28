@@ -570,6 +570,18 @@ const Invoices = () => {
             size="icon"
             onClick={(e) => {
               e.stopPropagation();
+              openEdit(row);
+              setDialogOpen(true);
+            }}
+            title="Edit Invoice"
+          >
+            <Edit className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={(e) => {
+              e.stopPropagation();
               handleDelete(row.id);
             }}
             title="Delete"
