@@ -20,6 +20,7 @@ interface EmailRequest {
   recipientEmail?: string;
   customEmail?: CustomEmail;
   displayCurrency?: string;
+  emailType?: "confirmation" | "cancellation";
 }
 
 const DEFAULT_TERMS_AND_CONDITIONS = `Contract/Agreement
@@ -1191,7 +1192,7 @@ serve(async (req) => {
   }
 
   try {
-    const { reservationId, contractId, recipientEmail, customEmail, displayCurrency }: EmailRequest = await req.json();
+    const { reservationId, contractId, recipientEmail, customEmail, displayCurrency, emailType }: EmailRequest = await req.json();
 
     if (!reservationId) {
       throw new Error("Missing required field: reservationId");
@@ -1331,6 +1332,152 @@ serve(async (req) => {
       console.log("Custom email sent successfully to:", targetEmail);
       return new Response(
         JSON.stringify({ success: true, message: "Email sent successfully", recipientEmail: targetEmail }),
+        { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
+    }
+
+    // Handle cancellation email
+    if (emailType === "cancellation") {
+      console.log("Sending cancellation email to:", targetEmail);
+
+      const tenantId = reservation.tenant_id;
+      const { data: cancelSettings } = await supabase
+        .from("business_settings")
+        .select("key, value")
+        .eq("tenant_id", tenantId)
+        .in("key", ["email_sender_name", "email_reply_to", "company_name", "company_email", "business_name", "business_email", "currency"]);
+
+      const getCancelSetting = (key: string, defaultValue: string = "") => {
+        return cancelSettings?.find((s: any) => s.key === key)?.value || defaultValue;
+      };
+
+      const cancelCompanyName = getCancelSetting("email_sender_name", getCancelSetting("business_name", getCancelSetting("company_name", "Car Rental")));
+      const cancelReplyTo = (getCancelSetting("email_reply_to", getCancelSetting("business_email", getCancelSetting("company_email"))) || "").trim() || undefined;
+      const cancelCurrencyCode = getCancelSetting("currency", "EUR");
+      const cancelCurrencySymbols: Record<string, string> = { EUR: "€", USD: "$", XCG: "ƒ" };
+      const cancelCs = cancelCurrencySymbols[cancelCurrencyCode] || cancelCurrencyCode + " ";
+      const cancelFmt = (amount: number) => `${cancelCs}${amount.toFixed(2)}`;
+
+      const pickupLocation = reservation.pickup_locations;
+      const returnLocation = reservation.return_locations;
+      const vehicleName = `${carModel?.brand || ""} ${carModel?.model || ""}`.trim();
+
+      const cancellationHtml = `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+  <div style="text-align: center; padding: 20px 0; border-bottom: 2px solid #2563eb;">
+    <h1 style="margin: 0; color: #2563eb; font-size: 24px;">${cancelCompanyName}</h1>
+  </div>
+
+  <div style="padding: 20px 0;">
+    <p>Dear ${client?.first_name || "Customer"},</p>
+  </div>
+
+  <div style="background: #fef2f2; border-left: 4px solid #dc2626; padding: 15px 20px; border-radius: 8px; margin: 20px 0;">
+    <p style="margin: 0; font-weight: bold; color: #991b1b; font-size: 16px;">❌ Your reservation has been cancelled</p>
+    <p style="margin: 8px 0 0 0; color: #991b1b; font-size: 14px;">
+      We're sorry to inform you that your reservation has been cancelled. If you believe this was done in error, please don't hesitate to contact us.
+    </p>
+  </div>
+
+  <div style="background: #f8fafc; border-radius: 8px; padding: 20px; margin: 20px 0;">
+    <h2 style="margin: 0 0 15px 0; font-size: 14px; color: #64748b; text-transform: uppercase; letter-spacing: 1px;">Cancelled Reservation Details</h2>
+    <table style="width: 100%;">
+      <tr>
+        <td style="padding: 8px 0; color: #64748b;">Reservation #:</td>
+        <td style="padding: 8px 0; font-weight: bold;">${reservation.reservation_number}</td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; color: #64748b;">Vehicle:</td>
+        <td style="padding: 8px 0;">${vehicleName}${vehicle?.license_plate ? ` (${vehicle.license_plate})` : ""}</td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; color: #64748b;">Pickup Date:</td>
+        <td style="padding: 8px 0;">${formatDate(reservation.start_date)}</td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; color: #64748b;">Return Date:</td>
+        <td style="padding: 8px 0;">${formatDate(reservation.end_date)}</td>
+      </tr>
+      ${pickupLocation?.name ? `<tr>
+        <td style="padding: 8px 0; color: #64748b;">Pickup Location:</td>
+        <td style="padding: 8px 0;">${pickupLocation.name}</td>
+      </tr>` : ""}
+      <tr>
+        <td style="padding: 8px 0; color: #64748b;">Total Amount:</td>
+        <td style="padding: 8px 0; font-weight: bold;">${cancelFmt(reservation.total_amount || 0)}</td>
+      </tr>
+    </table>
+  </div>
+
+  <div style="background: #fffbeb; border-left: 4px solid #f59e0b; padding: 15px 20px; border-radius: 8px; margin: 20px 0;">
+    <p style="margin: 0; color: #92400e; font-size: 14px;">
+      <strong>Deposit / Payment Info:</strong> If you have made any payments or deposits for this reservation, please contact us to arrange a refund.
+    </p>
+  </div>
+
+  <div style="padding: 20px 0; border-top: 1px solid #eee; margin-top: 20px;">
+    ${cancelReplyTo ? `
+    <p style="margin: 0; color: #64748b; font-size: 14px;">
+      If you have any questions or would like to rebook, please contact us at:
+      <a href="mailto:${cancelReplyTo}" style="color: #2563eb; text-decoration: none; font-weight: bold;">${cancelReplyTo}</a>
+    </p>
+    ` : `
+    <p style="margin: 0; color: #64748b; font-size: 14px;">
+      If you have any questions or would like to rebook, please don't hesitate to contact us.
+    </p>
+    `}
+    <p style="margin: 15px 0 0 0; color: #64748b; font-size: 14px;">
+      Thank you for considering ${cancelCompanyName}. We hope to serve you in the future!
+    </p>
+  </div>
+</body>
+</html>`;
+
+      const resendApiKey = Deno.env.get("RESEND_API_KEY");
+      if (!resendApiKey) {
+        console.log("RESEND_API_KEY not configured. Cancellation email would be sent to:", targetEmail);
+        return new Response(
+          JSON.stringify({ success: true, message: "Email logged (RESEND_API_KEY not configured)", recipientEmail: targetEmail }),
+          { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+        );
+      }
+
+      const resendModule = await import("https://esm.sh/resend@2.0.0");
+      const resend = new resendModule.Resend(resendApiKey);
+
+      const cancelEmailOptions: any = {
+        from: `${cancelCompanyName} <noreply@suavecars.com>`,
+        to: [targetEmail],
+        subject: `Reservation Cancelled — ${reservation.reservation_number}`,
+        html: cancellationHtml,
+      };
+      if (cancelReplyTo) cancelEmailOptions.reply_to = cancelReplyTo;
+
+      const { error: emailError } = await resend.emails.send(cancelEmailOptions);
+      if (emailError) throw new Error(`Failed to send cancellation email: ${emailError.message}`);
+      console.log("Cancellation email sent to:", targetEmail);
+
+      // Also notify admin
+      if (cancelReplyTo && cancelReplyTo !== targetEmail) {
+        const clientName = `${client?.first_name || ""} ${client?.last_name || ""}`.trim();
+        try {
+          await resend.emails.send({
+            from: `${cancelCompanyName} <noreply@suavecars.com>`,
+            to: [cancelReplyTo],
+            subject: `Reservation Cancelled: ${clientName} — ${reservation.reservation_number}`,
+            html: cancellationHtml,
+          });
+          console.log("Admin cancellation notification sent to:", cancelReplyTo);
+        } catch (adminErr: any) {
+          console.error("Failed to send admin cancellation notification:", adminErr.message);
+        }
+      }
+
+      return new Response(
+        JSON.stringify({ success: true, message: "Cancellation email sent successfully", recipientEmail: targetEmail }),
         { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
       );
     }
