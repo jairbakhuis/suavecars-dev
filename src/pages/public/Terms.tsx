@@ -17,17 +17,21 @@ export default function Terms() {
 
     const fetchTerms = async () => {
       try {
+        // Try website_terms first, fall back to contract_template
         const { data, error } = await supabase
           .from("business_settings")
-          .select("value")
-          .eq("key", "contract_template")
+          .select("key, value")
           .eq("tenant_id", tenantId)
-          .maybeSingle();
+          .in("key", ["website_terms", "contract_template"]);
 
         if (error) throw error;
 
-        if (data?.value) {
-          let content = data.value
+        const websiteTerms = data?.find(s => s.key === "website_terms")?.value;
+        const contractTemplate = data?.find(s => s.key === "contract_template")?.value;
+        const rawContent = websiteTerms || contractTemplate;
+
+        if (rawContent) {
+          let content = rawContent
             .replace(/\{customer_name\}/g, "the Renter")
             .replace(/\{company_name\}/g, "the Rental Company")
             .replace(/\{pickup_date\}/g, "the agreed pickup date")
@@ -59,7 +63,6 @@ export default function Terms() {
   const isHtml = (content: string) => /<[a-z][\s\S]*>/i.test(content);
 
   const formatContent = (content: string) => {
-    // If the content is HTML (from the rich text editor), render it directly
     if (isHtml(content)) {
       return (
         <div
@@ -69,7 +72,6 @@ export default function Terms() {
       );
     }
 
-    // Fallback: plain-text formatting
     const sections = content.split("\n\n");
     return sections.map((section, index) => {
       const lines = section.split("\n");
