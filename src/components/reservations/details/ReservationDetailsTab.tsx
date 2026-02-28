@@ -243,8 +243,21 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
           total_amount: newGrandTotal,
         });
       }
+
+      // Send cancellation email if status changed to cancelled
+      if (editData.status === "cancelled" && reservation.status !== "cancelled") {
+        try {
+          await supabase.functions.invoke("send-reservation-email", {
+            body: { reservationId: reservation.id, emailType: "cancellation" },
+          });
+          toast.success("Reservation cancelled and cancellation email sent");
+        } catch {
+          toast.success("Reservation cancelled (email could not be sent)");
+        }
+      } else {
+        toast.success("Reservation updated successfully");
+      }
       
-      toast.success("Reservation updated successfully");
       setIsEditing(false);
       onUpdate();
     } catch (error) {

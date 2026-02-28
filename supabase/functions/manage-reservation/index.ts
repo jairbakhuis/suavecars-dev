@@ -411,7 +411,7 @@ async function sendNotificationEmail(
 
     // Send to client
     const emailOptions: any = {
-      from: `${senderName} <noreply@gdcarrental.com>`,
+      from: `${senderName} <noreply@suavecars.com>`,
       to: [client.email],
       subject,
       html,
@@ -423,7 +423,7 @@ async function sendNotificationEmail(
     // Send admin notification
     if (replyTo && replyTo !== client.email) {
       await resend.emails.send({
-        from: `${senderName} <noreply@gdcarrental.com>`,
+        from: `${senderName} <noreply@suavecars.com>`,
         to: [replyTo],
         subject: `Reservation ${isModified ? "Modified" : "Cancelled"}: ${clientName} — ${reservation.reservation_number}`,
         html,
