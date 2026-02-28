@@ -11,6 +11,17 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.7.0",
+    date: "2026-02-28",
+    title: "Invoice Accuracy & Financial Display Fixes",
+    changes: [
+      "Invoice table now shows per-invoice balances instead of reservation-level aggregates — each invoice row reflects its own paid amount and outstanding balance",
+      "Tax amounts are now correctly displayed in the invoice edit dialog with a detailed financial breakdown (Subtotal, Tax, Discount, Total)",
+      "Discount amounts are properly shown in the invoice edit dialog when present, with accurate total calculation",
+      "Financial summary in the edit dialog now uses a clear breakdown layout for better readability",
+    ],
+  },
+  {
     version: "1.6.0",
     date: "2026-02-28",
     title: "Deposit Settlements & Payment Tracking",
