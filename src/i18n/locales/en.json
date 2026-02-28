@@ -972,10 +972,15 @@
       "returnDate": "Return Date",
       "returnTime": "Return Time",
       "pickupLocation": "Pickup Location",
+      "returnLocation": "Return Location",
       "anyLocation": "Location",
+      "selectDates": "Select dates",
       "selectDate": "Select date",
       "searchCars": "Search Cars",
-      "time": "Time"
+      "time": "Time",
+      "daysSelected": "{{count}} days selected",
+      "differentReturnLocation": "Return to a different location",
+      "enterLocation": "Enter a location"
     },
     "customerForm": {
       "firstName": "First Name",
