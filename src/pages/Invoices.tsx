@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { TableFilters, FilterConfig, FilterType } from "@/components/ui/table-filters";
 import { StatCard } from "@/components/ui/stat-card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Separator } from "@/components/ui/separator";
 import {
   Dialog,
   DialogContent,
@@ -699,9 +700,26 @@ const Invoices = () => {
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
             />
           </div>
-          <div className="rounded-lg bg-muted p-4">
+          <div className="rounded-lg bg-muted p-4 space-y-1 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Subtotal</span>
+              <span>{formatCurrency(form.subtotal)}</span>
+            </div>
+            {form.tax_amount > 0 && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Tax</span>
+                <span>{formatCurrency(form.tax_amount)}</span>
+              </div>
+            )}
+            {form.discount_amount > 0 && (
+              <div className="flex justify-between text-green-600">
+                <span>Discount</span>
+                <span>-{formatCurrency(form.discount_amount)}</span>
+              </div>
+            )}
+            <Separator className="my-1" />
             <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">Total Amount</span>
+              <span className="font-medium">Total Amount</span>
               <span className="text-xl font-bold">
                 {formatCurrency(calculateTotal())}
               </span>
