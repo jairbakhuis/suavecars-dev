@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
 import { languages } from "@/i18n/config";
 import { toast } from "sonner";
-import { Loader2, Percent, Banknote, Globe, Coins, MessageCircle, Upload, X, ImageIcon, Clock, Fuel, CalendarIcon, MapPin, Star } from "lucide-react";
+import { Loader2, Percent, Banknote, Globe, Coins, MessageCircle, Upload, X, ImageIcon, Clock, Fuel, CalendarIcon, MapPin, Star, FileText } from "lucide-react";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { SUPPORTED_CURRENCIES, formatCurrencySimple } from "@/hooks/use-currency";
 import { EmailSettingsCard } from "./EmailSettingsCard";
@@ -51,6 +51,7 @@ export function GeneralSettingsTab() {
   const [openingHoursSunday, setOpeningHoursSunday] = useState("Closed");
   const [businessAddress, setBusinessAddress] = useState("");
   const [googleReviewLink, setGoogleReviewLink] = useState("");
+  const [documentModeMerged, setDocumentModeMerged] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Track initial values to avoid saving on first render
@@ -122,6 +123,9 @@ export function GeneralSettingsTab() {
 
     const googleReviewSetting = settings?.find((s) => s.key === "google_review_link");
     if (googleReviewSetting) setGoogleReviewLink(googleReviewSetting.value);
+
+    const docModeSetting = settings?.find((s) => s.key === "document_mode");
+    if (docModeSetting) setDocumentModeMerged(docModeSetting.value === "merged");
 
     const langSetting = settings?.find((s) => s.key === "website_language");
     if (langSetting?.value && langSetting.value !== i18n.language) {
@@ -993,6 +997,50 @@ export function GeneralSettingsTab() {
             <p className="text-sm text-muted-foreground">
               {t("settings.openingHoursHint", "Use format '8:00 - 17:00' or type 'Closed' for days you are not open.")}
             </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Document Mode */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            {t("settings.documentMode", "Document Mode")}
+          </CardTitle>
+          <CardDescription>
+            {t("settings.documentModeDescription", "Choose whether the invoice and contract are sent as one combined document or as separate attachments. This applies to both customer emails and admin document views.")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between max-w-sm">
+            <div className="space-y-0.5">
+              <Label htmlFor="document-mode">
+                {t("settings.mergeDocuments", "Merge invoice & contract")}
+              </Label>
+              <p className="text-sm text-muted-foreground">
+                {documentModeMerged
+                  ? t("settings.documentModeMergedHint", "Invoice and contract will be combined into a single PDF document.")
+                  : t("settings.documentModeSeparateHint", "Invoice and contract will be sent as separate PDF documents.")}
+              </p>
+            </div>
+            <Switch
+              id="document-mode"
+              checked={documentModeMerged}
+              onCheckedChange={async (checked) => {
+                setDocumentModeMerged(checked);
+                try {
+                  await updateSetting.mutateAsync({
+                    key: "document_mode",
+                    value: checked ? "merged" : "separate",
+                  });
+                  toast.success(t("settings.saved"));
+                } catch (error) {
+                  toast.error(t("settings.saveFailed"));
+                  setDocumentModeMerged(!checked);
+                }
+              }}
+            />
           </div>
         </CardContent>
       </Card>
