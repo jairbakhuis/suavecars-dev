@@ -69,8 +69,8 @@ export function useInvoice(id: string) {
   });
 }
 
-function generateInvoiceNumber(): string {
-  const prefix = "INV";
+function generateInvoiceNumber(invoiceType?: string): string {
+  const prefix = invoiceType === "settlement" ? "SET" : "INV";
   const year = new Date().getFullYear();
   const timestamp = Date.now().toString(36).toUpperCase().slice(-4);
   const random = Math.random().toString(36).substring(2, 5).toUpperCase();
@@ -85,7 +85,7 @@ export function useCreateInvoice() {
     mutationFn: async (invoice: Omit<Invoice, "id" | "invoice_number" | "created_at" | "updated_at" | "reservations" | "clients" | "tenant_id">) => {
       const { data, error } = await supabase
         .from("invoices")
-        .insert({ ...invoice, invoice_number: generateInvoiceNumber(), tenant_id: tenantId })
+        .insert({ ...invoice, invoice_number: generateInvoiceNumber(invoice.invoice_type), tenant_id: tenantId })
         .select()
         .single();
       if (error) throw error;
