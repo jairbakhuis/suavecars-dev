@@ -172,6 +172,7 @@ const Invoices = () => {
     subtotal: 0,
     tax_amount: 0,
     discount_amount: 0,
+    amount_paid: 0,
     payment_status: "pending" as PaymentStatus,
     payment_method: "",
     notes: "",
@@ -250,6 +251,7 @@ const Invoices = () => {
     try {
       if (editingId) {
         const total = calculateTotal();
+        const amountPaid = form.payment_status === "paid" ? total : form.amount_paid;
         await updateInvoice.mutateAsync({
           id: editingId,
           subtotal: form.subtotal,
@@ -257,7 +259,7 @@ const Invoices = () => {
           discount_amount: form.discount_amount || null,
           total_amount: total,
           payment_status: form.payment_status,
-          amount_paid: form.payment_status === "paid" ? total : undefined,
+          amount_paid: amountPaid,
           payment_method: form.payment_method || null,
           paid_at: form.payment_status === "paid" ? new Date().toISOString() : null,
           notes: form.notes || null,
@@ -304,6 +306,7 @@ const Invoices = () => {
       subtotal: 0,
       tax_amount: 0,
       discount_amount: 0,
+      amount_paid: 0,
       payment_status: "pending",
       payment_method: "",
       notes: "",
@@ -322,6 +325,7 @@ const Invoices = () => {
       subtotal: invoice.subtotal,
       tax_amount: invoice.tax_amount || 0,
       discount_amount: invoice.discount_amount || 0,
+      amount_paid: invoice.amount_paid || 0,
       payment_status: invoice.payment_status,
       payment_method: invoice.payment_method || "",
       notes: invoice.notes || "",
@@ -612,14 +616,20 @@ const Invoices = () => {
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label>Payment Status</Label>
               <Select
                 value={form.payment_status}
-                onValueChange={(value) =>
-                  setForm({ ...form, payment_status: value as PaymentStatus })
-                }
+                onValueChange={(value) => {
+                  const status = value as PaymentStatus;
+                  const total = calculateTotal();
+                  setForm({
+                    ...form,
+                    payment_status: status,
+                    amount_paid: status === "paid" ? total : status === "pending" ? 0 : form.amount_paid,
+                  });
+                }}
               >
                 <SelectTrigger>
                   <SelectValue />
@@ -632,6 +642,23 @@ const Invoices = () => {
                   <SelectItem value="refunded">Refunded</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Amount Paid</Label>
+              <Input
+                type="number"
+                value={form.amount_paid}
+                onChange={(e) => {
+                  const val = parseFloat(e.target.value) || 0;
+                  const total = calculateTotal();
+                  setForm({
+                    ...form,
+                    amount_paid: val,
+                    payment_status: val >= total ? "paid" : val > 0 ? "partial" : "pending",
+                  });
+                }}
+                disabled={form.payment_status === "paid"}
+              />
             </div>
             <div className="space-y-2">
               <Label>Payment Method</Label>
