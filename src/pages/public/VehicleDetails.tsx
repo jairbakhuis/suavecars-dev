@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -54,7 +55,9 @@ export default function VehicleDetails() {
   const [pickupLocation, setPickupLocation] = useState(locationParam || "");
   const [returnLocation, setReturnLocation] = useState(returnLocationParam || locationParam || "");
   const [pickupLocationDetails, setPickupLocationDetails] = useState("");
-
+  const [differentReturnLocation, setDifferentReturnLocation] = useState(() => {
+    return !!(returnLocationParam && returnLocationParam !== locationParam);
+  });
   const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
     if (pickupDateParam && returnDateParam) {
       return { from: new Date(pickupDateParam), to: new Date(returnDateParam) };
@@ -65,17 +68,19 @@ export default function VehicleDetails() {
   const { data: carModel, isLoading } = usePublicCarModel(id);
   const { data: locations } = usePublicLocations();
 
-  // Auto-fill return location when pickup changes
+  // Auto-fill return location when pickup changes and toggle is off
   useEffect(() => {
-    if (pickupLocation) {
+    if (pickupLocation && !differentReturnLocation) {
       setReturnLocation(pickupLocation);
     }
-  }, [pickupLocation]);
+  }, [pickupLocation, differentReturnLocation]);
 
   const selectedPickupLocationData = locations?.find((l) => l.id === pickupLocation);
-  const selectedReturnLocationData = locations?.find((l) => l.id === returnLocation);
+  const effectiveReturnLocation = differentReturnLocation ? returnLocation : pickupLocation;
+  const selectedReturnLocationData = locations?.find((l) => l.id === effectiveReturnLocation);
   const showPickupAddressInput = selectedPickupLocationData?.requires_customer_address;
-  const showReturnAddressInput = selectedReturnLocationData?.requires_customer_address && returnLocation !== pickupLocation;
+  const showReturnAddressInput = selectedReturnLocationData?.requires_customer_address && effectiveReturnLocation !== pickupLocation;
+  const showReturnToggle = locations && locations.length >= 2;
   const { format: formatCurrency } = useCurrency();
   const { getSetting } = useSettings();
   const cutoffHours = getSetting("modification_cutoff_hours", "24");
@@ -93,7 +98,7 @@ export default function VehicleDetails() {
     params.set("pickupTime", pickupTime);
     params.set("returnTime", returnTime);
     if (pickupLocation) params.set("location", pickupLocation);
-    if (returnLocation) params.set("returnLocation", returnLocation);
+    if (effectiveReturnLocation) params.set("returnLocation", effectiveReturnLocation);
     if (pickupLocationDetails) params.set("locationDetails", pickupLocationDetails);
     navigate(`${basePath}/checkout?${params.toString()}`);
   };
@@ -230,12 +235,12 @@ export default function VehicleDetails() {
               {/* Location Selection */}
               {locations && locations.length > 0 && (
                 <div className="mt-6 pt-6 border-t" style={{ borderColor: `hsl(var(--dynamic-border, var(--border)))` }}>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-4">
                     <div className="space-y-2">
                       <label className="text-sm font-medium">{t("booking.searchForm.pickupLocation")}</label>
                       <Select value={pickupLocation} onValueChange={(val) => {
                         setPickupLocation(val);
-                        setReturnLocation(val);
+                        if (!differentReturnLocation) setReturnLocation(val);
                       }}>
                         <SelectTrigger className="w-full">
                           <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -253,37 +258,60 @@ export default function VehicleDetails() {
                       </Select>
                       {showPickupAddressInput && (
                         <Input
-                          placeholder={t("booking.searchForm.enterLocation", "Enter address or hotel name")}
+                          placeholder={t("booking.searchForm.enterLocation")}
                           value={pickupLocationDetails}
                           onChange={(e) => setPickupLocationDetails(e.target.value)}
                           className="mt-2"
                         />
                       )}
                     </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">{t("booking.searchForm.returnLocation", "Return Location")}</label>
-                      <Select value={returnLocation} onValueChange={setReturnLocation}>
-                        <SelectTrigger className="w-full">
-                          <div className="flex items-center gap-2 flex-1 min-w-0">
-                            <MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
-                            <SelectValue placeholder={t("booking.searchForm.anyLocation")} />
+
+                    {showReturnToggle && (
+                      <div className="space-y-3">
+                        <div className="flex items-center gap-2">
+                          <Switch
+                            checked={differentReturnLocation}
+                            onCheckedChange={(checked) => {
+                              setDifferentReturnLocation(checked);
+                              if (!checked) setReturnLocation(pickupLocation);
+                            }}
+                          />
+                          <label className="text-sm cursor-pointer" onClick={() => {
+                            setDifferentReturnLocation(!differentReturnLocation);
+                            if (differentReturnLocation) setReturnLocation(pickupLocation);
+                          }}>
+                            {t("booking.searchForm.differentReturnLocation")}
+                          </label>
+                        </div>
+
+                        {differentReturnLocation && (
+                          <div className="space-y-2">
+                            <label className="text-sm font-medium">{t("booking.searchForm.returnLocation")}</label>
+                            <Select value={returnLocation} onValueChange={setReturnLocation}>
+                              <SelectTrigger className="w-full">
+                                <div className="flex items-center gap-2 flex-1 min-w-0">
+                                  <MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
+                                  <SelectValue placeholder={t("booking.searchForm.anyLocation")} />
+                                </div>
+                              </SelectTrigger>
+                              <SelectContent>
+                                {locations.map((location) => (
+                                  <SelectItem key={location.id} value={location.id}>
+                                    {location.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            {showReturnAddressInput && (
+                              <Input
+                                placeholder={t("booking.searchForm.enterLocation")}
+                                className="mt-2"
+                              />
+                            )}
                           </div>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {locations.map((location) => (
-                            <SelectItem key={location.id} value={location.id}>
-                              {location.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {showReturnAddressInput && (
-                        <Input
-                          placeholder={t("booking.searchForm.enterLocation", "Enter address or hotel name")}
-                          className="mt-2"
-                        />
-                      )}
-                    </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
