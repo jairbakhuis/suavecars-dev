@@ -972,10 +972,15 @@
       "returnDate": "Retourdatum",
       "returnTime": "Retourtijd",
       "pickupLocation": "Ophaallocatie",
+      "returnLocation": "Retourlocatie",
       "anyLocation": "Locatie",
+      "selectDates": "Selecteer datums",
       "selectDate": "Selecteer datum",
       "searchCars": "Auto's Zoeken",
-      "time": "Tijd"
+      "time": "Tijd",
+      "daysSelected": "{{count}} dagen geselecteerd",
+      "differentReturnLocation": "Retourneer naar een andere locatie",
+      "enterLocation": "Voer een locatie in"
     },
     "customerForm": {
       "firstName": "Voornaam",
