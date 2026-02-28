@@ -60,9 +60,9 @@ const Dashboard = () => {
 
   // Calculate financial totals
   const financials = useMemo(() => {
-    // Total income from paid invoices
+    // Total income from paid invoices (exclude settlements to prevent double-counting)
     const paidInvoiceIncome = invoices
-      .filter((i) => i.payment_status === "paid")
+      .filter((i) => i.payment_status === "paid" && i.invoice_type !== "settlement")
       .reduce((sum, i) => sum + i.total_amount, 0);
 
     // Total booked revenue from all non-cancelled reservations (includes pending/confirmed/active/completed)
@@ -112,10 +112,10 @@ const Dashboard = () => {
       reservations.map((r) => [r.id, r.vehicle_id])
     );
 
-    // Calculate income per vehicle from paid invoices
+    // Calculate income per vehicle from paid invoices (exclude settlements)
     const vehicleIncome = new Map<string, number>();
     invoices
-      .filter((i) => i.payment_status === "paid")
+      .filter((i) => i.payment_status === "paid" && i.invoice_type !== "settlement")
       .forEach((invoice) => {
         const vehicleId = reservationVehicleMap.get(invoice.reservation_id);
         if (vehicleId) {
