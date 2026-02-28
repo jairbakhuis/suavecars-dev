@@ -13,8 +13,14 @@ export const changelog: ChangelogEntry[] = [
   {
     version: "1.6.0",
     date: "2026-02-28",
-    title: "Settlements & Payment Tracking",
+    title: "Deposit Settlements & Payment Tracking",
     changes: [
+      "New Final Settlement system — upon vehicle return, the system automatically generates a settlement invoice consolidating all charges (damages, fuel) against the security deposit",
+      "Deposit waterfall allocation: deposit is applied first to damage charges, then to fuel deficits, with any remaining balance calculated as a refund or amount to collect",
+      "Admin users can independently toggle whether to apply the deposit to each charge category during the return process",
+      "Settlement invoices are automatically marked as paid when the deposit fully covers all charges",
+      "Settlements are excluded from revenue stats and dashboard income calculations to prevent double-counting with the original rental invoice",
+      "Dedicated Settlements tab on the Invoices page — settlements are separated from regular invoices for clearer financial overview",
       "Settlement invoices now use a unique SET- prefix instead of INV- for easy identification",
       "Added Amount Paid field to the invoice edit dialog — manually record partial payments with automatic status sync",
       "Changing payment status to Paid automatically sets amount paid to the full total; Pending resets to zero",
