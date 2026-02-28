@@ -111,7 +111,6 @@ const Invoices = () => {
           { label: "Rental", value: "rental" },
           { label: "Damage", value: "damage" },
           { label: "Fuel", value: "fuel" },
-          { label: "Settlement", value: "settlement" },
         ],
       },
       {
@@ -142,10 +141,30 @@ const Invoices = () => {
   // Pre-filter invoices by active tab and hide-paid toggle
   const tabFilteredInvoices = useMemo(() => {
     let filtered = invoices;
-    if (activeTab !== "all") filtered = filtered.filter((i) => i.invoice_type === activeTab);
+    if (activeTab === "settlements") {
+      filtered = filtered.filter((i) => i.invoice_type === "settlement");
+    } else {
+      // Always exclude settlements from main tabs
+      filtered = filtered.filter((i) => i.invoice_type !== "settlement");
+      if (activeTab !== "all") filtered = filtered.filter((i) => i.invoice_type === activeTab);
+    }
     if (hidePaid) filtered = filtered.filter((i) => i.payment_status !== "paid");
     return filtered;
   }, [invoices, activeTab, hidePaid]);
+
+  // Build reservation-level aggregate totals (excluding settlements)
+  const reservationTotals = useMemo(() => {
+    const map = new Map<string, { paid: number; balance: number }>();
+    invoices
+      .filter((i) => i.invoice_type !== "settlement")
+      .forEach((inv) => {
+        const existing = map.get(inv.reservation_id) || { paid: 0, balance: 0 };
+        existing.paid += inv.amount_paid || 0;
+        existing.balance += inv.total_amount - (inv.amount_paid || 0);
+        map.set(inv.reservation_id, existing);
+      });
+    return map;
+  }, [invoices]);
 
   const [form, setForm] = useState({
     reservation_id: "",
@@ -323,22 +342,23 @@ const Invoices = () => {
     }
   };
 
-  // Stats calculations
-  const totalRevenue = invoices.reduce((sum, i) => sum + i.total_amount, 0);
-  const totalPaid = invoices
+  // Stats calculations — exclude settlements to prevent double-counting
+  const nonSettlementInvoices = invoices.filter((i) => i.invoice_type !== "settlement");
+  const totalRevenue = nonSettlementInvoices.reduce((sum, i) => sum + i.total_amount, 0);
+  const totalPaid = nonSettlementInvoices
     .filter((i) => i.payment_status === "paid")
     .reduce((sum, i) => sum + i.total_amount, 0);
-  const paidCount = invoices.filter((i) => i.payment_status === "paid").length;
+  const paidCount = nonSettlementInvoices.filter((i) => i.payment_status === "paid").length;
 
-  const totalPending = invoices
+  const totalPending = nonSettlementInvoices
     .filter((i) => i.payment_status === "pending" || i.payment_status === "partial")
     .reduce((sum, i) => sum + i.total_amount, 0);
-  const pendingCount = invoices.filter((i) => i.payment_status === "pending" || i.payment_status === "partial").length;
+  const pendingCount = nonSettlementInvoices.filter((i) => i.payment_status === "pending" || i.payment_status === "partial").length;
 
-  const totalOverdue = invoices
+  const totalOverdue = nonSettlementInvoices
     .filter((i) => i.payment_status === "overdue")
     .reduce((sum, i) => sum + i.total_amount, 0);
-  const overdueCount = invoices.filter((i) => i.payment_status === "overdue").length;
+  const overdueCount = nonSettlementInvoices.filter((i) => i.payment_status === "overdue").length;
 
 
   const handleViewInvoice = (invoice: Invoice) => {
@@ -454,31 +474,45 @@ const Invoices = () => {
     {
       header: "Paid",
       accessorKey: "amount_paid" as const,
-      cell: (row: Invoice) => (
-        <div>
-          <span className="text-emerald-600">{formatCurrency(row.amount_paid || 0)}</span>
-          {showDual && <div className="text-xs text-muted-foreground/70">{formatDual(row.amount_paid || 0)}</div>}
-        </div>
-      ),
+      cell: (row: Invoice) => {
+        const totals = reservationTotals.get(row.reservation_id);
+        const paid = totals?.paid ?? (row.amount_paid || 0);
+        return (
+          <div>
+            <span className="text-emerald-600">{formatCurrency(paid)}</span>
+            {showDual && <div className="text-xs text-muted-foreground/70">{formatDual(paid)}</div>}
+          </div>
+        );
+      },
       sortable: true,
+      sortFn: (a: Invoice, b: Invoice) => {
+        const aPaid = reservationTotals.get(a.reservation_id)?.paid ?? (a.amount_paid || 0);
+        const bPaid = reservationTotals.get(b.reservation_id)?.paid ?? (b.amount_paid || 0);
+        return aPaid - bPaid;
+      },
     },
     {
       header: "Balance",
       cell: (row: Invoice) => {
-        const balance = getInvoiceBalance(row);
+        const totals = reservationTotals.get(row.reservation_id);
+        const balance = totals?.balance ?? getInvoiceBalance(row);
         return (
           <div>
             {balance > 0 ? (
               <span className="font-medium text-amber-600">{formatCurrency(balance)}</span>
             ) : (
-              <span className="text-muted-foreground">{formatCurrency(0)}</span>
+              <span className="text-emerald-600">{formatCurrency(0)}</span>
             )}
             {showDual && balance > 0 && <div className="text-xs text-muted-foreground/70">{formatDual(balance)}</div>}
           </div>
         );
       },
       sortable: true,
-      sortFn: (a: Invoice, b: Invoice) => getInvoiceBalance(a) - getInvoiceBalance(b),
+      sortFn: (a: Invoice, b: Invoice) => {
+        const aBal = reservationTotals.get(a.reservation_id)?.balance ?? getInvoiceBalance(a);
+        const bBal = reservationTotals.get(b.reservation_id)?.balance ?? getInvoiceBalance(b);
+        return aBal - bBal;
+      },
     },
     {
       header: "Status",
@@ -921,6 +955,7 @@ const Invoices = () => {
               <TabsTrigger value="rental">{t("invoices.rental")}</TabsTrigger>
               <TabsTrigger value="damage">{t("invoices.damage")}</TabsTrigger>
               <TabsTrigger value="fuel">{t("invoices.fuel")}</TabsTrigger>
+              <TabsTrigger value="settlements">Settlements</TabsTrigger>
             </TabsList>
           </Tabs>
           <div className="flex items-center gap-2">
