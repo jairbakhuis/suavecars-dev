@@ -170,7 +170,34 @@ const Reservations = () => {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm(t("messages.confirmDelete"))) return;
+    // Fetch related records to show in the warning
+    const [
+      { data: relatedContracts },
+      { data: relatedInvoices },
+      { data: relatedDamageReports },
+      { data: relatedExtras },
+      { data: relatedInspections },
+    ] = await Promise.all([
+      supabase.from("contracts").select("id, contract_number").eq("reservation_id", id),
+      supabase.from("invoices").select("id, invoice_number").eq("reservation_id", id),
+      supabase.from("damage_reports").select("id").eq("reservation_id", id),
+      supabase.from("reservation_extras").select("id").eq("reservation_id", id),
+      supabase.from("vehicle_inspections").select("id").eq("reservation_id", id),
+    ]);
+
+    const warnings: string[] = [];
+    if (relatedContracts?.length) warnings.push(`${relatedContracts.length} contract(s): ${relatedContracts.map(c => c.contract_number).join(", ")}`);
+    if (relatedInvoices?.length) warnings.push(`${relatedInvoices.length} invoice(s): ${relatedInvoices.map(i => i.invoice_number).join(", ")}`);
+    if (relatedDamageReports?.length) warnings.push(`${relatedDamageReports.length} damage report(s)`);
+    if (relatedExtras?.length) warnings.push(`${relatedExtras.length} extra(s)`);
+    if (relatedInspections?.length) warnings.push(`${relatedInspections.length} vehicle inspection(s)`);
+
+    const warningMessage = warnings.length > 0
+      ? `${t("messages.confirmDelete")}\n\n⚠️ The following related records will also be permanently deleted:\n\n• ${warnings.join("\n• ")}`
+      : t("messages.confirmDelete");
+
+    if (!confirm(warningMessage)) return;
+
     try {
       await deleteReservation.mutateAsync(id);
       toast.success(t("messages.deleteSuccess"));
