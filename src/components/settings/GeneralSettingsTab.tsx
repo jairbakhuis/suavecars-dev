@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
 import { languages } from "@/i18n/config";
 import { toast } from "sonner";
-import { Loader2, Percent, Banknote, Globe, Coins, MessageCircle, Upload, X, ImageIcon, Clock, Fuel, CalendarIcon, MapPin } from "lucide-react";
+import { Loader2, Percent, Banknote, Globe, Coins, MessageCircle, Upload, X, ImageIcon, Clock, Fuel, CalendarIcon, MapPin, Star } from "lucide-react";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { SUPPORTED_CURRENCIES, formatCurrencySimple } from "@/hooks/use-currency";
 import { EmailSettingsCard } from "./EmailSettingsCard";
@@ -50,6 +50,7 @@ export function GeneralSettingsTab() {
   const [openingHoursSaturday, setOpeningHoursSaturday] = useState("8:00 - 17:00");
   const [openingHoursSunday, setOpeningHoursSunday] = useState("Closed");
   const [businessAddress, setBusinessAddress] = useState("");
+  const [googleReviewLink, setGoogleReviewLink] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Track initial values to avoid saving on first render
@@ -118,6 +119,9 @@ export function GeneralSettingsTab() {
 
     const addressSetting = settings?.find((s) => s.key === "business_address");
     if (addressSetting) setBusinessAddress(addressSetting.value);
+
+    const googleReviewSetting = settings?.find((s) => s.key === "google_review_link");
+    if (googleReviewSetting) setGoogleReviewLink(googleReviewSetting.value);
 
     const langSetting = settings?.find((s) => s.key === "website_language");
     if (langSetting?.value && langSetting.value !== i18n.language) {
@@ -906,6 +910,37 @@ export function GeneralSettingsTab() {
               />
               <p className="text-sm text-muted-foreground">
                 {t("settings.minReservationDaysHint", "Customers on your website won't be able to book for fewer days. Admins can still create shorter reservations.")}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Google Review Link */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Star className="h-5 w-5" />
+            {t("settings.googleReviewLink", "Google Review Link")}
+          </CardTitle>
+          <CardDescription>
+            {t("settings.googleReviewLinkDescription", "Add your Google Review link. Customers will receive this link in their return email and it will be displayed on your website.")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 max-w-sm">
+            <div className="space-y-2">
+              <Label htmlFor="google-review-link">{t("settings.googleReviewUrl", "Google Review URL")}</Label>
+              <Input
+                id="google-review-link"
+                type="url"
+                value={googleReviewLink}
+                onChange={(e) => setGoogleReviewLink(e.target.value)}
+                onBlur={() => autoSave("google_review_link", googleReviewLink, { is_public: true })}
+                placeholder="https://g.page/r/your-business/review"
+              />
+              <p className="text-sm text-muted-foreground">
+                {t("settings.googleReviewLinkHint", "You can find this link in your Google Business Profile under 'Ask for reviews'.")}
               </p>
             </div>
           </div>

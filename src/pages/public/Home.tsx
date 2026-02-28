@@ -287,6 +287,44 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Google Reviews CTA */}
+      {getSetting("google_review_link") && (
+        <section className="py-16 md:py-20">
+          <div className="container">
+            <div 
+              className="max-w-3xl mx-auto text-center rounded-2xl p-10 md:p-14 border"
+              style={{ 
+                backgroundColor: `hsl(var(--dynamic-card, var(--card)))`,
+                borderColor: `hsl(var(--dynamic-border, var(--border)))`,
+              }}
+            >
+              <div className="inline-flex items-center justify-center h-16 w-16 rounded-full mb-6" style={{ backgroundColor: `hsl(var(--dynamic-accent, var(--accent)) / 0.1)` }}>
+                <Star className="h-8 w-8" style={{ color: `hsl(var(--dynamic-accent, var(--accent)))` }} />
+              </div>
+              <h2 className="text-2xl md:text-3xl font-bold mb-3">
+                {t("public.reviewTitle", "What Our Customers Say")}
+              </h2>
+              <p className="text-muted-foreground text-lg mb-8">
+                {t("public.reviewDescription", "We value your feedback! Check out our reviews or share your experience with us.")}
+              </p>
+              <a
+                href={getSetting("google_review_link")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-8 py-4 rounded-full font-semibold text-lg shadow-lg hover:shadow-xl hover:scale-105 transition-all"
+                style={{ 
+                  backgroundColor: `hsl(var(--dynamic-primary, var(--primary)))`,
+                  color: `hsl(var(--dynamic-primary-foreground, var(--primary-foreground)))`
+                }}
+              >
+                <Star className="h-5 w-5" />
+                {t("public.leaveReview", "Leave Us a Review")}
+              </a>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* CTA Section - Bold Banner */}
       <section className="py-20 md:py-28 relative overflow-hidden">
         <div 
