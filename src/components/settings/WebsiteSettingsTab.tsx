@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Upload, X, Building2, Phone, Mail, MapPin, Clock, Type, Layout, MessageSquare, Globe, FileText, Star, Megaphone, Image, ExternalLink, Info, Palette } from "lucide-react";
+import { Upload, X, Building2, Phone, Mail, MapPin, Clock, Type, Layout, MessageSquare, Globe, FileText, Star, Megaphone, Image, ExternalLink, Info, Palette, Save, RefreshCw } from "lucide-react";
+import { RichTextEditor } from "@/components/settings/RichTextEditor";
 import { useAdminBasePath } from "@/hooks/use-base-path";
 
 import { ColorSchemeSelector, ColorScheme } from "./ColorSchemeSelector";
@@ -860,6 +861,9 @@ export function WebsiteSettingsTab() {
         </CardContent>
       </Card>
 
+      {/* Website Terms & Conditions */}
+      <WebsiteTermsCard getSetting={getSetting} handleUpdateSetting={handleUpdateSetting} settings={settings} updateSetting={updateSetting} />
+
       {/* SEO & Meta */}
       <Card>
         <CardHeader>
@@ -1203,5 +1207,171 @@ function WidgetPreview({ primaryColor, secondaryColor, textColor, borderRadius, 
         </button>
       </div>
     </div>
+  );
+}
+
+function WebsiteTermsCard({ 
+  getSetting, 
+  handleUpdateSetting, 
+  settings,
+  updateSetting 
+}: { 
+  getSetting: (key: string) => string; 
+  handleUpdateSetting: (key: string, value: string) => Promise<void>;
+  settings: any[];
+  updateSetting: any;
+}) {
+  const { t } = useTranslation();
+  const source = getSetting("website_terms_source") || "contract";
+  const contractTemplate = getSetting("contract_template");
+  const [termsContent, setTermsContent] = useState("");
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [savedContent, setSavedContent] = useState("");
+
+  useEffect(() => {
+    const websiteTerms = getSetting("website_terms");
+    const content = websiteTerms || contractTemplate || "";
+    setTermsContent(content);
+    setSavedContent(content);
+  }, [settings]);
+
+  const handleSourceChange = async (newSource: string) => {
+    await handleUpdateSetting("website_terms_source", newSource);
+    if (newSource === "contract" && contractTemplate) {
+      // Sync from contract template
+      try {
+        await updateSetting.mutateAsync({ key: "website_terms", value: contractTemplate, is_public: true });
+        setTermsContent(contractTemplate);
+        setSavedContent(contractTemplate);
+        setHasUnsavedChanges(false);
+        toast.success("Terms synced from contract template");
+      } catch {
+        toast.error("Failed to sync terms");
+      }
+    }
+  };
+
+  const handleSyncNow = async () => {
+    if (contractTemplate) {
+      try {
+        await updateSetting.mutateAsync({ key: "website_terms", value: contractTemplate, is_public: true });
+        setTermsContent(contractTemplate);
+        setSavedContent(contractTemplate);
+        setHasUnsavedChanges(false);
+        toast.success("Terms synced from contract template");
+      } catch {
+        toast.error("Failed to sync terms");
+      }
+    }
+  };
+
+  const handleTermsChange = (value: string) => {
+    setTermsContent(value);
+    setHasUnsavedChanges(value !== savedContent);
+  };
+
+  const handleSave = async () => {
+    try {
+      await updateSetting.mutateAsync({ key: "website_terms", value: termsContent, is_public: true });
+      setSavedContent(termsContent);
+      setHasUnsavedChanges(false);
+      toast.success(t("common.saved"));
+    } catch {
+      toast.error(t("common.error"));
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5" />
+              Website Terms & Conditions
+            </CardTitle>
+            <CardDescription>
+              These terms are displayed on the public Terms & Conditions page of your website.
+            </CardDescription>
+          </div>
+          <div className="flex gap-2">
+            {source === "contract" && (
+              <Button variant="outline" size="sm" onClick={handleSyncNow}>
+                <RefreshCw className="mr-2 h-4 w-4" />
+                Sync from Contract
+              </Button>
+            )}
+            {source === "custom" && (
+              <Button 
+                variant={hasUnsavedChanges ? "default" : "outline"} 
+                size="sm" 
+                onClick={handleSave}
+                disabled={!hasUnsavedChanges || updateSetting.isPending}
+              >
+                <Save className="mr-2 h-4 w-4" />
+                {updateSetting.isPending ? "Saving..." : hasUnsavedChanges ? "Save Changes" : "Saved"}
+              </Button>
+            )}
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <RadioGroup
+          value={source}
+          onValueChange={handleSourceChange}
+          className="grid gap-3 sm:grid-cols-2"
+        >
+          <Label
+            htmlFor="terms-contract"
+            className={`flex flex-col gap-1 rounded-lg border-2 p-4 cursor-pointer transition-colors ${
+              source === "contract" ? "border-primary bg-primary/5" : "border-border hover:border-muted-foreground/30"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <RadioGroupItem value="contract" id="terms-contract" />
+              <span className="font-medium">Same as Contract</span>
+            </div>
+            <p className="text-sm text-muted-foreground pl-6">
+              Use the same terms from Settings → Contract Template. Click "Sync from Contract" to pull the latest changes.
+            </p>
+          </Label>
+          <Label
+            htmlFor="terms-custom"
+            className={`flex flex-col gap-1 rounded-lg border-2 p-4 cursor-pointer transition-colors ${
+              source === "custom" ? "border-primary bg-primary/5" : "border-border hover:border-muted-foreground/30"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <RadioGroupItem value="custom" id="terms-custom" />
+              <span className="font-medium">Custom Website Terms</span>
+            </div>
+            <p className="text-sm text-muted-foreground pl-6">
+              Write separate terms specifically for your public website, independent of the contract.
+            </p>
+          </Label>
+        </RadioGroup>
+
+        {source === "contract" && (
+          <div className="rounded-lg border bg-muted/50 p-4">
+            <p className="text-sm text-muted-foreground mb-2">
+              Currently showing terms from your Contract Template. Edit them in Settings → Contract Template, then click "Sync from Contract" to update the website.
+            </p>
+            {termsContent && (
+              <div 
+                className="prose prose-sm max-w-none text-muted-foreground [&_h1]:text-foreground [&_h2]:text-foreground [&_h3]:text-foreground [&_strong]:text-foreground max-h-[200px] overflow-y-auto"
+                dangerouslySetInnerHTML={{ __html: termsContent }}
+              />
+            )}
+          </div>
+        )}
+
+        {source === "custom" && (
+          <RichTextEditor
+            content={termsContent}
+            onChange={handleTermsChange}
+          />
+        )}
+      </CardContent>
+    </Card>
   );
 }

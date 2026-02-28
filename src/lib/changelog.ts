@@ -20,6 +20,7 @@ export const changelog: ChangelogEntry[] = [
       "Discount amounts are properly shown in the invoice edit dialog when present, with accurate total calculation",
       "Financial summary in the edit dialog now uses a clear breakdown layout for better readability",
       "New Google Review Link setting — tenants can add their Google review URL in Settings, which automatically appears in vehicle return emails and on the public website to encourage customer feedback",
+      "Website Terms & Conditions — tenants can now choose to use the same terms as the contract template or write custom terms specifically for the public website",
     ],
   },
   {
