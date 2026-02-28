@@ -105,6 +105,32 @@ export function ReservationDocumentsCard({
   })();
   const formatCurrency = (amount: number) => formatCurrencyUtil(amount, currencyCode);
 
+  // Downpayment settings for invoice PDF
+  const dpEnabled = getSettingFn("downpayment_enabled", "false") === "true";
+  const dpAmount = parseFloat(getSettingFn("downpayment_amount", "0"));
+  const dpBankName = getSettingFn("downpayment_bank_name", "") || undefined;
+  const dpBankAccount = getSettingFn("downpayment_bank_account", "") || undefined;
+  const dpBicSwift = getSettingFn("downpayment_bic_swift", "") || undefined;
+
+  // Pickup/dropoff fees
+  const resPickupFee = reservation.pickup_location?.pickup_fee || 0;
+  const resDropoffFee = reservation.return_location?.dropoff_fee || 0;
+  const resPickupLocName = reservation.pickup_location?.name || undefined;
+  const resDropoffLocName = reservation.return_location?.name || undefined;
+
+  // Common invoice PDF fields
+  const commonInvoicePdfFields = {
+    pickupFee: resPickupFee,
+    dropoffFee: resDropoffFee,
+    pickupLocationName: resPickupLocName,
+    dropoffLocationName: resDropoffLocName,
+    downpaymentEnabled: dpEnabled,
+    downpaymentAmount: dpAmount,
+    downpaymentBankName: dpBankName,
+    downpaymentBankAccount: dpBankAccount,
+    downpaymentBicSwift: dpBicSwift,
+  };
+
   // Separate rental, damage, and settlement invoices
   const rentalInvoice = invoices.find((inv) => inv.invoice_type === "rental");
   const damageInvoice = invoices.find((inv) => inv.invoice_type === "damage");
@@ -488,6 +514,7 @@ export function ReservationDocumentsCard({
       logoUrl: tenantLogoUrl || undefined,
       dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
       dualCurrencyRate: dualRate,
+      ...commonInvoicePdfFields,
     };
   };
 
@@ -512,6 +539,7 @@ export function ReservationDocumentsCard({
       logoUrl: tenantLogoUrl || undefined,
       dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
       dualCurrencyRate: dualRate,
+      ...commonInvoicePdfFields,
     };
   };
 
@@ -536,6 +564,7 @@ export function ReservationDocumentsCard({
       logoUrl: tenantLogoUrl || undefined,
       dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
       dualCurrencyRate: dualRate,
+      ...commonInvoicePdfFields,
     };
   };
 

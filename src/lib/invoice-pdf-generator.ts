@@ -25,6 +25,15 @@ export interface InvoicePDFData {
   extras?: InvoiceLineItem[];
   dualCurrencyCode?: string;
   dualCurrencyRate?: number;
+  pickupFee?: number;
+  dropoffFee?: number;
+  pickupLocationName?: string;
+  dropoffLocationName?: string;
+  downpaymentEnabled?: boolean;
+  downpaymentAmount?: number;
+  downpaymentBankName?: string;
+  downpaymentBankAccount?: string;
+  downpaymentBicSwift?: string;
 }
 
 // Color constants — neutral palette
@@ -36,7 +45,7 @@ const TABLE_HEADER_BG = [240, 240, 240] as const;
 const ROW_ALT_BG = [248, 248, 248] as const;
 
 export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
-  const { invoice, companyInfo, taxRate = 0, currencyCode = "EUR", logoUrl, extras = [], dualCurrencyCode, dualCurrencyRate } = data;
+  const { invoice, companyInfo, taxRate = 0, currencyCode = "EUR", logoUrl, extras = [], dualCurrencyCode, dualCurrencyRate, pickupFee = 0, dropoffFee = 0, pickupLocationName, dropoffLocationName, downpaymentEnabled, downpaymentAmount, downpaymentBankName, downpaymentBankAccount, downpaymentBicSwift } = data;
   const fmt = (amount: number) => formatCurrencySimple(amount, currencyCode);
   const fmtDual = dualCurrencyCode && dualCurrencyRate ? (amount: number) => formatCurrencySimple(amount * dualCurrencyRate, dualCurrencyCode) : null;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -351,6 +360,24 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   // Add extras
   extras.forEach((extra) => lineItems.push(extra));
 
+  // Add pickup/dropoff fees
+  if (pickupFee > 0) {
+    lineItems.push({
+      description: `Pickup Fee${pickupLocationName ? ` (${pickupLocationName})` : ""}`,
+      quantity: 1,
+      unitPrice: pickupFee,
+      total: pickupFee,
+    });
+  }
+  if (dropoffFee > 0) {
+    lineItems.push({
+      description: `Drop-off Fee${dropoffLocationName ? ` (${dropoffLocationName})` : ""}`,
+      quantity: 1,
+      unitPrice: dropoffFee,
+      total: dropoffFee,
+    });
+  }
+
   // Render line items
   let rowIndex = 0;
   lineItems.forEach((item) => {
@@ -435,26 +462,65 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   }
   y += 10;
 
-  // Amount paid / balance due
-  const amountPaid = invoice.amount_paid || 0;
-  const remainingBalance = Math.max(0, invoice.total_amount - amountPaid);
+  // Payment status — match customer-facing template
+  if (invoice.payment_status === "paid") {
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(22, 101, 52);
+    doc.text("✓ PAID IN FULL", totalsLabelX, y, { align: "right" });
+    y += 8;
+  } else {
+    const amountPaid = invoice.amount_paid || 0;
+    if (amountPaid > 0) {
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(34, 139, 34);
+      doc.text("Amount Paid:", totalsLabelX, y, { align: "right" });
+      doc.text(fmt(amountPaid), col4X - 3, y, { align: "right" });
+      y += 6;
 
-  if (amountPaid > 0) {
+      const remainingBalance = Math.max(0, invoice.total_amount - amountPaid);
+      if (remainingBalance > 0) {
+        doc.setTextColor(180, 40, 40);
+        doc.setFont("helvetica", "bold");
+        doc.text("Balance Due:", totalsLabelX, y, { align: "right" });
+        doc.text(fmt(remainingBalance), col4X - 3, y, { align: "right" });
+        doc.setTextColor(...BLACK);
+        y += 6;
+      }
+    }
+  }
+
+  // Security deposit note
+  if (invoice.invoice_type === "rental" && reservation?.deposit_amount && reservation.deposit_amount > 0) {
+    y += 4;
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`Security Deposit (refundable): ${fmt(reservation.deposit_amount)}`, totalsLabelX - 20, y, { align: "right" });
+    y += 8;
+  }
+
+  // Downpayment section — match customer-facing template
+  if (downpaymentEnabled && downpaymentAmount && downpaymentAmount > 0 && reservation?.status === "pending") {
+    checkPageBreak(40);
+    y += 4;
+    doc.setFillColor(254, 243, 199);
+    doc.rect(margin, y - 4, contentWidth, 36, "F");
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(146, 64, 14);
+    doc.text("Downpayment Required", margin + 5, y + 2);
+    y += 8;
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
-    doc.setTextColor(34, 139, 34);
-    doc.text("Amount Paid:", totalsLabelX, y, { align: "right" });
-    doc.text(fmt(amountPaid), col4X - 3, y, { align: "right" });
+    doc.setTextColor(120, 53, 15);
+    doc.text(`A downpayment of ${fmt(downpaymentAmount)} is required to confirm your reservation.`, margin + 5, y);
     y += 6;
-
-    if (remainingBalance > 0) {
-      doc.setTextColor(180, 40, 40);
-      doc.setFont("helvetica", "bold");
-      doc.text("Balance Due:", totalsLabelX, y, { align: "right" });
-      doc.text(fmt(remainingBalance), col4X - 3, y, { align: "right" });
-      doc.setTextColor(...BLACK);
-      y += 6;
-    }
+    if (downpaymentBankName) { doc.text(`Bank Name: ${downpaymentBankName}`, margin + 5, y); y += 5; }
+    if (downpaymentBankAccount) { doc.text(`Bank Account: ${downpaymentBankAccount}`, margin + 5, y); y += 5; }
+    if (downpaymentBicSwift) { doc.text(`BIC/SWIFT: ${downpaymentBicSwift}`, margin + 5, y); y += 5; }
+    y += 4;
   }
 
   // Deposit refund note (settlement invoices)
@@ -491,18 +557,8 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     }
   }
 
-  // Security deposit note
-  if (invoice.invoice_type === "rental" && reservation?.deposit_amount && reservation.deposit_amount > 0) {
-    y += 4;
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(...MID_GRAY);
-    doc.text(`Security Deposit (refundable): ${fmt(reservation.deposit_amount)}`, totalsLabelX - 20, y, { align: "right" });
-    y += 6;
-  }
-
-  // Payment info
-  if (invoice.paid_at) {
+  // Payment info (paid date)
+  if (invoice.paid_at && invoice.payment_status === "paid") {
     y += 4;
     doc.setFontSize(8.5);
     doc.setTextColor(34, 139, 34);
