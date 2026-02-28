@@ -1438,14 +1438,22 @@ serve(async (req) => {
     </p>
   </div>
 
-  <div style="padding: 20px 0; border-top: 1px solid #eee; margin-top: 20px;">
-    <p style="margin: 0; color: #64748b; font-size: 14px;">
-      Thank you for renting with us! We hope to see you again.
-    </p>
-    <p style="margin: 15px 0 0 0; color: #64748b; font-size: 14px;">
-      Best regards,<br>${companyName}
-    </p>
-  </div>
+   ${getSetting("google_review_link") ? `
+   <div style="background: #fffbeb; border-radius: 8px; padding: 20px; margin: 20px 0; text-align: center;">
+     <p style="margin: 0 0 10px 0; font-size: 16px; font-weight: bold; color: #333;">⭐ Enjoyed your experience?</p>
+     <p style="margin: 0 0 15px 0; font-size: 14px; color: #64748b;">We'd love to hear your feedback! A review helps us improve and helps others find us.</p>
+     <a href="${getSetting("google_review_link")}" target="_blank" style="display: inline-block; background: #4285f4; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: bold; font-size: 14px;">Leave a Google Review</a>
+   </div>
+   ` : ""}
+
+   <div style="padding: 20px 0; border-top: 1px solid #eee; margin-top: 20px;">
+     <p style="margin: 0; color: #64748b; font-size: 14px;">
+       Thank you for renting with us! We hope to see you again.
+     </p>
+     <p style="margin: 15px 0 0 0; color: #64748b; font-size: 14px;">
+       Best regards,<br>${companyName}
+     </p>
+   </div>
 </body>
 </html>
       `;
