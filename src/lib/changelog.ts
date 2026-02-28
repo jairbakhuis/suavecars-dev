@@ -11,6 +11,18 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.7.1",
+    date: "2026-02-28",
+    title: "Reservation Deletion & Company Branding Fixes",
+    changes: [
+      "Fixed company name showing as 'Car Rental Company' instead of the tenant's business name on invoices and contracts",
+      "Fixed dual currency not displaying on invoices — added fallback exchange rates when explicit settings are missing",
+      "Reservation deletion now shows a detailed warning listing all related records (contracts, invoices, damage reports, extras, inspections) that will also be removed",
+      "Added ON DELETE CASCADE to contracts, invoices, and damage reports — deleting a reservation now cleanly removes all associated data",
+      "Dashboard and financial summaries now automatically refresh after reservation deletion to reflect updated totals",
+    ],
+  },
+  {
     version: "1.7.0",
     date: "2026-02-28",
     title: "Invoice Fixes, Google Reviews & Website Terms",
