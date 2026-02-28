@@ -11,6 +11,17 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.6.0",
+    date: "2026-02-28",
+    title: "Settlements & Payment Tracking",
+    changes: [
+      "Settlement invoices now use a unique SET- prefix instead of INV- for easy identification",
+      "Added Amount Paid field to the invoice edit dialog — manually record partial payments with automatic status sync",
+      "Changing payment status to Paid automatically sets amount paid to the full total; Pending resets to zero",
+      "Entering a custom amount automatically updates status: full amount → Paid, partial → Partial, zero → Pending",
+    ],
+  },
+  {
     version: "1.5.1",
     date: "2026-02-24",
     title: "Contract Template Save Button",
