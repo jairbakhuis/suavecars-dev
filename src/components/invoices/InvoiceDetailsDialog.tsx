@@ -731,19 +731,19 @@ export function InvoiceDetailsDialog({
                     <span className="text-muted-foreground">Subtotal</span>
                     <span>{formatCurrency(invoice.subtotal)}</span>
                   </div>
-                  {invoice.tax_amount && invoice.tax_amount > 0 && (
+                  {invoice.tax_amount != null && invoice.tax_amount > 0 && (
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Tax ({taxRate}%)</span>
                       <span>{formatCurrency(invoice.tax_amount)}</span>
                     </div>
                   )}
-                  {invoice.discount_amount && invoice.discount_amount > 0 && (
+                  {invoice.discount_amount != null && invoice.discount_amount > 0 && (
                     <div className="flex justify-between text-green-600">
                       <span>Discount</span>
                       <span>-{formatCurrency(invoice.discount_amount)}</span>
                     </div>
                   )}
-                  {(invoice.invoice_type === "damage" || invoice.invoice_type === "settlement") && invoice.deposit_applied && invoice.deposit_applied > 0 && (
+                  {(invoice.invoice_type === "damage" || invoice.invoice_type === "settlement") && invoice.deposit_applied != null && invoice.deposit_applied > 0 && (
                     <div className="flex justify-between text-green-600">
                       <span>Deposit Applied</span>
                       <span>-{formatCurrency(invoice.deposit_applied)}</span>
