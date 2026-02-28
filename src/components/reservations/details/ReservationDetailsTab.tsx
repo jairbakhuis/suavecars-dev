@@ -199,9 +199,10 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       weeklyRate: selectedModel?.weekly_rate,
       monthlyRate: selectedModel?.monthly_rate,
     });
+    const newSubtotalBeforeDiscount = tiered.rentalTotal + newPickupFee + newDropoffFee + newExtrasTotal;
     const totalAmount = (vehicleChanged && keepPricing && !datesChanged)
       ? reservation.total_amount
-      : tiered.rentalTotal + newPickupFee + newDropoffFee + newExtrasTotal;
+      : newSubtotalBeforeDiscount - currentDiscountAmount;
 
     try {
       await updateReservation.mutateAsync({
@@ -228,6 +229,19 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
             // Note: We'd need an update mutation for reservation extras to update individual items
           }
         }
+      }
+
+      // Sync rental invoice totals with updated reservation
+      if (rentalInvoice && !(vehicleChanged && keepPricing && !datesChanged)) {
+        const newTaxAmount = taxRate > 0 ? (newSubtotalBeforeDiscount - currentDiscountAmount) * (taxRate / 100) : 0;
+        const newGrandTotal = (newSubtotalBeforeDiscount - currentDiscountAmount) + newTaxAmount;
+        await updateInvoice.mutateAsync({
+          id: rentalInvoice.id,
+          subtotal: newSubtotalBeforeDiscount,
+          discount_amount: currentDiscountAmount > 0 ? currentDiscountAmount : null,
+          tax_amount: newTaxAmount,
+          total_amount: newGrandTotal,
+        });
       }
       
       toast.success("Reservation updated successfully");
