@@ -17,6 +17,7 @@ export const changelog: ChangelogEntry[] = [
     changes: [
       "Fixed company name showing as 'Car Rental Company' instead of the tenant's business name on invoices and contracts",
       "Fixed dual currency not displaying on invoices — added fallback exchange rates when explicit settings are missing",
+      "Unified admin invoice PDF with customer-facing template — now includes pickup/dropoff fees, downpayment bank details, and payment status display",
       "Reservation deletion now shows a detailed warning listing all related records (contracts, invoices, damage reports, extras, inspections) that will also be removed",
       "Added ON DELETE CASCADE to contracts, invoices, and damage reports — deleting a reservation now cleanly removes all associated data",
       "Dashboard and financial summaries now automatically refresh after reservation deletion to reflect updated totals",

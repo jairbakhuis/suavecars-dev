@@ -185,6 +185,39 @@ export function InvoiceDetailsDialog({
 
   const taxRate = parseFloat(getSetting("tax_rate") || "0");
 
+  // Downpayment settings
+  const dpEnabled = getSetting("downpayment_enabled") === "true";
+  const dpAmount = parseFloat(getSetting("downpayment_amount") || "0");
+  const dpBankName = getSetting("downpayment_bank_name") || undefined;
+  const dpBankAccount = getSetting("downpayment_bank_account") || undefined;
+  const dpBicSwift = getSetting("downpayment_bic_swift") || undefined;
+
+  // Pickup/dropoff fees
+  const invoicePickupFee = reservation?.pickup_location?.pickup_fee || 0;
+  const invoiceDropoffFee = reservation?.return_location?.dropoff_fee || 0;
+  const invoicePickupLocName = reservation?.pickup_location?.name || undefined;
+  const invoiceDropoffLocName = reservation?.return_location?.name || undefined;
+
+  const buildPdfData = () => ({
+    invoice,
+    companyInfo,
+    taxRate,
+    currencyCode,
+    logoUrl: tenantLogoUrl || undefined,
+    extras: extrasLineItems,
+    dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
+    dualCurrencyRate: dualRate,
+    pickupFee: invoicePickupFee,
+    dropoffFee: invoiceDropoffFee,
+    pickupLocationName: invoicePickupLocName,
+    dropoffLocationName: invoiceDropoffLocName,
+    downpaymentEnabled: dpEnabled,
+    downpaymentAmount: dpAmount,
+    downpaymentBankName: dpBankName,
+    downpaymentBankAccount: dpBankAccount,
+    downpaymentBicSwift: dpBicSwift,
+  });
+
   const handleOpenChange = (open: boolean) => {
     if (!open) {
       setIsEditing(false);
@@ -287,16 +320,7 @@ export function InvoiceDetailsDialog({
   const handleViewPdf = async () => {
     setIsGeneratingPdf(true);
     try {
-      await viewInvoicePdf({
-        invoice,
-        companyInfo,
-        taxRate,
-        currencyCode,
-        logoUrl: tenantLogoUrl || undefined,
-        extras: extrasLineItems,
-        dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
-        dualCurrencyRate: dualRate,
-      });
+      await viewInvoicePdf(buildPdfData());
     } catch (error) {
       toast.error("Failed to view PDF");
     } finally {
@@ -307,16 +331,7 @@ export function InvoiceDetailsDialog({
   const handleDownloadPdf = async () => {
     setIsGeneratingPdf(true);
     try {
-      await downloadInvoicePdf({
-        invoice,
-        companyInfo,
-        taxRate,
-        currencyCode,
-        logoUrl: tenantLogoUrl || undefined,
-        extras: extrasLineItems,
-        dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
-        dualCurrencyRate: dualRate,
-      });
+      await downloadInvoicePdf(buildPdfData());
       toast.success("Invoice downloaded");
     } catch (error) {
       toast.error("Failed to download invoice");
