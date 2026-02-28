@@ -61,7 +61,14 @@ export default function ManageReservation() {
     const { data, error } = await supabase.functions.invoke("manage-reservation", {
       body: payload,
     });
-    if (error) throw new Error(error.message);
+    if (error) {
+      // The edge function returns JSON error bodies even on non-2xx status codes
+      // Try to parse the actual error message from the response
+      if (data && data.error) {
+        return data; // Return data so the caller can handle the error message
+      }
+      throw new Error(error.message || "Something went wrong");
+    }
     return data;
   };
 
