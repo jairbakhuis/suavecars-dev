@@ -261,7 +261,7 @@ const Invoices = () => {
           payment_status: form.payment_status,
           amount_paid: amountPaid,
           payment_method: form.payment_method || null,
-          paid_at: form.payment_status === "paid" ? new Date().toISOString() : null,
+          paid_at: form.payment_status === "paid" ? (invoices?.find(i => i.id === editingId)?.paid_at || new Date().toISOString()) : null,
           notes: form.notes || null,
         });
         toast.success("Invoice updated");
@@ -657,8 +657,12 @@ const Invoices = () => {
                     payment_status: val >= total ? "paid" : val > 0 ? "partial" : "pending",
                   });
                 }}
-                disabled={form.payment_status === "paid"}
               />
+              {editingId && (
+                <p className="text-xs text-muted-foreground">
+                  Open balance: {formatCurrency(Math.max(0, calculateTotal() - (form.amount_paid || 0)))}
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label>Payment Method</Label>
