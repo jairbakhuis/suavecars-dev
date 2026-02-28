@@ -261,7 +261,9 @@ const Invoices = () => {
           payment_status: form.payment_status,
           amount_paid: amountPaid,
           payment_method: form.payment_method || null,
-          paid_at: form.payment_status === "paid" ? (invoices?.find(i => i.id === editingId)?.paid_at || new Date().toISOString()) : null,
+          paid_at: form.payment_status === "paid"
+            ? (invoices?.find(i => i.id === editingId)?.paid_at || new Date().toISOString())
+            : (amountPaid > 0 ? (invoices?.find(i => i.id === editingId)?.paid_at || null) : null),
           notes: form.notes || null,
         });
         toast.success("Invoice updated");
