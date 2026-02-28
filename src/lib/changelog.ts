@@ -19,6 +19,7 @@ export const changelog: ChangelogEntry[] = [
       "Tax amounts are now correctly displayed in the invoice edit dialog with a detailed financial breakdown (Subtotal, Tax, Discount, Total)",
       "Discount amounts are properly shown in the invoice edit dialog when present, with accurate total calculation",
       "Financial summary in the edit dialog now uses a clear breakdown layout for better readability",
+      "New Google Review Link setting — tenants can add their Google review URL in Settings, which automatically appears in vehicle return emails and on the public website to encourage customer feedback",
     ],
   },
   {
