@@ -230,13 +230,15 @@ const Invoices = () => {
 
     try {
       if (editingId) {
+        const total = calculateTotal();
         await updateInvoice.mutateAsync({
           id: editingId,
           subtotal: form.subtotal,
           tax_amount: form.tax_amount || null,
           discount_amount: form.discount_amount || null,
-          total_amount: calculateTotal(),
+          total_amount: total,
           payment_status: form.payment_status,
+          amount_paid: form.payment_status === "paid" ? total : undefined,
           payment_method: form.payment_method || null,
           paid_at: form.payment_status === "paid" ? new Date().toISOString() : null,
           notes: form.notes || null,
@@ -252,7 +254,7 @@ const Invoices = () => {
           tax_amount: isDamageInvoice ? 0 : (form.tax_amount || null),
           discount_amount: isDamageInvoice && damageFormValues ? damageFormValues.depositApplied : (form.discount_amount || null),
           total_amount: calculateTotal(),
-          amount_paid: 0,
+          amount_paid: form.payment_status === "paid" ? calculateTotal() : 0,
           payment_status: form.payment_status,
           due_date: null,
           paid_at: form.payment_status === "paid" ? new Date().toISOString() : null,
