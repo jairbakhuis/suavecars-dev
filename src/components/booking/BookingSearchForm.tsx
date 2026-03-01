@@ -82,96 +82,80 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
     navigate(`${basePath}/vehicles?${params.toString()}`);
   };
 
-  const calendarPopover = (
-    <Popover open={calendarOpen} onOpenChange={(open) => {
-      if (!open && dateRange?.from && !dateRange?.to) return;
-      setCalendarOpen(open);
-    }}>
-      <PopoverTrigger asChild>
-        <button className="w-full lg:w-auto flex-1 min-w-0 flex items-center gap-1.5 px-3 h-12 hover:bg-muted/40 transition-colors text-left rounded-lg">
-          <span className={cn("text-sm", !dateRange?.from && "text-muted-foreground")}>
-            {dateRange?.from
-              ? format(dateRange.from, "EEE M/d")
-              : t("booking.searchForm.pickupDate")}
-          </span>
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start" sideOffset={4} onInteractOutside={(e) => {
-        if (dateRange?.from && !dateRange?.to) e.preventDefault();
-      }}>
-        <DayPicker
-          mode="range"
-          selected={dateRange}
-          onSelect={(range) => {
-            if (!range?.from) { setDateRange(undefined); return; }
-            if (range.to) {
-              const selectedDays = differenceInDays(range.to, range.from) + 1;
-              if (selectedDays < minReservationDays) {
-                const adjustedTo = addDays(range.from, Math.max(minReservationDays - 1, 0));
-                setDateRange({ from: range.from, to: adjustedTo });
-                setTimeout(() => setCalendarOpen(false), 200);
-                return;
-              }
-              setDateRange(range);
+  const calendarContent = (
+    <>
+      <DayPicker
+        mode="range"
+        selected={dateRange}
+        onSelect={(range) => {
+          if (!range?.from) { setDateRange(undefined); return; }
+          if (range.to) {
+            const selectedDays = differenceInDays(range.to, range.from) + 1;
+            if (selectedDays < minReservationDays) {
+              const adjustedTo = addDays(range.from, Math.max(minReservationDays - 1, 0));
+              setDateRange({ from: range.from, to: adjustedTo });
               setTimeout(() => setCalendarOpen(false), 200);
               return;
             }
-            setDateRange({ from: range.from, to: undefined });
-          }}
-          numberOfMonths={2}
-          fromDate={new Date()}
-          showOutsideDays={false}
-          className="p-3 pointer-events-auto"
-          classNames={{
-            months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
-            month: "space-y-4",
-            caption: "flex justify-center pt-1 relative items-center",
-            caption_label: "text-sm font-medium",
-            nav: "space-x-1 flex items-center",
-            nav_button: cn(buttonVariants({ variant: "outline" }), "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100"),
-            nav_button_previous: "absolute left-1",
-            nav_button_next: "absolute right-1",
-            table: "w-full border-collapse space-y-1",
-            head_row: "flex",
-            head_cell: "text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]",
-            row: "flex w-full mt-2",
-            cell: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md [&:has([aria-selected].day-outside)]:bg-primary/20 [&:has([aria-selected])]:bg-primary/20 first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
-            day: cn(buttonVariants({ variant: "ghost" }), "h-9 w-9 p-0 font-normal aria-selected:opacity-100 rounded-md"),
-            day_range_end: "day-range-end rounded-md",
-            day_range_start: "day-range-start rounded-md",
-            day_selected: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground rounded-md",
-            day_today: "border border-muted-foreground/40 font-bold",
-            day_outside: "day-outside text-muted-foreground opacity-50 aria-selected:bg-primary/20 aria-selected:text-muted-foreground aria-selected:opacity-30",
-            day_disabled: "text-muted-foreground opacity-50",
-            day_range_middle: "aria-selected:bg-primary/20 aria-selected:text-foreground rounded-none",
-            day_hidden: "invisible",
-          }}
-        />
-        {/* Time selectors inside popover */}
-        <div className="px-4 pb-2 flex items-center gap-4 border-t pt-3">
-          <div className="flex items-center gap-2 flex-1">
-            <span className="text-xs text-muted-foreground whitespace-nowrap">{t("booking.searchForm.pickupTime")}</span>
-            <TimeSelect value={pickupTime} onChange={setPickupTime} placeholder={t("booking.searchForm.time")} hideIcon className="h-8 border shadow-none text-sm flex-1" />
-          </div>
-          <div className="flex items-center gap-2 flex-1">
-            <span className="text-xs text-muted-foreground whitespace-nowrap">{t("booking.searchForm.returnTime")}</span>
-            <TimeSelect value={returnTime} onChange={setReturnTime} placeholder={t("booking.searchForm.time")} hideIcon className="h-8 border shadow-none text-sm flex-1" />
-          </div>
+            setDateRange(range);
+            setTimeout(() => setCalendarOpen(false), 200);
+            return;
+          }
+          setDateRange({ from: range.from, to: undefined });
+        }}
+        numberOfMonths={typeof window !== 'undefined' && window.innerWidth >= 1024 ? 2 : 1}
+        fromDate={new Date()}
+        showOutsideDays={false}
+        className="p-3 pointer-events-auto"
+        classNames={{
+          months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
+          month: "space-y-4",
+          caption: "flex justify-center pt-1 relative items-center",
+          caption_label: "text-sm font-medium",
+          nav: "space-x-1 flex items-center",
+          nav_button: cn(buttonVariants({ variant: "outline" }), "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100"),
+          nav_button_previous: "absolute left-1",
+          nav_button_next: "absolute right-1",
+          table: "w-full border-collapse space-y-1",
+          head_row: "flex",
+          head_cell: "text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]",
+          row: "flex w-full mt-2",
+          cell: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md [&:has([aria-selected].day-outside)]:bg-primary/20 [&:has([aria-selected])]:bg-primary/20 first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
+          day: cn(buttonVariants({ variant: "ghost" }), "h-9 w-9 p-0 font-normal aria-selected:opacity-100 rounded-md"),
+          day_range_end: "day-range-end rounded-md",
+          day_range_start: "day-range-start rounded-md",
+          day_selected: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground rounded-md",
+          day_today: "border border-muted-foreground/40 font-bold",
+          day_outside: "day-outside text-muted-foreground opacity-50 aria-selected:bg-primary/20 aria-selected:text-muted-foreground aria-selected:opacity-30",
+          day_disabled: "text-muted-foreground opacity-50",
+          day_range_middle: "aria-selected:bg-primary/20 aria-selected:text-foreground rounded-none",
+          day_hidden: "invisible",
+        }}
+      />
+      {/* Time selectors inside popover */}
+      <div className="px-4 pb-2 flex items-center gap-4 border-t pt-3">
+        <div className="flex items-center gap-2 flex-1">
+          <span className="text-xs text-muted-foreground whitespace-nowrap">{t("booking.searchForm.pickupTime")}</span>
+          <TimeSelect value={pickupTime} onChange={setPickupTime} placeholder={t("booking.searchForm.time")} hideIcon className="h-8 border shadow-none text-sm flex-1" />
         </div>
-        <div className="px-4 pb-3 pt-1 flex items-center justify-between">
-          {daysSelected > 0 && (
-            <span className="text-sm text-muted-foreground">
-              {t("booking.searchForm.daysSelected", { count: daysSelected })}
-            </span>
-          )}
-          {dateRange?.from && (
-            <Button variant="ghost" size="sm" className="text-xs h-7 ml-auto" onClick={() => setDateRange(undefined)}>
-              {t("common.clear", "Clear")}
-            </Button>
-          )}
+        <div className="flex items-center gap-2 flex-1">
+          <span className="text-xs text-muted-foreground whitespace-nowrap">{t("booking.searchForm.returnTime")}</span>
+          <TimeSelect value={returnTime} onChange={setReturnTime} placeholder={t("booking.searchForm.time")} hideIcon className="h-8 border shadow-none text-sm flex-1" />
         </div>
-      </PopoverContent>
-    </Popover>
+      </div>
+      <div className="px-4 pb-3 pt-1 flex items-center justify-between">
+        {daysSelected > 0 && (
+          <span className="text-sm text-muted-foreground">
+            {t("booking.searchForm.daysSelected", { count: daysSelected })}
+          </span>
+        )}
+        {dateRange?.from && (
+          <Button variant="ghost" size="sm" className="text-xs h-7 ml-auto" onClick={() => setDateRange(undefined)}>
+            {t("common.clear", "Clear")}
+          </Button>
+        )}
+      </div>
+    </>
   );
 
   return (
@@ -251,7 +235,16 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           <div className="w-px bg-border self-stretch my-2.5" />
 
           {/* Pickup Date */}
-          {calendarPopover}
+          <button
+            className="flex-1 min-w-0 flex items-center gap-1.5 px-3 h-12 hover:bg-muted/40 transition-colors text-left rounded-lg"
+            onClick={() => setCalendarOpen(true)}
+          >
+            <span className={cn("text-sm", !dateRange?.from && "text-muted-foreground")}>
+              {dateRange?.from
+                ? format(dateRange.from, "EEE M/d")
+                : t("booking.searchForm.pickupDate")}
+            </span>
+          </button>
 
           {/* Pickup Time */}
           <div className="flex-shrink-0">
@@ -335,98 +328,20 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
 
           <div className="h-px bg-border mx-4" />
 
-          {/* Dates + times row with popover */}
+          {/* Dates + times row - trigger button */}
           <div className="px-1">
-            <Popover open={calendarOpen} onOpenChange={(open) => {
-              if (!open && dateRange?.from && !dateRange?.to) return;
-              setCalendarOpen(open);
-            }}>
-              <PopoverTrigger asChild>
-                <button className="w-full flex items-center px-3 h-12 hover:bg-muted/40 transition-colors text-left rounded-lg">
-                  <span className={cn("text-sm", !dateRange?.from && "text-muted-foreground")}>
-                    {dateRange?.from && dateRange?.to
-                      ? `${format(dateRange.from, "EEE M/d")}  ${pickupTime}  –  ${format(dateRange.to, "EEE M/d")}  ${returnTime}`
-                      : dateRange?.from
-                        ? `${format(dateRange.from, "EEE M/d")}  ${pickupTime}  – ...`
-                        : t("booking.searchForm.selectDates")}
-                  </span>
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start" sideOffset={4} onInteractOutside={(e) => {
-                if (dateRange?.from && !dateRange?.to) e.preventDefault();
-              }}>
-                <DayPicker
-                  mode="range"
-                  selected={dateRange}
-                  onSelect={(range) => {
-                    if (!range?.from) { setDateRange(undefined); return; }
-                    if (range.to) {
-                      const selectedDays = differenceInDays(range.to, range.from) + 1;
-                      if (selectedDays < minReservationDays) {
-                        const adjustedTo = addDays(range.from, Math.max(minReservationDays - 1, 0));
-                        setDateRange({ from: range.from, to: adjustedTo });
-                        setTimeout(() => setCalendarOpen(false), 200);
-                        return;
-                      }
-                      setDateRange(range);
-                      setTimeout(() => setCalendarOpen(false), 200);
-                      return;
-                    }
-                    setDateRange({ from: range.from, to: undefined });
-                  }}
-                  numberOfMonths={1}
-                  fromDate={new Date()}
-                  showOutsideDays={false}
-                  className="p-3 pointer-events-auto"
-                  classNames={{
-                    months: "flex flex-col",
-                    month: "space-y-4",
-                    caption: "flex justify-center pt-1 relative items-center",
-                    caption_label: "text-sm font-medium",
-                    nav: "space-x-1 flex items-center",
-                    nav_button: cn(buttonVariants({ variant: "outline" }), "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100"),
-                    nav_button_previous: "absolute left-1",
-                    nav_button_next: "absolute right-1",
-                    table: "w-full border-collapse space-y-1",
-                    head_row: "flex",
-                    head_cell: "text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]",
-                    row: "flex w-full mt-2",
-                    cell: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md [&:has([aria-selected].day-outside)]:bg-primary/20 [&:has([aria-selected])]:bg-primary/20 first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
-                    day: cn(buttonVariants({ variant: "ghost" }), "h-9 w-9 p-0 font-normal aria-selected:opacity-100 rounded-md"),
-                    day_range_end: "day-range-end rounded-md",
-                    day_range_start: "day-range-start rounded-md",
-                    day_selected: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground rounded-md",
-                    day_today: "border border-muted-foreground/40 font-bold",
-                    day_outside: "day-outside text-muted-foreground opacity-50 aria-selected:bg-primary/20 aria-selected:text-muted-foreground aria-selected:opacity-30",
-                    day_disabled: "text-muted-foreground opacity-50",
-                    day_range_middle: "aria-selected:bg-primary/20 aria-selected:text-foreground rounded-none",
-                    day_hidden: "invisible",
-                  }}
-                />
-                <div className="px-4 pb-2 flex items-center gap-4 border-t pt-3">
-                  <div className="flex items-center gap-2 flex-1">
-                    <span className="text-xs text-muted-foreground whitespace-nowrap">{t("booking.searchForm.pickupTime")}</span>
-                    <TimeSelect value={pickupTime} onChange={setPickupTime} placeholder={t("booking.searchForm.time")} hideIcon className="h-8 border shadow-none text-sm flex-1" />
-                  </div>
-                  <div className="flex items-center gap-2 flex-1">
-                    <span className="text-xs text-muted-foreground whitespace-nowrap">{t("booking.searchForm.returnTime")}</span>
-                    <TimeSelect value={returnTime} onChange={setReturnTime} placeholder={t("booking.searchForm.time")} hideIcon className="h-8 border shadow-none text-sm flex-1" />
-                  </div>
-                </div>
-                <div className="px-4 pb-3 pt-1 flex items-center justify-between">
-                  {daysSelected > 0 && (
-                    <span className="text-sm text-muted-foreground">
-                      {t("booking.searchForm.daysSelected", { count: daysSelected })}
-                    </span>
-                  )}
-                  {dateRange?.from && (
-                    <Button variant="ghost" size="sm" className="text-xs h-7 ml-auto" onClick={() => setDateRange(undefined)}>
-                      {t("common.clear", "Clear")}
-                    </Button>
-                  )}
-                </div>
-              </PopoverContent>
-            </Popover>
+            <button
+              className="w-full flex items-center px-3 h-12 hover:bg-muted/40 transition-colors text-left rounded-lg"
+              onClick={() => setCalendarOpen(true)}
+            >
+              <span className={cn("text-sm", !dateRange?.from && "text-muted-foreground")}>
+                {dateRange?.from && dateRange?.to
+                  ? `${format(dateRange.from, "EEE M/d")}  ${pickupTime}  –  ${format(dateRange.to, "EEE M/d")}  ${returnTime}`
+                  : dateRange?.from
+                    ? `${format(dateRange.from, "EEE M/d")}  ${pickupTime}  – ...`
+                    : t("booking.searchForm.selectDates")}
+              </span>
+            </button>
           </div>
 
           {/* Search button full width */}
@@ -445,6 +360,21 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           </div>
         </div>
       </div>
+
+      {/* Single calendar popover */}
+      <Popover open={calendarOpen} onOpenChange={(open) => {
+        if (!open && dateRange?.from && !dateRange?.to) return;
+        setCalendarOpen(open);
+      }}>
+        <PopoverTrigger asChild>
+          <span className="hidden" />
+        </PopoverTrigger>
+        <PopoverContent className="w-auto p-0 z-50" align="start" sideOffset={4} onInteractOutside={(e) => {
+          if (dateRange?.from && !dateRange?.to) e.preventDefault();
+        }}>
+          {calendarContent}
+        </PopoverContent>
+      </Popover>
 
       {/* Address input if needed */}
       {showAddressInput && (
