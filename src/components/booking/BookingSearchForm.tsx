@@ -162,24 +162,22 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
     <div className={cn("w-full", className)}>
       {/* Return location toggle above bar - show when 2+ locations */}
       {showReturnToggle && (
-        <div className="flex gap-1 mb-2 ml-1">
+        <div className="mb-2 ml-1">
           <button
-            onClick={() => { setDifferentReturnLocation(false); setReturnLocation(pickupLocation); }}
-            className={cn(
-              "text-sm px-3 py-1.5 rounded-md transition-colors",
-              !differentReturnLocation ? "text-foreground font-medium border-b-2 border-primary" : "text-muted-foreground hover:text-foreground"
-            )}
+            onClick={() => {
+              if (differentReturnLocation) {
+                setDifferentReturnLocation(false);
+                setReturnLocation(pickupLocation);
+              } else {
+                setDifferentReturnLocation(true);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-full bg-card border shadow-sm hover:shadow-md transition-all text-muted-foreground hover:text-foreground"
           >
-            {t("booking.searchForm.sameDropOff", "Same drop-off")}
-          </button>
-          <button
-            onClick={() => setDifferentReturnLocation(true)}
-            className={cn(
-              "text-sm px-3 py-1.5 rounded-md transition-colors",
-              differentReturnLocation ? "text-foreground font-medium border-b-2 border-primary" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {t("booking.searchForm.differentDropOff", "Different drop-off")}
+            <MapPin className="h-3.5 w-3.5" />
+            {differentReturnLocation
+              ? t("booking.searchForm.differentDropOff", "Different drop-off")
+              : t("booking.searchForm.sameDropOff", "Same drop-off")}
           </button>
         </div>
       )}
