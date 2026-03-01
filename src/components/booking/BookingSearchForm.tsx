@@ -45,7 +45,8 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
   const [returnLocation, setReturnLocation] = useState<string>("");
   const [differentReturnLocation, setDifferentReturnLocation] = useState(false);
   const [pickupLocationDetails, setPickupLocationDetails] = useState<string>("");
-  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [desktopCalendarOpen, setDesktopCalendarOpen] = useState(false);
+  const [mobileCalendarOpen, setMobileCalendarOpen] = useState(false);
 
   // Pre-fill with first location when locations load
   useEffect(() => {
@@ -94,11 +95,17 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
             if (selectedDays < minReservationDays) {
               const adjustedTo = addDays(range.from, Math.max(minReservationDays - 1, 0));
               setDateRange({ from: range.from, to: adjustedTo });
-              setTimeout(() => setCalendarOpen(false), 200);
+              setTimeout(() => {
+                setDesktopCalendarOpen(false);
+                setMobileCalendarOpen(false);
+              }, 200);
               return;
             }
             setDateRange(range);
-            setTimeout(() => setCalendarOpen(false), 200);
+            setTimeout(() => {
+              setDesktopCalendarOpen(false);
+              setMobileCalendarOpen(false);
+            }, 200);
             return;
           }
           setDateRange({ from: range.from, to: undefined });
@@ -240,9 +247,9 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           <div className="w-px bg-border self-stretch my-2.5" />
 
           {/* Pickup Date */}
-          <Popover open={calendarOpen} onOpenChange={(open) => {
+          <Popover open={desktopCalendarOpen} onOpenChange={(open) => {
             if (!open && dateRange?.from && !dateRange?.to) return;
-            setCalendarOpen(open);
+            setDesktopCalendarOpen(open);
           }}>
             <PopoverTrigger asChild>
               <button
@@ -273,7 +280,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           {/* Return Date */}
           <button
             className="flex items-center px-3 h-12 hover:bg-muted/40 transition-colors text-left rounded-lg"
-            onClick={() => setCalendarOpen(true)}
+            onClick={() => setDesktopCalendarOpen(true)}
           >
             <span className={cn("text-sm whitespace-nowrap", !dateRange?.to && "text-muted-foreground")}>
               {dateRange?.to ? format(dateRange.to, "EEE M/d") : t("booking.searchForm.returnDate")}
@@ -345,9 +352,9 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
 
           {/* Dates + times row - trigger button */}
           <div className="px-1">
-            <Popover open={calendarOpen} onOpenChange={(open) => {
+            <Popover open={mobileCalendarOpen} onOpenChange={(open) => {
               if (!open && dateRange?.from && !dateRange?.to) return;
-              setCalendarOpen(open);
+              setMobileCalendarOpen(open);
             }}>
               <PopoverTrigger asChild>
                 <button
