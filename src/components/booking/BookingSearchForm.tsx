@@ -123,17 +123,12 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
                 selected={dateRange}
                 onSelect={(range) => {
                   setDateRange(range);
-                  // Auto-close when both dates selected
                   if (range?.from && range?.to) {
                     setTimeout(() => setCalendarOpen(false), 200);
                   }
                 }}
                 numberOfMonths={2}
-                disabled={(date) => {
-                  const today = new Date();
-                  today.setHours(0, 0, 0, 0);
-                  return date < today;
-                }}
+                fromDate={new Date()}
                 min={minReservationDays}
                 showOutsideDays={false}
                 className="p-3 pointer-events-auto"
