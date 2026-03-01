@@ -71,7 +71,7 @@ export default function Checkout() {
   const [selectedExtras, setSelectedExtras] = useState<string[]>([]);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [pickupLocationDetails, setPickupLocationDetails] = useState("");
+  const [pickupLocationDetails, setPickupLocationDetails] = useState(searchParams.get("locationDetails") || "");
   const [returnLocationId, setReturnLocationId] = useState<string>(returnLocationParam || locationId || "");
   const [sameAsPickup, setSameAsPickup] = useState(!returnLocationParam || returnLocationParam === locationId);
 
@@ -613,9 +613,9 @@ export default function Checkout() {
                                   value={pickupLocationDetails}
                                   onChange={(e) => setPickupLocationDetails(e.target.value)}
                                   placeholder={t("public.checkout.locationDetailsPlaceholder", "Enter your hotel name or address")}
-                                  className={`text-sm ${locationAddressMissing && termsAccepted ? "border-destructive" : ""}`}
+                                  className={`text-sm ${locationAddressMissing ? "border-destructive" : ""}`}
                                 />
-                                {locationAddressMissing && termsAccepted && (
+                                {locationAddressMissing && (
                                   <p className="text-xs text-destructive">
                                     {t("public.checkout.locationDetailsRequired", "This field is required for the selected pickup location.")}
                                   </p>
