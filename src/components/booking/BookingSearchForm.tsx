@@ -47,6 +47,14 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
   const [pickupLocationDetails, setPickupLocationDetails] = useState<string>("");
   const [calendarOpen, setCalendarOpen] = useState(false);
 
+  // Pre-fill with first location when locations load
+  useEffect(() => {
+    if (locations && locations.length > 0 && !pickupLocation) {
+      setPickupLocation(locations[0].id);
+      setReturnLocation(locations[0].id);
+    }
+  }, [locations]);
+
   useEffect(() => {
     if (!differentReturnLocation && pickupLocation) {
       setReturnLocation(pickupLocation);
