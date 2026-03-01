@@ -80,6 +80,7 @@ export default function VehicleDetails() {
   const selectedReturnLocationData = locations?.find((l) => l.id === effectiveReturnLocation);
   const showPickupAddressInput = selectedPickupLocationData?.requires_customer_address;
   const showReturnAddressInput = selectedReturnLocationData?.requires_customer_address && effectiveReturnLocation !== pickupLocation;
+  const locationAddressMissing = showPickupAddressInput && !pickupLocationDetails.trim();
   const showReturnToggle = locations && locations.length >= 2;
   const { format: formatCurrency } = useCurrency();
   const { getSetting } = useSettings();
@@ -349,7 +350,7 @@ export default function VehicleDetails() {
               )}
 
               <Button onClick={handleBookNow} size="lg" className="w-full h-14 text-lg rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all hover:scale-[1.02]"
-                disabled={!hasSelectedDates || !isAvailable}
+                disabled={!hasSelectedDates || !isAvailable || locationAddressMissing}
                 style={{ backgroundColor: `hsl(var(--dynamic-accent, var(--primary)))`, color: `hsl(var(--dynamic-accent-foreground, var(--primary-foreground)))` }}>
                 {!hasSelectedDates ? t("public.vehicleDetails.selectDatesToBook") : !isAvailable ? t("public.vehicleDetails.notAvailable") : (<>{t("public.vehicleDetails.continueToCheckout")}<ArrowRight className="ml-2 h-5 w-5" /></>)}
               </Button>
