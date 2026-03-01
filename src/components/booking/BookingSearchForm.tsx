@@ -240,16 +240,27 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           <div className="w-px bg-border self-stretch my-2.5" />
 
           {/* Pickup Date */}
-          <button
-            className="flex-1 min-w-0 flex items-center gap-1.5 px-3 h-12 hover:bg-muted/40 transition-colors text-left rounded-lg"
-            onClick={() => setCalendarOpen(true)}
-          >
-            <span className={cn("text-sm", !dateRange?.from && "text-muted-foreground")}>
-              {dateRange?.from
-                ? format(dateRange.from, "EEE M/d")
-                : t("booking.searchForm.pickupDate")}
-            </span>
-          </button>
+          <Popover open={calendarOpen} onOpenChange={(open) => {
+            if (!open && dateRange?.from && !dateRange?.to) return;
+            setCalendarOpen(open);
+          }}>
+            <PopoverTrigger asChild>
+              <button
+                className="flex-1 min-w-0 flex items-center gap-1.5 px-3 h-12 hover:bg-muted/40 transition-colors text-left rounded-lg"
+              >
+                <span className={cn("text-sm", !dateRange?.from && "text-muted-foreground")}>
+                  {dateRange?.from
+                    ? format(dateRange.from, "EEE M/d")
+                    : t("booking.searchForm.pickupDate")}
+                </span>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0 z-50 pointer-events-auto" align="start" sideOffset={4} onInteractOutside={(e) => {
+              if (dateRange?.from && !dateRange?.to) e.preventDefault();
+            }}>
+              {calendarContent}
+            </PopoverContent>
+          </Popover>
 
           {/* Pickup Time */}
           <div className="flex-shrink-0">
@@ -334,18 +345,29 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
 
           {/* Dates + times row - trigger button */}
           <div className="px-1">
-            <button
-              className="w-full flex items-center px-3 h-12 hover:bg-muted/40 transition-colors text-left rounded-lg"
-              onClick={() => setCalendarOpen(true)}
-            >
-              <span className={cn("text-sm", !dateRange?.from && "text-muted-foreground")}>
-                {dateRange?.from && dateRange?.to
-                  ? `${format(dateRange.from, "EEE M/d")}  ${pickupTime}  –  ${format(dateRange.to, "EEE M/d")}  ${returnTime}`
-                  : dateRange?.from
-                    ? `${format(dateRange.from, "EEE M/d")}  ${pickupTime}  – ...`
-                    : t("booking.searchForm.selectDates")}
-              </span>
-            </button>
+            <Popover open={calendarOpen} onOpenChange={(open) => {
+              if (!open && dateRange?.from && !dateRange?.to) return;
+              setCalendarOpen(open);
+            }}>
+              <PopoverTrigger asChild>
+                <button
+                  className="w-full flex items-center px-3 h-12 hover:bg-muted/40 transition-colors text-left rounded-lg"
+                >
+                  <span className={cn("text-sm", !dateRange?.from && "text-muted-foreground")}>
+                    {dateRange?.from && dateRange?.to
+                      ? `${format(dateRange.from, "EEE M/d")}  ${pickupTime}  –  ${format(dateRange.to, "EEE M/d")}  ${returnTime}`
+                      : dateRange?.from
+                        ? `${format(dateRange.from, "EEE M/d")}  ${pickupTime}  – ...`
+                        : t("booking.searchForm.selectDates")}
+                  </span>
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0 z-50 pointer-events-auto" align="start" sideOffset={4} onInteractOutside={(e) => {
+                if (dateRange?.from && !dateRange?.to) e.preventDefault();
+              }}>
+                {calendarContent}
+              </PopoverContent>
+            </Popover>
           </div>
 
           {/* Search button full width */}
@@ -364,21 +386,6 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           </div>
         </div>
       </div>
-
-      {/* Single calendar popover */}
-      <Popover open={calendarOpen} onOpenChange={(open) => {
-        if (!open && dateRange?.from && !dateRange?.to) return;
-        setCalendarOpen(open);
-      }}>
-        <PopoverTrigger asChild>
-          <span className="hidden" />
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-0 z-50" align="start" sideOffset={4} onInteractOutside={(e) => {
-          if (dateRange?.from && !dateRange?.to) e.preventDefault();
-        }}>
-          {calendarContent}
-        </PopoverContent>
-      </Popover>
 
       {/* Address input if needed */}
       {showAddressInput && (
