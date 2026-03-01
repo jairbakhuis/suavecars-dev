@@ -71,7 +71,10 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
     ? differenceInDays(dateRange.to, dateRange.from) + 1
     : 0;
 
+  const canSearch = !!(dateRange?.from && dateRange?.to && (!showAddressInput || pickupLocationDetails.trim()));
+
   const handleSearch = () => {
+    if (!canSearch) return;
     const params = new URLSearchParams();
     if (dateRange?.from) params.set("pickup", dateRange.from.toISOString());
     if (dateRange?.to) params.set("return", dateRange.to.toISOString());
@@ -295,6 +298,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           {/* Search Button */}
           <Button
             onClick={handleSearch}
+            disabled={!canSearch}
             className="h-10 w-10 rounded-xl shrink-0 p-0 m-1 hover:opacity-90"
             style={{
               backgroundColor: `hsl(var(--dynamic-accent, var(--primary)))`,
@@ -381,6 +385,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           <div className="p-2 pt-1">
             <Button
               onClick={handleSearch}
+              disabled={!canSearch}
               className="w-full h-11 rounded-xl hover:opacity-90"
               style={{
                 backgroundColor: `hsl(var(--dynamic-accent, var(--primary)))`,
