@@ -79,6 +79,7 @@ interface TimeSelectProps {
   label?: string;
   placeholder?: string;
   className?: string;
+  hideIcon?: boolean;
 }
 
 export function TimeSelect({
@@ -86,6 +87,7 @@ export function TimeSelect({
   onChange,
   placeholder = "Select time",
   className,
+  hideIcon = false,
 }: TimeSelectProps) {
   const timeSlots = useAvailableTimeSlots();
 
@@ -93,7 +95,7 @@ export function TimeSelect({
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger className={cn("w-full", className)}>
         <div className="flex items-center gap-2 flex-1 min-w-0">
-          <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
+          {!hideIcon && <Clock className="h-4 w-4 text-muted-foreground shrink-0" />}
           <SelectValue placeholder={placeholder} />
         </div>
       </SelectTrigger>
