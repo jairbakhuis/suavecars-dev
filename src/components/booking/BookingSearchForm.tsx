@@ -25,7 +25,6 @@ import { TimeSelect } from "@/components/booking/TimeSelect";
 import { useTranslation } from "react-i18next";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { buttonVariants } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 
 interface BookingSearchFormProps {
   className?: string;
@@ -122,14 +121,29 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
                 mode="range"
                 selected={dateRange}
                 onSelect={(range) => {
-                  setDateRange(range);
-                  if (range?.from && range?.to) {
-                    setTimeout(() => setCalendarOpen(false), 200);
+                  if (!range?.from) {
+                    setDateRange(undefined);
+                    return;
                   }
+
+                  if (range.to) {
+                    const selectedDays = differenceInDays(range.to, range.from) + 1;
+                    if (selectedDays < minReservationDays) {
+                      const adjustedTo = addDays(range.from, Math.max(minReservationDays - 1, 0));
+                      setDateRange({ from: range.from, to: adjustedTo });
+                      setTimeout(() => setCalendarOpen(false), 200);
+                      return;
+                    }
+
+                    setDateRange(range);
+                    setTimeout(() => setCalendarOpen(false), 200);
+                    return;
+                  }
+
+                  setDateRange({ from: range.from, to: undefined });
                 }}
                 numberOfMonths={2}
                 fromDate={new Date()}
-                min={minReservationDays}
                 showOutsideDays={false}
                 className="p-3 pointer-events-auto"
                 classNames={{
@@ -159,10 +173,6 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
                   day_disabled: "text-muted-foreground opacity-50",
                   day_range_middle: "aria-selected:bg-accent aria-selected:text-accent-foreground",
                   day_hidden: "invisible",
-                }}
-                components={{
-                  IconLeft: ({ ..._props }) => <ChevronLeft className="h-4 w-4" />,
-                  IconRight: ({ ..._props }) => <ChevronRight className="h-4 w-4" />,
                 }}
               />
               {daysSelected > 0 && (
