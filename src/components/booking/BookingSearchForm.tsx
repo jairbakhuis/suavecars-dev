@@ -97,7 +97,11 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
         {/* Row 1: Date Range */}
         <div className="space-y-1.5">
           <label className="text-sm font-medium">{t("booking.searchForm.pickupDate")} & {t("booking.searchForm.returnDate")}</label>
-          <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+          <Popover open={calendarOpen} onOpenChange={(open) => {
+              // Only allow closing if we have a complete range or user explicitly closes
+              if (!open && dateRange?.from && !dateRange?.to) return;
+              setCalendarOpen(open);
+            }}>
             <PopoverTrigger asChild>
               <Button
                 variant="outline"
@@ -110,7 +114,10 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
                 <span className="truncate">{dateLabel}</span>
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start" sideOffset={4}>
+            <PopoverContent className="w-auto p-0" align="start" sideOffset={4} onInteractOutside={(e) => {
+              // Prevent closing when only start date is selected
+              if (dateRange?.from && !dateRange?.to) e.preventDefault();
+            }}>
               <DayPicker
                 mode="range"
                 selected={dateRange}
