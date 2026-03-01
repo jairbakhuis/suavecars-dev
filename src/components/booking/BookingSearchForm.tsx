@@ -76,20 +76,16 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
   return (
     <div className={cn("w-full", className)}>
       {/* Main horizontal bar */}
-      <div className="rounded-xl bg-card border-2 border-primary/30 shadow-lg p-1.5 flex flex-col lg:flex-row items-stretch gap-1.5">
+      <div className="rounded-2xl bg-card shadow-md border p-1 flex flex-col lg:flex-row items-stretch">
         {/* Location */}
-        <div className="flex-[2] min-w-0">
+        <div className="flex-[2.5] min-w-0">
           <Select value={pickupLocation} onValueChange={(val) => {
             setPickupLocation(val);
             if (!differentReturnLocation) setReturnLocation(val);
           }}>
-            <SelectTrigger className="w-full h-12 border-0 shadow-none bg-transparent px-3 focus:ring-0">
-              <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                <MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
-                <div className="flex flex-col items-start min-w-0">
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium leading-none">{t("booking.searchForm.pickupLocation")}</span>
-                  <SelectValue placeholder={t("booking.searchForm.anyLocation")} />
-                </div>
+            <SelectTrigger className="w-full h-12 border-0 shadow-none bg-transparent px-4 focus:ring-0">
+              <div className="flex items-center gap-2 flex-1 min-w-0">
+                <SelectValue placeholder={t("booking.searchForm.anyLocation")} />
               </div>
             </SelectTrigger>
             <SelectContent>
@@ -103,7 +99,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           </Select>
         </div>
 
-        <div className="hidden lg:block w-px bg-border self-stretch my-2" />
+        <div className="hidden lg:block w-px bg-border self-stretch my-2.5" />
 
         {/* Pickup Date */}
         <Popover open={calendarOpen} onOpenChange={(open) => {
@@ -111,14 +107,10 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           setCalendarOpen(open);
         }}>
           <PopoverTrigger asChild>
-            <button className="flex-1 min-w-0 flex items-center gap-2.5 px-3 h-12 rounded-lg hover:bg-muted/50 transition-colors text-left">
-              <CalendarIcon className="h-4 w-4 text-muted-foreground shrink-0" />
-              <div className="flex flex-col min-w-0">
-                <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium leading-none">{t("booking.searchForm.pickupDate")}</span>
-                <span className={cn("text-sm truncate", !dateRange?.from && "text-muted-foreground")}>
-                  {dateRange?.from ? format(dateRange.from, "EEE, MMM d") : t("booking.searchForm.selectDates")}
-                </span>
-              </div>
+            <button className="flex-1 min-w-0 flex items-center gap-1.5 px-3 h-12 hover:bg-muted/40 transition-colors text-left rounded-lg">
+              <span className={cn("text-sm whitespace-nowrap", !dateRange?.from && "text-muted-foreground")}>
+                {dateRange?.from ? format(dateRange.from, "EEE M/d") : t("booking.searchForm.pickupDate")}
+              </span>
             </button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="start" sideOffset={4} onInteractOutside={(e) => {
@@ -187,67 +179,51 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           </PopoverContent>
         </Popover>
 
-        <div className="hidden lg:block w-px bg-border self-stretch my-2" />
-
         {/* Pickup Time */}
-        <div className="flex-1 min-w-0 flex items-center gap-2.5 px-3">
-          <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
-          <div className="flex flex-col min-w-0 flex-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium leading-none">{t("booking.searchForm.pickupTime")}</span>
-            <TimeSelect value={pickupTime} onChange={setPickupTime} placeholder={t("booking.searchForm.time")} hideIcon className="border-0 shadow-none bg-transparent h-7 px-0 focus:ring-0 text-sm" />
-          </div>
+        <div className="flex-shrink-0 min-w-0">
+          <TimeSelect value={pickupTime} onChange={setPickupTime} placeholder={t("booking.searchForm.time")} hideIcon className="h-12 border-0 shadow-none bg-transparent px-2 focus:ring-0 text-sm w-[80px]" />
         </div>
 
-        <div className="hidden lg:block w-px bg-border self-stretch my-2" />
+        {/* Dash separator */}
+        <div className="hidden lg:flex items-center px-1 text-muted-foreground">—</div>
 
         {/* Return Date */}
-        <div className="flex-1 min-w-0 flex items-center gap-2.5 px-3 h-12">
-          <CalendarIcon className="h-4 w-4 text-muted-foreground shrink-0" />
-          <div className="flex flex-col min-w-0">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium leading-none">{t("booking.searchForm.returnDate")}</span>
-            <span className={cn("text-sm truncate", !dateRange?.to && "text-muted-foreground")} onClick={() => setCalendarOpen(true)}>
-              {dateRange?.to ? format(dateRange.to, "EEE, MMM d") : "—"}
-            </span>
-          </div>
-        </div>
-
-        <div className="hidden lg:block w-px bg-border self-stretch my-2" />
+        <button
+          className="flex-1 min-w-0 flex items-center px-3 h-12 hover:bg-muted/40 transition-colors text-left rounded-lg"
+          onClick={() => setCalendarOpen(true)}
+        >
+          <span className={cn("text-sm whitespace-nowrap", !dateRange?.to && "text-muted-foreground")}>
+            {dateRange?.to ? format(dateRange.to, "EEE M/d") : t("booking.searchForm.returnDate")}
+          </span>
+        </button>
 
         {/* Return Time */}
-        <div className="flex-1 min-w-0 flex items-center gap-2.5 px-3">
-          <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
-          <div className="flex flex-col min-w-0 flex-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium leading-none">{t("booking.searchForm.returnTime")}</span>
-            <TimeSelect value={returnTime} onChange={setReturnTime} placeholder={t("booking.searchForm.time")} hideIcon className="border-0 shadow-none bg-transparent h-7 px-0 focus:ring-0 text-sm" />
-          </div>
+        <div className="flex-shrink-0 min-w-0">
+          <TimeSelect value={returnTime} onChange={setReturnTime} placeholder={t("booking.searchForm.time")} hideIcon className="h-12 border-0 shadow-none bg-transparent px-2 focus:ring-0 text-sm w-[80px]" />
         </div>
 
         {/* Search Button */}
         <Button
           onClick={handleSearch}
-          className="h-12 px-6 rounded-lg shrink-0 hover:opacity-90"
-          size="lg"
+          className="h-10 w-10 lg:h-10 lg:w-10 rounded-xl shrink-0 p-0 m-1 hover:opacity-90"
           style={{
             backgroundColor: `hsl(var(--dynamic-accent, var(--primary)))`,
             color: `hsl(var(--dynamic-accent-foreground, var(--primary-foreground)))`
           }}
         >
-          <Search className="h-4 w-4 lg:mr-2" />
-          <span className="hidden lg:inline">{t("booking.searchForm.searchCars")}</span>
+          <Search className="h-4 w-4" />
         </Button>
       </div>
 
-      {/* Secondary row for extra options */}
-      {(showAddressInput) && (
+      {/* Secondary row for address input */}
+      {showAddressInput && (
         <div className="mt-2 px-2">
-          {showAddressInput && (
-            <Input
-              placeholder={`${selectedReturnLocationData?.name} — ${t("booking.searchForm.enterLocation")}`}
-              value={pickupLocationDetails}
-              onChange={(e) => setPickupLocationDetails(e.target.value)}
-              className="max-w-md"
-            />
-          )}
+          <Input
+            placeholder={`${selectedReturnLocationData?.name} — ${t("booking.searchForm.enterLocation")}`}
+            value={pickupLocationDetails}
+            onChange={(e) => setPickupLocationDetails(e.target.value)}
+            className="max-w-md"
+          />
         </div>
       )}
     </div>
