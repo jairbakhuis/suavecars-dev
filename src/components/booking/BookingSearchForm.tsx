@@ -175,11 +175,23 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
                   day_hidden: "invisible",
                 }}
               />
-              {daysSelected > 0 && (
-                <div className="px-4 pb-3 text-sm text-muted-foreground text-center">
-                  {t("booking.searchForm.daysSelected", { count: daysSelected })}
-                </div>
-              )}
+              <div className="px-4 pb-3 flex items-center justify-between">
+                {daysSelected > 0 && (
+                  <span className="text-sm text-muted-foreground">
+                    {t("booking.searchForm.daysSelected", { count: daysSelected })}
+                  </span>
+                )}
+                {dateRange?.from && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs h-7 ml-auto"
+                    onClick={() => setDateRange(undefined)}
+                  >
+                    {t("common.clear", "Clear")}
+                  </Button>
+                )}
+              </div>
             </PopoverContent>
           </Popover>
         </div>
