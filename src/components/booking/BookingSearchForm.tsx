@@ -162,22 +162,30 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
     <div className={cn("w-full", className)}>
       {/* Return location toggle above bar - show when 2+ locations */}
       {showReturnToggle && (
-        <div className="mb-2 ml-1">
+        <div className="flex gap-2 mb-2 ml-1">
           <button
-            onClick={() => {
-              if (differentReturnLocation) {
-                setDifferentReturnLocation(false);
-                setReturnLocation(pickupLocation);
-              } else {
-                setDifferentReturnLocation(true);
-              }
-            }}
-            className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-full bg-card border shadow-sm hover:shadow-md transition-all text-muted-foreground hover:text-foreground"
+            onClick={() => { setDifferentReturnLocation(false); setReturnLocation(pickupLocation); }}
+            className={cn(
+              "inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-full border transition-all",
+              !differentReturnLocation
+                ? "bg-primary text-primary-foreground border-primary shadow-md"
+                : "bg-card text-muted-foreground border-border shadow-sm hover:shadow-md hover:text-foreground"
+            )}
           >
             <MapPin className="h-3.5 w-3.5" />
-            {differentReturnLocation
-              ? t("booking.searchForm.differentDropOff", "Different drop-off")
-              : t("booking.searchForm.sameDropOff", "Same drop-off")}
+            {t("booking.searchForm.sameDropOff", "Same drop-off")}
+          </button>
+          <button
+            onClick={() => setDifferentReturnLocation(true)}
+            className={cn(
+              "inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-full border transition-all",
+              differentReturnLocation
+                ? "bg-primary text-primary-foreground border-primary shadow-md"
+                : "bg-card text-muted-foreground border-border shadow-sm hover:shadow-md hover:text-foreground"
+            )}
+          >
+            <MapPin className="h-3.5 w-3.5" />
+            {t("booking.searchForm.differentDropOff", "Different drop-off")}
           </button>
         </div>
       )}
