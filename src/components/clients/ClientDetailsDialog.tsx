@@ -17,6 +17,7 @@ import { useReservations, Reservation } from "@/hooks/use-reservations";
 import { useContracts } from "@/hooks/use-contracts";
 import { useInvoices } from "@/hooks/use-invoices";
 import { useBusinessSettings } from "@/hooks/use-settings";
+import { useTenant } from "@/contexts/TenantContext";
 import { useVehicleInspections } from "@/hooks/use-vehicle-inspections";
 import { useDamageReports } from "@/hooks/use-damage-reports";
 import { ReservationDocumentsCard } from "./ReservationDocumentsCard";
@@ -76,12 +77,13 @@ export function ClientDetailsDialog({
   const { data: allContracts = [] } = useContracts();
   const { data: allInvoices = [] } = useInvoices();
   const { data: settings = [] } = useBusinessSettings();
+  const { tenantName } = useTenant();
   const { data: allInspections = [] } = useVehicleInspections();
   const { data: allDamageReports = [] } = useDamageReports();
 
   // Get settings values
   const customTemplate = settings.find((s) => s.key === "contract_template")?.value;
-  const companyName = settings.find((s) => s.key === "business_name")?.value || "Car Rental Company";
+  const companyName = settings.find((s) => s.key === "business_name")?.value || tenantName || "Rental Company";
   const companyAddress = settings.find((s) => s.key === "business_address")?.value;
   const companyPhone = settings.find((s) => s.key === "business_phone")?.value || settings.find((s) => s.key === "whatsapp_number")?.value;
   const companyEmail = settings.find((s) => s.key === "business_email")?.value;

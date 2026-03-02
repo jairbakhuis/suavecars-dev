@@ -8,26 +8,29 @@ import { Separator } from "@/components/ui/separator";
 import { Contract } from "@/hooks/use-contracts";
 import { Reservation } from "@/hooks/use-reservations";
 import { useReservationExtras } from "@/hooks/use-rental-extras";
-import { useBusinessSettings } from "@/hooks/use-settings";
-import { useInvoices } from "@/hooks/use-invoices";
+import { useBusinessSettings, useSettings } from "@/hooks/use-settings";
+import { useInvoices, Invoice } from "@/hooks/use-invoices";
 import { useDamageReports } from "@/hooks/use-damage-reports";
 import { useReservationInspections } from "@/hooks/use-vehicle-inspections";
 import { supabase } from "@/integrations/supabase/client";
 import { SignedDocumentUpload } from "@/components/contracts/SignedDocumentUpload";
 import { ContractData } from "@/lib/contract-template";
 import {
-  downloadDocumentPackagePdf,
-  generateDocumentPackageHtml,
-  DocumentPackageData,
-  InvoiceData,
-  DamageMarkerData,
-} from "@/lib/document-package-generator";
-import {
   downloadReturnDocument,
   generateReturnDocumentHtml,
   ReturnDocumentData,
   ReturnDamageMarker,
 } from "@/lib/return-document-generator";
+import {
+  ContractOnlyPdfData,
+  downloadContractOnlyPdf,
+  downloadMergedPackagePdf,
+  InvoiceLineItem,
+  InvoicePDFData,
+  MergedPackageData,
+  viewContractOnlyPdf,
+  viewMergedPackagePdf,
+} from "@/lib/invoice-pdf-generator";
 import {
   Download,
   Eye,
@@ -45,8 +48,8 @@ interface ContractTabProps {
 
 export function ContractTab({ contract, reservation }: ContractTabProps) {
   const [generatingPdf, setGeneratingPdf] = useState(false);
-  const [viewingContract, setViewingContract] = useState(false);
-  const { tenantLogoUrl } = useTenant();
+  const { tenantLogoUrl, tenantName } = useTenant();
+  const { getSetting } = useSettings();
 
   const { data: reservationExtras = [] } = useReservationExtras(reservation.id);
   const { data: settings = [] } = useBusinessSettings();
@@ -71,16 +74,18 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
 
   // Get custom template and company info from settings
   const customTemplate = settings.find((s) => s.key === "contract_template")?.value;
-  const companyName = settings.find((s) => s.key === "business_name")?.value || "Car Rental Company";
+  const companyName = settings.find((s) => s.key === "business_name")?.value || tenantName || "Rental Company";
   const companyAddress = settings.find((s) => s.key === "business_address")?.value;
   const companyPhone = settings.find((s) => s.key === "business_phone")?.value || settings.find((s) => s.key === "whatsapp_number")?.value;
   const companyEmail = settings.find((s) => s.key === "business_email")?.value;
   const taxRateSetting = settings.find((s) => s.key === "tax_rate")?.value;
   const taxRate = taxRateSetting ? parseFloat(taxRateSetting) : 0;
   const currencyCode = settings.find((s) => s.key === "currency")?.value || "EUR";
+  const documentMode = getSetting("document_mode", "separate");
+  const isMergedMode = documentMode === "merged";
 
-  // Find invoice for this reservation
-  const invoice = invoices.find((inv) => inv.reservation_id === reservation.id);
+  // Find rental invoice for this reservation
+  const rentalInvoice = invoices.find((inv) => inv.reservation_id === reservation.id && inv.invoice_type === "rental");
 
   const client = reservation.clients;
   const vehicle = reservation.vehicles;
@@ -92,175 +97,192 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
     (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)
   );
 
-  const buildDocumentPackageData = (): DocumentPackageData => {
+  const buildContractData = (): ContractData | null => {
+    if (!client || !vehicle || !carModel) return null;
+
     const extras = reservationExtras.map((re) => ({
       name: re.rental_extras?.name || "Unknown",
       quantity: re.quantity,
       totalPrice: re.total_price,
     }));
 
-    // Build line items for invoice
-    const lineItems: InvoiceData["lineItems"] = [
-      {
-        description: `Vehicle Rental - ${rentalDays} day${rentalDays !== 1 ? "s" : ""}`,
-        quantity: rentalDays,
-        unitPrice: reservation.daily_rate,
-        total: reservation.daily_rate * rentalDays,
-      },
-    ];
-
-    // Add extras
-    reservationExtras.forEach((re) => {
-      lineItems.push({
-        description: re.rental_extras?.name || "Extra",
-        quantity: re.quantity,
-        unitPrice: re.unit_price,
-        total: re.total_price,
-      });
-    });
-
-    // Add fees
     const pickupFee = reservation.pickup_location?.pickup_fee || 0;
     const dropoffFee = reservation.return_location?.dropoff_fee || 0;
-    if (pickupFee > 0) {
-      lineItems.push({
-        description: "Pickup Fee",
-        quantity: 1,
-        unitPrice: pickupFee,
-        total: pickupFee,
-      });
-    }
-    if (dropoffFee > 0) {
-      lineItems.push({
-        description: "Drop-off Fee",
-        quantity: 1,
-        unitPrice: dropoffFee,
-        total: dropoffFee,
-      });
-    }
+    const rentalSubtotal = reservation.daily_rate * rentalDays;
+    const extrasTotal = extras.reduce((sum, item) => sum + item.totalPrice, 0);
+    const preTaxSubtotal = rentalSubtotal + extrasTotal + pickupFee + dropoffFee;
+    const taxAmount = preTaxSubtotal * (taxRate / 100);
 
-    const subtotal = lineItems.reduce((sum, item) => sum + item.total, 0);
-    const taxAmount = subtotal * (taxRate / 100);
-    const total = subtotal + taxAmount;
-
-    const contractData: ContractData = {
+    return {
       contractNumber: contract?.contract_number || reservation.reservation_number,
-      date: new Date(),
+      date: new Date(contract?.created_at || reservation.created_at),
       companyName,
       companyAddress,
       companyPhone,
       companyEmail,
-      clientName: `${client?.first_name || ""} ${client?.last_name || ""}`.trim(),
-      clientPhone: client?.phone || "",
-      clientEmail: client?.email || "",
-      clientAddress: [client?.address, client?.city, client?.country]
-        .filter(Boolean)
-        .join(", ") || undefined,
-      clientIdType: client?.id_type || undefined,
-      clientIdNumber: client?.id_number || undefined,
-      clientLicenseNumber: client?.driver_license_number || undefined,
-      clientLicenseExpiry: client?.driver_license_expiry || undefined,
-      clientDob: client?.date_of_birth || undefined,
-      vehicleBrand: carModel?.brand || "",
-      vehicleModel: carModel?.model || "",
-      vehicleYear: carModel?.year || undefined,
-      vehicleLicensePlate: vehicle?.license_plate || "",
-      vehicleColor: vehicle?.color || undefined,
-      vehicleVin: vehicle?.vin || undefined,
+      clientName: `${client.first_name || ""} ${client.last_name || ""}`.trim(),
+      clientPhone: client.phone || "",
+      clientEmail: client.email || "",
+      clientAddress: [client.address, client.city, client.country].filter(Boolean).join(", ") || undefined,
+      clientIdType: client.id_type || undefined,
+      clientIdNumber: client.id_number || undefined,
+      clientLicenseNumber: client.driver_license_number || undefined,
+      clientLicenseExpiry: client.driver_license_expiry || undefined,
+      clientDob: client.date_of_birth || undefined,
+      vehicleBrand: carModel.brand || "",
+      vehicleModel: carModel.model || "",
+      vehicleYear: carModel.year || undefined,
+      vehicleLicensePlate: vehicle.license_plate || "",
+      vehicleColor: vehicle.color || undefined,
+      vehicleVin: vehicle.vin || undefined,
       startDate,
       endDate,
       pickupLocation: reservation.pickup_location?.name,
       returnLocation: reservation.return_location?.name,
       dailyRate: reservation.daily_rate,
       rentalDays,
-      rentalSubtotal: reservation.daily_rate * rentalDays,
+      rentalSubtotal,
       extras,
       pickupFee,
       dropoffFee,
-      subtotal: total,
-      totalAmount: total,
+      subtotal: preTaxSubtotal,
+      totalAmount: preTaxSubtotal + taxAmount,
       depositAmount: reservation.deposit_amount || undefined,
       taxRate,
       taxAmount,
     };
+  };
 
-    const invoiceData: InvoiceData = {
-      invoiceNumber: invoice?.invoice_number || `INV-${reservation.reservation_number}`,
-      invoiceDate: invoice ? new Date(invoice.created_at) : new Date(),
-      dueDate: invoice?.due_date ? new Date(invoice.due_date) : undefined,
-      clientName: contractData.clientName,
-      clientAddress: contractData.clientAddress,
-      clientPhone: contractData.clientPhone,
-      clientEmail: contractData.clientEmail,
-      reservationNumber: reservation.reservation_number,
-      contractNumber: contractData.contractNumber,
-      vehicle: `${carModel?.brand || ""} ${carModel?.model || ""}`.trim(),
-      licensePlate: vehicle?.license_plate || "",
-      rentalPeriod: { start: startDate, end: endDate },
-      lineItems,
-      subtotal,
-      taxRate,
-      taxAmount,
-      total,
-      depositAmount: reservation.deposit_amount || undefined,
+  const buildRentalInvoicePdfData = (): InvoicePDFData | null => {
+    if (!rentalInvoice || !client) return null;
+
+    const enrichedInvoice: Invoice = {
+      ...rentalInvoice,
+      reservations: reservation,
+      clients: client,
+    };
+
+    const extrasLineItems: InvoiceLineItem[] = reservationExtras.map((re) => ({
+      description: re.rental_extras?.name || "Extra",
+      quantity: re.quantity || 1,
+      unitPrice: re.unit_price || 0,
+      total: re.total_price || 0,
+    }));
+
+    const downpaymentEnabled = getSetting("downpayment_enabled", "false") === "true";
+    const downpaymentAmount = parseFloat(getSetting("downpayment_amount", "0"));
+    const downpaymentBankName = getSetting("downpayment_bank_name", "") || undefined;
+    const downpaymentBankAccount = getSetting("downpayment_bank_account", "") || undefined;
+    const downpaymentBicSwift = getSetting("downpayment_bic_swift", "") || undefined;
+
+    return {
+      invoice: enrichedInvoice,
       companyInfo: {
         name: companyName,
         address: companyAddress,
         phone: companyPhone,
         email: companyEmail,
       },
-    };
-
-    // Convert damage reports to damage markers format
-    const damageMarkers: DamageMarkerData[] = reservationDamageReports
-      .map((d, index) => ({
-        id: index + 1,
-        x: d.marker_x || 0,
-        y: d.marker_y || 0,
-        damage_type: d.damage_type,
-        severity: d.severity,
-        description: d.description,
-        location: (d.location_on_vehicle === "interior" ? "interior" : "exterior") as "exterior" | "interior",
-      }));
-
-    // Get vehicle name for damage report
-    const vehicleName = `${carModel?.brand || ""} ${carModel?.model || ""}`.trim();
-
-    return {
-      invoice: invoiceData,
-      contract: contractData,
-      customTemplate,
-      // Include damage markers if there are any OR if pickup has been completed
-      damageMarkers: pickupInspection ? damageMarkers : undefined,
-      vehicleName: pickupInspection ? vehicleName : undefined,
-      licensePlate: pickupInspection ? vehicle?.license_plate : undefined,
-      inspectionDate: pickupInspection ? new Date(pickupInspection.inspected_at) : undefined,
-      // Include signature if contract is signed
-      signatureUrl: contract?.signature_url || undefined,
-      signedAt: contract?.signed_at ? new Date(contract.signed_at) : undefined,
+      taxRate,
       currencyCode,
       logoUrl: tenantLogoUrl || undefined,
+      extras: extrasLineItems,
+      pickupFee: reservation.pickup_location?.pickup_fee || 0,
+      dropoffFee: reservation.return_location?.dropoff_fee || 0,
+      pickupLocationName: reservation.pickup_location?.name || undefined,
+      dropoffLocationName: reservation.return_location?.name || undefined,
+      downpaymentEnabled,
+      downpaymentAmount,
+      downpaymentBankName,
+      downpaymentBankAccount,
+      downpaymentBicSwift,
     };
   };
 
-  const handleViewContract = () => {
-    const packageData = buildDocumentPackageData();
-    const html = generateDocumentPackageHtml(packageData);
+  const buildContractOnlyPdfData = (): ContractOnlyPdfData | null => {
+    const contractData = buildContractData();
+    if (!contractData) return null;
 
-    // Open in new window
-    const newWindow = window.open("", "_blank");
-    if (newWindow) {
-      newWindow.document.write(html);
-      newWindow.document.close();
+    return {
+      contractData,
+      customTemplate,
+      contractNumber: contract?.contract_number || reservation.reservation_number,
+      reservationNumber: reservation.reservation_number,
+      companyInfo: {
+        name: companyName,
+        address: companyAddress,
+        phone: companyPhone,
+        email: companyEmail,
+      },
+      logoUrl: tenantLogoUrl || undefined,
+      currencyCode,
+    };
+  };
+
+  const buildMergedPackageData = (): MergedPackageData | null => {
+    const invoiceData = buildRentalInvoicePdfData();
+    const contractData = buildContractData();
+    if (!invoiceData || !contractData) return null;
+
+    return {
+      invoiceData,
+      contractData,
+      customTemplate,
+      contractNumber: contract?.contract_number || reservation.reservation_number,
+    };
+  };
+
+  const handleViewContract = async () => {
+    setGeneratingPdf(true);
+    try {
+      if (isMergedMode) {
+        const mergedData = buildMergedPackageData();
+        if (!mergedData) {
+          toast.error("Merged document is not available");
+          return;
+        }
+        await viewMergedPackagePdf(mergedData);
+      } else {
+        const contractData = buildContractOnlyPdfData();
+        if (!contractData) {
+          toast.error("Contract document is not available");
+          return;
+        }
+        await viewContractOnlyPdf(contractData);
+      }
+    } catch (error) {
+      console.error("Error viewing document:", error);
+      toast.error("Failed to view document");
+    } finally {
+      setGeneratingPdf(false);
     }
   };
 
   const handleDownloadContract = async () => {
     setGeneratingPdf(true);
     try {
-      const packageData = buildDocumentPackageData();
-      await downloadDocumentPackagePdf(packageData);
-      toast.success("Document package downloaded");
+      if (isMergedMode) {
+        const mergedData = buildMergedPackageData();
+        if (!mergedData) {
+          toast.error("Merged document is not available");
+          return;
+        }
+        await downloadMergedPackagePdf(
+          mergedData,
+          `Rental-Package-${reservation.reservation_number}.pdf`
+        );
+      } else {
+        const contractData = buildContractOnlyPdfData();
+        if (!contractData) {
+          toast.error("Contract document is not available");
+          return;
+        }
+        await downloadContractOnlyPdf(
+          contractData,
+          `Contract-${contract?.contract_number || reservation.reservation_number}.pdf`
+        );
+      }
+      toast.success("Document downloaded");
     } catch (error) {
       console.error("Error generating PDF:", error);
       toast.error("Failed to generate PDF");
