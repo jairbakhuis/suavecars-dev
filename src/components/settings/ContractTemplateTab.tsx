@@ -44,6 +44,7 @@ const AVAILABLE_PLACEHOLDERS = [
   { key: "{contract_number}", description: "Contract reference number" },
   { key: "{reservation_number}", description: "Reservation reference number" },
   { key: "{current_date}", description: "Today's date" },
+  { key: "{company_signature}", description: "Company/owner signature image" },
 ];
 
 const DEFAULT_TEMPLATE = `<h1>Contract/Agreement</h1>
@@ -64,7 +65,7 @@ const DEFAULT_TEMPLATE = `<h1>Contract/Agreement</h1>
 <p>The Renter agrees to return the Vehicle on the agreed date and time. Late returns may result in additional charges.</p>
 <h2>Signatures</h2>
 <p>Customer: ____________________&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Date: {current_date}</p>
-<p>For {company_name}: ____________________&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Date: {current_date}</p>
+<p>For {company_name}: {company_signature}&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Date: {current_date}</p>
 <p>Contract Number: {contract_number}</p>`;
 
 export function ContractTemplateTab() {
@@ -151,6 +152,7 @@ export function ContractTemplateTab() {
       "{contract_number}": "CTR-2026-001234",
       "{reservation_number}": "RES-2026-005678",
       "{current_date}": new Date().toLocaleDateString(),
+      "{company_signature}": "[Company Signature]",
     };
 
     let preview = template;

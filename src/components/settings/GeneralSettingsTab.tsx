@@ -52,7 +52,10 @@ export function GeneralSettingsTab() {
   const [businessAddress, setBusinessAddress] = useState("");
   const [googleReviewLink, setGoogleReviewLink] = useState("");
   const [documentModeMerged, setDocumentModeMerged] = useState(false);
+  const [signatureUrl, setSignatureUrl] = useState("");
+  const [signatureUploading, setSignatureUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const signatureInputRef = useRef<HTMLInputElement>(null);
 
   // Track initial values to avoid saving on first render
   const initializedRef = useRef(false);
@@ -126,6 +129,9 @@ export function GeneralSettingsTab() {
 
     const docModeSetting = settings?.find((s) => s.key === "document_mode");
     if (docModeSetting) setDocumentModeMerged(docModeSetting.value === "merged");
+
+    const sigSetting = settings?.find((s) => s.key === "company_signature_url");
+    if (sigSetting) setSignatureUrl(sigSetting.value);
 
     const langSetting = settings?.find((s) => s.key === "website_language");
     if (langSetting?.value && langSetting.value !== i18n.language) {
@@ -203,6 +209,58 @@ export function GeneralSettingsTab() {
       }
       setLogoUrl("");
       toast.success(t("settings.logoRemoved"));
+    } catch (error) {
+      toast.error(t("settings.uploadError"));
+    }
+  };
+
+  const handleSignatureUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error(t("settings.invalidFileType"));
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error(t("settings.fileTooLarge"));
+      return;
+    }
+
+    setSignatureUploading(true);
+    try {
+      const ext = file.name.split(".").pop();
+      const fileName = `signature-${Date.now()}.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("website-assets")
+        .upload(fileName, file, { upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from("website-assets")
+        .getPublicUrl(fileName);
+
+      const publicUrl = urlData.publicUrl;
+      await updateSetting.mutateAsync({ key: "company_signature_url", value: publicUrl });
+      setSignatureUrl(publicUrl);
+      toast.success(t("settings.signatureUploaded", "Signature uploaded successfully"));
+    } catch (error) {
+      console.error("Signature upload error:", error);
+      toast.error(t("settings.uploadError"));
+    } finally {
+      setSignatureUploading(false);
+      if (signatureInputRef.current) signatureInputRef.current.value = "";
+    }
+  };
+
+  const handleRemoveSignature = async () => {
+    try {
+      await updateSetting.mutateAsync({ key: "company_signature_url", value: "" });
+      setSignatureUrl("");
+      toast.success(t("settings.signatureRemoved", "Signature removed"));
     } catch (error) {
       toast.error(t("settings.uploadError"));
     }
@@ -379,6 +437,76 @@ export function GeneralSettingsTab() {
                   <Upload className="h-4 w-4 mr-2" />
                 )}
                 {t("settings.replaceLogo")}
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Company Signature Upload */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            {t("settings.companySignature", "Company Signature")}
+          </CardTitle>
+          <CardDescription>
+            {t("settings.companySignatureDescription", "Upload your company/owner signature to include in contracts. Use a transparent PNG for best results.")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4 max-w-sm">
+            {signatureUrl ? (
+              <div className="space-y-3">
+                <div className="relative inline-block border rounded-xl p-4 bg-muted/30">
+                  <img
+                    src={signatureUrl}
+                    alt="Company signature"
+                    className="h-12 w-auto max-w-[240px] object-contain"
+                  />
+                  <Button
+                    variant="destructive"
+                    size="icon"
+                    className="absolute -top-2 -right-2 h-7 w-7 rounded-full"
+                    onClick={handleRemoveSignature}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {t("settings.signatureHint", "Use the {company_signature} placeholder in your contract template to position this signature.")}
+                </p>
+              </div>
+            ) : (
+              <div
+                className="border-2 border-dashed rounded-xl p-8 text-center cursor-pointer hover:border-primary/50 hover:bg-muted/30 transition-colors"
+                onClick={() => signatureInputRef.current?.click()}
+              >
+                <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+                <p className="text-sm font-medium">{t("settings.clickToUploadSignature", "Click to upload signature")}</p>
+                <p className="text-xs text-muted-foreground mt-1">{t("settings.signatureFileHint", "PNG with transparent background recommended")}</p>
+              </div>
+            )}
+            <input
+              ref={signatureInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleSignatureUpload}
+            />
+            {signatureUrl && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => signatureInputRef.current?.click()}
+                disabled={signatureUploading}
+              >
+                {signatureUploading ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Upload className="h-4 w-4 mr-2" />
+                )}
+                {t("settings.replaceSignature", "Replace Signature")}
               </Button>
             )}
           </div>

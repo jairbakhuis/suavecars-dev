@@ -85,6 +85,7 @@ function replaceContractPlaceholders(template: string, data: {
   extras: any[];
   currencySymbol: string;
   rentalDays: number;
+  companySignatureUrl?: string;
 }): string {
   const cs = data.currencySymbol || "$";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
@@ -124,6 +125,7 @@ function replaceContractPlaceholders(template: string, data: {
     "{contract_number}": data.contractNumber,
     "{reservation_number}": data.reservationNumber,
     "{current_date}": new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
+    "{company_signature}": data.companySignatureUrl ? `__COMPANY_SIG_IMG__${data.companySignatureUrl}__END_SIG__` : "",
   };
 
   let result = template;
@@ -610,14 +612,14 @@ function stripHtml(html: string): string {
     .replace(/&quot;/g, '"');
 }
 
-function renderHtmlContractToPdf(
+async function renderHtmlContractToPdf(
   pdf: jsPDF,
   html: string,
   margin: number,
   contentWidth: number,
   startY: number,
   pageHeight: number
-): number {
+): Promise<number> {
   let y = startY;
 
   const checkPageBreak = (needed: number) => {
@@ -721,6 +723,51 @@ function renderHtmlContractToPdf(
       default: // p
         checkPageBreak(6);
         pdf.setFontSize(10);
+        
+        // Check for signature image marker
+        if (plainText.includes("__COMPANY_SIG_IMG__")) {
+          const sigMatch = block.content.match(/__COMPANY_SIG_IMG__(.*?)__END_SIG__/);
+          if (sigMatch) {
+            const sigUrl = sigMatch[1];
+            const textBefore = plainText.split("__COMPANY_SIG_IMG__")[0].trim();
+            if (textBefore) {
+              pdf.setFont("helvetica", "normal");
+              const bLines = pdf.splitTextToSize(textBefore, contentWidth);
+              for (const line of bLines) { checkPageBreak(5); pdf.text(line, margin, y); y += 5; }
+            }
+            // Embed signature image
+            try {
+              const sigBase64 = await loadLogoAsBase64(sigUrl);
+              if (sigBase64) {
+                checkPageBreak(17);
+                const format = sigBase64.includes("image/png") ? "PNG" : "JPEG";
+                try {
+                  const imgProps = pdf.getImageProperties(sigBase64);
+                  const ar = imgProps.width / imgProps.height;
+                  let rw = 40, rh = rw / ar;
+                  if (rh > 15) { rh = 15; rw = rh * ar; }
+                  pdf.addImage(sigBase64, format, margin, y, rw, rh);
+                  y += rh + 2;
+                } catch {
+                  pdf.addImage(sigBase64, format, margin, y, 40, 15);
+                  y += 17;
+                }
+              }
+            } catch (e) {
+              console.error("Failed to load signature:", e);
+            }
+            const afterParts = plainText.split("__END_SIG__");
+            const textAfter = afterParts.length > 1 ? afterParts[afterParts.length - 1].trim() : "";
+            if (textAfter) {
+              pdf.setFont("helvetica", "normal");
+              const aLines = pdf.splitTextToSize(textAfter, contentWidth);
+              for (const line of aLines) { checkPageBreak(5); pdf.text(line, margin, y); y += 5; }
+              y += 1;
+            }
+            break;
+          }
+        }
+        
         if (isBold && isItalic) pdf.setFont("helvetica", "bolditalic");
         else if (isBold) pdf.setFont("helvetica", "bold");
         else if (isItalic) pdf.setFont("helvetica", "italic");
@@ -744,13 +791,13 @@ function renderHtmlContractToPdf(
 // =====================
 // Generate Contract PDF (standalone, using dynamic template)
 // =====================
-function generateContractPDF(data: {
+async function generateContractPDF(data: {
   contractNumber: string;
   reservationNumber: string;
   companyName: string;
   contractTemplateText: string;
   logoBase64?: string | null;
-}): string {
+}): Promise<string> {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -804,7 +851,7 @@ function generateContractPDF(data: {
   // Check if the template contains HTML tags
   if (/<[a-z][\s\S]*>/i.test(contractText)) {
     // HTML-aware rendering
-    y = renderHtmlContractToPdf(doc, contractText, margin, contentWidth, y, pageHeight);
+    y = await renderHtmlContractToPdf(doc, contractText, margin, contentWidth, y, pageHeight);
   } else {
     // Plain text fallback
     const paragraphs = contractText.split("\n");
@@ -822,6 +869,45 @@ function generateContractPDF(data: {
         y += 8;
         doc.setFontSize(10);
         doc.setFont("helvetica", "normal");
+      } else if (trimmed.includes("__COMPANY_SIG_IMG__")) {
+        // Handle signature marker in plain text mode
+        const sigMatch = trimmed.match(/__COMPANY_SIG_IMG__(.*?)__END_SIG__/);
+        if (sigMatch) {
+          const sigUrl = sigMatch[1];
+          const textBefore = trimmed.split("__COMPANY_SIG_IMG__")[0].trim();
+          if (textBefore) {
+            const bLines = doc.splitTextToSize(textBefore, contentWidth);
+            if (y + bLines.length * 5 > pageHeight - margin) { doc.addPage(); y = margin; }
+            doc.text(bLines, margin, y);
+            y += bLines.length * 5;
+          }
+          try {
+            const sigBase64 = await loadLogoAsBase64(sigUrl);
+            if (sigBase64) {
+              if (y + 17 > pageHeight - margin) { doc.addPage(); y = margin; }
+              const format = sigBase64.includes("image/png") ? "PNG" : "JPEG";
+              try {
+                const imgProps = doc.getImageProperties(sigBase64);
+                const ar = imgProps.width / imgProps.height;
+                let rw = 40, rh = rw / ar;
+                if (rh > 15) { rh = 15; rw = rh * ar; }
+                doc.addImage(sigBase64, format, margin, y, rw, rh);
+                y += rh + 2;
+              } catch {
+                doc.addImage(sigBase64, format, margin, y, 40, 15);
+                y += 17;
+              }
+            }
+          } catch (e) { console.error("Failed to load signature:", e); }
+          const afterParts = trimmed.split("__END_SIG__");
+          const textAfter = afterParts.length > 1 ? afterParts[afterParts.length - 1].trim() : "";
+          if (textAfter) {
+            const aLines = doc.splitTextToSize(textAfter, contentWidth);
+            if (y + aLines.length * 5 > pageHeight - margin) { doc.addPage(); y = margin; }
+            doc.text(aLines, margin, y);
+            y += aLines.length * 5 + 2;
+          }
+        }
       } else {
         const lines = doc.splitTextToSize(trimmed, contentWidth);
         const blockHeight = lines.length * 5;
@@ -838,7 +924,7 @@ function generateContractPDF(data: {
 // =====================
 // Generate Merged PDF (Invoice + Contract in one document)
 // =====================
-function generateMergedPDF(invoiceData: Parameters<typeof generateInvoicePDF>[0], contractData: Parameters<typeof generateContractPDF>[0]): string {
+async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoicePDF>[0], contractData: Parameters<typeof generateContractPDF>[0]): Promise<string> {
   // Generate invoice PDF first (returns base64 but we need the doc)
   // We'll generate both and combine by creating the invoice then appending contract pages
   const doc = new jsPDF();
@@ -1156,7 +1242,7 @@ function generateMergedPDF(invoiceData: Parameters<typeof generateInvoicePDF>[0]
   doc.setTextColor(51, 51, 51);
 
   if (/<[a-z][\s\S]*>/i.test(contractText)) {
-    y = renderHtmlContractToPdf(doc, contractText, margin, contentWidth, y, pageHeight);
+    y = await renderHtmlContractToPdf(doc, contractText, margin, contentWidth, y, pageHeight);
   } else {
     const paragraphs = contractText.split("\n");
     for (const paragraph of paragraphs) {
@@ -1632,6 +1718,7 @@ serve(async (req) => {
 
     // Get contract template from settings (or use default)
     const contractTemplate = getSetting("contract_template", DEFAULT_TERMS_AND_CONDITIONS);
+    const companySignatureUrl = getSetting("company_signature_url") || undefined;
     const contractTemplateText = replaceContractPlaceholders(contractTemplate, {
       client,
       carModel,
@@ -1654,6 +1741,7 @@ serve(async (req) => {
       extras,
       currencySymbol: cs,
       rentalDays: days,
+      companySignatureUrl,
     });
 
     // Fetch logo for PDF
@@ -1737,7 +1825,7 @@ serve(async (req) => {
 
     if (isMergedMode) {
       console.log("Generating MERGED Invoice + Contract PDF...");
-      const mergedBase64 = generateMergedPDF(invoicePdfData, contractPdfData);
+      const mergedBase64 = await generateMergedPDF(invoicePdfData, contractPdfData);
       attachments = [
         {
           filename: `Rental-Package-${reservation.reservation_number}.pdf`,
@@ -1748,7 +1836,7 @@ serve(async (req) => {
     } else {
       console.log("Generating separate Invoice and Contract PDFs...");
       const invoiceBase64 = generateInvoicePDF(invoicePdfData);
-      const contractBase64 = generateContractPDF(contractPdfData);
+      const contractBase64 = await generateContractPDF(contractPdfData);
       attachments = [
         {
           filename: `Invoice-${invoice?.invoice_number || reservation.reservation_number}.pdf`,

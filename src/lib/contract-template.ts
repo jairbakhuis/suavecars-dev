@@ -47,6 +47,7 @@ export interface ContractData {
   taxAmount?: number;
   totalAmount: number;
   depositAmount?: number;
+  companySignatureUrl?: string;
 }
 
 export const TERMS_AND_CONDITIONS = [
@@ -99,6 +100,7 @@ export function processContractTemplate(template: string, data: ContractData): s
     "{contract_number}": data.contractNumber,
     "{reservation_number}": data.reservationNumber || "N/A",
     "{current_date}": format(data.date, "MMMM d, yyyy"),
+    "{company_signature}": data.companySignatureUrl ? `__COMPANY_SIG_IMG__${data.companySignatureUrl}__END_SIG__` : "",
   };
 
   let result = template;

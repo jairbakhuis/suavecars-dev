@@ -6,6 +6,7 @@ interface RenderContext {
   margin: number;
   contentWidth: number;
   pageHeight?: number;
+  signatureImageCache?: Map<string, string>;
 }
 
 /**
@@ -31,7 +32,7 @@ function doPageBreak(pdf: jsPDF, y: number, needed: number, margin: number, page
  * Supports: <h1>, <h2>, <h3>, <p>, <strong>/<b>, <em>/<i>, <u>, <ul>, <ol>, <li>
  * Returns the new Y position after rendering.
  */
-export function renderHtmlToPdf(ctx: RenderContext, html: string): number {
+export async function renderHtmlToPdf(ctx: RenderContext, html: string): Promise<number> {
   const { pdf, margin, contentWidth } = ctx;
   const pageHeight = ctx.pageHeight || pdf.internal.pageSize.getHeight();
   let y = ctx.y;
@@ -63,7 +64,7 @@ export function renderHtmlToPdf(ctx: RenderContext, html: string): number {
   let listCounter = 0;
   const isOrderedList = /<ol[\s>]/i.test(html);
 
-  blocks.forEach((block) => {
+  for (const block of blocks) {
     const plainText = stripHtml(block.content).trim();
     if (!plainText && block.tag !== "li") {
       y += 3;
@@ -119,6 +120,77 @@ export function renderHtmlToPdf(ctx: RenderContext, html: string): number {
 
       default: { // p
         pdf.setFontSize(10);
+        // Check for signature image marker
+        if (plainText.includes("__COMPANY_SIG_IMG__")) {
+          const sigMatch = block.content.match(/__COMPANY_SIG_IMG__(.*?)__END_SIG__/);
+          if (sigMatch) {
+            const sigUrl = sigMatch[1];
+            // Render the text parts around the signature
+            const textBefore = plainText.split("__COMPANY_SIG_IMG__")[0].trim();
+            if (textBefore) {
+              const beforeWrapped = pdf.splitTextToSize(textBefore, contentWidth);
+              y = doPageBreak(pdf, y, beforeWrapped.length * 5, margin, pageHeight);
+              pdf.setFont("helvetica", "normal");
+              beforeWrapped.forEach((line: string, i: number) => {
+                pdf.text(line, margin, y + i * 5);
+              });
+              y += beforeWrapped.length * 5;
+            }
+            // Embed the signature image
+            try {
+              let base64Data: string | null = null;
+              if (ctx.signatureImageCache?.has(sigUrl)) {
+                base64Data = ctx.signatureImageCache.get(sigUrl) || null;
+              } else {
+                const response = await fetch(sigUrl);
+                if (response.ok) {
+                  const arrayBuffer = await response.arrayBuffer();
+                  const uint8Array = new Uint8Array(arrayBuffer);
+                  let binary = "";
+                  for (let i = 0; i < uint8Array.length; i++) {
+                    binary += String.fromCharCode(uint8Array[i]);
+                  }
+                  const contentType = response.headers.get("content-type") || "image/png";
+                  base64Data = `data:${contentType};base64,${btoa(binary)}`;
+                  ctx.signatureImageCache?.set(sigUrl, base64Data);
+                }
+              }
+              if (base64Data) {
+                const sigHeight = 15;
+                const sigWidth = 40;
+                y = doPageBreak(pdf, y, sigHeight + 2, margin, pageHeight);
+                const format = base64Data.includes("image/png") ? "PNG" : "JPEG";
+                try {
+                  const imgProps = pdf.getImageProperties(base64Data);
+                  const aspectRatio = imgProps.width / imgProps.height;
+                  let rw = sigWidth;
+                  let rh = rw / aspectRatio;
+                  if (rh > sigHeight) { rh = sigHeight; rw = rh * aspectRatio; }
+                  pdf.addImage(base64Data, format, margin, y, rw, rh);
+                  y += rh + 2;
+                } catch {
+                  pdf.addImage(base64Data, format, margin, y, sigWidth, sigHeight);
+                  y += sigHeight + 2;
+                }
+              }
+            } catch (e) {
+              console.error("Failed to load signature image:", e);
+            }
+            // Text after the signature marker
+            const afterParts = plainText.split("__END_SIG__");
+            const textAfter = afterParts.length > 1 ? afterParts[afterParts.length - 1].trim() : "";
+            if (textAfter) {
+              const afterWrapped = pdf.splitTextToSize(textAfter, contentWidth);
+              y = doPageBreak(pdf, y, afterWrapped.length * 5 + 1, margin, pageHeight);
+              pdf.setFont("helvetica", "normal");
+              afterWrapped.forEach((line: string, i: number) => {
+                pdf.text(line, margin, y + i * 5);
+              });
+              y += afterWrapped.length * 5 + 1;
+            }
+          }
+          break;
+        }
         const pWrapped = pdf.splitTextToSize(plainText, contentWidth);
         y = doPageBreak(pdf, y, pWrapped.length * 5 + 1, margin, pageHeight);
         renderInlineText(pdf, plainText, margin, y, contentWidth, block.content);
@@ -126,7 +198,7 @@ export function renderHtmlToPdf(ctx: RenderContext, html: string): number {
         break;
       }
     }
-  });
+  }
 
   return y;
 }

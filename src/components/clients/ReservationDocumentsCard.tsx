@@ -96,6 +96,7 @@ export function ReservationDocumentsCard({
   const { getSetting: getSettingFn } = useSettings();
   const documentMode = getSettingFn("document_mode", "separate");
   const isMergedMode = documentMode === "merged";
+  const companySignatureUrl = getSettingFn("company_signature_url", "") || undefined;
   const dualRate = (() => {
     if (!showDual || !dualCurrencyCode) return undefined;
     const rateSetting = getSettingFn(`exchange_rate_${dualCurrencyCode}`, "");
@@ -231,6 +232,7 @@ export function ReservationDocumentsCard({
       depositAmount: reservation.deposit_amount || undefined,
       taxRate: settings.taxRate,
       taxAmount,
+      companySignatureUrl,
     };
   };
 
