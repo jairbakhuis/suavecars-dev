@@ -20,6 +20,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { usePublicLocations } from "@/hooks/use-public-data";
+import { SelfPickupAddressSelector } from "@/components/booking/SelfPickupAddressSelector";
 import { TimeSelect } from "@/components/booking/TimeSelect";
 import { useTranslation } from "react-i18next";
 import { useBusinessSettings } from "@/hooks/use-settings";
@@ -63,15 +64,19 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
   }, [pickupLocation, differentReturnLocation]);
 
   const showReturnToggle = locations && locations.length >= 2;
+  const selectedPickupLocationData = locations?.find((l) => l.id === pickupLocation);
   const effectiveReturnLocation = differentReturnLocation ? returnLocation : pickupLocation;
   const selectedReturnLocationData = locations?.find((l) => l.id === effectiveReturnLocation);
-  const showAddressInput = selectedReturnLocationData?.requires_customer_address;
+  const showAddressInput = selectedReturnLocationData?.requires_customer_address && !selectedReturnLocationData?.is_self_pickup;
+  const isSelfPickup = selectedPickupLocationData?.is_self_pickup;
+  const selfPickupAddresses = (Array.isArray(selectedPickupLocationData?.self_pickup_addresses) ? selectedPickupLocationData.self_pickup_addresses : []) as { label: string; address: string }[];
 
   const daysSelected = dateRange?.from && dateRange?.to
     ? differenceInDays(dateRange.to, dateRange.from) + 1
     : 0;
 
-  const canSearch = !!(dateRange?.from && dateRange?.to && (!showAddressInput || pickupLocationDetails.trim()));
+  const selfPickupAddressMissing = isSelfPickup && selfPickupAddresses.length > 1 && !pickupLocationDetails.trim();
+  const canSearch = !!(dateRange?.from && dateRange?.to && (!showAddressInput || pickupLocationDetails.trim()) && !selfPickupAddressMissing);
 
   const handleSearch = () => {
     if (!canSearch) return;
@@ -399,7 +404,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
         </div>
       </div>
 
-      {/* Address input if needed */}
+      {/* Address input if needed (requires_customer_address) */}
       {showAddressInput && (
         <div className="mt-2 px-2">
           <Input
@@ -408,6 +413,26 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
             onChange={(e) => setPickupLocationDetails(e.target.value)}
             className="max-w-md"
           />
+        </div>
+      )}
+
+      {/* Self-pickup address selector */}
+      {isSelfPickup && selfPickupAddresses.length > 0 && (
+        <div className="mt-2 px-2">
+          {selfPickupAddresses.length === 1 ? (
+            <SelfPickupAddressSelector
+              addresses={selfPickupAddresses}
+              value={selfPickupAddresses[0].address}
+              onChange={() => {}}
+            />
+          ) : (
+            <SelfPickupAddressSelector
+              addresses={selfPickupAddresses}
+              value={pickupLocationDetails}
+              onChange={setPickupLocationDetails}
+              className="max-w-md"
+            />
+          )}
         </div>
       )}
     </div>

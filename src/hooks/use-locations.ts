@@ -2,6 +2,11 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 
+export interface SelfPickupAddress {
+  label: string;
+  address: string;
+}
+
 export interface PickupLocation {
   id: string;
   name: string;
@@ -18,6 +23,8 @@ export interface PickupLocation {
   pickup_fee: number | null;
   dropoff_fee: number | null;
   requires_customer_address: boolean | null;
+  is_self_pickup: boolean;
+  self_pickup_addresses: SelfPickupAddress[];
   created_at: string;
   updated_at: string;
 }
@@ -53,7 +60,10 @@ export function useLocations() {
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
       if (error) throw error;
-      return data as PickupLocation[];
+      return (data || []).map((d: any) => ({
+        ...d,
+        self_pickup_addresses: (Array.isArray(d.self_pickup_addresses) ? d.self_pickup_addresses : []),
+      })) as unknown as PickupLocation[];
     },
   });
 }
@@ -68,7 +78,10 @@ export function useLocation(id: string) {
         .eq("id", id)
         .single();
       if (error) throw error;
-      return data as PickupLocation;
+      return {
+        ...data,
+        self_pickup_addresses: (Array.isArray(data.self_pickup_addresses) ? data.self_pickup_addresses : []),
+      } as unknown as PickupLocation;
     },
     enabled: !!id,
   });
@@ -80,9 +93,10 @@ export function useCreateLocation() {
   
   return useMutation({
     mutationFn: async (location: Omit<PickupLocation, "id" | "created_at" | "updated_at">) => {
+      const { self_pickup_addresses, ...rest } = location;
       const { data, error } = await supabase
         .from("pickup_locations")
-        .insert({ ...location, ...(tenantId ? { tenant_id: tenantId } : {}) })
+        .insert({ ...rest, self_pickup_addresses: self_pickup_addresses as any, ...(tenantId ? { tenant_id: tenantId } : {}) })
         .select()
         .single();
       if (error) throw error;
@@ -98,9 +112,12 @@ export function useUpdateLocation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<PickupLocation> & { id: string }) => {
+      const { self_pickup_addresses, ...rest } = updates;
+      const payload: any = { ...rest };
+      if (self_pickup_addresses !== undefined) payload.self_pickup_addresses = self_pickup_addresses;
       const { data, error } = await supabase
         .from("pickup_locations")
-        .update(updates)
+        .update(payload)
         .eq("id", id)
         .select()
         .single();

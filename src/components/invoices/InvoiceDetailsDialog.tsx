@@ -86,7 +86,7 @@ export function InvoiceDetailsDialog({
         .eq("id", invoiceId)
         .single();
       if (error) throw error;
-      return data as Invoice;
+      return data as unknown as Invoice;
     },
     enabled: !!invoiceId && open,
   });

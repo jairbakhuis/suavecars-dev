@@ -53,7 +53,7 @@ export function useReservations() {
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
       if (error) throw error;
-      return data as Reservation[];
+      return data as unknown as Reservation[];
     },
   });
 }
@@ -74,7 +74,7 @@ export function useReservation(id: string) {
         .eq("id", id)
         .single();
       if (error) throw error;
-      return data as Reservation;
+      return data as unknown as Reservation;
     },
     enabled: !!id,
   });

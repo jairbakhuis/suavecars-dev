@@ -6,6 +6,7 @@ import { PriceSummary } from "@/components/booking/PriceSummary";
 import { AvailabilityCalendar } from "@/components/booking/AvailabilityCalendar";
 import { TimeSelect } from "@/components/booking/TimeSelect";
 import { usePublicCarModel, useCarModelAvailability, usePublicLocations } from "@/hooks/use-public-data";
+import { SelfPickupAddressSelector } from "@/components/booking/SelfPickupAddressSelector";
 import { useCurrency } from "@/hooks/use-currency";
 import { useSettings } from "@/hooks/use-settings";
 import { Button } from "@/components/ui/button";
@@ -78,9 +79,11 @@ export default function VehicleDetails() {
   const selectedPickupLocationData = locations?.find((l) => l.id === pickupLocation);
   const effectiveReturnLocation = differentReturnLocation ? returnLocation : pickupLocation;
   const selectedReturnLocationData = locations?.find((l) => l.id === effectiveReturnLocation);
-  const showPickupAddressInput = selectedPickupLocationData?.requires_customer_address;
-  const showReturnAddressInput = selectedReturnLocationData?.requires_customer_address && effectiveReturnLocation !== pickupLocation;
-  const locationAddressMissing = showPickupAddressInput && !pickupLocationDetails.trim();
+  const isSelfPickup = selectedPickupLocationData?.is_self_pickup;
+  const selfPickupAddresses = (Array.isArray(selectedPickupLocationData?.self_pickup_addresses) ? selectedPickupLocationData.self_pickup_addresses : []) as { label: string; address: string }[];
+  const showPickupAddressInput = selectedPickupLocationData?.requires_customer_address && !isSelfPickup;
+  const showReturnAddressInput = selectedReturnLocationData?.requires_customer_address && effectiveReturnLocation !== pickupLocation && !selectedReturnLocationData?.is_self_pickup;
+  const locationAddressMissing = (showPickupAddressInput && !pickupLocationDetails.trim()) || (isSelfPickup && selfPickupAddresses.length > 1 && !pickupLocationDetails.trim());
   const showReturnToggle = locations && locations.length >= 2;
   const { format: formatCurrency } = useCurrency();
   const { getSetting } = useSettings();
@@ -264,6 +267,23 @@ export default function VehicleDetails() {
                           onChange={(e) => setPickupLocationDetails(e.target.value)}
                           className="mt-2"
                         />
+                      )}
+                      {isSelfPickup && selfPickupAddresses.length > 0 && (
+                        <div className="mt-2">
+                          {selfPickupAddresses.length === 1 ? (
+                            <SelfPickupAddressSelector
+                              addresses={selfPickupAddresses}
+                              value={selfPickupAddresses[0].address}
+                              onChange={() => {}}
+                            />
+                          ) : (
+                            <SelfPickupAddressSelector
+                              addresses={selfPickupAddresses}
+                              value={pickupLocationDetails}
+                              onChange={setPickupLocationDetails}
+                            />
+                          )}
+                        </div>
                       )}
                     </div>
 

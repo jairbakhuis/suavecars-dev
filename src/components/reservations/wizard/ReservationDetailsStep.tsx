@@ -20,6 +20,7 @@ import {
 import { useVehicles } from "@/hooks/use-vehicles";
 import { useClients, useCreateClient } from "@/hooks/use-clients";
 import { useLocations, filterLocationsByTime } from "@/hooks/use-locations";
+import { SelfPickupAddressSelector } from "@/components/booking/SelfPickupAddressSelector";
 import { useCarModels } from "@/hooks/use-car-models";
 import { useReservations } from "@/hooks/use-reservations";
 import { useActiveSeasons, getSeasonMultiplier } from "@/hooks/use-settings";
@@ -437,6 +438,26 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
           </Select>
           {(() => {
             const selectedPickup = locations.find((l) => l.id === state.pickup_location_id);
+            if (selectedPickup?.is_self_pickup && selectedPickup.self_pickup_addresses?.length > 0) {
+              return (
+                <div className="space-y-1">
+                  <Label className="text-xs">Self Pickup — Address</Label>
+                  {selectedPickup.self_pickup_addresses.length === 1 ? (
+                    <SelfPickupAddressSelector
+                      addresses={selectedPickup.self_pickup_addresses}
+                      value={selectedPickup.self_pickup_addresses[0].address}
+                      onChange={() => {}}
+                    />
+                  ) : (
+                    <SelfPickupAddressSelector
+                      addresses={selectedPickup.self_pickup_addresses}
+                      value={state.pickup_location_details}
+                      onChange={(val) => setState((prev) => ({ ...prev, pickup_location_details: val }))}
+                    />
+                  )}
+                </div>
+              );
+            }
             if (selectedPickup?.requires_customer_address) {
               return (
                 <div className="space-y-1">

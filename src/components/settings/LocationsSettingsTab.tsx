@@ -27,12 +27,28 @@ import {
   useUpdateLocation,
   useDeleteLocation,
   PickupLocation,
+  SelfPickupAddress,
 } from "@/hooks/use-locations";
 import { useCurrency } from "@/hooks/use-currency";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Loader2, MapPin, Clock } from "lucide-react";
 
 type Location = PickupLocation;
+
+const emptyForm = {
+  name: "",
+  address: "",
+  city: "",
+  phone: "",
+  email: "",
+  pickup_fee: "",
+  dropoff_fee: "",
+  opening_time: "08:00",
+  closing_time: "17:00",
+  requires_customer_address: false,
+  is_self_pickup: false,
+  self_pickup_addresses: [] as SelfPickupAddress[],
+};
 
 export function LocationsSettingsTab() {
   const { t } = useTranslation();
@@ -43,18 +59,7 @@ export function LocationsSettingsTab() {
   const { formatSimple } = useCurrency();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingLocation, setEditingLocation] = useState<Location | null>(null);
-  const [formData, setFormData] = useState({
-    name: "",
-    address: "",
-    city: "",
-    phone: "",
-    email: "",
-    pickup_fee: "",
-    dropoff_fee: "",
-    opening_time: "08:00",
-    closing_time: "17:00",
-    requires_customer_address: false,
-  });
+  const [formData, setFormData] = useState({ ...emptyForm });
 
   const handleSubmit = async () => {
     if (!formData.name.trim()) {
@@ -70,7 +75,7 @@ export function LocationsSettingsTab() {
         await updateLocation.mutateAsync({
           id: editingLocation.id,
           name: formData.name,
-          address: formData.address || null,
+          address: formData.is_self_pickup ? null : (formData.address || null),
           city: formData.city || null,
           phone: formData.phone || null,
           email: formData.email || null,
@@ -78,13 +83,15 @@ export function LocationsSettingsTab() {
           dropoff_fee: dropoffFee,
           opening_time: formData.opening_time || "08:00",
           closing_time: formData.closing_time || "17:00",
-          requires_customer_address: formData.requires_customer_address,
+          requires_customer_address: formData.is_self_pickup ? false : formData.requires_customer_address,
+          is_self_pickup: formData.is_self_pickup,
+          self_pickup_addresses: formData.is_self_pickup ? formData.self_pickup_addresses : [],
         });
         toast.success(t("settings.locationUpdated"));
       } else {
         await createLocation.mutateAsync({
           name: formData.name,
-          address: formData.address || null,
+          address: formData.is_self_pickup ? null : (formData.address || null),
           city: formData.city || null,
           phone: formData.phone || null,
           email: formData.email || null,
@@ -96,13 +103,15 @@ export function LocationsSettingsTab() {
           longitude: null,
           pickup_fee: pickupFee,
           dropoff_fee: dropoffFee,
-          requires_customer_address: formData.requires_customer_address,
+          requires_customer_address: formData.is_self_pickup ? false : formData.requires_customer_address,
+          is_self_pickup: formData.is_self_pickup,
+          self_pickup_addresses: formData.is_self_pickup ? formData.self_pickup_addresses : [],
         });
         toast.success(t("settings.locationCreated"));
       }
       setDialogOpen(false);
       setEditingLocation(null);
-      setFormData({ name: "", address: "", city: "", phone: "", email: "", pickup_fee: "", dropoff_fee: "", opening_time: "08:00", closing_time: "17:00", requires_customer_address: false });
+      setFormData({ ...emptyForm });
     } catch (error) {
       toast.error(t("settings.locationSaveFailed"));
     }
@@ -121,6 +130,8 @@ export function LocationsSettingsTab() {
       opening_time: location.opening_time || "08:00",
       closing_time: location.closing_time || "17:00",
       requires_customer_address: location.requires_customer_address ?? false,
+      is_self_pickup: location.is_self_pickup ?? false,
+      self_pickup_addresses: location.self_pickup_addresses ?? [],
     });
     setDialogOpen(true);
   };
@@ -151,6 +162,29 @@ export function LocationsSettingsTab() {
     return formatSimple(fee);
   };
 
+  const addSelfPickupAddress = () => {
+    setFormData((prev) => ({
+      ...prev,
+      self_pickup_addresses: [...prev.self_pickup_addresses, { label: "", address: "" }],
+    }));
+  };
+
+  const removeSelfPickupAddress = (idx: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      self_pickup_addresses: prev.self_pickup_addresses.filter((_, i) => i !== idx),
+    }));
+  };
+
+  const updateSelfPickupAddress = (idx: number, field: keyof SelfPickupAddress, value: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      self_pickup_addresses: prev.self_pickup_addresses.map((a, i) =>
+        i === idx ? { ...a, [field]: value } : a
+      ),
+    }));
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -168,7 +202,7 @@ export function LocationsSettingsTab() {
             setDialogOpen(open);
             if (!open) {
               setEditingLocation(null);
-              setFormData({ name: "", address: "", city: "", phone: "", email: "", pickup_fee: "", dropoff_fee: "", opening_time: "08:00", closing_time: "17:00", requires_customer_address: false });
+              setFormData({ ...emptyForm });
             }
           }}>
             <DialogTrigger asChild>
@@ -177,7 +211,7 @@ export function LocationsSettingsTab() {
                 {t("settings.addLocation")}
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-md">
+            <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>{editingLocation ? t("settings.editLocation") : t("settings.addLocation")}</DialogTitle>
               </DialogHeader>
@@ -189,14 +223,101 @@ export function LocationsSettingsTab() {
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label>{t("settings.address", "Address")}</Label>
-                  <Input
-                    value={formData.address}
-                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                    placeholder={t("settings.addressOptionalPlaceholder", "Leave empty if customer provides it")}
+
+                {/* Self Pickup toggle */}
+                <div className="flex items-center justify-between rounded-lg border p-3">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="is-self-pickup" className="cursor-pointer">
+                      {t("settings.selfPickup", "Self Pickup")}
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      {t("settings.selfPickupHint", "Customers pick up the vehicle at your address(es)")}
+                    </p>
+                  </div>
+                  <Switch
+                    id="is-self-pickup"
+                    checked={formData.is_self_pickup}
+                    onCheckedChange={(checked) => {
+                      setFormData({
+                        ...formData,
+                        is_self_pickup: checked,
+                        requires_customer_address: checked ? false : formData.requires_customer_address,
+                        self_pickup_addresses: checked && formData.self_pickup_addresses.length === 0
+                          ? [{ label: "", address: "" }]
+                          : formData.self_pickup_addresses,
+                      });
+                    }}
                   />
                 </div>
+
+                {/* Self-pickup addresses list */}
+                {formData.is_self_pickup && (
+                  <div className="space-y-3 rounded-lg border p-3">
+                    <Label>{t("settings.selfPickupAddresses", "Pickup Addresses")}</Label>
+                    {formData.self_pickup_addresses.map((addr, idx) => (
+                      <div key={idx} className="space-y-2 rounded-md bg-muted/50 p-2">
+                        <div className="flex items-center gap-2">
+                          <Input
+                            placeholder={t("settings.addressLabel", "Label (e.g. Airport Office)")}
+                            value={addr.label}
+                            onChange={(e) => updateSelfPickupAddress(idx, "label", e.target.value)}
+                            className="flex-1"
+                          />
+                          {formData.self_pickup_addresses.length > 1 && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-destructive shrink-0"
+                              onClick={() => removeSelfPickupAddress(idx)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </div>
+                        <Input
+                          placeholder={t("settings.fullAddress", "Full address")}
+                          value={addr.address}
+                          onChange={(e) => updateSelfPickupAddress(idx, "address", e.target.value)}
+                        />
+                      </div>
+                    ))}
+                    <Button type="button" variant="outline" size="sm" onClick={addSelfPickupAddress} className="w-full">
+                      <Plus className="h-3.5 w-3.5 mr-1" />
+                      {t("settings.addAddress", "Add Address")}
+                    </Button>
+                  </div>
+                )}
+
+                {/* Standard address field - hidden when self-pickup */}
+                {!formData.is_self_pickup && (
+                  <>
+                    <div className="space-y-2">
+                      <Label>{t("settings.address", "Address")}</Label>
+                      <Input
+                        value={formData.address}
+                        onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                        placeholder={t("settings.addressOptionalPlaceholder", "Leave empty if customer provides it")}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg border p-3">
+                      <div className="space-y-0.5">
+                        <Label htmlFor="requires-customer-address" className="cursor-pointer">
+                          {t("settings.askCustomerAddress", "Ask customer for address details")}
+                        </Label>
+                        <p className="text-xs text-muted-foreground">
+                          {t("settings.askCustomerAddressHint", "When enabled, customers will be asked to provide their address or hotel name during booking")}
+                        </p>
+                      </div>
+                      <Switch
+                        id="requires-customer-address"
+                        checked={formData.requires_customer_address}
+                        onCheckedChange={(checked) => setFormData({ ...formData, requires_customer_address: checked })}
+                      />
+                    </div>
+                  </>
+                )}
+
                 <div className="space-y-2">
                   <Label>{t("settings.city")}</Label>
                   <Input
@@ -275,21 +396,6 @@ export function LocationsSettingsTab() {
                 <p className="text-xs text-muted-foreground">
                   {t("settings.operatingHoursHint", "Locations will only be available for pickup/dropoff within these hours.")}
                 </p>
-                <div className="flex items-center justify-between rounded-lg border p-3">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="requires-customer-address" className="cursor-pointer">
-                      {t("settings.askCustomerAddress", "Ask customer for address details")}
-                    </Label>
-                    <p className="text-xs text-muted-foreground">
-                      {t("settings.askCustomerAddressHint", "When enabled, customers will be asked to provide their address or hotel name during booking")}
-                    </p>
-                  </div>
-                  <Switch
-                    id="requires-customer-address"
-                    checked={formData.requires_customer_address}
-                    onCheckedChange={(checked) => setFormData({ ...formData, requires_customer_address: checked })}
-                  />
-                </div>
                 <Button onClick={handleSubmit} className="w-full">
                   {editingLocation ? t("common.update") : t("common.create")}
                 </Button>
@@ -325,12 +431,27 @@ export function LocationsSettingsTab() {
             <TableBody>
               {locations.map((location) => (
                 <TableRow key={location.id}>
-                  <TableCell className="font-medium">{location.name}</TableCell>
+                  <TableCell className="font-medium">
+                    <div className="flex items-center gap-2">
+                      {location.name}
+                      {location.is_self_pickup && (
+                        <Badge variant="outline" className="text-xs">{t("settings.selfPickup", "Self Pickup")}</Badge>
+                      )}
+                    </div>
+                  </TableCell>
                   <TableCell className="text-muted-foreground">
-                    {location.address || (location.requires_customer_address ? (
-                      <Badge variant="outline" className="text-xs">{t("settings.customerProvides", "Customer provides")}</Badge>
-                    ) : "—")}
-                    {location.city && `, ${location.city}`}
+                    {location.is_self_pickup ? (
+                      <span className="text-xs">
+                        {(location.self_pickup_addresses || []).length} {t("settings.addressCount", "address(es)")}
+                      </span>
+                    ) : (
+                      <>
+                        {location.address || (location.requires_customer_address ? (
+                          <Badge variant="outline" className="text-xs">{t("settings.customerProvides", "Customer provides")}</Badge>
+                        ) : "—")}
+                        {location.city && `, ${location.city}`}
+                      </>
+                    )}
                   </TableCell>
                   <TableCell className="text-muted-foreground text-sm">
                     {location.opening_time || "08:00"} – {location.closing_time || "17:00"}
