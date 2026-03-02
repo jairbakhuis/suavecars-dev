@@ -304,7 +304,7 @@ function generateInvoicePDF(data: {
   doc.setFontSize(18);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(...BLACK);
-  doc.text("INVOICE", margin, y);
+  doc.text("RENTAL INVOICE", margin, y);
 
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
@@ -912,7 +912,7 @@ function generateMergedPDF(invoiceData: Parameters<typeof generateInvoicePDF>[0]
   doc.setFontSize(18);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(...BLACK);
-  doc.text("INVOICE & CONTRACT", margin, y);
+  doc.text("RENTAL INVOICE", margin, y);
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(...DARK_GRAY);
