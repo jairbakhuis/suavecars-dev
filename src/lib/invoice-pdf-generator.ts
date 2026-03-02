@@ -3,6 +3,8 @@ import { format } from "date-fns";
 import { Invoice } from "@/hooks/use-invoices";
 import { formatCurrencySimple } from "@/hooks/use-currency";
 import { addLogoToHeader } from "./pdf-logo-helper";
+import { ContractData, processContractTemplate } from "./contract-template";
+import { renderHtmlToPdf } from "./pdf-html-renderer";
 
 export interface InvoiceLineItem {
   description: string;
@@ -634,4 +636,467 @@ export async function downloadInvoicePdf(data: InvoicePDFData, filename?: string
 
 export function getInvoicePdfDataUrl(data: InvoicePDFData): Promise<string> {
   return generateInvoicePdf(data).then((blob) => URL.createObjectURL(blob));
+}
+
+// ── MERGED RENTAL PACKAGE (Invoice + Contract in one PDF) ──────────
+
+export interface MergedPackageData {
+  invoiceData: InvoicePDFData;
+  contractData: ContractData;
+  customTemplate?: string;
+  contractNumber: string;
+}
+
+export async function generateMergedPackagePdf(data: MergedPackageData): Promise<Blob> {
+  const { invoiceData, contractData, customTemplate, contractNumber } = data;
+  const { invoice, companyInfo, taxRate = 0, currencyCode = "EUR", logoUrl, extras = [], dualCurrencyCode, dualCurrencyRate, pickupFee = 0, dropoffFee = 0, pickupLocationName, dropoffLocationName, downpaymentEnabled, downpaymentAmount, downpaymentBankName, downpaymentBankAccount, downpaymentBicSwift } = invoiceData;
+  const fmt = (amount: number) => formatCurrencySimple(amount, currencyCode);
+  const fmtDual = dualCurrencyCode && dualCurrencyRate ? (amount: number) => formatCurrencySimple(amount * dualCurrencyRate, dualCurrencyCode) : null;
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 18;
+  const contentWidth = pageWidth - margin * 2;
+  let y = margin;
+
+  const checkPageBreak = (needed: number) => {
+    if (y + needed > pageHeight - 20) {
+      doc.addPage();
+      y = margin;
+    }
+  };
+
+  const drawLine = (yPos: number, weight = 0.3) => {
+    doc.setDrawColor(...LIGHT_GRAY);
+    doc.setLineWidth(weight);
+    doc.line(margin, yPos, pageWidth - margin, yPos);
+  };
+
+  // ── HEADER ──
+  const logoHeight = await addLogoToHeader(doc, logoUrl, margin, y);
+  const headerStartY = y;
+
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...BLACK);
+  doc.text(companyInfo.name, pageWidth - margin, y + 2, { align: "right" });
+  y = headerStartY + 7;
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...MID_GRAY);
+  const companyLines: string[] = [];
+  if (companyInfo.address) companyLines.push(companyInfo.address);
+  const contactParts: string[] = [];
+  if (companyInfo.phone) contactParts.push(`Tel: ${companyInfo.phone}`);
+  if (companyInfo.email) contactParts.push(companyInfo.email);
+  if (contactParts.length > 0) companyLines.push(contactParts.join(" | "));
+  companyLines.forEach((line) => {
+    doc.text(line, pageWidth - margin, y, { align: "right" });
+    y += 3.5;
+  });
+  y = Math.max(y, headerStartY + logoHeight + 2) + 4;
+
+  doc.setDrawColor(...BLACK);
+  doc.setLineWidth(0.8);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 8;
+
+  // ── TITLE: INVOICE & CONTRACT ──
+  doc.setFontSize(18);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...BLACK);
+  doc.text("INVOICE & CONTRACT", margin, y);
+
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...DARK_GRAY);
+  doc.text(`Invoice #: ${invoice.invoice_number}`, pageWidth - margin, y - 5, { align: "right" });
+  doc.text(`Date: ${format(new Date(invoice.created_at), "MMMM d, yyyy")}`, pageWidth - margin, y, { align: "right" });
+  if (invoice.due_date) {
+    doc.text(`Due: ${format(new Date(invoice.due_date), "MMMM d, yyyy")}`, pageWidth - margin, y + 5, { align: "right" });
+  }
+  y += 10;
+
+  drawLine(y, 0.4);
+  y += 8;
+
+  const reservation = invoice.reservations;
+  const client = invoice.clients;
+  const vehicle = reservation?.vehicles;
+  const carModel = vehicle?.car_models;
+
+  const sectionHeading = (title: string) => {
+    checkPageBreak(20);
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...BLACK);
+    doc.text(title, margin, y);
+    y += 1.5;
+    doc.setDrawColor(...BLACK);
+    doc.setLineWidth(0.4);
+    doc.line(margin, y, margin + 50, y);
+    y += 5;
+  };
+
+  const infoRow = (label: string, value: string, xOffset = 0) => {
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(label, margin + xOffset, y);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...BLACK);
+    doc.text(value, margin + xOffset + 42, y);
+  };
+
+  const halfWidth = contentWidth / 2;
+
+  // ── RESERVATION SUMMARY ──
+  if (reservation) {
+    sectionHeading("RESERVATION SUMMARY");
+    const pickupLoc = reservation.pickup_location?.name || "—";
+    const dropoffLoc = reservation.return_location?.name || pickupLoc;
+    const startDate = format(new Date(reservation.start_date), "MMM d, yyyy");
+    const endDate = format(new Date(reservation.end_date), "MMM d, yyyy");
+
+    infoRow("Pickup Location:", pickupLoc);
+    doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(...MID_GRAY);
+    doc.text("Start Date:", margin + halfWidth, y);
+    doc.setFont("helvetica", "normal"); doc.setTextColor(...BLACK);
+    doc.text(startDate, margin + halfWidth + 42, y);
+    y += 5;
+
+    infoRow("Dropoff Location:", dropoffLoc);
+    doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(...MID_GRAY);
+    doc.text("End Date:", margin + halfWidth, y);
+    doc.setFont("helvetica", "normal"); doc.setTextColor(...BLACK);
+    doc.text(endDate, margin + halfWidth + 42, y);
+    y += 5;
+
+    infoRow("Reservation #:", reservation.reservation_number);
+    doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(...MID_GRAY);
+    doc.text("Contract #:", margin + halfWidth, y);
+    doc.setFont("helvetica", "normal"); doc.setTextColor(...BLACK);
+    doc.text(contractNumber, margin + halfWidth + 42, y);
+    y += 8;
+  }
+
+  // ── VEHICLE INFORMATION ──
+  if (vehicle || carModel) {
+    sectionHeading("VEHICLE INFORMATION");
+    const licensePlate = vehicle?.license_plate || "—";
+    const brandModel = carModel ? `${carModel.brand} ${carModel.model}`.trim() : "—";
+    infoRow("Unit / License Nr.:", licensePlate);
+    doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(...MID_GRAY);
+    doc.text("Brand & Model:", margin + halfWidth, y);
+    doc.setFont("helvetica", "normal"); doc.setTextColor(...BLACK);
+    doc.text(brandModel, margin + halfWidth + 42, y);
+    y += 8;
+  }
+
+  // ── RENTER INFORMATION ──
+  if (client) {
+    sectionHeading("RENTER INFORMATION");
+    const clientName = `${client.first_name} ${client.last_name}`.trim();
+    infoRow("Name:", clientName);
+    if (client.driver_license_number) {
+      doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(...MID_GRAY);
+      doc.text("Driver's License Nr.:", margin + halfWidth, y);
+      doc.setFont("helvetica", "normal"); doc.setTextColor(...BLACK);
+      doc.text(client.driver_license_number, margin + halfWidth + 42, y);
+    }
+    y += 5;
+    if (client.date_of_birth) {
+      infoRow("Date of Birth:", format(new Date(client.date_of_birth), "MMM d, yyyy"));
+    }
+    if (client.email) {
+      doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(...MID_GRAY);
+      doc.text("Email:", margin + halfWidth, y);
+      doc.setFont("helvetica", "normal"); doc.setTextColor(...BLACK);
+      doc.text(client.email, margin + halfWidth + 42, y);
+    }
+    y += 5;
+    if (client.phone) infoRow("Phone:", client.phone);
+    const addressParts = [client.address, client.city, client.country].filter(Boolean);
+    if (addressParts.length > 0) {
+      doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(...MID_GRAY);
+      doc.text("Address:", margin + halfWidth, y);
+      doc.setFont("helvetica", "normal"); doc.setTextColor(...BLACK);
+      const addressText = addressParts.join(", ");
+      const addrLines = doc.splitTextToSize(addressText, halfWidth - 44);
+      addrLines.forEach((line: string, idx: number) => {
+        doc.text(line, margin + halfWidth + 42, y + idx * 4);
+      });
+    }
+    y += 10;
+  }
+
+  // ── CHARGES TABLE ──
+  sectionHeading("CHARGES");
+  const col1X = margin;
+  const col2X = margin + contentWidth * 0.55;
+  const col3X = margin + contentWidth * 0.68;
+  const col4X = pageWidth - margin;
+
+  doc.setFillColor(...TABLE_HEADER_BG);
+  doc.rect(margin, y - 4, contentWidth, 8, "F");
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...DARK_GRAY);
+  doc.text("Description", col1X + 3, y);
+  doc.text("QTY", col2X, y, { align: "center" });
+  doc.text("Unit Price", col3X, y, { align: "center" });
+  doc.text("Amount", col4X - 3, y, { align: "right" });
+  y += 7;
+
+  // Build line items
+  const lineItems: InvoiceLineItem[] = [];
+  if (reservation) {
+    const start = new Date(reservation.start_date);
+    const end = new Date(reservation.end_date);
+    const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
+    const dailyRate = reservation.daily_rate || 0;
+    lineItems.push({ description: "Daily Car Rental Rate", quantity: days, unitPrice: dailyRate, total: days * dailyRate });
+  }
+  extras.forEach((extra) => lineItems.push(extra));
+  if (pickupFee > 0) lineItems.push({ description: `Pickup Fee${pickupLocationName ? ` (${pickupLocationName})` : ""}`, quantity: 1, unitPrice: pickupFee, total: pickupFee });
+  if (dropoffFee > 0) lineItems.push({ description: `Drop-off Fee${dropoffLocationName ? ` (${dropoffLocationName})` : ""}`, quantity: 1, unitPrice: dropoffFee, total: dropoffFee });
+
+  let rowIndex = 0;
+  lineItems.forEach((item) => {
+    checkPageBreak(7);
+    if (rowIndex % 2 === 1) {
+      doc.setFillColor(...ROW_ALT_BG);
+      doc.rect(margin, y - 3.5, contentWidth, 6, "F");
+    }
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...BLACK);
+    doc.text(item.description, col1X + 3, y);
+    doc.text(String(item.quantity), col2X, y, { align: "center" });
+    doc.text(fmt(item.unitPrice), col3X, y, { align: "center" });
+    doc.text(fmt(item.total), col4X - 3, y, { align: "right" });
+    y += 6;
+    rowIndex++;
+  });
+
+  y += 2;
+  drawLine(y, 0.3);
+  y += 6;
+
+  // ── TOTALS ──
+  const totalsLabelX = col3X - 10;
+  doc.setFontSize(8.5);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...DARK_GRAY);
+  doc.text("Subtotal", totalsLabelX, y, { align: "right" });
+  doc.setTextColor(...BLACK);
+  doc.text(fmt(invoice.subtotal), col4X - 3, y, { align: "right" });
+  y += 6;
+
+  if (invoice.tax_amount && invoice.tax_amount > 0) {
+    doc.setTextColor(...DARK_GRAY);
+    doc.text(`Tax${taxRate ? ` (${taxRate}%)` : ""}`, totalsLabelX, y, { align: "right" });
+    doc.setTextColor(...BLACK);
+    doc.text(fmt(invoice.tax_amount), col4X - 3, y, { align: "right" });
+    y += 6;
+  }
+
+  if (invoice.discount_amount && invoice.discount_amount > 0) {
+    doc.setTextColor(34, 139, 34);
+    doc.text("Discount", totalsLabelX, y, { align: "right" });
+    doc.text(`-${fmt(invoice.discount_amount)}`, col4X - 3, y, { align: "right" });
+    doc.setTextColor(...BLACK);
+    y += 6;
+  }
+
+  y += 1;
+  doc.setDrawColor(...BLACK);
+  doc.setLineWidth(0.6);
+  doc.line(totalsLabelX - 30, y, pageWidth - margin, y);
+  y += 7;
+
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...BLACK);
+  doc.text("TOTAL DUE", totalsLabelX, y, { align: "right" });
+  doc.text(fmt(invoice.total_amount), col4X - 3, y, { align: "right" });
+  if (fmtDual) {
+    y += 5;
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`(${fmtDual(invoice.total_amount)})`, col4X - 3, y, { align: "right" });
+  }
+  y += 10;
+
+  // Payment status
+  if (invoice.payment_status === "paid") {
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(22, 101, 52);
+    doc.text("✓ PAID IN FULL", totalsLabelX, y, { align: "right" });
+    y += 8;
+  } else {
+    const amountPaid = invoice.amount_paid || 0;
+    if (amountPaid > 0) {
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(34, 139, 34);
+      doc.text("Amount Paid:", totalsLabelX, y, { align: "right" });
+      doc.text(fmt(amountPaid), col4X - 3, y, { align: "right" });
+      y += 6;
+      const remainingBalance = Math.max(0, invoice.total_amount - amountPaid);
+      if (remainingBalance > 0) {
+        doc.setTextColor(180, 40, 40);
+        doc.setFont("helvetica", "bold");
+        doc.text("Balance Due:", totalsLabelX, y, { align: "right" });
+        doc.text(fmt(remainingBalance), col4X - 3, y, { align: "right" });
+        doc.setTextColor(...BLACK);
+        y += 6;
+      }
+    }
+  }
+
+  // Security deposit
+  if (reservation?.deposit_amount && reservation.deposit_amount > 0) {
+    y += 4;
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`Security Deposit (refundable): ${fmt(reservation.deposit_amount)}`, totalsLabelX - 20, y, { align: "right" });
+    y += 8;
+  }
+
+  // Downpayment
+  if (downpaymentEnabled && downpaymentAmount && downpaymentAmount > 0 && reservation?.status === "pending") {
+    checkPageBreak(40);
+    y += 4;
+    doc.setFillColor(254, 243, 199);
+    doc.rect(margin, y - 4, contentWidth, 36, "F");
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(146, 64, 14);
+    doc.text("Downpayment Required", margin + 5, y + 2);
+    y += 8;
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(120, 53, 15);
+    doc.text(`A downpayment of ${fmt(downpaymentAmount)} is required to confirm your reservation.`, margin + 5, y);
+    y += 6;
+    if (downpaymentBankName) { doc.text(`Bank Name: ${downpaymentBankName}`, margin + 5, y); y += 5; }
+    if (downpaymentBankAccount) { doc.text(`Bank Account: ${downpaymentBankAccount}`, margin + 5, y); y += 5; }
+    if (downpaymentBicSwift) { doc.text(`BIC/SWIFT: ${downpaymentBicSwift}`, margin + 5, y); y += 5; }
+    y += 4;
+  }
+
+  // Footer
+  y += 14;
+  checkPageBreak(12);
+  drawLine(y, 0.3);
+  y += 6;
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...MID_GRAY);
+  doc.text(`Thank you for choosing ${companyInfo.name}. Please retain this document for your records.`, pageWidth / 2, y, { align: "center" });
+
+  // ══════════════════════════════════════════════════════════════
+  // PAGE 2+: CONTRACT
+  // ══════════════════════════════════════════════════════════════
+  doc.addPage();
+  y = margin;
+
+  const contractLogoHeight = await addLogoToHeader(doc, logoUrl, margin, y);
+  if (contractLogoHeight > 0) y += contractLogoHeight + 5;
+
+  doc.setFontSize(16);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...BLACK);
+  doc.text("VEHICLE RENTAL AGREEMENT", pageWidth / 2, y, { align: "center" });
+  y += 8;
+
+  doc.setDrawColor(51, 51, 51);
+  doc.setLineWidth(0.5);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 6;
+
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(102, 102, 102);
+  doc.text(`Contract: ${contractNumber}`, margin, y);
+  doc.text(`Reservation: ${reservation?.reservation_number || ""}`, pageWidth - margin, y, { align: "right" });
+  y += 10;
+
+  // Render contract content
+  if (customTemplate) {
+    const processedText = processContractTemplate(customTemplate, contractData);
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(51, 51, 51);
+
+    const contractCheckPageBreak = (needed: number) => {
+      if (y + needed > pageHeight - margin) {
+        doc.addPage();
+        y = margin;
+      }
+    };
+
+    if (/<[a-z][\s\S]*>/i.test(processedText)) {
+      y = renderHtmlToPdf({ pdf: doc, y, margin, contentWidth, checkPageBreak: contractCheckPageBreak }, processedText);
+    } else {
+      const paragraphs = processedText.split("\n");
+      for (const paragraph of paragraphs) {
+        const trimmed = paragraph.trim();
+        if (trimmed === "") { y += 4; continue; }
+        const isHeading = trimmed === trimmed.toUpperCase() && trimmed.length > 2 && trimmed.length < 60;
+        if (isHeading) {
+          contractCheckPageBreak(14);
+          y += 4;
+          doc.setFontSize(12);
+          doc.setFont("helvetica", "bold");
+          doc.text(trimmed, margin, y);
+          y += 8;
+          doc.setFontSize(10);
+          doc.setFont("helvetica", "normal");
+        } else {
+          const lines = doc.splitTextToSize(trimmed, contentWidth);
+          contractCheckPageBreak(lines.length * 5);
+          doc.text(lines, margin, y);
+          y += lines.length * 5 + 2;
+        }
+      }
+    }
+  } else {
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(51, 51, 51);
+    const basicText = `This agreement is between ${contractData.clientName} and ${companyInfo.name || "the rental company"}.`;
+    doc.text(doc.splitTextToSize(basicText, contentWidth), margin, y);
+    y += 10;
+  }
+
+  return doc.output("blob");
+}
+
+export async function viewMergedPackagePdf(data: MergedPackageData): Promise<void> {
+  const newWindow = window.open("", "_blank");
+  const blob = await generateMergedPackagePdf(data);
+  const url = URL.createObjectURL(blob);
+  if (newWindow) {
+    newWindow.location.href = url;
+  } else {
+    window.location.href = url;
+  }
+}
+
+export async function downloadMergedPackagePdf(data: MergedPackageData, filename?: string): Promise<void> {
+  const blob = await generateMergedPackagePdf(data);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename || `Rental-Package-${data.invoiceData.invoice.invoice_number}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
