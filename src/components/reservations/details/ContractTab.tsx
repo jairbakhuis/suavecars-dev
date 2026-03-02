@@ -10,6 +10,7 @@ import { Reservation } from "@/hooks/use-reservations";
 import { useReservationExtras } from "@/hooks/use-rental-extras";
 import { useBusinessSettings, useSettings } from "@/hooks/use-settings";
 import { useInvoices, Invoice } from "@/hooks/use-invoices";
+import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { useDamageReports } from "@/hooks/use-damage-reports";
 import { useReservationInspections } from "@/hooks/use-vehicle-inspections";
 import { supabase } from "@/integrations/supabase/client";
@@ -49,6 +50,7 @@ interface ContractTabProps {
 export function ContractTab({ contract, reservation }: ContractTabProps) {
   const [generatingPdf, setGeneratingPdf] = useState(false);
   const { tenantLogoUrl, tenantName } = useTenant();
+  const { showDual, dualCurrencyCode } = useDualCurrency();
   const { getSetting } = useSettings();
 
   const { data: reservationExtras = [] } = useReservationExtras(reservation.id);
@@ -84,7 +86,17 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
   const documentMode = getSetting("document_mode", "separate");
   const isMergedMode = documentMode === "merged";
 
-  // Find rental invoice for this reservation
+  const dualRate = (() => {
+    if (!showDual || !dualCurrencyCode) return undefined;
+    const rateSetting = getSetting(`exchange_rate_${dualCurrencyCode}`, "");
+    const parsed = parseFloat(rateSetting);
+    if (!isNaN(parsed) && parsed > 0) return parsed;
+    const DEFAULT_RATES: Record<string, number> = { USD: 1, EUR: 0.92, XCG: 1.79 };
+    const fromToUsd = DEFAULT_RATES[currencyCode] || 1;
+    const toToUsd = DEFAULT_RATES[dualCurrencyCode] || 1;
+    return toToUsd / fromToUsd;
+  })();
+
   const rentalInvoice = invoices.find((inv) => inv.reservation_id === reservation.id && inv.invoice_type === "rental");
 
   const client = reservation.clients;
@@ -186,6 +198,8 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
       taxRate,
       currencyCode,
       logoUrl: tenantLogoUrl || undefined,
+      dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
+      dualCurrencyRate: dualRate,
       extras: extrasLineItems,
       pickupFee: reservation.pickup_location?.pickup_fee || 0,
       dropoffFee: reservation.return_location?.dropoff_fee || 0,
