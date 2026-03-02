@@ -45,8 +45,12 @@ export default function Home() {
     settings.find((s) => s.key === key)?.value || defaultValue;
 
   const businessName = tenantName || getSetting("business_name", "Car Rental");
-  const heroEyebrow = getSetting("hero_eyebrow", "Premium Car Rental Experience");
+  const heroEyebrow = getSetting("hero_eyebrow") || t("public.heroEyebrow", "Premium Car Rental Experience");
+  const heroTitle = getSetting("hero_title") || t("public.heroTitle");
+  const heroTitleHighlight = getSetting("hero_title_highlight") || t("public.heroTitleHighlight");
+  const heroSubtitle = getSetting("hero_subtitle");
   const aiTagline = getSetting("ai_generated_tagline");
+  const heroBackgroundImage = getSetting("hero_background_image");
   const aiFeaturesRaw = getSetting("ai_generated_features");
   const aiFeatures: Feature[] = aiFeaturesRaw ? JSON.parse(aiFeaturesRaw) : [];
   const displayFeatures: Feature[] = aiFeatures.length > 0 
@@ -60,13 +64,22 @@ export default function Home() {
     <PublicLayout>
       {/* Hero Section - Bold & Dynamic */}
       <section className="relative overflow-hidden">
-        {/* Solid background */}
-        <div 
-          className="absolute inset-0"
-          style={{ 
-            backgroundColor: `hsl(var(--dynamic-primary, var(--primary)))`
-          }}
-        />
+        {/* Background - image or solid color */}
+        {heroBackgroundImage ? (
+          <>
+            <div className="absolute inset-0">
+              <img src={heroBackgroundImage} alt="" className="w-full h-full object-cover" />
+            </div>
+            <div className="absolute inset-0 bg-black/50" />
+          </>
+        ) : (
+          <div 
+            className="absolute inset-0"
+            style={{ 
+              backgroundColor: `hsl(var(--dynamic-primary, var(--primary)))`
+            }}
+          />
+        )}
 
         <div className="container relative py-20 md:py-32 lg:py-40">
           <div className="max-w-4xl mx-auto text-center">
@@ -87,12 +100,12 @@ export default function Home() {
               className="text-4xl md:text-6xl lg:text-7xl font-extrabold tracking-tight mb-6 leading-[1.1]"
               style={{ color: `hsl(var(--dynamic-primary-foreground, var(--primary-foreground)))` }}
             >
-              {t("public.heroTitle")}{" "}
+              {heroTitle}{" "}
               <span 
                 className="relative inline-block"
                 style={{ color: `hsl(var(--dynamic-accent, var(--accent)))` }}
               >
-                {t("public.heroTitleHighlight")}
+                {heroTitleHighlight}
                 <svg className="absolute -bottom-2 left-0 w-full" viewBox="0 0 200 12" fill="none">
                   <path 
                     d="M2 10C40 4 80 2 100 2C120 2 160 4 198 10" 
@@ -110,7 +123,7 @@ export default function Home() {
               className="text-lg md:text-xl lg:text-2xl mb-10 max-w-2xl mx-auto font-light"
               style={{ color: `hsl(var(--dynamic-primary-foreground, var(--primary-foreground)) / 0.85)` }}
             >
-              {aiTagline || t("public.heroSubtitle")}
+              {heroSubtitle || aiTagline || t("public.heroSubtitle")}
             </p>
 
             {/* Search Form Card */}
