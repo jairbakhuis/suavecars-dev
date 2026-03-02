@@ -787,6 +787,7 @@ export type Database = {
           email: string | null
           id: string
           is_active: boolean | null
+          is_self_pickup: boolean
           latitude: number | null
           longitude: number | null
           name: string
@@ -795,6 +796,7 @@ export type Database = {
           phone: string | null
           pickup_fee: number | null
           requires_customer_address: boolean | null
+          self_pickup_addresses: Json
           tenant_id: string | null
           updated_at: string
         }
@@ -807,6 +809,7 @@ export type Database = {
           email?: string | null
           id?: string
           is_active?: boolean | null
+          is_self_pickup?: boolean
           latitude?: number | null
           longitude?: number | null
           name: string
@@ -815,6 +818,7 @@ export type Database = {
           phone?: string | null
           pickup_fee?: number | null
           requires_customer_address?: boolean | null
+          self_pickup_addresses?: Json
           tenant_id?: string | null
           updated_at?: string
         }
@@ -827,6 +831,7 @@ export type Database = {
           email?: string | null
           id?: string
           is_active?: boolean | null
+          is_self_pickup?: boolean
           latitude?: number | null
           longitude?: number | null
           name?: string
@@ -835,6 +840,7 @@ export type Database = {
           phone?: string | null
           pickup_fee?: number | null
           requires_customer_address?: boolean | null
+          self_pickup_addresses?: Json
           tenant_id?: string | null
           updated_at?: string
         }

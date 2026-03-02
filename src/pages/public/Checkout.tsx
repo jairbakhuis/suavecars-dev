@@ -151,7 +151,9 @@ export default function Checkout() {
     return `INV-${timestamp}-${random}`;
   };
 
-  const locationRequiresAddress = selectedLocation?.requires_customer_address ?? false;
+  const locationRequiresAddress = (selectedLocation?.requires_customer_address && !selectedLocation?.is_self_pickup) ?? false;
+  const isSelfPickup = selectedLocation?.is_self_pickup ?? false;
+  const selfPickupAddresses = (Array.isArray(selectedLocation?.self_pickup_addresses) ? selectedLocation.self_pickup_addresses : []) as { label: string; address: string }[];
   const locationAddressMissing = locationRequiresAddress && !pickupLocationDetails.trim();
 
   const handleConfirmBooking = async () => {
@@ -598,12 +600,25 @@ export default function Checkout() {
                       <div className="space-y-2">
                         {selectedLocation && (
                           <div>
-                            <div className="flex items-center gap-2 text-sm">
+                          <div className="flex items-center gap-2 text-sm">
                               <MapPin className="h-4 w-4 text-muted-foreground" />
                               <span className="font-medium">{t("public.confirmation.pickupLocation", "Pickup")}:</span>
                               <span>{selectedLocation.name}</span>
                             </div>
-                            {selectedLocation.requires_customer_address && (
+                            {isSelfPickup && selfPickupAddresses.length > 0 && (
+                              <div className="ml-6 mt-1 text-sm text-muted-foreground">
+                                {selfPickupAddresses.length === 1 ? (
+                                  <span>{selfPickupAddresses[0].label ? `${selfPickupAddresses[0].label} — ${selfPickupAddresses[0].address}` : selfPickupAddresses[0].address}</span>
+                                ) : (
+                                  pickupLocationDetails ? (
+                                    <span>{pickupLocationDetails}</span>
+                                  ) : (
+                                    <span className="text-destructive text-xs">{t("booking.selfPickup.selectAddress", "Select pickup address")}</span>
+                                  )
+                                )}
+                              </div>
+                            )}
+                            {selectedLocation.requires_customer_address && !isSelfPickup && (
                               <div className="ml-6 space-y-1 mt-1">
                                 <Label className="text-xs font-medium">
                                   {t("public.checkout.locationDetails", "Address / Hotel Name")}
