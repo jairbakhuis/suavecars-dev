@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useTenant } from "@/contexts/TenantContext";
+import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,10 +34,12 @@ import {
 import {
   downloadInvoicePdf,
   viewInvoicePdf,
-  generateInvoicePdf,
   InvoicePDFData,
+  MergedPackageData,
+  viewMergedPackagePdf,
+  downloadMergedPackagePdf,
 } from "@/lib/invoice-pdf-generator";
-import { downloadContractPdf, generateContractPdf } from "@/lib/pdf-generator";
+import { downloadContractPdf } from "@/lib/pdf-generator";
 import { Client } from "@/hooks/use-clients";
 import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { useSettings } from "@/hooks/use-settings";
@@ -107,6 +111,27 @@ export function ReservationDocumentsCard({
     return toToUsd / fromToUsd;
   })();
   const formatCurrency = (amount: number) => formatCurrencyUtil(amount, currencyCode);
+
+  // Fetch reservation extras for this reservation
+  const { data: reservationExtras } = useQuery({
+    queryKey: ["reservation-extras", reservation.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("reservation_extras")
+        .select("*, rental_extras(name)")
+        .eq("reservation_id", reservation.id);
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
+  // Convert reservation extras to InvoiceLineItem format
+  const extrasLineItems = (reservationExtras || []).map((ext: any) => ({
+    description: ext.rental_extras?.name || "Extra",
+    quantity: ext.quantity || 1,
+    unitPrice: ext.unit_price || 0,
+    total: ext.total_price || 0,
+  }));
 
   // Downpayment settings for invoice PDF
   const dpEnabled = getSettingFn("downpayment_enabled", "false") === "true";
@@ -567,6 +592,7 @@ export function ReservationDocumentsCard({
       logoUrl: tenantLogoUrl || undefined,
       dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
       dualCurrencyRate: dualRate,
+      extras: extrasLineItems,
       ...commonInvoicePdfFields,
     };
   };
@@ -583,43 +609,36 @@ export function ReservationDocumentsCard({
     try { await downloadInvoicePdf(data, `invoice-${rentalInvoice?.invoice_number}.pdf`); toast.success("Rental invoice downloaded"); } catch (error) { console.error("Failed to download rental invoice:", error); toast.error("Failed to download rental invoice"); }
   };
 
-  // Merged document handlers
-  const handleViewMergedDocument = async () => {
+  // Build merged package data (same format as customer receives)
+  const buildMergedPackageData = (): MergedPackageData | null => {
     const invoiceData = buildRentalInvoicePdfData();
     const contractResult = buildContractOnlyData();
-    if (!invoiceData && !contractResult) { toast.error("No documents available"); return; }
-    const newWindow = window.open("", "_blank");
+    if (!invoiceData || !contractResult) return null;
+    return {
+      invoiceData,
+      contractData: contractResult.contractData,
+      customTemplate: contractResult.customTemplate,
+      contractNumber: contract?.contract_number || "",
+    };
+  };
+
+  // Merged document handlers — use the same generateMergedPackagePdf as customer emails
+  const handleViewMergedDocument = async () => {
+    const data = buildMergedPackageData();
+    if (!data) { toast.error("No documents available"); return; }
     try {
-      // Generate invoice blob
-      const invoiceBlob = invoiceData ? await generateInvoicePdf(invoiceData) : null;
-      // If we have both, show invoice (primary document); contract is included conceptually
-      // For true merged PDF, generate both and combine
-      if (invoiceBlob) {
-        const url = URL.createObjectURL(invoiceBlob);
-        if (newWindow) newWindow.location.href = url;
-      } else if (contractResult) {
-        const html = generateContractHtml(contractResult.contractData, contractResult.customTemplate);
-        if (newWindow) { newWindow.document.write(html); newWindow.document.close(); }
-      }
+      await viewMergedPackagePdf(data);
     } catch (error) {
       console.error("Failed to view merged document:", error);
-      if (newWindow) newWindow.close();
       toast.error("Failed to view document");
     }
   };
 
   const handleDownloadMergedDocument = async () => {
-    const invoiceData = buildRentalInvoicePdfData();
-    const contractResult = buildContractOnlyData();
-    if (!invoiceData && !contractResult) { toast.error("No documents available"); return; }
+    const data = buildMergedPackageData();
+    if (!data) { toast.error("No documents available"); return; }
     try {
-      // For merged mode, generate invoice PDF + contract PDF and download both as one action
-      if (invoiceData) {
-        await downloadInvoicePdf(invoiceData, `Rental-Package-${reservation.reservation_number}.pdf`);
-      }
-      if (contractResult) {
-        await downloadContractPdf(contractResult.contractData, `Contract-${contract?.contract_number}.pdf`, contractResult.customTemplate, contractResult.currencyCode, contractResult.logoUrl);
-      }
+      await downloadMergedPackagePdf(data, `Rental-Package-${reservation.reservation_number}.pdf`);
       toast.success("Rental package downloaded");
     } catch (error) {
       console.error("Failed to download merged document:", error);
