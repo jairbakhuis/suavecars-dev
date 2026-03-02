@@ -43,6 +43,28 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   // Build tenant-scoped base path (empty on custom domains)
   const basePath = useBasePath();
 
+  const getSetting = (key: string, defaultValue: string = "") => 
+    settings.find((s) => s.key === key)?.value || defaultValue;
+
+  const businessName = tenantName || getSetting("business_name", "Car Rental");
+
+  // Dynamically set page title and meta description per tenant
+  useEffect(() => {
+    if (businessName) {
+      document.title = businessName;
+      const metaDesc = document.querySelector('meta[name="description"]');
+      if (metaDesc) metaDesc.setAttribute("content", `${businessName} - Car Rental`);
+      const ogTitle = document.querySelector('meta[property="og:title"]');
+      if (ogTitle) ogTitle.setAttribute("content", businessName);
+      const ogDesc = document.querySelector('meta[property="og:description"]');
+      if (ogDesc) ogDesc.setAttribute("content", `${businessName} - Car Rental`);
+      const twTitle = document.querySelector('meta[name="twitter:title"]');
+      if (twTitle) twTitle.setAttribute("content", businessName);
+      const twDesc = document.querySelector('meta[name="twitter:description"]');
+      if (twDesc) twDesc.setAttribute("content", `${businessName} - Car Rental`);
+    }
+  }, [businessName]);
+
   useEffect(() => {
     if (!isLoading) {
       const timer = setTimeout(() => setShowLoader(false), 400);
@@ -63,10 +85,6 @@ export function PublicLayout({ children }: PublicLayoutProps) {
     );
   }
 
-  const getSetting = (key: string, defaultValue: string = "") => 
-    settings.find((s) => s.key === key)?.value || defaultValue;
-
-  const businessName = tenantName || getSetting("business_name", "Car Rental");
   const businessPhone = getSetting("whatsapp_number", "");
   const businessEmail = getSetting("business_email", "");
   const businessAddress = getSetting("business_address", "");
