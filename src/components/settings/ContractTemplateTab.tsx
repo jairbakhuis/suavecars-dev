@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { RichTextEditor } from "@/components/settings/RichTextEditor";
 import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
 import { toast } from "sonner";
-import { RotateCcw, Eye, Save } from "lucide-react";
+import { RotateCcw, Eye, Save, Upload, X, FileText, Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { supabase } from "@/integrations/supabase/client";
 
 const AVAILABLE_PLACEHOLDERS = [
   { key: "{customer_name}", description: "Full name of the customer" },
@@ -76,6 +77,9 @@ export function ContractTemplateTab() {
   const [template, setTemplate] = useState("");
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [savedTemplate, setSavedTemplate] = useState("");
+  const [signatureUrl, setSignatureUrl] = useState("");
+  const [signatureUploading, setSignatureUploading] = useState(false);
+  const signatureInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const contractSetting = settings.find((s) => s.key === "contract_template");
@@ -86,6 +90,9 @@ export function ContractTemplateTab() {
       setTemplate(DEFAULT_TEMPLATE);
       setSavedTemplate(DEFAULT_TEMPLATE);
     }
+
+    const sigSetting = settings.find((s) => s.key === "company_signature_url");
+    if (sigSetting) setSignatureUrl(sigSetting.value);
   }, [settings]);
 
   const saveTemplate = useCallback(async (value: string) => {
@@ -120,6 +127,58 @@ export function ContractTemplateTab() {
     const newTemplate = template + placeholder;
     setTemplate(newTemplate);
     setHasUnsavedChanges(newTemplate !== savedTemplate);
+  };
+
+  const handleSignatureUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error(t("settings.invalidFileType"));
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error(t("settings.fileTooLarge"));
+      return;
+    }
+
+    setSignatureUploading(true);
+    try {
+      const ext = file.name.split(".").pop();
+      const fileName = `signature-${Date.now()}.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("website-assets")
+        .upload(fileName, file, { upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from("website-assets")
+        .getPublicUrl(fileName);
+
+      const publicUrl = urlData.publicUrl;
+      await updateSetting.mutateAsync({ key: "company_signature_url", value: publicUrl });
+      setSignatureUrl(publicUrl);
+      toast.success(t("settings.signatureUploaded", "Signature uploaded successfully"));
+    } catch (error) {
+      console.error("Signature upload error:", error);
+      toast.error(t("settings.uploadError"));
+    } finally {
+      setSignatureUploading(false);
+      if (signatureInputRef.current) signatureInputRef.current.value = "";
+    }
+  };
+
+  const handleRemoveSignature = async () => {
+    try {
+      await updateSetting.mutateAsync({ key: "company_signature_url", value: "" });
+      setSignatureUrl("");
+      toast.success(t("settings.signatureRemoved", "Signature removed"));
+    } catch (error) {
+      toast.error(t("settings.uploadError"));
+    }
   };
 
   const getPreviewText = () => {
@@ -168,6 +227,77 @@ export function ContractTemplateTab() {
 
   return (
     <div className="space-y-6">
+      {/* Company Signature Upload */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            {t("settings.companySignature", "Company Signature")}
+          </CardTitle>
+          <CardDescription>
+            {t("settings.companySignatureDescription", "Upload your company/owner signature to include in contracts. Use a transparent PNG for best results.")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4 max-w-sm">
+            {signatureUrl ? (
+              <div className="space-y-3">
+                <div className="relative inline-block border rounded-xl p-4 bg-muted/30">
+                  <img
+                    src={signatureUrl}
+                    alt="Company signature"
+                    className="h-12 w-auto max-w-[240px] object-contain"
+                  />
+                  <Button
+                    variant="destructive"
+                    size="icon"
+                    className="absolute -top-2 -right-2 h-7 w-7 rounded-full"
+                    onClick={handleRemoveSignature}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {t("settings.signatureHint", "Use the {company_signature} placeholder in your contract template to position this signature.")}
+                </p>
+              </div>
+            ) : (
+              <div
+                className="border-2 border-dashed rounded-xl p-8 text-center cursor-pointer hover:border-primary/50 hover:bg-muted/30 transition-colors"
+                onClick={() => signatureInputRef.current?.click()}
+              >
+                <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+                <p className="text-sm font-medium">{t("settings.clickToUploadSignature", "Click to upload signature")}</p>
+                <p className="text-xs text-muted-foreground mt-1">{t("settings.signatureFileHint", "PNG with transparent background recommended")}</p>
+              </div>
+            )}
+            <input
+              ref={signatureInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleSignatureUpload}
+            />
+            {signatureUrl && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => signatureInputRef.current?.click()}
+                disabled={signatureUploading}
+              >
+                {signatureUploading ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Upload className="h-4 w-4 mr-2" />
+                )}
+                {t("settings.replaceSignature", "Replace Signature")}
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Contract Template Editor */}
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -219,6 +349,7 @@ export function ContractTemplateTab() {
         </CardContent>
       </Card>
 
+      {/* Available Placeholders */}
       <Card>
         <CardHeader>
         <CardTitle className="text-base">{t("settings.availablePlaceholders")}</CardTitle>
