@@ -166,8 +166,11 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   if (reservation) {
     sectionHeading("RESERVATION SUMMARY");
 
-    const pickupLoc = reservation.pickup_location?.name || "—";
-    const dropoffLoc = reservation.return_location?.name || pickupLoc;
+    const pickupLocBase = reservation.pickup_location?.name || "—";
+    const dropoffLocBase = reservation.return_location?.name || pickupLocBase;
+    const locDetails = reservation.pickup_location_details;
+    const pickupLoc = locDetails ? `${pickupLocBase} / ${locDetails}` : pickupLocBase;
+    const dropoffLoc = locDetails ? `${dropoffLocBase} / ${locDetails}` : dropoffLocBase;
     const startDate = format(new Date(reservation.start_date), "MMM d, yyyy");
     const endDate = format(new Date(reservation.end_date), "MMM d, yyyy");
 
@@ -754,8 +757,11 @@ export async function generateMergedPackagePdf(data: MergedPackageData): Promise
   // ── RESERVATION SUMMARY ──
   if (reservation) {
     sectionHeading("RESERVATION SUMMARY");
-    const pickupLoc = reservation.pickup_location?.name || "—";
-    const dropoffLoc = reservation.return_location?.name || pickupLoc;
+    const pickupLocBase = reservation.pickup_location?.name || "—";
+    const dropoffLocBase = reservation.return_location?.name || pickupLocBase;
+    const locDetails = reservation.pickup_location_details;
+    const pickupLoc = locDetails ? `${pickupLocBase} / ${locDetails}` : pickupLocBase;
+    const dropoffLoc = locDetails ? `${dropoffLocBase} / ${locDetails}` : dropoffLocBase;
     const startDate = format(new Date(reservation.start_date), "MMM d, yyyy");
     const endDate = format(new Date(reservation.end_date), "MMM d, yyyy");
 
