@@ -11,6 +11,18 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.7.2",
+    date: "2026-03-02",
+    title: "Website Settings Now Live on Public Site",
+    changes: [
+      "Footer tagline and copyright text from Settings → Website now correctly appear on the public website",
+      "Hero title, highlight word, and subtitle from Settings → Website are now used on the homepage instead of hardcoded defaults",
+      "Hero background image uploads now render as a full-bleed background on the homepage hero section",
+      "Booking search form now requires pickup and return dates before searching — prevents incomplete bookings",
+      "Hotel/location address field is now mandatory on vehicle detail and checkout pages when required by the selected location",
+    ],
+  },
+  {
     version: "1.7.1",
     date: "2026-02-28",
     title: "Reservation Deletion & Company Branding Fixes",
