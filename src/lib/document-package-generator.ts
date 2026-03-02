@@ -301,7 +301,7 @@ async function generateContractPage(doc: jsPDF, data: ContractData, customTempla
     doc.setFont("helvetica", "normal");
     doc.setTextColor(51, 51, 51);
 
-    y = renderHtmlToPdf({ pdf: doc, y, margin, contentWidth, checkPageBreak }, processedText);
+    y = renderHtmlToPdf({ pdf: doc, y, margin, contentWidth }, processedText);
   } else {
     // Fallback to structured format when no custom template
     // Header

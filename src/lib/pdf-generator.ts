@@ -58,7 +58,7 @@ export async function generateContractPdf(data: ContractData, customTemplate?: s
     pdf.setFont("helvetica", "normal");
     pdf.setTextColor(51, 51, 51);
 
-    y = renderHtmlToPdf({ pdf, y, margin, contentWidth, checkPageBreak }, processedText);
+    y = renderHtmlToPdf({ pdf, y, margin, contentWidth }, processedText);
 
     y += 10;
 
