@@ -111,10 +111,10 @@ export async function renderHtmlToPdf(ctx: RenderContext, html: string): Promise
         const liIndent = margin + 5;
         const liWidth = contentWidth - 5;
         pdf.setFontSize(10);
-        const liWrapped = pdf.splitTextToSize(bullet + plainText, liWidth);
-        y = doPageBreak(pdf, y, liWrapped.length * 5, margin, pageHeight);
-        renderInlineText(pdf, bullet + plainText, liIndent, y, liWidth, block.content);
-        y += liWrapped.length * 5;
+        y = renderInlineText(pdf, bullet + plainText, liIndent, y, liWidth, block.content, {
+          margin,
+          pageHeight,
+        });
         break;
       }
 
@@ -128,13 +128,10 @@ export async function renderHtmlToPdf(ctx: RenderContext, html: string): Promise
             // Render the text parts around the signature
             const textBefore = plainText.split("__COMPANY_SIG_IMG__")[0].trim();
             if (textBefore) {
-              const beforeWrapped = pdf.splitTextToSize(textBefore, contentWidth);
-              y = doPageBreak(pdf, y, beforeWrapped.length * 5, margin, pageHeight);
-              pdf.setFont("helvetica", "normal");
-              beforeWrapped.forEach((line: string, i: number) => {
-                pdf.text(line, margin, y + i * 5);
+              y = renderInlineText(pdf, textBefore, margin, y, contentWidth, block.content, {
+                margin,
+                pageHeight,
               });
-              y += beforeWrapped.length * 5;
             }
             // Embed the signature image
             try {
@@ -180,21 +177,20 @@ export async function renderHtmlToPdf(ctx: RenderContext, html: string): Promise
             const afterParts = plainText.split("__END_SIG__");
             const textAfter = afterParts.length > 1 ? afterParts[afterParts.length - 1].trim() : "";
             if (textAfter) {
-              const afterWrapped = pdf.splitTextToSize(textAfter, contentWidth);
-              y = doPageBreak(pdf, y, afterWrapped.length * 5 + 1, margin, pageHeight);
-              pdf.setFont("helvetica", "normal");
-              afterWrapped.forEach((line: string, i: number) => {
-                pdf.text(line, margin, y + i * 5);
+              y = renderInlineText(pdf, textAfter, margin, y, contentWidth, block.content, {
+                margin,
+                pageHeight,
               });
-              y += afterWrapped.length * 5 + 1;
+              y += 1;
             }
           }
           break;
         }
-        const pWrapped = pdf.splitTextToSize(plainText, contentWidth);
-        y = doPageBreak(pdf, y, pWrapped.length * 5 + 1, margin, pageHeight);
-        renderInlineText(pdf, plainText, margin, y, contentWidth, block.content);
-        y += pWrapped.length * 5 + 1;
+        y = renderInlineText(pdf, plainText, margin, y, contentWidth, block.content, {
+          margin,
+          pageHeight,
+        });
+        y += 1;
         break;
       }
     }
@@ -212,8 +208,9 @@ function renderInlineText(
   x: number,
   y: number,
   maxWidth: number,
-  rawHtml: string
-) {
+  rawHtml: string,
+  pagination: { margin: number; pageHeight: number }
+): number {
   const isBold = /<(strong|b)>/i.test(rawHtml);
   const isItalic = /<(em|i)>/i.test(rawHtml);
 
@@ -228,11 +225,20 @@ function renderInlineText(
   }
 
   const wrapped = pdf.splitTextToSize(plainText, maxWidth);
-  wrapped.forEach((line: string, i: number) => {
-    pdf.text(line, x, y + i * 5);
+  const lineHeight = 5;
+  let cursorY = y;
+
+  wrapped.forEach((line: string) => {
+    if (cursorY + lineHeight > pagination.pageHeight - pagination.margin) {
+      pdf.addPage();
+      cursorY = pagination.margin;
+    }
+    pdf.text(line, x, cursorY);
+    cursorY += lineHeight;
   });
 
   pdf.setFont("helvetica", "normal");
+  return cursorY;
 }
 
 /**
