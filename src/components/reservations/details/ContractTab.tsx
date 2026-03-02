@@ -151,14 +151,18 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
       startDate,
       endDate,
       pickupLocation: reservation.pickup_location?.name
-        ? reservation.pickup_location_details
-          ? `${reservation.pickup_location.name} / ${reservation.pickup_location_details}`
-          : reservation.pickup_location.name
+        ? [
+            reservation.pickup_location.name,
+            reservation.pickup_location_details ? `/ ${reservation.pickup_location_details}` : '',
+            reservation.pickup_location.is_self_pickup ? '(Self Pickup)' : '',
+          ].filter(Boolean).join(' ')
         : undefined,
       returnLocation: reservation.return_location?.name
-        ? reservation.pickup_location_details
-          ? `${reservation.return_location.name} / ${reservation.pickup_location_details}`
-          : reservation.return_location.name
+        ? [
+            reservation.return_location.name,
+            reservation.pickup_location_details ? `/ ${reservation.pickup_location_details}` : '',
+            reservation.return_location.is_self_pickup ? '(Self Pickup)' : '',
+          ].filter(Boolean).join(' ')
         : undefined,
       dailyRate: reservation.daily_rate,
       rentalDays,
