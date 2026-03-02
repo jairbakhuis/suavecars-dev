@@ -5,7 +5,7 @@ interface RenderContext {
   y: number;
   margin: number;
   contentWidth: number;
-  checkPageBreak: (needed: number) => void;
+  pageHeight?: number;
 }
 
 /**
@@ -16,21 +16,29 @@ function stripHtml(html: string): string {
 }
 
 /**
+ * Internal page break helper that works with the local y reference.
+ */
+function doPageBreak(pdf: jsPDF, y: number, needed: number, margin: number, pageHeight: number): number {
+  if (y + needed > pageHeight - margin) {
+    pdf.addPage();
+    return margin;
+  }
+  return y;
+}
+
+/**
  * Renders HTML contract content to a jsPDF document.
  * Supports: <h1>, <h2>, <h3>, <p>, <strong>/<b>, <em>/<i>, <u>, <ul>, <ol>, <li>
  * Returns the new Y position after rendering.
  */
 export function renderHtmlToPdf(ctx: RenderContext, html: string): number {
-  const { pdf, margin, contentWidth, checkPageBreak } = ctx;
+  const { pdf, margin, contentWidth } = ctx;
+  const pageHeight = ctx.pageHeight || pdf.internal.pageSize.getHeight();
   let y = ctx.y;
 
-  // Split HTML into block-level elements
-  // We parse a simple set of block tags
-  const blockRegex = /<(h[1-3]|p|li|ul|ol)([^>]*)>([\s\S]*?)<\/\1>/gi;
-  
   // If content has no HTML tags, fall back to plain text rendering
   if (!/<[a-z][\s\S]*>/i.test(html)) {
-    return renderPlainText(ctx, html);
+    return renderPlainText({ ...ctx, pageHeight }, html);
   }
 
   // Normalize: remove <ul>/<ol> wrappers but keep <li>
@@ -49,11 +57,10 @@ export function renderHtmlToPdf(ctx: RenderContext, html: string): number {
 
   // If no blocks found, treat as plain text
   if (blocks.length === 0) {
-    return renderPlainText(ctx, html);
+    return renderPlainText({ ...ctx, pageHeight }, html);
   }
 
   let listCounter = 0;
-  // Detect ordered vs unordered from original HTML
   const isOrderedList = /<ol[\s>]/i.test(html);
 
   blocks.forEach((block) => {
@@ -65,7 +72,7 @@ export function renderHtmlToPdf(ctx: RenderContext, html: string): number {
 
     switch (block.tag) {
       case "h1":
-        checkPageBreak(10);
+        y = doPageBreak(pdf, y, 16, margin, pageHeight);
         y += 6;
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(14);
@@ -76,7 +83,7 @@ export function renderHtmlToPdf(ctx: RenderContext, html: string): number {
         break;
 
       case "h2":
-        checkPageBreak(8);
+        y = doPageBreak(pdf, y, 13, margin, pageHeight);
         y += 5;
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(12);
@@ -87,7 +94,7 @@ export function renderHtmlToPdf(ctx: RenderContext, html: string): number {
         break;
 
       case "h3":
-        checkPageBreak(7);
+        y = doPageBreak(pdf, y, 11, margin, pageHeight);
         y += 4;
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(11);
@@ -97,26 +104,27 @@ export function renderHtmlToPdf(ctx: RenderContext, html: string): number {
         pdf.setFontSize(10);
         break;
 
-      case "li":
-        checkPageBreak(6);
+      case "li": {
         listCounter++;
         const bullet = isOrderedList ? `${listCounter}. ` : "• ";
         const liIndent = margin + 5;
         const liWidth = contentWidth - 5;
         pdf.setFontSize(10);
-        // Render inline formatting
-        renderInlineText(pdf, bullet + plainText, liIndent, y, liWidth, block.content);
         const liWrapped = pdf.splitTextToSize(bullet + plainText, liWidth);
+        y = doPageBreak(pdf, y, liWrapped.length * 5, margin, pageHeight);
+        renderInlineText(pdf, bullet + plainText, liIndent, y, liWidth, block.content);
         y += liWrapped.length * 5;
         break;
+      }
 
-      default: // p
-        checkPageBreak(6);
+      default: { // p
         pdf.setFontSize(10);
-        renderInlineText(pdf, plainText, margin, y, contentWidth, block.content);
         const pWrapped = pdf.splitTextToSize(plainText, contentWidth);
+        y = doPageBreak(pdf, y, pWrapped.length * 5 + 1, margin, pageHeight);
+        renderInlineText(pdf, plainText, margin, y, contentWidth, block.content);
         y += pWrapped.length * 5 + 1;
         break;
+      }
     }
   });
 
@@ -125,8 +133,6 @@ export function renderHtmlToPdf(ctx: RenderContext, html: string): number {
 
 /**
  * Renders text with inline bold/italic detection.
- * For jsPDF, we render the full line but apply bold font if the entire segment is wrapped in <strong>.
- * For mixed inline formatting, we do a simplified approach: if the block contains <strong>, render bold.
  */
 function renderInlineText(
   pdf: jsPDF,
@@ -160,8 +166,9 @@ function renderInlineText(
 /**
  * Fallback: render plain text (for templates without HTML tags).
  */
-function renderPlainText(ctx: RenderContext, text: string): number {
-  const { pdf, margin, contentWidth, checkPageBreak } = ctx;
+function renderPlainText(ctx: RenderContext & { pageHeight?: number }, text: string): number {
+  const { pdf, margin, contentWidth } = ctx;
+  const pageHeight = ctx.pageHeight || pdf.internal.pageSize.getHeight();
   let y = ctx.y;
 
   pdf.setFontSize(10);
@@ -170,11 +177,10 @@ function renderPlainText(ctx: RenderContext, text: string): number {
 
   const lines = text.split("\n");
   lines.forEach((line) => {
-    checkPageBreak(6);
-
     const isHeader = /^[A-Z][A-Z\s\/\&]+$/.test(line.trim()) && line.trim().length > 2;
 
     if (isHeader) {
+      y = doPageBreak(pdf, y, 10, margin, pageHeight);
       y += 4;
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(11);
@@ -187,7 +193,7 @@ function renderPlainText(ctx: RenderContext, text: string): number {
     } else {
       const wrappedLines = pdf.splitTextToSize(line, contentWidth);
       wrappedLines.forEach((wLine: string) => {
-        checkPageBreak(5);
+        y = doPageBreak(pdf, y, 5, margin, pageHeight);
         pdf.text(wLine, margin, y);
         y += 5;
       });
