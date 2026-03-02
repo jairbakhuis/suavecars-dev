@@ -811,7 +811,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                 </span>
               </div>
             )}
-            {carModel?.seats && (
+            {carModel?.seats != null && carModel.seats > 0 && (
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground">Seats</span>
                 <span className="font-medium flex items-center gap-1">
@@ -825,7 +825,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       </div>
 
       {/* Deposit Status Card */}
-      {reservation.deposit_amount && reservation.deposit_amount > 0 && (
+      {reservation.deposit_amount != null && reservation.deposit_amount > 0 && (
         <DepositStatusCard
           reservation={reservation}
           onDepositUpdate={async (received) => {
@@ -1224,7 +1224,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
             )}
 
             {/* Deposit */}
-            {reservation.deposit_amount && reservation.deposit_amount > 0 && (
+            {reservation.deposit_amount != null && reservation.deposit_amount > 0 && (
               <>
                 <Separator className="my-2" />
                 <div className="flex justify-between text-sm">
