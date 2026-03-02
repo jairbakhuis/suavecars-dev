@@ -16,11 +16,6 @@ import { InvoiceDetailsDialog } from "@/components/invoices/InvoiceDetailsDialog
 import { ContractData } from "@/lib/contract-template";
 import { useCurrency, formatCurrency as formatCurrencyUtil } from "@/hooks/use-currency";
 import {
-  DocumentPackageData,
-  InvoiceData,
-  DamageMarkerData,
-} from "@/lib/document-package-generator";
-import {
   downloadReturnDocument,
   generateReturnDocumentHtml,
   ReturnDocumentData,
@@ -96,7 +91,7 @@ export function ReservationDocumentsCard({
   const carModel = vehicle?.car_models;
   const vehicleName = `${carModel?.brand || ""} ${carModel?.model || ""}`.trim();
   const currencyCode = settings.currencyCode || "EUR";
-  const { tenantLogoUrl } = useTenant();
+  const { tenantLogoUrl, tenantName } = useTenant();
   const { showDual, dualCurrencyCode, formatDual } = useDualCurrency();
   const { getSetting: getSettingFn } = useSettings();
   const documentMode = getSettingFn("document_mode", "separate");
@@ -171,8 +166,11 @@ export function ReservationDocumentsCard({
   const [invoiceDialogOpen, setInvoiceDialogOpen] = useState(false);
   const [invoiceDialogId, setInvoiceDialogId] = useState<string | null>(null);
 
-  // Build document package data for contract
-  const buildDocumentPackageData = (): DocumentPackageData | null => {
+  const effectiveCompanyName =
+    settings.companyName?.trim() || tenantName || "Rental Company";
+
+  // Build contract data for contract/merged PDFs (same source used by invoice/merged flow)
+  const buildContractData = (): ContractData | null => {
     if (!contract || !vehicle || !carModel) return null;
 
     const startDate = new Date(reservation.start_date);
@@ -181,70 +179,32 @@ export function ReservationDocumentsCard({
       (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)
     );
 
-    const lineItems: InvoiceData["lineItems"] = [
-      {
-        description: `Vehicle Rental - ${rentalDays} day${rentalDays !== 1 ? "s" : ""}`,
-        quantity: rentalDays,
-        unitPrice: reservation.daily_rate,
-        total: reservation.daily_rate * rentalDays,
-      },
-    ];
+    const extras = (reservationExtras || []).map((ext: any) => ({
+      name: ext.rental_extras?.name || "Extra",
+      quantity: ext.quantity || 1,
+      totalPrice: ext.total_price || 0,
+    }));
 
     const pickupFee = reservation.pickup_location?.pickup_fee || 0;
     const dropoffFee = reservation.return_location?.dropoff_fee || 0;
-    if (pickupFee > 0) {
-      lineItems.push({
-        description: "Pickup Fee",
-        quantity: 1,
-        unitPrice: pickupFee,
-        total: pickupFee,
-      });
-    }
-    if (dropoffFee > 0) {
-      lineItems.push({
-        description: "Drop-off Fee",
-        quantity: 1,
-        unitPrice: dropoffFee,
-        total: dropoffFee,
-      });
-    }
+    const rentalSubtotal = reservation.daily_rate * rentalDays;
+    const extrasTotal = extras.reduce((sum, item) => sum + item.totalPrice, 0);
+    const preTaxSubtotal = rentalSubtotal + extrasTotal + pickupFee + dropoffFee;
+    const taxAmount = preTaxSubtotal * (settings.taxRate / 100);
 
-    const subtotal = lineItems.reduce((sum, item) => sum + item.total, 0);
-    const taxAmount = subtotal * (settings.taxRate / 100);
-    const total = subtotal + taxAmount;
-
-    // Get pickup damages for the condition report
-    const pickupDamages = damageReports.filter((d) => {
-      if (!pickupInspection) return false;
-      const reportDate = new Date(d.reported_at);
-      const pickupDate = new Date(pickupInspection.inspected_at);
-      // Damages reported around pickup time (within 5 minutes)
-      return Math.abs(reportDate.getTime() - pickupDate.getTime()) < 5 * 60 * 1000;
-    });
-
-    const damageMarkers: DamageMarkerData[] = pickupDamages.map((d, index) => ({
-      id: index + 1,
-      x: d.marker_x || 0,
-      y: d.marker_y || 0,
-      damage_type: d.damage_type,
-      severity: d.severity,
-      description: d.description,
-      location: (d.location_on_vehicle === "interior" ? "interior" : "exterior") as "exterior" | "interior",
-    }));
-
-    const contractData: ContractData = {
+    return {
       contractNumber: contract.contract_number,
       date: new Date(contract.created_at),
-      companyName: settings.companyName,
+      companyName: effectiveCompanyName,
       companyAddress: settings.companyAddress,
       companyPhone: settings.companyPhone,
       companyEmail: settings.companyEmail,
       clientName: `${client.first_name} ${client.last_name}`.trim(),
       clientPhone: client.phone,
       clientEmail: client.email || "",
-      clientAddress: [client.address, client.city, client.country]
-        .filter(Boolean)
-        .join(", ") || undefined,
+      clientAddress:
+        [client.address, client.city, client.country].filter(Boolean).join(", ") ||
+        undefined,
       clientIdType: client.id_type || undefined,
       clientIdNumber: client.id_number || undefined,
       clientLicenseNumber: client.driver_license_number || undefined,
@@ -262,56 +222,15 @@ export function ReservationDocumentsCard({
       returnLocation: reservation.return_location?.name,
       dailyRate: reservation.daily_rate,
       rentalDays,
-      rentalSubtotal: reservation.daily_rate * rentalDays,
-      extras: [],
+      rentalSubtotal,
+      extras,
       pickupFee,
       dropoffFee,
-      subtotal: total,
-      totalAmount: total,
+      subtotal: preTaxSubtotal,
+      totalAmount: preTaxSubtotal + taxAmount,
       depositAmount: reservation.deposit_amount || undefined,
       taxRate: settings.taxRate,
       taxAmount,
-    };
-
-    const invoiceData: InvoiceData = {
-      invoiceNumber: rentalInvoice?.invoice_number || `INV-${reservation.reservation_number}`,
-      invoiceDate: rentalInvoice ? new Date(rentalInvoice.created_at) : new Date(),
-      dueDate: rentalInvoice?.due_date ? new Date(rentalInvoice.due_date) : undefined,
-      clientName: contractData.clientName,
-      clientAddress: contractData.clientAddress,
-      clientPhone: contractData.clientPhone,
-      clientEmail: contractData.clientEmail,
-      reservationNumber: reservation.reservation_number,
-      contractNumber: contract.contract_number,
-      vehicle: vehicleName,
-      licensePlate: vehicle.license_plate,
-      rentalPeriod: { start: startDate, end: endDate },
-      lineItems,
-      subtotal,
-      taxRate: settings.taxRate,
-      taxAmount,
-      total,
-      depositAmount: reservation.deposit_amount || undefined,
-      companyInfo: {
-        name: settings.companyName,
-        address: settings.companyAddress,
-        phone: settings.companyPhone,
-        email: settings.companyEmail,
-      },
-    };
-
-    return {
-      invoice: invoiceData,
-      contract: contractData,
-      customTemplate: settings.customTemplate,
-      damageMarkers,
-      vehicleName,
-      licensePlate: vehicle.license_plate,
-      inspectionDate: pickupInspection ? new Date(pickupInspection.inspected_at) : undefined,
-      signatureUrl: contract.signature_url || undefined,
-      signedAt: contract.signed_at ? new Date(contract.signed_at) : undefined,
-      currencyCode: settings.currencyCode || "EUR",
-      logoUrl: tenantLogoUrl || undefined,
     };
   };
 
@@ -366,21 +285,22 @@ export function ReservationDocumentsCard({
 
   // Build contract-only PDF data
   const buildContractOnlyPdfData = (): ContractOnlyPdfData | null => {
-    const data = buildDocumentPackageData();
-    if (!data || !contract) return null;
+    const contractData = buildContractData();
+    if (!contractData || !contract) return null;
+
     return {
-      contractData: data.contract,
-      customTemplate: data.customTemplate,
+      contractData,
+      customTemplate: settings.customTemplate,
       contractNumber: contract.contract_number,
       reservationNumber: reservation.reservation_number,
       companyInfo: {
-        name: settings.companyName,
+        name: effectiveCompanyName,
         address: settings.companyAddress,
         phone: settings.companyPhone,
         email: settings.companyEmail,
       },
-      logoUrl: data.logoUrl,
-      currencyCode: data.currencyCode,
+      logoUrl: tenantLogoUrl || undefined,
+      currencyCode: settings.currencyCode || "EUR",
     };
   };
 
@@ -543,7 +463,7 @@ export function ReservationDocumentsCard({
     return {
       invoice: enrichedInvoice,
       companyInfo: {
-        name: settings.companyName,
+        name: effectiveCompanyName,
         address: settings.companyAddress,
         phone: settings.companyPhone,
         email: settings.companyEmail,
@@ -568,7 +488,7 @@ export function ReservationDocumentsCard({
     return {
       invoice: enrichedInvoice,
       companyInfo: {
-        name: settings.companyName,
+        name: effectiveCompanyName,
         address: settings.companyAddress,
         phone: settings.companyPhone,
         email: settings.companyEmail,
@@ -593,7 +513,7 @@ export function ReservationDocumentsCard({
     return {
       invoice: enrichedInvoice,
       companyInfo: {
-        name: settings.companyName,
+        name: effectiveCompanyName,
         address: settings.companyAddress,
         phone: settings.companyPhone,
         email: settings.companyEmail,
