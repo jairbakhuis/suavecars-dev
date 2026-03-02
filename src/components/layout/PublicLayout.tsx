@@ -74,6 +74,8 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   const weekdayHours = getSetting("opening_hours_weekdays", "08:00 - 20:00");
   const saturdayHours = getSetting("opening_hours_saturday", "09:00 - 18:00");
   const sundayHours = getSetting("opening_hours_sunday", "10:00 - 16:00");
+  const footerTagline = getSetting("footer_tagline");
+  const footerCopyright = getSetting("footer_copyright");
 
   const socialFacebook = getSetting("social_facebook");
   const socialInstagram = getSetting("social_instagram");
@@ -277,7 +279,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
                 </Link>
                 <p className="text-base leading-relaxed"
                   style={{ color: `hsl(var(--dynamic-primary-foreground, var(--primary-foreground)) / 0.7)` }}>
-                  {t("layout.footerDescription")}
+                  {footerTagline || t("layout.footerDescription")}
                 </p>
                 {hasSocials && (
                   <div className="flex items-center gap-3 pt-2">
@@ -406,7 +408,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
 
             <div className="mt-12 pt-8 border-t text-center"
               style={{ borderColor: `hsl(var(--dynamic-primary-foreground, var(--primary-foreground)) / 0.15)`, color: `hsl(var(--dynamic-primary-foreground, var(--primary-foreground)) / 0.5)` }}>
-              <p className="text-sm">© {new Date().getFullYear()} {businessName}. {t("layout.allRightsReserved")}</p>
+              <p className="text-sm">{footerCopyright || `© ${new Date().getFullYear()} ${businessName}. ${t("layout.allRightsReserved")}`}</p>
             </div>
           </div>
         </footer>
