@@ -1,54 +1,47 @@
 
 
-## Plan: Tenant Signature Upload & Contract Placeholder
+## Plan: Self-Pickup Location Type with Multiple Addresses
 
-### What we're building
+### Concept
+Add a new location type "Self Pickup" that tenants can configure. Instead of a single address, self-pickup locations can have multiple addresses. When a customer selects a self-pickup location, they see the address directly (if one) or choose from a dropdown (if multiple).
 
-1. **Signature upload setting** in the General Settings tab where tenants can upload their company/owner signature image (transparent PNG recommended)
-2. **New placeholder `{company_signature}`** available in the contract template editor, so tenants can position it wherever they want in the contract
-3. **PDF rendering support** for the signature placeholder — when the contract PDF is generated, the placeholder is replaced with the actual signature image embedded in the PDF
-
-### Technical approach
-
-#### 1. Signature upload in GeneralSettingsTab
-- Add a new "Company Signature" card section (similar to the existing logo upload)
-- Upload to `website-assets` storage bucket with filename like `signature-{timestamp}.png`
-- Save the URL as business setting key `company_signature_url`
-- Show preview of uploaded signature, with remove button
-- Add guidance text: "Upload a signature with transparent background (PNG recommended)"
-
-#### 2. Add placeholder to ContractTemplateTab
-- Add `{company_signature}` to `AVAILABLE_PLACEHOLDERS` array with description "Company/owner signature image"
-- Update the default template's signature section to include `{company_signature}` instead of the underscores for the company line
-- Update `getPreviewText` sample data to show "[Company Signature]" as preview text
-
-#### 3. Update contract-template.ts
-- Add `companySignatureUrl?: string` to the `ContractData` interface
-- In `processContractTemplate`, replace `{company_signature}` with a special marker like `__COMPANY_SIG_IMG__` that the PDF renderer can detect
-
-#### 4. Update pdf-html-renderer.ts
-- Modify `renderHtmlToPdf` to detect the `__COMPANY_SIG_IMG__` marker in text blocks
-- When found, fetch the signature image URL, convert to base64, and embed it using `pdf.addImage()` at the current Y position
-- Handle transparent PNGs properly (use PNG format in addImage)
-
-#### 5. Update all callers that build ContractData
-- **ContractTab.tsx** — pass `companySignatureUrl` from business settings
-- **ReservationDocumentsCard.tsx** — same
-- **send-reservation-email edge function** — fetch `company_signature_url` from business_settings and pass it through to the contract PDF generator
-- **ContractPreviewStep.tsx** (wizard) — pass signature URL
-
-#### 6. Update invoice-pdf-generator.ts
-- The merged PDF generator that renders the contract section needs to support the signature image marker
-- Pass signature URL through `ContractData` and handle in the rendering pipeline
+### Database Change
+Add two columns to `pickup_locations`:
+- `is_self_pickup` (boolean, default false) — marks a location as self-pickup type
+- `self_pickup_addresses` (jsonb, default '[]') — array of address objects: `[{ "label": "Main Office", "address": "123 Street, City" }]`
 
 ### Files to modify
-- `src/components/settings/GeneralSettingsTab.tsx` — add signature upload UI
-- `src/components/settings/ContractTemplateTab.tsx` — add placeholder
-- `src/lib/contract-template.ts` — add field to interface, handle in placeholder replacement
-- `src/lib/pdf-html-renderer.ts` — render signature image in PDF
-- `src/components/reservations/details/ContractTab.tsx` — pass signature URL
-- `src/components/clients/ReservationDocumentsCard.tsx` — pass signature URL
-- `src/components/reservations/wizard/ContractPreviewStep.tsx` — pass signature URL
-- `src/lib/invoice-pdf-generator.ts` — pass through to contract rendering
-- `supabase/functions/send-reservation-email/index.ts` — fetch and use signature URL
+
+**1. Database migration** — add `is_self_pickup` and `self_pickup_addresses` columns to `pickup_locations`
+
+**2. `src/hooks/use-locations.ts`** — add `is_self_pickup` and `self_pickup_addresses` fields to the `PickupLocation` interface
+
+**3. `src/components/settings/LocationsSettingsTab.tsx`** — Admin UI changes:
+- Add a "Self Pickup" toggle in the location form
+- When enabled, hide the single address field and show a dynamic list where the tenant can add/remove multiple addresses (label + address pairs)
+- Show a badge "Self Pickup" in the locations table for self-pickup locations
+
+**4. `src/components/booking/BookingSearchForm.tsx`** — Public booking:
+- When a self-pickup location is selected, if it has 1 address: display it as info text
+- If it has multiple addresses: show a dropdown for the customer to pick the correct one
+- Store the selected self-pickup address in the `locationDetails` URL param (reuse existing field)
+
+**5. `src/pages/public/VehicleDetails.tsx`** — Same self-pickup address selection logic as the search form
+
+**6. `src/components/reservations/wizard/ReservationDetailsStep.tsx`** — Admin wizard:
+- When a self-pickup location is chosen, show the address selection (single display or dropdown) instead of the "requires customer address" input
+
+**7. `src/pages/public/Checkout.tsx`** — Display the selected self-pickup address in the booking summary
+
+### How it works for the customer
+1. Customer selects a location marked as "Self Pickup" 
+2. If the location has **one** address → the address is displayed as read-only info
+3. If the location has **multiple** addresses → a dropdown appears for the customer to select one
+4. The selected address is stored as `pickup_location_details` on the reservation (reusing the existing field)
+
+### How it works for the tenant
+1. Go to Settings → Locations → Add/Edit Location
+2. Toggle "Self Pickup" on
+3. Add one or more addresses with labels (e.g., "Airport Office — 123 Airport Rd")
+4. Operating hours and fees still apply as normal
 
