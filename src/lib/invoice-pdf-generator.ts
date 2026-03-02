@@ -1042,7 +1042,7 @@ export async function generateMergedPackagePdf(data: MergedPackageData): Promise
     };
 
     if (/<[a-z][\s\S]*>/i.test(processedText)) {
-      y = renderHtmlToPdf({ pdf: doc, y, margin, contentWidth }, processedText);
+      y = await renderHtmlToPdf({ pdf: doc, y, margin, contentWidth }, processedText);
     } else {
       const paragraphs = processedText.split("\n");
       for (const paragraph of paragraphs) {
@@ -1136,7 +1136,7 @@ export async function generateContractOnlyPdf(data: ContractOnlyPdfData): Promis
     doc.setTextColor(51, 51, 51);
 
     if (/<[a-z][\s\S]*>/i.test(processedText)) {
-      y = renderHtmlToPdf({ pdf: doc, y, margin, contentWidth }, processedText);
+      y = await renderHtmlToPdf({ pdf: doc, y, margin, contentWidth }, processedText);
     } else {
       const paragraphs = processedText.split("\n");
       for (const paragraph of paragraphs) {
