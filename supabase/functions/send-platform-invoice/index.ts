@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { jsPDF } from "https://esm.sh/jspdf@2.5.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -12,97 +13,189 @@ function formatAmount(amount: number, currency: string): string {
   return `$${amount.toFixed(2)} USD`;
 }
 
-function generateInvoicePdfHtml(invoice: any, tenant: any, currency: string, periodStart: string, periodEnd: string): string {
-  return `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    body { font-family: Arial, sans-serif; margin: 40px; color: #333; font-size: 13px; }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; border-bottom: 3px solid #1a1a2e; padding-bottom: 16px; }
-    .header h1 { margin: 0; font-size: 26px; color: #1a1a2e; }
-    .header .invoice-label { font-size: 12px; color: #6b7280; margin-top: 4px; }
-    .meta-table { width: 100%; margin-bottom: 24px; }
-    .meta-table td { padding: 4px 8px; vertical-align: top; }
-    .meta-table .label { font-weight: 600; color: #6b7280; width: 140px; }
-    .charges-table { width: 100%; border-collapse: collapse; margin: 24px 0; }
-    .charges-table th { background: #f3f4f6; padding: 10px 12px; text-align: left; font-size: 12px; text-transform: uppercase; color: #6b7280; border-bottom: 2px solid #e5e7eb; }
-    .charges-table td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; }
-    .charges-table .amount { text-align: right; }
-    .totals { margin-top: 16px; }
-    .totals .row { display: flex; justify-content: space-between; padding: 6px 0; }
-    .totals .total-row { border-top: 2px solid #1a1a2e; margin-top: 8px; padding-top: 10px; font-size: 18px; font-weight: bold; color: #1a1a2e; }
-    .status-badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
-    .status-pending { background: #fef3c7; color: #92400e; }
-    .status-paid { background: #d1fae5; color: #065f46; }
-    .bank-section { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin-top: 24px; }
-    .bank-section h3 { margin: 0 0 10px; font-size: 14px; color: #1a1a2e; }
-    .bank-section .row { padding: 3px 0; font-size: 13px; }
-    .bank-section .label { font-weight: 600; color: #6b7280; }
-    .footer { margin-top: 40px; text-align: center; font-size: 11px; color: #9ca3af; border-top: 1px solid #e5e7eb; padding-top: 16px; }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <div>
-      <h1>INVOICE</h1>
-      <div class="invoice-label">SuaveCars Platform</div>
-    </div>
-    <div style="text-align: right;">
-      <div style="font-size: 16px; font-weight: bold; color: #1a1a2e;">${invoice.invoice_number}</div>
-      <div style="font-size: 12px; color: #6b7280; margin-top: 4px;">Date: ${new Date(invoice.created_at).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</div>
-      <div style="margin-top: 8px;">
-        <span class="status-badge ${invoice.payment_status === 'paid' ? 'status-paid' : 'status-pending'}">${invoice.payment_status}</span>
-      </div>
-    </div>
-  </div>
+function generateInvoicePdf(invoice: any, tenant: any, currency: string, periodStart: string, periodEnd: string): string {
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const pageWidth = 210;
+  const margin = 20;
+  const contentWidth = pageWidth - margin * 2;
+  let y = 20;
 
-  <table class="meta-table">
-    <tr><td class="label">Bill To:</td><td><strong>${tenant?.name || "—"}</strong></td></tr>
-    <tr><td class="label">Billing Period:</td><td>${periodStart} – ${periodEnd}</td></tr>
-    <tr><td class="label">Currency:</td><td>${currency}</td></tr>
-  </table>
+  // Header bar
+  doc.setFillColor(26, 26, 46);
+  doc.rect(0, 0, pageWidth, 38, "F");
 
-  <table class="charges-table">
-    <thead>
-      <tr>
-        <th>Description</th>
-        <th>Quantity</th>
-        <th>Unit Price</th>
-        <th class="amount">Amount</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>Platform usage – vehicle management (peak count)</td>
-        <td>${invoice.vehicle_count}</td>
-        <td>${formatAmount(invoice.unit_price, currency)}</td>
-        <td class="amount">${formatAmount(invoice.subtotal, currency)}</td>
-      </tr>
-    </tbody>
-  </table>
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(24);
+  doc.setFont("helvetica", "bold");
+  doc.text("INVOICE", margin, 18);
 
-  <div class="totals" style="max-width: 300px; margin-left: auto;">
-    <div class="row"><span>Subtotal</span><span>${formatAmount(invoice.subtotal, currency)}</span></div>
-    <div class="row"><span>Tax</span><span>${formatAmount(invoice.tax_amount, currency)}</span></div>
-    <div class="row total-row"><span>Total Due</span><span>${formatAmount(invoice.total_amount, currency)}</span></div>
-  </div>
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.text("SuaveCars Platform", margin, 26);
 
-  <div class="bank-section">
-    <h3>🏦 Bank Payment Details</h3>
-    <div class="row"><span class="label">Bank:</span> Orco Bank Curaçao</div>
-    <div class="row"><span class="label">Account #:</span> 1172150295</div>
-    <div class="row"><span class="label">Account Holder:</span> Jair Bakhuis</div>
-    <div class="row" style="margin-top: 8px; font-size: 12px; color: #6b7280;">Please reference invoice number <strong>${invoice.invoice_number}</strong> in your transfer.</div>
-  </div>
+  // Invoice number & date (right side of header)
+  doc.setFontSize(14);
+  doc.setFont("helvetica", "bold");
+  doc.text(invoice.invoice_number, pageWidth - margin, 18, { align: "right" });
 
-  <div class="footer">
-    SuaveCars Platform · noreply@suavecars.com<br/>
-    Thank you for your business!
-  </div>
-</body>
-</html>`;
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  const invoiceDate = new Date(invoice.created_at).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+  doc.text(`Date: ${invoiceDate}`, pageWidth - margin, 26, { align: "right" });
+
+  // Status badge
+  const statusText = invoice.payment_status.toUpperCase();
+  const isPaid = invoice.payment_status === "paid";
+  doc.setFontSize(8);
+  const badgeWidth = doc.getTextWidth(statusText) + 8;
+  const badgeX = pageWidth - margin - badgeWidth;
+  if (isPaid) {
+    doc.setFillColor(209, 250, 229);
+    doc.setTextColor(6, 95, 70);
+  } else {
+    doc.setFillColor(254, 243, 199);
+    doc.setTextColor(146, 64, 14);
+  }
+  doc.roundedRect(badgeX, 29, badgeWidth, 6, 3, 3, "F");
+  doc.setFont("helvetica", "bold");
+  doc.text(statusText, badgeX + badgeWidth / 2, 33.5, { align: "center" });
+
+  y = 50;
+  doc.setTextColor(51, 51, 51);
+
+  // Bill To section
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(107, 114, 128);
+  doc.text("Bill To:", margin, y);
+  doc.setTextColor(51, 51, 51);
+  doc.setFont("helvetica", "bold");
+  doc.text(tenant?.name || "—", margin + 30, y);
+
+  y += 7;
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(107, 114, 128);
+  doc.text("Billing Period:", margin, y);
+  doc.setTextColor(51, 51, 51);
+  doc.text(`${periodStart} – ${periodEnd}`, margin + 30, y);
+
+  y += 7;
+  doc.setTextColor(107, 114, 128);
+  doc.text("Currency:", margin, y);
+  doc.setTextColor(51, 51, 51);
+  doc.text(currency, margin + 30, y);
+
+  y += 12;
+
+  // Charges table header
+  doc.setFillColor(243, 244, 246);
+  doc.rect(margin, y, contentWidth, 8, "F");
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(107, 114, 128);
+  doc.text("DESCRIPTION", margin + 3, y + 5.5);
+  doc.text("QTY", margin + 105, y + 5.5);
+  doc.text("UNIT PRICE", margin + 120, y + 5.5);
+  doc.text("AMOUNT", pageWidth - margin - 3, y + 5.5, { align: "right" });
+
+  y += 8;
+  // Line under header
+  doc.setDrawColor(229, 231, 235);
+  doc.setLineWidth(0.5);
+  doc.line(margin, y, pageWidth - margin, y);
+
+  y += 7;
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(51, 51, 51);
+  doc.text("Platform usage – vehicle management (peak count)", margin + 3, y);
+  doc.text(String(invoice.vehicle_count), margin + 105, y);
+  doc.text(formatAmount(invoice.unit_price, currency), margin + 120, y);
+  doc.text(formatAmount(invoice.subtotal, currency), pageWidth - margin - 3, y, { align: "right" });
+
+  y += 5;
+  doc.setDrawColor(229, 231, 235);
+  doc.line(margin, y, pageWidth - margin, y);
+
+  // Totals section (right-aligned)
+  y += 10;
+  const totalsX = pageWidth - margin - 70;
+
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(51, 51, 51);
+  doc.text("Subtotal", totalsX, y);
+  doc.text(formatAmount(invoice.subtotal, currency), pageWidth - margin, y, { align: "right" });
+
+  y += 6;
+  doc.text("Tax", totalsX, y);
+  doc.text(formatAmount(invoice.tax_amount, currency), pageWidth - margin, y, { align: "right" });
+
+  y += 3;
+  doc.setDrawColor(26, 26, 46);
+  doc.setLineWidth(0.8);
+  doc.line(totalsX, y, pageWidth - margin, y);
+
+  y += 7;
+  doc.setFontSize(14);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(26, 26, 46);
+  doc.text("Total Due", totalsX, y);
+  doc.text(formatAmount(invoice.total_amount, currency), pageWidth - margin, y, { align: "right" });
+
+  // Bank section
+  y += 16;
+  doc.setFillColor(249, 250, 251);
+  doc.setDrawColor(229, 231, 235);
+  doc.roundedRect(margin, y, contentWidth, 38, 3, 3, "FD");
+
+  y += 8;
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(26, 26, 46);
+  doc.text("Bank Payment Details", margin + 8, y);
+
+  y += 7;
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(107, 114, 128);
+  doc.text("Bank:", margin + 8, y);
+  doc.setTextColor(51, 51, 51);
+  doc.text("Orco Bank Curaçao", margin + 38, y);
+
+  y += 6;
+  doc.setTextColor(107, 114, 128);
+  doc.text("Account #:", margin + 8, y);
+  doc.setTextColor(51, 51, 51);
+  doc.text("1172150295", margin + 38, y);
+
+  y += 6;
+  doc.setTextColor(107, 114, 128);
+  doc.text("Account Holder:", margin + 8, y);
+  doc.setTextColor(51, 51, 51);
+  doc.text("Jair Bakhuis", margin + 38, y);
+
+  y += 7;
+  doc.setFontSize(8);
+  doc.setTextColor(107, 114, 128);
+  doc.text(`Please reference invoice number ${invoice.invoice_number} in your transfer.`, margin + 8, y);
+
+  // Footer
+  y = 275;
+  doc.setDrawColor(229, 231, 235);
+  doc.setLineWidth(0.3);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 6;
+  doc.setFontSize(8);
+  doc.setTextColor(156, 163, 175);
+  doc.text("SuaveCars Platform · noreply@suavecars.com", pageWidth / 2, y, { align: "center" });
+  doc.text("Thank you for your business!", pageWidth / 2, y + 5, { align: "center" });
+
+  // Return base64
+  const pdfOutput = doc.output("datauristring");
+  // Extract just the base64 part after the data URI prefix
+  const base64 = pdfOutput.split(",")[1];
+  return base64;
 }
 
 Deno.serve(async (req) => {
@@ -125,7 +218,6 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Fetch invoice with tenant info
     const { data: invoice, error: invError } = await supabase
       .from("platform_invoices")
       .select("*, tenants(name, billing_email, billing_currency)")
@@ -153,16 +245,11 @@ Deno.serve(async (req) => {
     const periodStart = new Date(invoice.billing_period_start).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
     const periodEnd = new Date(invoice.billing_period_end).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
 
-    // Build the payment URL (only for USD invoices)
     const appBaseUrl = "https://suavecarssaas.lovable.app";
     const paymentUrl = currency === "USD" ? `${appBaseUrl}/pay-invoice/${invoice_id}` : null;
 
-    // Generate PDF via Lovable AI gateway (html-to-pdf approach using base64 HTML)
-    const pdfHtml = generateInvoicePdfHtml(invoice, tenant, currency, periodStart, periodEnd);
-
-    // Use a simple HTML-to-PDF conversion via a data URI approach
-    // We'll attach the HTML as a nicely formatted document
-    const pdfBase64 = btoa(unescape(encodeURIComponent(pdfHtml)));
+    // Generate actual PDF
+    const pdfBase64 = generateInvoicePdf(invoice, tenant, currency, periodStart, periodEnd);
 
     const html = `
 <!DOCTYPE html>
@@ -248,9 +335,9 @@ Deno.serve(async (req) => {
         html,
         attachments: [
           {
-            filename: `${invoice.invoice_number}.html`,
+            filename: `${invoice.invoice_number}.pdf`,
             content: pdfBase64,
-            type: "text/html",
+            type: "application/pdf",
           },
         ],
       }),
