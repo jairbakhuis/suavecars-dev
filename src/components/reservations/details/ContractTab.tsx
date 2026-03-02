@@ -150,8 +150,16 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
       vehicleVin: vehicle.vin || undefined,
       startDate,
       endDate,
-      pickupLocation: reservation.pickup_location?.name,
-      returnLocation: reservation.return_location?.name,
+      pickupLocation: reservation.pickup_location?.name
+        ? reservation.pickup_location_details
+          ? `${reservation.pickup_location.name} / ${reservation.pickup_location_details}`
+          : reservation.pickup_location.name
+        : undefined,
+      returnLocation: reservation.return_location?.name
+        ? reservation.pickup_location_details
+          ? `${reservation.return_location.name} / ${reservation.pickup_location_details}`
+          : reservation.return_location.name
+        : undefined,
       dailyRate: reservation.daily_rate,
       rentalDays,
       rentalSubtotal,
