@@ -268,7 +268,7 @@ export function ContractTemplateTab() {
               >
                 <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
                 <p className="text-sm font-medium">{t("settings.clickToUploadSignature", "Click to upload signature")}</p>
-                <p className="text-xs text-muted-foreground mt-1">{t("settings.signatureFileHint", "PNG with transparent background recommended")}</p>
+                <p className="text-xs text-muted-foreground mt-1">{t("settings.signatureFileHint", "PNG with transparent background recommended. Minimum 600×300px for best quality.")}</p>
               </div>
             )}
             <input

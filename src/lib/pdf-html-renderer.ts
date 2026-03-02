@@ -68,7 +68,7 @@ export async function renderHtmlToPdf(ctx: RenderContext, html: string): Promise
     const plainText = stripHtml(block.content).trim();
     if (!plainText && block.tag !== "li") {
       y += 3;
-      return;
+      continue;
     }
 
     switch (block.tag) {
@@ -156,8 +156,8 @@ export async function renderHtmlToPdf(ctx: RenderContext, html: string): Promise
                 }
               }
               if (base64Data) {
-                const sigHeight = 15;
-                const sigWidth = 40;
+                const sigHeight = 20;
+                const sigWidth = 55;
                 y = doPageBreak(pdf, y, sigHeight + 2, margin, pageHeight);
                 const format = base64Data.includes("image/png") ? "PNG" : "JPEG";
                 try {
