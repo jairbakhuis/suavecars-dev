@@ -1078,6 +1078,119 @@ export async function generateMergedPackagePdf(data: MergedPackageData): Promise
   return doc.output("blob");
 }
 
+// ── STANDALONE CONTRACT PDF (same layout as merged package contract pages) ──
+
+export interface ContractOnlyPdfData {
+  contractData: ContractData;
+  customTemplate?: string;
+  contractNumber: string;
+  reservationNumber?: string;
+  companyInfo: { name: string; address?: string; phone?: string; email?: string };
+  logoUrl?: string;
+  currencyCode?: string;
+}
+
+export async function generateContractOnlyPdf(data: ContractOnlyPdfData): Promise<Blob> {
+  const { contractData, customTemplate, contractNumber, reservationNumber, companyInfo, logoUrl } = data;
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 18;
+  const contentWidth = pageWidth - margin * 2;
+  let y = margin;
+
+  // Logo
+  const logoHeight = await addLogoToHeader(doc, logoUrl, margin, y);
+  if (logoHeight > 0) y += logoHeight + 5;
+
+  // Title
+  doc.setFontSize(16);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...BLACK);
+  doc.text("VEHICLE RENTAL AGREEMENT", pageWidth / 2, y, { align: "center" });
+  y += 8;
+
+  doc.setDrawColor(51, 51, 51);
+  doc.setLineWidth(0.5);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 6;
+
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(102, 102, 102);
+  doc.text(`Contract: ${contractNumber}`, margin, y);
+  if (reservationNumber) doc.text(`Reservation: ${reservationNumber}`, pageWidth - margin, y, { align: "right" });
+  y += 10;
+
+  const contractCheckPageBreak = (needed: number) => {
+    if (y + needed > pageHeight - margin) {
+      doc.addPage();
+      y = margin;
+    }
+  };
+
+  if (customTemplate) {
+    const processedText = processContractTemplate(customTemplate, contractData);
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(51, 51, 51);
+
+    if (/<[a-z][\s\S]*>/i.test(processedText)) {
+      y = renderHtmlToPdf({ pdf: doc, y, margin, contentWidth, checkPageBreak: contractCheckPageBreak }, processedText);
+    } else {
+      const paragraphs = processedText.split("\n");
+      for (const paragraph of paragraphs) {
+        const trimmed = paragraph.trim();
+        if (trimmed === "") { y += 4; continue; }
+        const isHeading = trimmed === trimmed.toUpperCase() && trimmed.length > 2 && trimmed.length < 60;
+        if (isHeading) {
+          contractCheckPageBreak(14);
+          y += 4;
+          doc.setFontSize(12);
+          doc.setFont("helvetica", "bold");
+          doc.text(trimmed, margin, y);
+          y += 8;
+          doc.setFontSize(10);
+          doc.setFont("helvetica", "normal");
+        } else {
+          const lines = doc.splitTextToSize(trimmed, contentWidth);
+          contractCheckPageBreak(lines.length * 5);
+          doc.text(lines, margin, y);
+          y += lines.length * 5 + 2;
+        }
+      }
+    }
+  } else {
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(51, 51, 51);
+    const basicText = `This agreement is between ${contractData.clientName} and ${companyInfo.name || "the rental company"}.`;
+    doc.text(doc.splitTextToSize(basicText, contentWidth), margin, y);
+    y += 10;
+  }
+
+  return doc.output("blob");
+}
+
+export async function viewContractOnlyPdf(data: ContractOnlyPdfData): Promise<void> {
+  const newWindow = window.open("", "_blank");
+  const blob = await generateContractOnlyPdf(data);
+  const url = URL.createObjectURL(blob);
+  if (newWindow) { newWindow.location.href = url; } else { window.location.href = url; }
+}
+
+export async function downloadContractOnlyPdf(data: ContractOnlyPdfData, filename?: string): Promise<void> {
+  const blob = await generateContractOnlyPdf(data);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename || `Contract-${data.contractNumber}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 export async function viewMergedPackagePdf(data: MergedPackageData): Promise<void> {
   const newWindow = window.open("", "_blank");
   const blob = await generateMergedPackagePdf(data);

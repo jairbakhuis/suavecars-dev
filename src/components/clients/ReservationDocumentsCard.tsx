@@ -13,7 +13,7 @@ import { VehicleInspection } from "@/hooks/use-vehicle-inspections";
 import { DamageReport } from "@/hooks/use-damage-reports";
 import { Invoice } from "@/hooks/use-invoices";
 import { InvoiceDetailsDialog } from "@/components/invoices/InvoiceDetailsDialog";
-import { ContractData, generateContractHtml } from "@/lib/contract-template";
+import { ContractData } from "@/lib/contract-template";
 import { useCurrency, formatCurrency as formatCurrencyUtil } from "@/hooks/use-currency";
 import {
   DocumentPackageData,
@@ -38,8 +38,11 @@ import {
   MergedPackageData,
   viewMergedPackagePdf,
   downloadMergedPackagePdf,
+  viewContractOnlyPdf,
+  downloadContractOnlyPdf,
+  ContractOnlyPdfData,
 } from "@/lib/invoice-pdf-generator";
-import { downloadContractPdf } from "@/lib/pdf-generator";
+
 import { Client } from "@/hooks/use-clients";
 import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { useSettings } from "@/hooks/use-settings";
@@ -361,41 +364,49 @@ export function ReservationDocumentsCard({
     };
   };
 
-  // Build contract-only data from the document package data
-  const buildContractOnlyData = (): { contractData: ContractData; customTemplate?: string; currencyCode: string; logoUrl?: string } | null => {
+  // Build contract-only PDF data
+  const buildContractOnlyPdfData = (): ContractOnlyPdfData | null => {
     const data = buildDocumentPackageData();
-    if (!data) return null;
+    if (!data || !contract) return null;
     return {
       contractData: data.contract,
       customTemplate: data.customTemplate,
-      currencyCode: data.currencyCode,
+      contractNumber: contract.contract_number,
+      reservationNumber: reservation.reservation_number,
+      companyInfo: {
+        name: settings.companyName,
+        address: settings.companyAddress,
+        phone: settings.companyPhone,
+        email: settings.companyEmail,
+      },
       logoUrl: data.logoUrl,
+      currencyCode: data.currencyCode,
     };
   };
 
   // Handlers
-  const handleViewContract = () => {
-    const result = buildContractOnlyData();
-    if (!result) {
-      toast.error("Contract document not available");
-      return;
-    }
-    const html = generateContractHtml(result.contractData, result.customTemplate);
-    const newWindow = window.open("", "_blank");
-    if (newWindow) {
-      newWindow.document.write(html);
-      newWindow.document.close();
-    }
-  };
-
-  const handleDownloadContract = async () => {
-    const result = buildContractOnlyData();
-    if (!result) {
+  const handleViewContract = async () => {
+    const data = buildContractOnlyPdfData();
+    if (!data) {
       toast.error("Contract document not available");
       return;
     }
     try {
-      await downloadContractPdf(result.contractData, `Contract-${contract?.contract_number}.pdf`, result.customTemplate, result.currencyCode, result.logoUrl);
+      await viewContractOnlyPdf(data);
+    } catch (error) {
+      console.error("Failed to view contract:", error);
+      toast.error("Failed to view contract");
+    }
+  };
+
+  const handleDownloadContract = async () => {
+    const data = buildContractOnlyPdfData();
+    if (!data) {
+      toast.error("Contract document not available");
+      return;
+    }
+    try {
+      await downloadContractOnlyPdf(data, `Contract-${contract?.contract_number}.pdf`);
       toast.success("Contract downloaded");
     } catch (error) {
       toast.error("Failed to download contract");
@@ -612,7 +623,7 @@ export function ReservationDocumentsCard({
   // Build merged package data (same format as customer receives)
   const buildMergedPackageData = (): MergedPackageData | null => {
     const invoiceData = buildRentalInvoicePdfData();
-    const contractResult = buildContractOnlyData();
+    const contractResult = buildContractOnlyPdfData();
     if (!invoiceData || !contractResult) return null;
     return {
       invoiceData,
