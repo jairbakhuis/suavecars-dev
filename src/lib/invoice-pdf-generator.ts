@@ -150,14 +150,20 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   };
 
   // Helper to draw a key-value row (two-column layout)
-  const infoRow = (label: string, value: string, xOffset = 0) => {
+  const infoRow = (label: string, value: string, xOffset = 0, maxValueWidth?: number) => {
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...MID_GRAY);
     doc.text(label, margin + xOffset, y);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
-    doc.text(value, margin + xOffset + 42, y);
+    let displayValue = value;
+    if (maxValueWidth) {
+      while (doc.getTextWidth(displayValue) > maxValueWidth && displayValue.length > 3) {
+        displayValue = displayValue.slice(0, -4) + '…';
+      }
+    }
+    doc.text(displayValue, margin + xOffset + 42, y);
   };
 
   const halfWidth = contentWidth / 2;
@@ -172,12 +178,14 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     const pickupSelf = (reservation.pickup_location as any)?.is_self_pickup;
     const dropoffSelf = (reservation.return_location as any)?.is_self_pickup;
     const pickupLoc = [pickupLocBase, locDetails ? `/ ${locDetails}` : '', pickupSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
-    const dropoffLoc = [dropoffLocBase, locDetails ? `/ ${locDetails}` : '', dropoffSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
+    const dropoffLoc = [dropoffLocBase, dropoffSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
     const startDate = format(new Date(reservation.start_date), "MMM d, yyyy");
     const endDate = format(new Date(reservation.end_date), "MMM d, yyyy");
 
+    const locMaxWidth = halfWidth - 42 - 4; // leave gap before date column
+
     // Two-column info
-    infoRow("Pickup Location:", pickupLoc);
+    infoRow("Pickup Location:", pickupLoc, 0, locMaxWidth);
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...MID_GRAY);
@@ -187,7 +195,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     doc.text(startDate, margin + halfWidth + 42, y);
     y += 5;
 
-    infoRow("Dropoff Location:", dropoffLoc);
+    infoRow("Dropoff Location:", dropoffLoc, 0, locMaxWidth);
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...MID_GRAY);
@@ -744,14 +752,20 @@ export async function generateMergedPackagePdf(data: MergedPackageData): Promise
     y += 5;
   };
 
-  const infoRow = (label: string, value: string, xOffset = 0) => {
+  const infoRow = (label: string, value: string, xOffset = 0, maxValueWidth?: number) => {
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...MID_GRAY);
     doc.text(label, margin + xOffset, y);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
-    doc.text(value, margin + xOffset + 42, y);
+    let displayValue = value;
+    if (maxValueWidth) {
+      while (doc.getTextWidth(displayValue) > maxValueWidth && displayValue.length > 3) {
+        displayValue = displayValue.slice(0, -4) + '…';
+      }
+    }
+    doc.text(displayValue, margin + xOffset + 42, y);
   };
 
   const halfWidth = contentWidth / 2;
@@ -765,18 +779,19 @@ export async function generateMergedPackagePdf(data: MergedPackageData): Promise
     const pickupSelf = (reservation.pickup_location as any)?.is_self_pickup;
     const dropoffSelf = (reservation.return_location as any)?.is_self_pickup;
     const pickupLoc = [pickupLocBase, locDetails ? `/ ${locDetails}` : '', pickupSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
-    const dropoffLoc = [dropoffLocBase, locDetails ? `/ ${locDetails}` : '', dropoffSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
+    const dropoffLoc = [dropoffLocBase, dropoffSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
     const startDate = format(new Date(reservation.start_date), "MMM d, yyyy");
     const endDate = format(new Date(reservation.end_date), "MMM d, yyyy");
+    const locMaxWidth = halfWidth - 42 - 4;
 
-    infoRow("Pickup Location:", pickupLoc);
+    infoRow("Pickup Location:", pickupLoc, 0, locMaxWidth);
     doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(...MID_GRAY);
     doc.text("Start Date:", margin + halfWidth, y);
     doc.setFont("helvetica", "normal"); doc.setTextColor(...BLACK);
     doc.text(startDate, margin + halfWidth + 42, y);
     y += 5;
 
-    infoRow("Dropoff Location:", dropoffLoc);
+    infoRow("Dropoff Location:", dropoffLoc, 0, locMaxWidth);
     doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(...MID_GRAY);
     doc.text("End Date:", margin + halfWidth, y);
     doc.setFont("helvetica", "normal"); doc.setTextColor(...BLACK);
