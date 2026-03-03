@@ -154,8 +154,8 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
   };
 
   const handleCreateClient = async () => {
-    if (!newClientForm.first_name || !newClientForm.last_name || !newClientForm.phone || !newClientForm.driver_license_number || !newClientForm.driver_license_expiry) {
-      toast.error("Please fill in first name, last name, phone, license number, and license expiry");
+    if (!newClientForm.first_name || !newClientForm.last_name || !newClientForm.phone) {
+      toast.error("Please fill in first name, last name, and phone");
       return;
     }
 
@@ -283,12 +283,12 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
                 onChange={(e) => setNewClientForm({ ...newClientForm, email: e.target.value })}
               />
               <Input
-                placeholder="License Number *"
+                placeholder="License Number (optional)"
                 value={newClientForm.driver_license_number}
                 onChange={(e) => setNewClientForm({ ...newClientForm, driver_license_number: e.target.value })}
               />
               <Input
-                placeholder="License Expiry *"
+                placeholder="License Expiry (optional)"
                 type="date"
                 value={newClientForm.driver_license_expiry}
                 onChange={(e) => setNewClientForm({ ...newClientForm, driver_license_expiry: e.target.value })}
