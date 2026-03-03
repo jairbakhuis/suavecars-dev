@@ -51,6 +51,8 @@ interface GenerateInvoiceInput {
   tenant_id: string;
   billing_period_start: string;
   billing_period_end: string;
+  marketing_label?: string;
+  marketing_amount?: number;
 }
 
 export function useGeneratePlatformInvoice() {
@@ -89,12 +91,19 @@ export function useGeneratePlatformInvoice() {
       }
 
       const unitPrice = getUnitPrice(currency);
-      const subtotal = vehicleCount * unitPrice;
+      const vehicleSubtotal = vehicleCount * unitPrice;
+      const marketingAmount = input.marketing_amount || 0;
+      const subtotal = vehicleSubtotal + marketingAmount;
       const taxAmount = 0;
       const totalAmount = subtotal + taxAmount;
 
       // Generate invoice number
       const invoiceNumber = `PLT-${Date.now().toString(36).toUpperCase()}`;
+
+      // Build notes with marketing info
+      const notes = input.marketing_label
+        ? `Services: Vehicle hosting (${vehicleCount} × ${formatInvoiceAmount(unitPrice, currency)}), ${input.marketing_label} (${formatInvoiceAmount(marketingAmount, "XCG")})`
+        : null;
 
       const { data, error } = await supabase
         .from("platform_invoices")
@@ -109,6 +118,7 @@ export function useGeneratePlatformInvoice() {
           billing_period_start: input.billing_period_start,
           billing_period_end: input.billing_period_end,
           currency,
+          notes,
         } as any)
         .select()
         .single();
