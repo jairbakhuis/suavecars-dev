@@ -173,10 +173,12 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     sectionHeading("RESERVATION SUMMARY");
 
     const pickupLocBase = reservation.pickup_location?.name || "—";
-    const dropoffLocBase = reservation.return_location?.name || pickupLocBase;
+    const returnLocObj = reservation.return_location;
+    const dropoffLocBase = returnLocObj?.name || pickupLocBase;
     const locDetails = reservation.pickup_location_details;
     const pickupSelf = (reservation.pickup_location as any)?.is_self_pickup;
-    const dropoffSelf = (reservation.return_location as any)?.is_self_pickup;
+    const dropoffSelf = (returnLocObj as any)?.is_self_pickup;
+    // Only add pickup_location_details (hotel/address) to pickup, never to dropoff
     const pickupLoc = [pickupLocBase, locDetails ? `/ ${locDetails}` : '', pickupSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
     const dropoffLoc = [dropoffLocBase, dropoffSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
     const startDate = format(new Date(reservation.start_date), "MMM d, yyyy");
@@ -774,10 +776,12 @@ export async function generateMergedPackagePdf(data: MergedPackageData): Promise
   if (reservation) {
     sectionHeading("RESERVATION SUMMARY");
     const pickupLocBase = reservation.pickup_location?.name || "—";
-    const dropoffLocBase = reservation.return_location?.name || pickupLocBase;
+    const returnLocObj = reservation.return_location;
+    const dropoffLocBase = returnLocObj?.name || pickupLocBase;
     const locDetails = reservation.pickup_location_details;
     const pickupSelf = (reservation.pickup_location as any)?.is_self_pickup;
-    const dropoffSelf = (reservation.return_location as any)?.is_self_pickup;
+    const dropoffSelf = (returnLocObj as any)?.is_self_pickup;
+    // Only add pickup_location_details (hotel/address) to pickup, never to dropoff
     const pickupLoc = [pickupLocBase, locDetails ? `/ ${locDetails}` : '', pickupSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
     const dropoffLoc = [dropoffLocBase, dropoffSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
     const startDate = format(new Date(reservation.start_date), "MMM d, yyyy");
