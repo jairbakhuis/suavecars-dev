@@ -43,6 +43,7 @@ import { useClients } from "@/hooks/use-clients";
 import { useDamageReports, DamageReport } from "@/hooks/use-damage-reports";
 import { InvoiceTypeSelector } from "@/components/invoices/InvoiceTypeSelector";
 import { DamageInvoiceForm } from "@/components/invoices/DamageInvoiceForm";
+import { InvoiceLineItems, InvoiceLineItem } from "@/components/invoices/InvoiceLineItems";
 import { InvoiceDetailsDialog } from "@/components/invoices/InvoiceDetailsDialog";
 import { Plus, Trash2, Edit, Receipt, DollarSign, AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Clock, Car, Flame, Fuel, CalendarClock, EyeOff, Download } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
@@ -131,6 +132,9 @@ const Invoices = () => {
   const [viewReservation, setViewReservation] = useState<Reservation | null>(null);
   const [reservationDialogOpen, setReservationDialogOpen] = useState(false);
   const [filteredInvoices, setFilteredInvoices] = useState<Invoice[]>([]);
+  const [lineItems, setLineItems] = useState<InvoiceLineItem[]>([
+    { id: crypto.randomUUID(), description: "", amount: 0 },
+  ]);
   const [activeTab, setActiveTab] = useState("all");
   const [hidePaid, setHidePaid] = useState(false);
 
@@ -210,7 +214,8 @@ const Invoices = () => {
     if (form.invoice_type === "damage" && damageFormValues) {
       return damageFormValues.amountDue;
     }
-    return form.subtotal + form.tax_amount - form.discount_amount;
+    const subtotal = lineItems.reduce((sum, item) => sum + (item.amount || 0), 0);
+    return subtotal + form.tax_amount - form.discount_amount;
   };
 
   // Get reservations that don't have an invoice of the same type yet
@@ -223,7 +228,13 @@ const Invoices = () => {
       const hasDamageInvoice = invoices.some(
         (i) => i.reservation_id === r.id && i.invoice_type === "damage"
       );
-      return r.status === "completed" && !hasDamageInvoice;
+      return !hasDamageInvoice;
+    }
+    if (form.invoice_type === "fuel") {
+      const hasFuelInvoice = invoices.some(
+        (i) => i.reservation_id === r.id && i.invoice_type === "fuel"
+      );
+      return !hasFuelInvoice;
     }
     const hasRentalInvoice = invoices.some(
       (i) => i.reservation_id === r.id && i.invoice_type === "rental"
@@ -240,6 +251,14 @@ const Invoices = () => {
         client_id: reservation.client_id,
         subtotal: form.invoice_type === "rental" ? reservation.total_amount : 0,
       });
+      // Pre-populate line items for rental
+      if (form.invoice_type === "rental") {
+        setLineItems([
+          { id: crypto.randomUUID(), description: "Rental fee", amount: reservation.total_amount },
+        ]);
+      } else {
+        setLineItems([{ id: crypto.randomUUID(), description: "", amount: 0 }]);
+      }
     }
   };
 
@@ -269,12 +288,17 @@ const Invoices = () => {
         });
         toast.success("Invoice updated");
       } else {
-        const isDamageInvoice = form.invoice_type === "damage";
-        
+      const isDamageInvoice = form.invoice_type === "damage";
+        const lineSubtotal = lineItems.reduce((sum, item) => sum + (item.amount || 0), 0);
+        const lineNotes = lineItems
+          .filter((item) => item.description)
+          .map((item) => `${item.description}: ${item.amount.toFixed(2)}`)
+          .join("; ");
+
         await createInvoice.mutateAsync({
           reservation_id: form.reservation_id,
           client_id: form.client_id,
-          subtotal: isDamageInvoice && damageFormValues ? damageFormValues.totalDamages : form.subtotal,
+          subtotal: isDamageInvoice && damageFormValues ? damageFormValues.totalDamages : lineSubtotal,
           tax_amount: isDamageInvoice ? 0 : (form.tax_amount || null),
           discount_amount: isDamageInvoice && damageFormValues ? damageFormValues.depositApplied : (form.discount_amount || null),
           total_amount: calculateTotal(),
@@ -285,7 +309,7 @@ const Invoices = () => {
           payment_method: form.payment_method || null,
           notes: isDamageInvoice && damageFormValues?.refundAmount 
             ? `Damage invoice. Refund due to customer: $${damageFormValues.refundAmount.toFixed(2)}` 
-            : (form.notes || null),
+            : (lineNotes || form.notes || null),
           invoice_type: form.invoice_type,
           deposit_received: isDamageInvoice && damageFormValues?.depositReceived ? damageFormValues.depositAmount : null,
           deposit_applied: isDamageInvoice && damageFormValues ? damageFormValues.depositApplied : null,
@@ -303,6 +327,7 @@ const Invoices = () => {
     setEditingId(null);
     setWizardStep(1);
     setDamageFormValues(null);
+    setLineItems([{ id: crypto.randomUUID(), description: "", amount: 0 }]);
     setForm({
       reservation_id: "",
       client_id: "",
@@ -812,48 +837,14 @@ const Invoices = () => {
             onValuesChange={setDamageFormValues}
           />
         ) : (
-          <>
-            <div className="grid grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label>Subtotal</Label>
-                <Input
-                  type="number"
-                  value={form.subtotal}
-                  onChange={(e) =>
-                    setForm({ ...form, subtotal: parseFloat(e.target.value) })
-                  }
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Tax</Label>
-                <Input
-                  type="number"
-                  value={form.tax_amount}
-                  onChange={(e) =>
-                    setForm({ ...form, tax_amount: parseFloat(e.target.value) })
-                  }
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Discount</Label>
-                <Input
-                  type="number"
-                  value={form.discount_amount}
-                  onChange={(e) =>
-                    setForm({ ...form, discount_amount: parseFloat(e.target.value) })
-                  }
-                />
-              </div>
-            </div>
-            <div className="rounded-lg bg-muted p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Total Amount</span>
-                <span className="text-xl font-bold">
-                  {formatCurrency(calculateTotal())}
-                </span>
-              </div>
-            </div>
-          </>
+          <InvoiceLineItems
+            items={lineItems}
+            onChange={setLineItems}
+            taxAmount={form.tax_amount}
+            onTaxChange={(tax) => setForm({ ...form, tax_amount: tax })}
+            discountAmount={form.discount_amount}
+            onDiscountChange={(discount) => setForm({ ...form, discount_amount: discount })}
+          />
         )}
 
         <div className="grid grid-cols-2 gap-4">
@@ -898,15 +889,14 @@ const Invoices = () => {
           </div>
         </div>
 
-        {form.invoice_type === "rental" && (
-          <div className="space-y-2">
-            <Label>Notes</Label>
-            <Textarea
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-            />
-          </div>
-        )}
+        <div className="space-y-2">
+          <Label>Notes</Label>
+          <Textarea
+            value={form.notes}
+            onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            placeholder="Additional notes (optional)"
+          />
+        </div>
 
         <Button
           onClick={handleSubmit}
@@ -921,7 +911,7 @@ const Invoices = () => {
           ) : (
             <>
               <Receipt className="mr-2 h-4 w-4" />
-              Create Rental Invoice
+              Create {form.invoice_type.charAt(0).toUpperCase() + form.invoice_type.slice(1)} Invoice
             </>
           )}
         </Button>
@@ -949,16 +939,14 @@ const Invoices = () => {
               {t("invoices.newInvoice")}
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-lg">
+          <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
                 {editingId 
                   ? "Edit Invoice" 
                   : wizardStep === 1 
                     ? "Create New Invoice" 
-                    : form.invoice_type === "damage"
-                      ? "Damage Invoice Details"
-                      : "Rental Invoice Details"
+                    : `${form.invoice_type.charAt(0).toUpperCase() + form.invoice_type.slice(1)} Invoice Details`
                 }
               </DialogTitle>
             </DialogHeader>
