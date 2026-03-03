@@ -168,6 +168,10 @@ export function ClientDetailsDialog({
 
   const handleSave = async () => {
     if (!client) return;
+    if (!editData.driver_license_number || !editData.driver_license_expiry) {
+      toast.error("Driver license number and expiry date are required");
+      return;
+    }
     try {
       await updateClient.mutateAsync({
         id: client.id,
@@ -328,7 +332,7 @@ export function ClientDetailsDialog({
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label>Driver License Number</Label>
+                    <Label>Driver License Number *</Label>
                     <Input
                       value={editData.driver_license_number}
                       onChange={(e) =>
@@ -337,7 +341,7 @@ export function ClientDetailsDialog({
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>License Expiry Date</Label>
+                    <Label>License Expiry Date *</Label>
                     <Input
                       type="date"
                       value={editData.driver_license_expiry}

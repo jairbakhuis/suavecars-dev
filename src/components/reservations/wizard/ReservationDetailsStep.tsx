@@ -59,6 +59,8 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
     phone: "",
     email: "",
     country: "",
+    driver_license_number: "",
+    driver_license_expiry: "",
   });
 
   // Filter vehicles that are available for the selected date range (including times)
@@ -152,8 +154,8 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
   };
 
   const handleCreateClient = async () => {
-    if (!newClientForm.first_name || !newClientForm.last_name || !newClientForm.phone) {
-      toast.error("Please fill in first name, last name, and phone");
+    if (!newClientForm.first_name || !newClientForm.last_name || !newClientForm.phone || !newClientForm.driver_license_number || !newClientForm.driver_license_expiry) {
+      toast.error("Please fill in first name, last name, phone, license number, and license expiry");
       return;
     }
 
@@ -168,8 +170,8 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
         country: newClientForm.country || null,
         id_type: null,
         id_number: null,
-        driver_license_number: null,
-        driver_license_expiry: null,
+        driver_license_number: newClientForm.driver_license_number,
+        driver_license_expiry: newClientForm.driver_license_expiry || null,
         driver_license_image_url: null,
         date_of_birth: null,
         notes: null,
@@ -178,7 +180,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
       toast.success("Client created successfully");
       setState((prev) => ({ ...prev, client_id: newClient.id }));
       setShowNewClientForm(false);
-      setNewClientForm({ first_name: "", last_name: "", phone: "", email: "", country: "" });
+      setNewClientForm({ first_name: "", last_name: "", phone: "", email: "", country: "", driver_license_number: "", driver_license_expiry: "" });
     } catch (error) {
       toast.error("Failed to create client");
     }
@@ -279,6 +281,17 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
                 type="email"
                 value={newClientForm.email}
                 onChange={(e) => setNewClientForm({ ...newClientForm, email: e.target.value })}
+              />
+              <Input
+                placeholder="License Number *"
+                value={newClientForm.driver_license_number}
+                onChange={(e) => setNewClientForm({ ...newClientForm, driver_license_number: e.target.value })}
+              />
+              <Input
+                placeholder="License Expiry *"
+                type="date"
+                value={newClientForm.driver_license_expiry}
+                onChange={(e) => setNewClientForm({ ...newClientForm, driver_license_expiry: e.target.value })}
               />
               <Button
                 type="button"
