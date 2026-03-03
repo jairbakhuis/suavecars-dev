@@ -69,11 +69,12 @@ const Clients = () => {
     city: "",
     country: "",
     driver_license_number: "",
+    driver_license_expiry: "",
     notes: "",
   });
 
   const handleSubmit = async () => {
-    if (!form.first_name || !form.last_name || !form.phone) {
+    if (!form.first_name || !form.last_name || !form.phone || !form.driver_license_number || !form.driver_license_expiry) {
       toast.error(t("messages.saveFailed"));
       return;
     }
@@ -83,7 +84,7 @@ const Clients = () => {
         ...form,
         id_type: null,
         id_number: null,
-        driver_license_expiry: null,
+        driver_license_expiry: form.driver_license_expiry || null,
         driver_license_image_url: null,
         date_of_birth: null,
         communication_preference: "email",
@@ -107,6 +108,7 @@ const Clients = () => {
       city: "",
       country: "",
       driver_license_number: "",
+      driver_license_expiry: "",
       notes: "",
     });
   };
@@ -293,15 +295,25 @@ const Clients = () => {
                   />
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label>{t("clients.licenseNumber")}</Label>
-                <Input
-                  value={form.driver_license_number}
-                  onChange={(e) =>
-                    setForm({ ...form, driver_license_number: e.target.value })
-                  }
-                />
-              </div>
+                <div className="space-y-2">
+                  <Label>{t("clients.licenseNumber")} *</Label>
+                  <Input
+                    value={form.driver_license_number}
+                    onChange={(e) =>
+                      setForm({ ...form, driver_license_number: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>{t("clients.licenseExpiry", "License Expiry Date")} *</Label>
+                  <Input
+                    type="date"
+                    value={form.driver_license_expiry}
+                    onChange={(e) =>
+                      setForm({ ...form, driver_license_expiry: e.target.value })
+                    }
+                  />
+                </div>
               <div className="space-y-2">
                 <Label>{t("common.notes")}</Label>
                 <Textarea
