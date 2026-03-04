@@ -198,14 +198,13 @@ export function ReturnPaymentStep({
                       onCheckedChange={(checked) => {
                         const dmgApplied = checked ? Math.min(depositReceived, totalDamageCost) : 0;
                         const remainAfterDmg = Math.max(0, depositReceived - dmgApplied);
-                        const fuelApplied = fuelCharge > 0 && remainAfterDmg > 0 ? Math.min(remainAfterDmg, fuelCharge) : 0;
-                        const totalCharges = totalDamageCost + fuelCharge;
+                        // Don't auto-apply deposit to fuel — keep fuel toggle independent
+                        const fuelApplied = form.applyDepositToFuel ? Math.min(remainAfterDmg, fuelCharge) : 0;
                         updateTotals({
                           applyDepositToDamages: checked,
                           depositAppliedAmount: dmgApplied,
-                          applyDepositToFuel: fuelApplied > 0,
                           depositAppliedToFuel: fuelApplied,
-                          refundDeposit: depositReceived > (dmgApplied + fuelApplied),
+                          refundDeposit: (dmgApplied + fuelApplied) < depositReceived,
                           depositRefundAmount: Math.max(0, depositReceived - dmgApplied - fuelApplied),
                           collectDamagePayment: totalDamageCost > dmgApplied,
                           damagePaymentAmount: Math.max(0, totalDamageCost - dmgApplied),
@@ -428,7 +427,7 @@ export function ReturnPaymentStep({
         <Card className="border-amber-300 bg-amber-50/50">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
+              <Fuel className="h-4 w-4 text-amber-600" />
               Fuel Charges
             </CardTitle>
           </CardHeader>
@@ -461,7 +460,7 @@ export function ReturnPaymentStep({
                   <span>-{formatCurrency(form.depositAppliedToFuel)}</span>
                 </div>
               )}
-              {remainingFuelCost > 0 && (
+              {remainingFuelCost > 0 && form.applyDepositToFuel && (
                 <div className="flex justify-between font-bold text-amber-600">
                   <span>Remaining to Collect</span>
                   <span>{formatCurrency(remainingFuelCost)}</span>
@@ -469,6 +468,41 @@ export function ReturnPaymentStep({
               )}
             </div>
 
+            {/* Apply deposit to fuel toggle — only show when there's remaining deposit after damages */}
+            {hasDeposit && remainingDepositAfterDamages > 0 && (
+              <div className="pt-2 border-t">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      id="apply-deposit-fuel"
+                      checked={form.applyDepositToFuel}
+                      onCheckedChange={(checked) => {
+                        const fuelApplied = checked ? Math.min(remainingDepositAfterDamages, fuelCharge) : 0;
+                        const remFuel = Math.max(0, fuelCharge - fuelApplied);
+                        updateTotals({
+                          applyDepositToFuel: checked,
+                          depositAppliedToFuel: fuelApplied,
+                          refundDeposit: (depositReceived - depositApplied - fuelApplied) > 0,
+                          depositRefundAmount: Math.max(0, depositReceived - depositApplied - fuelApplied),
+                          collectFuelPayment: remFuel > 0,
+                          fuelPaymentAmount: remFuel,
+                        });
+                      }}
+                    />
+                    <Label htmlFor="apply-deposit-fuel" className="font-medium">
+                      Apply deposit to fuel charges
+                    </Label>
+                  </div>
+                  {form.applyDepositToFuel && (
+                    <span className="text-sm text-green-600 font-medium">
+                      {formatCurrency(fuelDepositApplied)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Collect fuel payment toggle */}
             {remainingFuelCost > 0 && (
               <div className="pt-2 border-t">
                 <div className="flex items-center justify-between">
