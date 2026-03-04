@@ -17,15 +17,21 @@ export function ConfirmationStep({ state }: StepProps) {
   const [emailSent, setEmailSent] = useState(false);
 
   const client = clients.find((c) => c.id === state.client_id);
-
-  // Pre-fill email from client if available
   const clientEmail = client?.email || "";
+  const hasBiller = state.has_separate_biller && !!state.biller_email;
+
+  // Primary recipient: biller if configured, otherwise client
+  const primaryRecipient = hasBiller ? state.biller_email : (email || clientEmail);
+  // CC: client when biller is primary
+  const ccRecipient = hasBiller && state.biller_email !== (email || clientEmail) ? (email || clientEmail) : null;
+
+  // For the editable field, show client email (user can override)
   const displayEmail = email || clientEmail;
 
   const handleSendEmail = async () => {
     const emailToSend = email || clientEmail;
-    
-    if (!emailToSend) {
+
+    if (!hasBiller && !emailToSend) {
       toast.error("Please enter an email address");
       return;
     }
@@ -109,14 +115,34 @@ export function ConfirmationStep({ state }: StepProps) {
             Send Rental Documents
           </CardTitle>
           <CardDescription>
-            Send the invoice and contract documents to the client
+            {hasBiller
+              ? `Documents will be sent to ${state.biller_name || "biller"} (${state.biller_email}) with the client in CC`
+              : "Send the invoice and contract documents to the client"}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {!emailSent ? (
             <>
+              {hasBiller && (
+                <div className="rounded-lg bg-muted/50 p-3 text-sm space-y-1">
+                  <p>
+                    <span className="font-medium">To:</span> {state.biller_email}{" "}
+                    <span className="text-muted-foreground">({state.biller_name || "Biller"})</span>
+                  </p>
+                  {displayEmail && state.biller_email !== displayEmail && (
+                    <p>
+                      <span className="font-medium">CC:</span> {displayEmail}{" "}
+                      <span className="text-muted-foreground">
+                        ({client ? `${client.first_name} ${client.last_name}` : "Client"})
+                      </span>
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="space-y-2">
-                <Label htmlFor="email">Client Email</Label>
+                <Label htmlFor="email">
+                  {hasBiller ? "Client Email (CC)" : "Client Email"}
+                </Label>
                 <Input
                   id="email"
                   type="email"
@@ -133,7 +159,7 @@ export function ConfirmationStep({ state }: StepProps) {
               <div className="flex flex-wrap gap-2">
                 <Button
                   onClick={handleSendEmail}
-                  disabled={isSending || !displayEmail}
+                  disabled={isSending || (!hasBiller && !displayEmail)}
                   className="flex-1"
                 >
                   {isSending ? (
@@ -173,9 +199,18 @@ export function ConfirmationStep({ state }: StepProps) {
               <CheckCircle2 className="h-5 w-5" />
               <div>
                 <p className="font-medium">Documents sent successfully!</p>
-                <p className="text-sm opacity-80">
-                  Sent to: {email || clientEmail}
-                </p>
+                {hasBiller ? (
+                  <div className="text-sm opacity-80 space-y-0.5">
+                    <p>To: {state.biller_email} ({state.biller_name || "Biller"})</p>
+                    {displayEmail && state.biller_email !== displayEmail && (
+                      <p>CC: {displayEmail} ({client ? `${client.first_name} ${client.last_name}` : "Client"})</p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-sm opacity-80">
+                    Sent to: {email || clientEmail}
+                  </p>
+                )}
               </div>
             </div>
           )}
