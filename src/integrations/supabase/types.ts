@@ -1078,6 +1078,9 @@ export type Database = {
       reservations: {
         Row: {
           actual_return_date: string | null
+          biller_address: string | null
+          biller_email: string | null
+          biller_name: string | null
           client_id: string
           communication_preference: string
           created_at: string
@@ -1086,6 +1089,7 @@ export type Database = {
           deposit_received: boolean
           deposit_received_at: string | null
           end_date: string
+          has_separate_biller: boolean
           id: string
           notes: string | null
           pickup_location_details: string | null
@@ -1102,6 +1106,9 @@ export type Database = {
         }
         Insert: {
           actual_return_date?: string | null
+          biller_address?: string | null
+          biller_email?: string | null
+          biller_name?: string | null
           client_id: string
           communication_preference?: string
           created_at?: string
@@ -1110,6 +1117,7 @@ export type Database = {
           deposit_received?: boolean
           deposit_received_at?: string | null
           end_date: string
+          has_separate_biller?: boolean
           id?: string
           notes?: string | null
           pickup_location_details?: string | null
@@ -1126,6 +1134,9 @@ export type Database = {
         }
         Update: {
           actual_return_date?: string | null
+          biller_address?: string | null
+          biller_email?: string | null
+          biller_name?: string | null
           client_id?: string
           communication_preference?: string
           created_at?: string
@@ -1134,6 +1145,7 @@ export type Database = {
           deposit_received?: boolean
           deposit_received_at?: string | null
           end_date?: string
+          has_separate_biller?: boolean
           id?: string
           notes?: string | null
           pickup_location_details?: string | null
