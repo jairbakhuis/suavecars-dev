@@ -339,6 +339,45 @@ Deno.serve(async (req) => {
       }
     }
 
+    // 7. Notify platform owner about new signup
+    const resendKey = Deno.env.get("RESEND_API_KEY");
+    if (resendKey) {
+      try {
+        const userEmail = email ? email.toLowerCase().trim() : existingUserId || "OAuth user";
+        await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${resendKey}`,
+          },
+          body: JSON.stringify({
+            from: "SuaveCars <noreply@suavecars.com>",
+            to: ["jair.bakhuis@gmail.com"],
+            subject: `🎉 New signup: ${companyName.trim()}`,
+            html: `<!DOCTYPE html>
+<html><head><meta charset="utf-8"></head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; padding: 40px; margin: 0;">
+  <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; padding: 40px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+    <h1 style="color: #18181b; margin-top: 0;">New Tenant Signup</h1>
+    <p style="color: #3f3f46; line-height: 1.6;">A new tenant just registered on SuaveCars SaaS.</p>
+    <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
+      <tr><td style="padding: 8px 0; color: #71717a; width: 140px;">Company</td><td style="padding: 8px 0; font-weight: 600; color: #18181b;">${companyName.trim()}</td></tr>
+      <tr><td style="padding: 8px 0; color: #71717a;">Slug</td><td style="padding: 8px 0; font-weight: 600; color: #18181b;">/${finalSlug}</td></tr>
+      <tr><td style="padding: 8px 0; color: #71717a;">Email</td><td style="padding: 8px 0; font-weight: 600; color: #18181b;">${userEmail}</td></tr>
+      <tr><td style="padding: 8px 0; color: #71717a;">Name</td><td style="padding: 8px 0; font-weight: 600; color: #18181b;">${firstName?.trim() || "—"} ${lastName?.trim() || ""}</td></tr>
+      <tr><td style="padding: 8px 0; color: #71717a;">Registered at</td><td style="padding: 8px 0; font-weight: 600; color: #18181b;">${new Date().toISOString()}</td></tr>
+    </table>
+    <a href="https://saas.suavecars.com/admin/tenants" style="display: inline-block; background: #18181b; color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 500;">View in Platform</a>
+  </div>
+</body></html>`,
+          }),
+        });
+        console.log("Signup notification sent to platform owner");
+      } catch (notifyErr) {
+        console.error("Failed to send signup notification:", notifyErr);
+      }
+    }
+
     return new Response(
       JSON.stringify({
         success: true,
