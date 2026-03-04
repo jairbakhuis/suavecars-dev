@@ -9,7 +9,8 @@ export default function PlatformDashboard() {
   const { data: tenants = [] } = useTenantWithVehicleCount();
   const { data: invoices = [] } = usePlatformInvoices();
 
-  const totalVehicles = tenants.reduce((sum, t) => sum + (t.vehicle_count || 0), 0);
+  const nonDemoTenants = tenants.filter((t) => t.subscription_status !== "demo");
+  const totalVehicles = nonDemoTenants.reduce((sum, t) => sum + (t.vehicle_count || 0), 0);
   const activetenants = tenants.filter((t) => t.subscription_status === "active" || t.subscription_status === "trial").length;
   const totalRevenue = invoices
     .filter((i) => i.payment_status === "paid")

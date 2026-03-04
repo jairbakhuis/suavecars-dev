@@ -2388,7 +2388,12 @@ export type Database = {
         | "active"
         | "completed"
         | "cancelled"
-      subscription_status: "active" | "trial" | "suspended" | "cancelled"
+      subscription_status:
+        | "active"
+        | "trial"
+        | "suspended"
+        | "cancelled"
+        | "demo"
       tenant_role: "owner" | "admin" | "staff"
       vehicle_status: "available" | "rented" | "maintenance" | "reserved"
     }
@@ -2541,7 +2546,13 @@ export const Constants = {
         "completed",
         "cancelled",
       ],
-      subscription_status: ["active", "trial", "suspended", "cancelled"],
+      subscription_status: [
+        "active",
+        "trial",
+        "suspended",
+        "cancelled",
+        "demo",
+      ],
       tenant_role: ["owner", "admin", "staff"],
       vehicle_status: ["available", "rented", "maintenance", "reserved"],
     },

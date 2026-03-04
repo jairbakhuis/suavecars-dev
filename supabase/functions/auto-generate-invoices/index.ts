@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
     const { data: tenants, error: tenantsError } = await supabase
       .from("tenants")
       .select("id, name, billing_currency, subscription_status")
-      .in("subscription_status", ["active", "trial"]);
+      .in("subscription_status", ["active"]);
 
     if (tenantsError) throw tenantsError;
 

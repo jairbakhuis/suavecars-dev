@@ -160,7 +160,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
         custom_domain: customDomain.trim() || null,
         billing_email: billingEmail.trim() || null,
         billing_currency: billingCurrency as "USD" | "XCG",
-        subscription_status: subscriptionStatus as "active" | "trial" | "suspended" | "cancelled",
+        subscription_status: subscriptionStatus as any,
       },
       { onSuccess: () => onOpenChange(false) }
     );
@@ -170,6 +170,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
     switch (status) {
       case "active": return "available" as const;
       case "trial": return "reserved" as const;
+      case "demo": return "reserved" as const;
       case "suspended": return "maintenance" as const;
       case "cancelled": return "rented" as const;
       default: return "reserved" as const;
@@ -288,12 +289,13 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
               <Select value={subscriptionStatus} onValueChange={setSubscriptionStatus}>
                 <SelectTrigger>
                   <SelectValue>
-                    {subscriptionStatus === "suspended" ? "Blocked" : subscriptionStatus.charAt(0).toUpperCase() + subscriptionStatus.slice(1)}
+                    {subscriptionStatus === "suspended" ? "Blocked" : subscriptionStatus === "demo" ? "Demo" : subscriptionStatus.charAt(0).toUpperCase() + subscriptionStatus.slice(1)}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="trial">Trial</SelectItem>
                   <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="demo">Demo</SelectItem>
                   <SelectItem value="suspended">Blocked</SelectItem>
                 </SelectContent>
               </Select>
