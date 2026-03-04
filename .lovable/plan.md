@@ -1,47 +1,34 @@
 
 
-## Plan: Self-Pickup Location Type with Multiple Addresses
+## Plan: Add Independent Fuel Charge Collection Toggle in Return Payment Step
 
-### Concept
-Add a new location type "Self Pickup" that tenants can configure. Instead of a single address, self-pickup locations can have multiple addresses. When a customer selects a self-pickup location, they see the address directly (if one) or choose from a dropdown (if multiple).
+### Problem
+Currently, when a vehicle is returned with a fuel deficit, the system automatically applies the security deposit to cover fuel charges (via the `useEffect` in `VehiclePickupReturn.tsx` lines 221-239). There is no independent toggle to opt out of applying the deposit to fuel — the fuel section only shows a "Collect Fuel Payment Now" toggle when there's a remaining balance after deposit application.
 
-### Database Change
-Add two columns to `pickup_locations`:
-- `is_self_pickup` (boolean, default false) — marks a location as self-pickup type
-- `self_pickup_addresses` (jsonb, default '[]') — array of address objects: `[{ "label": "Main Office", "address": "123 Street, City" }]`
+This is problematic when the deposit was paid by credit card: the tenant may want to refund the full deposit to the card and collect fuel charges separately (cash/card), so the customer gets a clean full refund on their credit card.
 
-### Files to modify
+### Changes
 
-**1. Database migration** — add `is_self_pickup` and `self_pickup_addresses` columns to `pickup_locations`
+**1. `src/components/reservations/ReturnPaymentStep.tsx`**
+- Add a standalone "Apply deposit to fuel" toggle in the Fuel Charges card, visible whenever there is both a deposit (with remaining balance after damages) and fuel charges
+- When the toggle is OFF, the full remaining fuel charge becomes collectible separately via the existing "Collect Fuel Payment Now" toggle
+- When the toggle is ON (current behavior), deposit is applied first, and only the remainder is collectible
+- This toggle should work independently from the damage deposit toggle
 
-**2. `src/hooks/use-locations.ts`** — add `is_self_pickup` and `self_pickup_addresses` fields to the `PickupLocation` interface
+**2. `src/components/reservations/VehiclePickupReturn.tsx`**
+- Update the `useEffect` (lines 221-239) to NOT automatically apply deposit to fuel by default — set `applyDepositToFuel: false` and `depositAppliedToFuel: 0` as defaults
+- Set `collectFuelPayment: fuelCharge > 0` and `fuelPaymentAmount: fuelCharge` so the default is to collect fuel separately
+- The deposit refund amount should default to `depositReceived - depositAppliedToDamages` (full remaining deposit refunded)
 
-**3. `src/components/settings/LocationsSettingsTab.tsx`** — Admin UI changes:
-- Add a "Self Pickup" toggle in the location form
-- When enabled, hide the single address field and show a dynamic list where the tenant can add/remove multiple addresses (label + address pairs)
-- Show a badge "Self Pickup" in the locations table for self-pickup locations
+**3. Invoice correctness when no money is collected**
+- The settlement invoice logic (lines 401-461) already handles the case where `totalPaymentReceived` is 0 — it creates an invoice with `payment_status: "pending"` and records the outstanding amount
+- Verify that when all collect toggles are OFF and deposit is fully refunded, the settlement invoice correctly reflects: charges exist but nothing was collected, with status "pending" and the correct `total_amount` showing what's still owed
+- The current logic at line 420 (`totalAmount = Math.max(0, netAmount)`) correctly calculates the net amount. When deposit is not applied (`totalDepositApplied = 0`), `netAmount = grossTotal`, so the full charge appears on the invoice as due — this is correct
 
-**4. `src/components/booking/BookingSearchForm.tsx`** — Public booking:
-- When a self-pickup location is selected, if it has 1 address: display it as info text
-- If it has multiple addresses: show a dropdown for the customer to pick the correct one
-- Store the selected self-pickup address in the `locationDetails` URL param (reuse existing field)
+**4. Update changelog**
+- Add entry for this change in `src/lib/changelog.ts`
 
-**5. `src/pages/public/VehicleDetails.tsx`** — Same self-pickup address selection logic as the search form
-
-**6. `src/components/reservations/wizard/ReservationDetailsStep.tsx`** — Admin wizard:
-- When a self-pickup location is chosen, show the address selection (single display or dropdown) instead of the "requires customer address" input
-
-**7. `src/pages/public/Checkout.tsx`** — Display the selected self-pickup address in the booking summary
-
-### How it works for the customer
-1. Customer selects a location marked as "Self Pickup" 
-2. If the location has **one** address → the address is displayed as read-only info
-3. If the location has **multiple** addresses → a dropdown appears for the customer to select one
-4. The selected address is stored as `pickup_location_details` on the reservation (reusing the existing field)
-
-### How it works for the tenant
-1. Go to Settings → Locations → Add/Edit Location
-2. Toggle "Self Pickup" on
-3. Add one or more addresses with labels (e.g., "Airport Office — 123 Airport Rd")
-4. Operating hours and fees still apply as normal
+### Summary of behavior change
+- **Before**: Deposit automatically applied to fuel → customer can't get full deposit refund on credit card
+- **After**: Deposit NOT applied to fuel by default → admin sees fuel charges as a separate collectible item → can refund full deposit and collect fuel cost via cash/card separately. Admin can still toggle ON to apply deposit to fuel if preferred.
 
