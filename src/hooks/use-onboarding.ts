@@ -71,6 +71,12 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
     navigateTo: "/settings?tab=seasons", type: "settings", tabId: "seasons",
   },
   {
+    id: "communication", title: "Communication",
+    description: "Set up client reminders",
+    guidance: "Configure automated email reminders that are sent to clients before pickup or dropoff. Set the timing, customize the email template with placeholders, and keep your customers informed automatically.",
+    navigateTo: "/settings?tab=communication", type: "settings", tabId: "communication",
+  },
+  {
     id: "add-car-model", title: "Add Car Model",
     description: "Create your first car model",
     guidance: "Head to your Fleet page and click 'Add Car Model' to create your first vehicle model. Set the brand, model name, daily rate, deposit amount, and upload a photo.",
