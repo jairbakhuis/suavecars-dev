@@ -860,13 +860,24 @@ export function ReturnPaymentStep({
                 <span className="text-destructive">-{formatCurrency(form.depositRefundAmount)}</span>
               </div>
             )}
-            <Separator />
-            <div className="flex justify-between font-bold text-lg">
-              <span>Net to Collect</span>
-              <span className={totalCustomerOwes - (form.refundDeposit ? form.depositRefundAmount : 0) >= 0 ? "text-green-600" : "text-destructive"}>
-                {formatCurrency(totalCustomerOwes - (form.refundDeposit ? form.depositRefundAmount : 0))}
-              </span>
+            {/* Total charges line */}
+            <div className="flex justify-between text-sm font-medium">
+              <span>Total Charges</span>
+              <span>{formatCurrency(remainingRental + totalDamageCost + fuelCharge + totalExtraCharges)}</span>
             </div>
+            <Separator />
+            {(() => {
+              const netAmount = totalCustomerOwes - (form.refundDeposit ? form.depositRefundAmount : 0);
+              const isRefund = netAmount < 0;
+              return (
+                <div className="flex justify-between font-bold text-lg">
+                  <span>{isRefund ? "Net to Refund" : "Net to Collect"}</span>
+                  <span className={isRefund ? "text-destructive" : "text-green-600"}>
+                    {isRefund ? "-" : ""}{formatCurrency(Math.abs(netAmount))}
+                  </span>
+                </div>
+              );
+            })()}
           </div>
         </CardContent>
       </Card>
