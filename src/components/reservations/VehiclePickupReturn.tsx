@@ -221,19 +221,21 @@ export function VehiclePickupReturn({
   useEffect(() => {
     if (isReturn) {
       const totalDamageCost = damageMarkers.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
-      const totalCharges = totalDamageCost + fuelCharge;
+      // Apply deposit to damages by default, but NOT to fuel — allows full deposit refund for credit card payments
+      const dmgApplied = totalDamageCost > 0 && depositReceived > 0 ? Math.min(depositReceived, totalDamageCost) : 0;
+      const remainingAfterDmg = Math.max(0, depositReceived - dmgApplied);
       setReturnPaymentForm(prev => ({
         ...prev,
         applyDepositToDamages: totalDamageCost > 0 && depositReceived > 0,
-        depositAppliedAmount: totalDamageCost > 0 ? Math.min(depositReceived, totalDamageCost) : 0,
-        applyDepositToFuel: fuelCharge > 0 && depositReceived > totalDamageCost,
-        depositAppliedToFuel: fuelCharge > 0 ? Math.min(Math.max(0, depositReceived - totalDamageCost), fuelCharge) : 0,
-        refundDeposit: totalCharges === 0 || depositReceived > totalCharges,
-        depositRefundAmount: totalCharges === 0 ? depositReceived : Math.max(0, depositReceived - totalCharges),
+        depositAppliedAmount: dmgApplied,
+        applyDepositToFuel: false,
+        depositAppliedToFuel: 0,
+        refundDeposit: remainingAfterDmg > 0,
+        depositRefundAmount: remainingAfterDmg,
         collectDamagePayment: totalDamageCost > depositReceived,
         damagePaymentAmount: Math.max(0, totalDamageCost - depositReceived),
-        collectFuelPayment: fuelCharge > 0 && fuelCharge > Math.max(0, depositReceived - totalDamageCost),
-        fuelPaymentAmount: Math.max(0, fuelCharge - Math.max(0, depositReceived - totalDamageCost)),
+        collectFuelPayment: fuelCharge > 0,
+        fuelPaymentAmount: fuelCharge,
       }));
     }
   }, [damageMarkers, isReturn, depositReceived, fuelCharge]);

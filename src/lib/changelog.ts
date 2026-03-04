@@ -11,6 +11,17 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.7.4",
+    date: "2026-03-04",
+    title: "Independent Fuel Charge Collection at Return",
+    changes: [
+      "Fuel charges are no longer automatically deducted from the security deposit at vehicle return — admins can now toggle 'Apply deposit to fuel charges' independently",
+      "New default behavior: fuel charges are collected separately, allowing full deposit refund to credit card customers",
+      "Added 'Apply deposit to fuel charges' toggle in the return payment step, visible when there is remaining deposit after damage allocation",
+      "Toggling the damage deposit no longer auto-applies leftover deposit to fuel — each charge category is controlled independently",
+    ],
+  },
+  {
     version: "1.7.3",
     date: "2026-03-04",
     title: "Zoho Export, Return Location Fix & Cleanup",
