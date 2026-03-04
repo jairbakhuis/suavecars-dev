@@ -1440,7 +1440,7 @@ serve(async (req) => {
       const cancelCompanyName = getCancelSetting("email_sender_name", getCancelSetting("business_name", getCancelSetting("company_name", "Car Rental")));
       const cancelReplyTo = (getCancelSetting("email_reply_to", getCancelSetting("business_email", getCancelSetting("company_email"))) || "").trim() || undefined;
       const cancelCurrencyCode = getCancelSetting("currency", "EUR");
-      const cancelCurrencySymbols: Record<string, string> = { EUR: "€", USD: "$", XCG: "ƒ" };
+      const cancelCurrencySymbols: Record<string, string> = { EUR: "€", USD: "$", XCG: "cg" };
       const cancelCs = cancelCurrencySymbols[cancelCurrencyCode] || cancelCurrencyCode + " ";
       const cancelFmt = (amount: number) => `${cancelCs}${amount.toFixed(2)}`;
 
