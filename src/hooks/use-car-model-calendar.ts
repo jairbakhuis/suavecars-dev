@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { startOfMonth, endOfMonth, addMonths, eachDayOfInterval, isSameDay } from "date-fns";
+import { getBufferedEndTime } from "@/lib/buffer-utils";
 
 export interface DayAvailability {
   date: Date;
@@ -12,15 +13,46 @@ export interface DayAvailability {
 // Fetch calendar availability for a car model over a month range
 export function useCarModelCalendarAvailability(
   modelId: string | undefined,
-  viewMonth: Date
+  viewMonth: Date,
+  tenantId?: string | null
 ) {
   const monthStart = startOfMonth(viewMonth);
   const monthEnd = endOfMonth(addMonths(viewMonth, 1)); // Fetch 2 months
 
   return useQuery({
-    queryKey: ["car-model-calendar", modelId, monthStart.toISOString()],
+    queryKey: ["car-model-calendar", modelId, monthStart.toISOString(), tenantId],
     queryFn: async (): Promise<DayAvailability[]> => {
       if (!modelId) return [];
+
+      // Fetch buffer settings
+      let bufferHours = 0;
+      let closingTime: string | null = null;
+      let openingTime: string | null = null;
+      
+      if (tenantId) {
+        const { data: bufferSetting } = await supabase
+          .from("business_settings")
+          .select("value")
+          .eq("tenant_id", tenantId)
+          .eq("key", "operational_buffer_hours")
+          .maybeSingle();
+        
+        bufferHours = parseFloat(bufferSetting?.value || "0") || 0;
+        
+        if (bufferHours > 0) {
+          const { data: locations } = await supabase
+            .from("pickup_locations")
+            .select("opening_time, closing_time")
+            .eq("tenant_id", tenantId)
+            .eq("is_active", true)
+            .limit(1);
+          
+          if (locations && locations.length > 0) {
+            openingTime = locations[0].opening_time;
+            closingTime = locations[0].closing_time;
+          }
+        }
+      }
 
       // Get all vehicles of this model
       const { data: vehicles, error: vehiclesError } = await supabase
@@ -31,7 +63,6 @@ export function useCarModelCalendarAvailability(
 
       if (vehiclesError) throw vehiclesError;
       if (!vehicles || vehicles.length === 0) {
-        // No vehicles - all days unavailable
         return eachDayOfInterval({ start: monthStart, end: monthEnd }).map((date) => ({
           date,
           available: false,
@@ -42,13 +73,17 @@ export function useCarModelCalendarAvailability(
 
       const vehicleIds = vehicles.map((v) => v.id);
 
+      // Fetch wider range to account for buffer
+      const fetchStart = new Date(monthStart);
+      fetchStart.setDate(fetchStart.getDate() - 2);
+
       // Get all reservations for these vehicles in the date range
       const { data: reservations, error: resError } = await supabase
         .from("reservations")
         .select("vehicle_id, start_date, end_date")
         .in("vehicle_id", vehicleIds)
         .not("status", "in", '("cancelled","completed")')
-        .gte("end_date", monthStart.toISOString())
+        .gte("end_date", fetchStart.toISOString())
         .lte("start_date", monthEnd.toISOString());
 
       if (resError) throw resError;
@@ -57,19 +92,21 @@ export function useCarModelCalendarAvailability(
       const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
       
       return days.map((date) => {
-        // Count how many vehicles are reserved on this day
         const reservedOnDay = new Set<string>();
         
         reservations?.forEach((res) => {
           const resStart = new Date(res.start_date);
           resStart.setHours(0, 0, 0, 0);
           const resEnd = new Date(res.end_date);
-          resEnd.setHours(23, 59, 59, 999);
+          
+          // Apply buffer to end time
+          const bufferedEnd = getBufferedEndTime(resEnd, bufferHours, closingTime, openingTime);
+          bufferedEnd.setHours(23, 59, 59, 999);
           
           const checkDate = new Date(date);
           checkDate.setHours(12, 0, 0, 0);
           
-          if (checkDate >= resStart && checkDate <= resEnd) {
+          if (checkDate >= resStart && checkDate <= bufferedEnd) {
             reservedOnDay.add(res.vehicle_id);
           }
         });
@@ -85,7 +122,7 @@ export function useCarModelCalendarAvailability(
       });
     },
     enabled: !!modelId,
-    staleTime: 30000, // 30 seconds
+    staleTime: 30000,
   });
 }
 

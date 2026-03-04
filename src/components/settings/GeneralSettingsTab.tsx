@@ -45,6 +45,7 @@ export function GeneralSettingsTab() {
   const [dualCurrencyEnabled, setDualCurrencyEnabled] = useState(false);
   const [dualCurrencyCode, setDualCurrencyCode] = useState("");
   const [gracePeriodHours, setGracePeriodHours] = useState("0");
+  const [operationalBufferHours, setOperationalBufferHours] = useState("0");
   const [minReservationDays, setMinReservationDays] = useState("1");
   const [openingHoursWeekdays, setOpeningHoursWeekdays] = useState("8:00 - 17:00");
   const [openingHoursSaturday, setOpeningHoursSaturday] = useState("8:00 - 17:00");
@@ -107,6 +108,9 @@ export function GeneralSettingsTab() {
 
     const gracePeriodSetting = settings?.find((s) => s.key === "grace_period_hours");
     if (gracePeriodSetting) setGracePeriodHours(gracePeriodSetting.value);
+
+    const bufferSetting = settings?.find((s) => s.key === "operational_buffer_hours");
+    if (bufferSetting) setOperationalBufferHours(bufferSetting.value);
 
     const minResDaysSetting = settings?.find((s) => s.key === "min_reservation_days");
     if (minResDaysSetting) setMinReservationDays(minResDaysSetting.value);
@@ -298,6 +302,15 @@ export function GeneralSettingsTab() {
       return;
     }
     autoSave("grace_period_hours", gracePeriodHours);
+  };
+
+  const handleOperationalBufferBlur = () => {
+    const hours = parseFloat(operationalBufferHours);
+    if (isNaN(hours) || hours < 0 || hours > 48) {
+      toast.error(t("settings.operationalBufferInvalid", "Please enter a valid buffer time (0-48 hours)"));
+      return;
+    }
+    autoSave("operational_buffer_hours", operationalBufferHours);
   };
 
   const handleMinReservationDaysBlur = () => {
@@ -883,6 +896,40 @@ export function GeneralSettingsTab() {
               />
               <p className="text-sm text-muted-foreground">
                 {t("settings.gracePeriodHint", "Set to 0 for no grace period. Example: with a 2-hour grace period, a return up to 2 hours past the 24-hour mark won't be charged as an extra day.")}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Operational Buffer Time */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="h-5 w-5" />
+            {t("settings.operationalBuffer", "Operational Buffer Time")}
+          </CardTitle>
+          <CardDescription>
+            {t("settings.operationalBufferDescription", "Set the minimum hours between a vehicle's return and its next availability. This ensures time for cleaning and inspection between rentals.")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 max-w-sm">
+            <div className="space-y-2">
+              <Label htmlFor="operational-buffer">{t("settings.operationalBufferLabel", "Buffer time (hours)")}</Label>
+              <Input
+                id="operational-buffer"
+                type="number"
+                min="0"
+                max="48"
+                step="0.5"
+                value={operationalBufferHours}
+                onChange={(e) => setOperationalBufferHours(e.target.value)}
+                onBlur={handleOperationalBufferBlur}
+                placeholder="0"
+              />
+              <p className="text-sm text-muted-foreground">
+                {t("settings.operationalBufferHint", "Set to 0 for no buffer. Example: with a 4-hour buffer, if a car is returned at 9:00, it won't be available until 13:00. If the buffer extends past closing time, the vehicle becomes available at the next opening time.")}
               </p>
             </div>
           </div>
