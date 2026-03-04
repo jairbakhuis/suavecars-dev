@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,7 +34,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { CalendarIcon, UserPlus, ChevronsUpDown, Check } from "lucide-react";
+import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2 } from "lucide-react";
 import { countries } from "@/lib/countries";
 import { format, addDays } from "date-fns";
 import { calculateRentalDays } from "@/lib/pricing-utils";
@@ -537,6 +538,45 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
         </div>
       </div>
 
+
+      {/* Biller Toggle */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-muted-foreground" />
+            <Label>Biller</Label>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">
+              {state.has_separate_biller ? "Separate biller" : "Same as driver"}
+            </span>
+            <Switch
+              checked={state.has_separate_biller}
+              onCheckedChange={(checked) => setState((prev) => ({ ...prev, has_separate_biller: checked }))}
+            />
+          </div>
+        </div>
+        {state.has_separate_biller && (
+          <div className="space-y-3 rounded-lg border bg-muted/50 p-3">
+            <Input
+              placeholder="Biller / Company Name *"
+              value={state.biller_name}
+              onChange={(e) => setState((prev) => ({ ...prev, biller_name: e.target.value }))}
+            />
+            <Input
+              placeholder="Biller Email *"
+              type="email"
+              value={state.biller_email}
+              onChange={(e) => setState((prev) => ({ ...prev, biller_email: e.target.value }))}
+            />
+            <Input
+              placeholder="Biller Address"
+              value={state.biller_address}
+              onChange={(e) => setState((prev) => ({ ...prev, biller_address: e.target.value }))}
+            />
+          </div>
+        )}
+      </div>
 
       {/* Notes */}
       <div className="space-y-2">
