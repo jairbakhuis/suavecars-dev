@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -57,7 +57,31 @@ export function ClientDetailsDialog({
   const [reservationDialogOpen, setReservationDialogOpen] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [licenseImagePreview, setLicenseImagePreview] = useState<string | null>(null);
+  const [signedLicenseUrl, setSignedLicenseUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Generate signed URL for private driver license images
+  useEffect(() => {
+    const resolveSignedUrl = async () => {
+      if (!client?.driver_license_image_url) {
+        setSignedLicenseUrl(null);
+        return;
+      }
+      // If it's already a full URL (legacy data), use it directly
+      if (client.driver_license_image_url.startsWith("http")) {
+        setSignedLicenseUrl(client.driver_license_image_url);
+        return;
+      }
+      // Generate a signed URL (valid for 1 hour)
+      const { data, error } = await supabase.storage
+        .from("driver-license-images")
+        .createSignedUrl(client.driver_license_image_url, 3600);
+      if (!error && data?.signedUrl) {
+        setSignedLicenseUrl(data.signedUrl);
+      }
+    };
+    resolveSignedUrl();
+  }, [client?.driver_license_image_url]);
   const [editData, setEditData] = useState({
     first_name: "",
     last_name: "",
@@ -146,14 +170,10 @@ export function ClientDetailsDialog({
 
       if (uploadError) throw uploadError;
 
-      // Bucket is public - use direct public URL
-      const { data: publicUrlData } = supabase.storage
-        .from("driver-license-images")
-        .getPublicUrl(filePath);
-
+      // Store file path - use signed URLs to view
       await updateClient.mutateAsync({
         id: client.id,
-        driver_license_image_url: publicUrlData.publicUrl,
+        driver_license_image_url: filePath,
       });
 
       setLicenseImagePreview(URL.createObjectURL(file));
@@ -354,9 +374,9 @@ export function ClientDetailsDialog({
                 <div className="space-y-2">
                   <Label>Driver License Image</Label>
                   <div className="flex items-center gap-3">
-                    {(licenseImagePreview || client.driver_license_image_url) && (
+                    {(licenseImagePreview || signedLicenseUrl) && (
                       <img
-                        src={licenseImagePreview || client.driver_license_image_url || ""}
+                        src={licenseImagePreview || signedLicenseUrl || ""}
                         alt="License"
                         className="h-16 w-24 object-cover rounded border"
                       />
@@ -449,16 +469,16 @@ export function ClientDetailsDialog({
                         </span>
                       </div>
                     )}
-                    {client.driver_license_image_url ? (
+                    {signedLicenseUrl ? (
                       <div className="mt-2">
                         <a
-                          href={client.driver_license_image_url}
+                          href={signedLicenseUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-block"
                         >
                           <img
-                            src={client.driver_license_image_url}
+                            src={signedLicenseUrl}
                             alt="Driver License"
                             className="h-24 w-36 object-cover rounded border hover:opacity-80 transition-opacity cursor-pointer"
                           />

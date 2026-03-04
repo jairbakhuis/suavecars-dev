@@ -222,7 +222,7 @@ export default function Checkout() {
         }
       }
 
-      // Upload driver license image if provided (bucket is public - store direct URL)
+      // Upload driver license image if provided (bucket is private - store file path)
       let driverLicenseImageUrl: string | null = null;
       const newClientId = createId();
       const targetClientId = clientId || newClientId;
@@ -235,11 +235,8 @@ export default function Checkout() {
         if (uploadError) {
           console.error("License image upload failed:", uploadError);
         } else {
-          // Bucket is now public - use direct public URL
-          const { data: publicUrlData } = supabase.storage
-            .from("driver-license-images")
-            .getPublicUrl(filePath);
-          driverLicenseImageUrl = publicUrlData.publicUrl;
+          // Store the file path - admins will generate signed URLs to view
+          driverLicenseImageUrl = filePath;
         }
       }
 

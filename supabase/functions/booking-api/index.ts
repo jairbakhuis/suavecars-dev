@@ -851,12 +851,10 @@ async function handleUploadLicenseImage(supabase: any, tenantId: string, body: a
     return errorResponse("Failed to upload image", 500);
   }
 
-  const { data: urlData } = supabase.storage.from("driver-license-images").getPublicUrl(path);
-  const publicUrl = urlData?.publicUrl || "";
+  // Store file path instead of public URL - bucket is private
+  await supabase.from("clients").update({ driver_license_image_url: path }).eq("id", clientId);
 
-  await supabase.from("clients").update({ driver_license_image_url: publicUrl }).eq("id", clientId);
-
-  return jsonResponse({ success: true, url: publicUrl });
+  return jsonResponse({ success: true, url: path });
 }
 
 // ─── HTML WIDGET ──────────────────────────────────────────────
