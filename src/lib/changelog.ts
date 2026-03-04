@@ -11,6 +11,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.8",
+    date: "2026-03-04",
+    title: "Settlement PDF Improvements & Currency Fixes",
+    changes: [
+      "Fixed Caribbean Guilder (XCG) currency symbol — now displays 'cg' instead of 'ƒ' across all documents, emails, and the booking widget",
+      "Settlement PDF 'Deductions' section renamed to 'Charges' — now always shows individual fuel and damage line items with amounts so the biller can see exactly what's owed, even when charges are not deducted from the deposit",
+      "Added 'Total charges' summary line in the settlement breakdown when charges exist",
+      "When no charges apply, the settlement now cleanly shows 'Charges: None' instead of listing each category separately",
+      "Reduced vertical spacing in the settlement PDF for a tighter, more professional layout",
+      "Fixed 'Net to Collect' calculation at vehicle return — now correctly includes all customer obligations (rental, fuel, damages) even when individual 'collect now' toggles are off; deferred charges are labeled accordingly",
+      "Reservation wizard confirmation step now shows actual email recipients (To / CC) when a separate biller is configured",
+      "Success message after sending documents now lists both the primary recipient and CC addresses",
+    ],
+  },
+  {
     version: "1.7.5",
     date: "2026-03-04",
     title: "Separate Biller / Company Invoicing",
