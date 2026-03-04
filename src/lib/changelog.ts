@@ -11,6 +11,18 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.0",
+    date: "2026-03-04",
+    title: "Pickup & Drop-off Times Everywhere + Availability Refinements",
+    changes: [
+      "Pickup and drop-off times are now displayed on all PDFs — rental contracts, invoices, pickup inspections, and document packages",
+      "Reservation detail page in admin now shows exact pickup and return times alongside dates",
+      "Confirmation emails sent to clients now include the pickup and drop-off times",
+      "Improved vehicle availability logic — changing pickup or return time in the admin wizard now correctly recalculates available vehicles",
+      "Zero-buffer support — when no operational buffer is configured, vehicles become available immediately after the previous drop-off time",
+    ],
+  },
+  {
     version: "1.9",
     date: "2026-03-04",
     title: "Automated Client Reminders & Return Extra Charges",
