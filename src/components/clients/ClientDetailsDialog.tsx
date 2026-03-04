@@ -12,6 +12,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useUpdateClient, Client } from "@/hooks/use-clients";
 import { useReservations, Reservation } from "@/hooks/use-reservations";
 import { useContracts } from "@/hooks/use-contracts";
@@ -20,11 +26,13 @@ import { useBusinessSettings } from "@/hooks/use-settings";
 import { useTenant } from "@/contexts/TenantContext";
 import { useVehicleInspections } from "@/hooks/use-vehicle-inspections";
 import { useDamageReports } from "@/hooks/use-damage-reports";
+import { useCommunicationReminders } from "@/hooks/use-communication-reminders";
 import { ReservationDocumentsCard } from "./ReservationDocumentsCard";
 import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
 import {
   Phone,
   Mail,
@@ -38,6 +46,7 @@ import {
   CreditCard,
   Upload,
   ExternalLink,
+  Send,
 } from "lucide-react";
 
 interface ClientDetailsDialogProps {
@@ -51,6 +60,7 @@ export function ClientDetailsDialog({
   open,
   onOpenChange,
 }: ClientDetailsDialogProps) {
+  const { t } = useTranslation();
   const [isEditing, setIsEditing] = useState(false);
   const [expandedReservation, setExpandedReservation] = useState<string | null>(null);
   const [selectedReservation, setSelectedReservation] = useState<Reservation | null>(null);
@@ -58,6 +68,7 @@ export function ClientDetailsDialog({
   const [uploadingImage, setUploadingImage] = useState(false);
   const [licenseImagePreview, setLicenseImagePreview] = useState<string | null>(null);
   const [signedLicenseUrl, setSignedLicenseUrl] = useState<string | null>(null);
+  const [sendingReminder, setSendingReminder] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Generate signed URL for private driver license images
@@ -118,6 +129,28 @@ export function ClientDetailsDialog({
   const { tenantName } = useTenant();
   const { data: allInspections = [] } = useVehicleInspections();
   const { data: allDamageReports = [] } = useDamageReports();
+  const { data: reminders = [] } = useCommunicationReminders();
+  const activeReminders = reminders.filter((r) => r.is_active);
+
+  const handleSendReminder = async (reminderId: string, reservationId: string) => {
+    if (!client?.email) {
+      toast.error(t("communication.noEmail"));
+      return;
+    }
+    setSendingReminder(`${reminderId}-${reservationId}`);
+    try {
+      const { data, error } = await supabase.functions.invoke("send-reminder-emails", {
+        body: { reminderId, reservationId },
+      });
+      if (error) throw error;
+      toast.success(t("communication.reminderSent"));
+    } catch (error) {
+      console.error("Send reminder error:", error);
+      toast.error(t("communication.reminderSendFailed"));
+    } finally {
+      setSendingReminder(null);
+    }
+  };
 
   // Get settings values
   const customTemplate = settings.find((s) => s.key === "contract_template")?.value;
@@ -589,7 +622,39 @@ export function ClientDetailsDialog({
                       </div>
 
                       {isExpanded && (
-                        <div className="mt-4 pt-4 border-t">
+                        <div className="mt-4 pt-4 border-t space-y-3">
+                          {activeReminders.length > 0 && (
+                            <div className="flex justify-end">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={sendingReminder !== null}
+                                  >
+                                    <Send className="h-4 w-4 mr-1" />
+                                    {sendingReminder?.endsWith(reservation.id)
+                                      ? t("communication.sendingReminder")
+                                      : t("communication.sendReminder")}
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  {activeReminders.map((reminder) => (
+                                    <DropdownMenuItem
+                                      key={reminder.id}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleSendReminder(reminder.id, reservation.id);
+                                      }}
+                                    >
+                                      <Mail className="h-4 w-4 mr-2" />
+                                      {reminder.name}
+                                    </DropdownMenuItem>
+                                  ))}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+                          )}
                           <ReservationDocumentsCard
                             reservation={reservation}
                             contract={contract}

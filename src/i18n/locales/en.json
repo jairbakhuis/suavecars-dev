@@ -1290,5 +1290,40 @@
         "guidance": "You're almost done! Go to Reservations and click 'New Reservation' to create your first booking. Select a vehicle, set the dates, and add customer details."
       }
     }
+  },
+  "communication": {
+    "title": "Email Reminders",
+    "description": "Configure automated email reminders sent to clients before pickup or dropoff.",
+    "hint": "Reminders are sent automatically based on the configured timing. You can also send them manually from the client details.",
+    "addReminder": "Add Reminder",
+    "editReminder": "Edit Reminder",
+    "reminderName": "Name",
+    "reminderType": "Type",
+    "timing": "Timing",
+    "beforePickup": "Before Pickup",
+    "beforeDropoff": "Before Dropoff",
+    "timeValue": "Time Before",
+    "timeUnit": "Unit",
+    "hours": "hours",
+    "days": "days",
+    "before": "before",
+    "emailSubject": "Email Subject",
+    "emailBody": "Email Body",
+    "placeholders": "Available placeholders:",
+    "fieldRequired": "Please fill in all required fields",
+    "reminderCreated": "Reminder created",
+    "reminderUpdated": "Reminder updated",
+    "reminderDeleted": "Reminder deleted",
+    "saveFailed": "Failed to save reminder",
+    "deleteFailed": "Failed to delete reminder",
+    "updateFailed": "Failed to update reminder",
+    "deleteConfirm": "Delete this reminder?",
+    "noReminders": "No reminders configured yet.",
+    "sendReminder": "Send Reminder",
+    "sendingReminder": "Sending...",
+    "reminderSent": "Reminder sent successfully",
+    "reminderSendFailed": "Failed to send reminder",
+    "noActiveReminders": "No active reminders configured",
+    "noEmail": "Client has no email address"
   }
 }

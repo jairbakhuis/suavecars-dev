@@ -1290,5 +1290,40 @@
         "guidance": "U bent er bijna! Ga naar Reserveringen en klik op 'Nieuwe Reservering' om uw eerste boeking aan te maken. Selecteer een voertuig, stel de data in en voeg klantgegevens toe."
       }
     }
+  },
+  "communication": {
+    "title": "E-mailherinneringen",
+    "description": "Configureer automatische e-mailherinneringen die naar klanten worden gestuurd vóór ophalen of inleveren.",
+    "hint": "Herinneringen worden automatisch verzonden op basis van de ingestelde timing. U kunt ze ook handmatig versturen vanuit de klantgegevens.",
+    "addReminder": "Herinnering Toevoegen",
+    "editReminder": "Herinnering Bewerken",
+    "reminderName": "Naam",
+    "reminderType": "Type",
+    "timing": "Timing",
+    "beforePickup": "Vóór Ophalen",
+    "beforeDropoff": "Vóór Inleveren",
+    "timeValue": "Tijd Vooraf",
+    "timeUnit": "Eenheid",
+    "hours": "uren",
+    "days": "dagen",
+    "before": "vooraf",
+    "emailSubject": "E-mail Onderwerp",
+    "emailBody": "E-mail Tekst",
+    "placeholders": "Beschikbare variabelen:",
+    "fieldRequired": "Vul alle verplichte velden in",
+    "reminderCreated": "Herinnering aangemaakt",
+    "reminderUpdated": "Herinnering bijgewerkt",
+    "reminderDeleted": "Herinnering verwijderd",
+    "saveFailed": "Opslaan van herinnering mislukt",
+    "deleteFailed": "Verwijderen van herinnering mislukt",
+    "updateFailed": "Bijwerken van herinnering mislukt",
+    "deleteConfirm": "Deze herinnering verwijderen?",
+    "noReminders": "Nog geen herinneringen geconfigureerd.",
+    "sendReminder": "Herinnering Versturen",
+    "sendingReminder": "Verzenden...",
+    "reminderSent": "Herinnering succesvol verstuurd",
+    "reminderSendFailed": "Versturen van herinnering mislukt",
+    "noActiveReminders": "Geen actieve herinneringen geconfigureerd",
+    "noEmail": "Klant heeft geen e-mailadres"
   }
 }

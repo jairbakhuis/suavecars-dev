@@ -314,6 +314,63 @@ export type Database = {
           },
         ]
       }
+      communication_reminders: {
+        Row: {
+          created_at: string
+          email_body: string
+          email_subject: string
+          id: string
+          is_active: boolean
+          name: string
+          reminder_type: string
+          tenant_id: string
+          time_unit: string
+          time_value: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          email_body: string
+          email_subject: string
+          id?: string
+          is_active?: boolean
+          name: string
+          reminder_type: string
+          tenant_id: string
+          time_unit: string
+          time_value: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email_body?: string
+          email_subject?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          reminder_type?: string
+          tenant_id?: string
+          time_unit?: string
+          time_value?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "communication_reminders_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "communication_reminders_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       config_options: {
         Row: {
           category: string
@@ -965,6 +1022,49 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      reminder_logs: {
+        Row: {
+          id: string
+          reminder_id: string
+          reservation_id: string
+          sent_at: string
+        }
+        Insert: {
+          id?: string
+          reminder_id: string
+          reservation_id: string
+          sent_at?: string
+        }
+        Update: {
+          id?: string
+          reminder_id?: string
+          reservation_id?: string
+          sent_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reminder_logs_reminder_id_fkey"
+            columns: ["reminder_id"]
+            isOneToOne: false
+            referencedRelation: "communication_reminders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reminder_logs_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reminder_logs_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations_public"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       rental_extras: {
         Row: {
