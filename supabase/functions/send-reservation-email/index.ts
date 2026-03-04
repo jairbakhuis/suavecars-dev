@@ -2082,25 +2082,24 @@ serve(async (req) => {
 
     console.log("Sending email with separate Invoice and Contract PDF attachments...");
     
+    // Determine biller email from reservation or request body
+    const billerEmail = (reservation.has_separate_biller && reservation.biller_email)
+      ? reservation.biller_email
+      : (body?.billerEmail || null);
+
+    // When a separate biller exists, send TO biller and CC client
+    // Otherwise send TO client as usual
     const emailOptions: any = {
       from: `${emailSenderName} <noreply@suavecars.com>`,
-      to: [targetEmail],
+      to: billerEmail ? [billerEmail] : [targetEmail],
       subject: `Rental Documents - ${reservation.reservation_number}`,
       html: emailHtml,
       attachments,
     };
 
-    // CC biller if separate biller is configured
-    if (reservation.has_separate_biller && reservation.biller_email && reservation.biller_email !== targetEmail) {
-      emailOptions.cc = [reservation.biller_email];
-    }
-
-    // Also support billerEmail passed from the client (for public checkout flow before reservation is updated)
-    const billerEmailFromBody = (await (async () => {
-      try { return body?.billerEmail; } catch { return undefined; }
-    })()) || undefined;
-    if (!emailOptions.cc && billerEmailFromBody && billerEmailFromBody !== targetEmail) {
-      emailOptions.cc = [billerEmailFromBody];
+    // CC the client when sending to biller (so client still gets the docs)
+    if (billerEmail && billerEmail !== targetEmail) {
+      emailOptions.cc = [targetEmail];
     }
 
     // Add Reply-To if configured
