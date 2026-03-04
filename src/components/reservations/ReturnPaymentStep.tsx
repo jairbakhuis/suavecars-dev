@@ -854,30 +854,38 @@ export function ReturnPaymentStep({
                 <span>{formatCurrency(extrasDepositApplied)}</span>
               </div>
             )}
-            {form.refundDeposit && form.depositRefundAmount > 0 && (
-              <div className="flex justify-between">
-                <span>Refund: Deposit</span>
-                <span className="text-destructive">-{formatCurrency(form.depositRefundAmount)}</span>
-              </div>
-            )}
-            {/* Total charges line */}
+            {/* Gross total charges line */}
             <div className="flex justify-between text-sm font-medium">
               <span>Total Charges</span>
               <span>{formatCurrency(remainingRental + totalDamageCost + fuelCharge + totalExtraCharges)}</span>
             </div>
+            {/* Show deposit deduction if any deposit was applied to charges */}
+            {(depositApplied + fuelDepositApplied + extrasDepositApplied) > 0 && (
+              <div className="flex justify-between text-sm text-muted-foreground">
+                <span>Deposit Applied</span>
+                <span>-{formatCurrency(depositApplied + fuelDepositApplied + extrasDepositApplied)}</span>
+              </div>
+            )}
             <Separator />
             {(() => {
-              const netAmount = totalCustomerOwes - (form.refundDeposit ? form.depositRefundAmount : 0);
-              const isRefund = netAmount < 0;
+              const grossCharges = remainingRental + totalDamageCost + fuelCharge + totalExtraCharges;
+              const totalDepositApplied = depositApplied + fuelDepositApplied + extrasDepositApplied;
+              const netToCollect = grossCharges - totalDepositApplied;
               return (
                 <div className="flex justify-between font-bold text-lg">
-                  <span>{isRefund ? "Net to Refund" : "Net to Collect"}</span>
-                  <span className={isRefund ? "text-destructive" : "text-green-600"}>
-                    {isRefund ? "-" : ""}{formatCurrency(Math.abs(netAmount))}
+                  <span>Net to Collect</span>
+                  <span className="text-green-600">
+                    {formatCurrency(netToCollect)}
                   </span>
                 </div>
               );
             })()}
+            {form.refundDeposit && form.depositRefundAmount > 0 && (
+              <div className="flex justify-between text-sm font-medium text-destructive">
+                <span>Deposit to Refund (separately)</span>
+                <span>-{formatCurrency(form.depositRefundAmount)}</span>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
