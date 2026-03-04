@@ -61,6 +61,7 @@ export default function TenantManagement() {
     switch (status) {
       case "active": return "available" as const;
       case "trial": return "reserved" as const;
+      case "demo": return "reserved" as const;
       case "suspended": return "maintenance" as const;
       case "cancelled": return "rented" as const;
       default: return "reserved" as const;
@@ -203,13 +204,17 @@ export default function TenantManagement() {
                       <Select
                         value={t.subscription_status}
                         onValueChange={(val) =>
-                          updateTenant.mutate({ id: t.id, subscription_status: val as "active" | "trial" | "suspended" | "cancelled" })
+                          updateTenant.mutate({ id: t.id, subscription_status: val as "active" | "trial" | "demo" | "suspended" | "cancelled" })
                         }
                       >
                         <SelectTrigger className="h-8 w-28 text-xs">
                           <SelectValue>
                             <StatusBadge variant={getStatusVariant(t.subscription_status)}>
-                              {t.subscription_status === "suspended" ? "Blocked" : t.subscription_status.charAt(0).toUpperCase() + t.subscription_status.slice(1)}
+                              {t.subscription_status === "suspended"
+                                ? "Blocked"
+                                : t.subscription_status === "demo"
+                                  ? "Demo"
+                                  : t.subscription_status.charAt(0).toUpperCase() + t.subscription_status.slice(1)}
                             </StatusBadge>
                           </SelectValue>
                         </SelectTrigger>
@@ -224,6 +229,12 @@ export default function TenantManagement() {
                             <span className="flex items-center gap-2">
                               <span className="h-2 w-2 rounded-full bg-status-available inline-block" />
                               Active
+                            </span>
+                          </SelectItem>
+                          <SelectItem value="demo">
+                            <span className="flex items-center gap-2">
+                              <span className="h-2 w-2 rounded-full bg-status-reserved inline-block" />
+                              Demo
                             </span>
                           </SelectItem>
                           <SelectItem value="suspended">
