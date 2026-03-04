@@ -2090,6 +2090,19 @@ serve(async (req) => {
       attachments,
     };
 
+    // CC biller if separate biller is configured
+    if (reservation.has_separate_biller && reservation.biller_email && reservation.biller_email !== targetEmail) {
+      emailOptions.cc = [reservation.biller_email];
+    }
+
+    // Also support billerEmail passed from the client (for public checkout flow before reservation is updated)
+    const billerEmailFromBody = (await (async () => {
+      try { return body?.billerEmail; } catch { return undefined; }
+    })()) || undefined;
+    if (!emailOptions.cc && billerEmailFromBody && billerEmailFromBody !== targetEmail) {
+      emailOptions.cc = [billerEmailFromBody];
+    }
+
     // Add Reply-To if configured
     if (emailReplyTo) {
       emailOptions.reply_to = emailReplyTo;
