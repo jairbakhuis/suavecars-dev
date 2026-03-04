@@ -35,6 +35,12 @@ export interface WizardState {
   pickup_location_details: string;
   return_location_details: string;
   notes: string;
+  
+  // Biller
+  has_separate_biller: boolean;
+  biller_name: string;
+  biller_email: string;
+  biller_address: string;
   communication_preference: string;
   
   // Step 2: Extras & Discounts (multiple)
@@ -76,6 +82,10 @@ export const initialWizardState: WizardState = {
   return_location_details: "",
   notes: "",
   communication_preference: "email",
+  has_separate_biller: false,
+  biller_name: "",
+  biller_email: "",
+  biller_address: "",
   selectedExtras: [],
   discounts: [],
   signatureUrl: null,

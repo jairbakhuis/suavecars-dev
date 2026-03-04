@@ -24,7 +24,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, Car, CalendarIcon, MapPin } from "lucide-react";
+import { ArrowLeft, ArrowRight, Car, CalendarIcon, MapPin, Building2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { calculateRentalDays } from "@/lib/pricing-utils";
@@ -74,6 +75,10 @@ export default function Checkout() {
   const [pickupLocationDetails, setPickupLocationDetails] = useState(searchParams.get("locationDetails") || "");
   const [returnLocationId, setReturnLocationId] = useState<string>(returnLocationParam || locationId || "");
   const [sameAsPickup, setSameAsPickup] = useState(!returnLocationParam || returnLocationParam === locationId);
+  const [hasSeparateBiller, setHasSeparateBiller] = useState(false);
+  const [billerName, setBillerName] = useState("");
+  const [billerEmail, setBillerEmail] = useState("");
+  const [billerAddress, setBillerAddress] = useState("");
 
   const { data: vehicle, isLoading: vehicleLoading } = usePublicVehicle(vehicleId || undefined);
   const { data: extras, isLoading: extrasLoading } = usePublicExtras();
@@ -325,6 +330,10 @@ export default function Checkout() {
         notes: customerData.notes || null,
         communication_preference: customerData.communicationPreference || "email",
         pickup_location_details: pickupLocationDetails || null,
+        has_separate_biller: hasSeparateBiller,
+        biller_name: hasSeparateBiller ? billerName || null : null,
+        biller_email: hasSeparateBiller ? billerEmail || null : null,
+        biller_address: hasSeparateBiller ? billerAddress || null : null,
         ...(tenantId ? { tenant_id: tenantId } : {}),
       });
 
@@ -383,6 +392,7 @@ export default function Checkout() {
             reservationId: reservationId,
             contractId: contractId,
             recipientEmail: customerData.email,
+            billerEmail: hasSeparateBiller ? billerEmail : undefined,
             displayCurrency: displayCtx?.displayCurrency || undefined,
           },
         });
@@ -529,6 +539,54 @@ export default function Checkout() {
                     onSubmit={handleCustomerSubmit}
                     defaultValues={customerData || undefined}
                   >
+                    {/* Biller section inside the customer form */}
+                    <div className="space-y-3 border rounded-lg p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Building2 className="h-4 w-4 text-muted-foreground" />
+                          <Label className="font-medium text-sm">{t("booking.customerForm.biller", "Biller")}</Label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-muted-foreground">
+                            {hasSeparateBiller ? t("booking.customerForm.separateBiller", "Separate biller") : t("booking.customerForm.sameAsDriver", "Same as driver")}
+                          </span>
+                          <Switch
+                            checked={hasSeparateBiller}
+                            onCheckedChange={setHasSeparateBiller}
+                          />
+                        </div>
+                      </div>
+                      {hasSeparateBiller && (
+                        <div className="space-y-3">
+                          <div>
+                            <Label className="text-sm">{t("booking.customerForm.billerName", "Biller / Company Name")} *</Label>
+                            <Input
+                              value={billerName}
+                              onChange={(e) => setBillerName(e.target.value)}
+                              placeholder={t("booking.customerForm.billerNamePlaceholder", "Company name")}
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-sm">{t("booking.customerForm.billerEmail", "Biller Email")} *</Label>
+                            <Input
+                              type="email"
+                              value={billerEmail}
+                              onChange={(e) => setBillerEmail(e.target.value)}
+                              placeholder="billing@company.com"
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-sm">{t("booking.customerForm.billerAddress", "Biller Address")}</Label>
+                            <Input
+                              value={billerAddress}
+                              onChange={(e) => setBillerAddress(e.target.value)}
+                              placeholder={t("booking.customerForm.billerAddressPlaceholder", "Company address")}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
                     <div className="flex gap-4 pt-6">
                       <Button type="button" variant="outline" onClick={handleBack}>
                         <ArrowLeft className="h-4 w-4 mr-2" />

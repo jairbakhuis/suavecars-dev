@@ -217,6 +217,10 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         communication_preference: state.communication_preference || "email",
         pickup_location_details: state.pickup_location_details || null,
         return_location_details: state.return_location_details || null,
+        has_separate_biller: state.has_separate_biller,
+        biller_name: state.has_separate_biller ? state.biller_name || null : null,
+        biller_email: state.has_separate_biller ? state.biller_email || null : null,
+        biller_address: state.has_separate_biller ? state.biller_address || null : null,
       });
 
       // 2. Add selected extras

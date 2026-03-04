@@ -68,7 +68,7 @@ export function ReservationDetailsDialog({
           </TabsContent>
 
           <TabsContent value="client" className="mt-4">
-            <ClientInfoTab client={client} onUpdate={handleUpdate} />
+            <ClientInfoTab client={client} reservation={reservation} onUpdate={handleUpdate} />
           </TabsContent>
 
           <TabsContent value="contract" className="mt-4">

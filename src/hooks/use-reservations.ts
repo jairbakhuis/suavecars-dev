@@ -27,6 +27,10 @@ export interface Reservation {
   communication_preference: string;
   pickup_location_details: string | null;
   return_location_details: string | null;
+  has_separate_biller: boolean;
+  biller_name: string | null;
+  biller_email: string | null;
+  biller_address: string | null;
   tenant_id: string | null;
   created_at: string;
   updated_at: string;

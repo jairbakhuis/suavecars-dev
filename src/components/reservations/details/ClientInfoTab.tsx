@@ -30,10 +30,11 @@ import { toast } from "sonner";
 
 interface ClientInfoTabProps {
   client: Client | undefined;
+  reservation?: any;
   onUpdate: () => void;
 }
 
-export function ClientInfoTab({ client, onUpdate }: ClientInfoTabProps) {
+export function ClientInfoTab({ client, reservation, onUpdate }: ClientInfoTabProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editData, setEditData] = useState({
     first_name: "",
@@ -448,6 +449,34 @@ export function ClientInfoTab({ client, onUpdate }: ClientInfoTabProps) {
             <div>
               <Label className="text-muted-foreground">Notes</Label>
               <p className="text-sm mt-1">{client.notes}</p>
+            </div>
+          </>
+        )}
+
+        {reservation?.has_separate_biller && (
+          <>
+            <Separator />
+            <div className="space-y-3">
+              <Label className="text-muted-foreground font-medium flex items-center gap-1">
+                <CreditCard className="h-3.5 w-3.5" />
+                Biller Information
+              </Label>
+              <div className="grid md:grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-muted-foreground">Biller Name</Label>
+                  <p className="font-medium">{reservation.biller_name || "Not provided"}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Biller Email</Label>
+                  <p className="font-medium">{reservation.biller_email || "Not provided"}</p>
+                </div>
+              </div>
+              {reservation.biller_address && (
+                <div>
+                  <Label className="text-muted-foreground">Biller Address</Label>
+                  <p className="font-medium">{reservation.biller_address}</p>
+                </div>
+              )}
             </div>
           </>
         )}
