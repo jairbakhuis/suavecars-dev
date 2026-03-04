@@ -212,6 +212,11 @@ export function VehiclePickupReturn({
     depositAppliedToFuel: 0,
     collectFuelPayment: false,
     fuelPaymentAmount: 0,
+    extraCharges: [],
+    applyDepositToExtras: false,
+    depositAppliedToExtras: 0,
+    collectExtraPayment: false,
+    extraPaymentAmount: 0,
     paymentMethod: "",
     totalCollected: remainingRentalBalance,
     totalRefunded: depositReceived,
@@ -403,13 +408,15 @@ export function VehiclePickupReturn({
           // Create Final Settlement invoice
           const returnTaxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
           const totalDamageCost = damageMarkers.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
+          const totalExtraCharges = returnPaymentForm.extraCharges.reduce((sum, ec) => sum + (ec.amount || 0), 0);
           const depositAppliedToDamages = returnPaymentForm.applyDepositToDamages ? returnPaymentForm.depositAppliedAmount : 0;
           const depositAppliedToFuel = returnPaymentForm.applyDepositToFuel ? returnPaymentForm.depositAppliedToFuel : 0;
-          const totalDepositApplied = depositAppliedToDamages + depositAppliedToFuel;
+          const depositAppliedToExtras = returnPaymentForm.applyDepositToExtras ? returnPaymentForm.depositAppliedToExtras : 0;
+          const totalDepositApplied = depositAppliedToDamages + depositAppliedToFuel + depositAppliedToExtras;
           const depositRefunded = returnPaymentForm.refundDeposit ? returnPaymentForm.depositRefundAmount : 0;
           const depositHeld = reservation.deposit_amount || 0;
 
-          const totalCharges = totalDamageCost + fuelCharge;
+          const totalCharges = totalDamageCost + fuelCharge + totalExtraCharges;
           const hasSomethingToSettle = totalCharges > 0 || depositHeld > 0;
 
           if (hasSomethingToSettle) {
@@ -423,7 +430,8 @@ export function VehiclePickupReturn({
 
               const totalPaymentReceived =
                 (returnPaymentForm.collectDamagePayment ? returnPaymentForm.damagePaymentAmount : 0) +
-                (returnPaymentForm.collectFuelPayment ? returnPaymentForm.fuelPaymentAmount : 0);
+                (returnPaymentForm.collectFuelPayment ? returnPaymentForm.fuelPaymentAmount : 0) +
+                (returnPaymentForm.collectExtraPayment ? returnPaymentForm.extraPaymentAmount : 0);
 
               const isFullySettled = totalDepositApplied >= grossTotal || 
                 (totalAmount > 0 && totalPaymentReceived >= totalAmount) ||
@@ -434,6 +442,13 @@ export function VehiclePickupReturn({
               noteLines.push(`Deposit held: ${depositHeld}`);
               if (fuelCharge > 0) noteLines.push(`Fuel surcharge: ${fuelCharge} (${pickupFuelLabel} → ${returnFuelLabel}, ${fuelDifferenceEighths} × 1/8 tank)`);
               if (totalDamageCost > 0) noteLines.push(`Damage costs: ${totalDamageCost} (${damageMarkers.length} item(s))`);
+              // Extra charges - each as individual line
+              for (const ec of returnPaymentForm.extraCharges) {
+                if (ec.amount > 0 && ec.description) {
+                  noteLines.push(`Extra: ${ec.description}: ${ec.amount}`);
+                }
+              }
+              if (totalExtraCharges > 0) noteLines.push(`Extra charges total: ${totalExtraCharges}`);
               if (totalDepositApplied > 0) noteLines.push(`Deposit applied to charges: ${totalDepositApplied}`);
               if (depositRefunded > 0) noteLines.push(`Deposit refunded: ${depositRefunded} via ${returnPaymentForm.paymentMethod || "n/a"}`);
               if (totalAmount > 0 && totalPaymentReceived > 0) noteLines.push(`Amount collected from customer: ${totalPaymentReceived} via ${returnPaymentForm.paymentMethod || "n/a"}`);

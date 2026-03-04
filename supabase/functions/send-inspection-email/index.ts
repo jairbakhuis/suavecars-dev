@@ -811,6 +811,8 @@ function generateSettlementPDF(data: {
   fuelDescription?: string;
   damageCosts: number;
   damageCount: number;
+  extraCharges: Array<{ description: string; amount: number }>;
+  extraChargesTotal: number;
   depositApplied: number;
   depositRefunded: number;
   refundMethod?: string;
@@ -918,7 +920,7 @@ function generateSettlementPDF(data: {
   y += 5;
 
   // Charges section — always show individual items for clarity
-  const totalCharges = data.fuelSurcharge + data.damageCosts;
+  const totalCharges = data.fuelSurcharge + data.damageCosts + data.extraChargesTotal;
 
   doc.setFontSize(10);
   doc.setFont("helvetica", "bold");
@@ -950,6 +952,13 @@ function generateSettlementPDF(data: {
       addRow(`Damage costs (${data.damageCount} item${data.damageCount !== 1 ? "s" : ""})`, fmtWithDual(data.damageCosts), [220, 38, 38]);
     } else {
       addRow("Damage costs:", "None", [34, 139, 34]);
+    }
+
+    // Extra charges — render each as individual row
+    if (data.extraCharges && data.extraCharges.length > 0) {
+      for (const ec of data.extraCharges) {
+        addRow(`Extra: ${ec.description}`, fmtWithDual(ec.amount), [220, 38, 38]);
+      }
     }
 
     // Total charges line
@@ -1344,6 +1353,18 @@ serve(async (req) => {
         const collectMethodMatch = (noteLines.find((l: string) => l.startsWith("Amount collected")) || "").match(/via\s+(.+)/);
         const collectMethod = collectMethodMatch ? collectMethodMatch[1] : undefined;
 
+        // Parse extra charges from notes
+        const extraCharges: Array<{ description: string; amount: number }> = [];
+        for (const line of noteLines) {
+          if (line.startsWith("Extra:") && !line.startsWith("Extra charges total:")) {
+            const match = line.match(/^Extra:\s*(.+):\s*([\d.]+)$/);
+            if (match) {
+              extraCharges.push({ description: match[1].trim(), amount: parseFloat(match[2]) || 0 });
+            }
+          }
+        }
+        const extraChargesTotal = parseAmount(noteLines.find((l: string) => l.startsWith("Extra charges total:")) || "");
+
         const settlementPdf = generateSettlementPDF({
           invoiceNumber: settlementInvoice.invoice_number,
           reservationNumber: reservation.reservation_number,
@@ -1361,6 +1382,8 @@ serve(async (req) => {
           fuelDescription: fuelDesc || undefined,
           damageCosts,
           damageCount,
+          extraCharges,
+          extraChargesTotal,
           depositApplied,
           depositRefunded,
           refundMethod,
