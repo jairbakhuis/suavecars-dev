@@ -24,7 +24,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, Car, CalendarIcon, MapPin } from "lucide-react";
+import { ArrowLeft, ArrowRight, Car, CalendarIcon, MapPin, Building2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { calculateRentalDays } from "@/lib/pricing-utils";
@@ -74,6 +75,10 @@ export default function Checkout() {
   const [pickupLocationDetails, setPickupLocationDetails] = useState(searchParams.get("locationDetails") || "");
   const [returnLocationId, setReturnLocationId] = useState<string>(returnLocationParam || locationId || "");
   const [sameAsPickup, setSameAsPickup] = useState(!returnLocationParam || returnLocationParam === locationId);
+  const [hasSeparateBiller, setHasSeparateBiller] = useState(false);
+  const [billerName, setBillerName] = useState("");
+  const [billerEmail, setBillerEmail] = useState("");
+  const [billerAddress, setBillerAddress] = useState("");
 
   const { data: vehicle, isLoading: vehicleLoading } = usePublicVehicle(vehicleId || undefined);
   const { data: extras, isLoading: extrasLoading } = usePublicExtras();
@@ -325,6 +330,10 @@ export default function Checkout() {
         notes: customerData.notes || null,
         communication_preference: customerData.communicationPreference || "email",
         pickup_location_details: pickupLocationDetails || null,
+        has_separate_biller: hasSeparateBiller,
+        biller_name: hasSeparateBiller ? billerName || null : null,
+        biller_email: hasSeparateBiller ? billerEmail || null : null,
+        biller_address: hasSeparateBiller ? billerAddress || null : null,
         ...(tenantId ? { tenant_id: tenantId } : {}),
       });
 
@@ -383,6 +392,7 @@ export default function Checkout() {
             reservationId: reservationId,
             contractId: contractId,
             recipientEmail: customerData.email,
+            billerEmail: hasSeparateBiller ? billerEmail : undefined,
             displayCurrency: displayCtx?.displayCurrency || undefined,
           },
         });
