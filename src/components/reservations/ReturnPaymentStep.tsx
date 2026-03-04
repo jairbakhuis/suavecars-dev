@@ -83,10 +83,14 @@ export function ReturnPaymentStep({
   const remainingDepositAfterAll = Math.max(0, remainingDepositAfterDamages - fuelDepositApplied);
   const remainingFuelCost = Math.max(0, fuelCharge - fuelDepositApplied);
 
-  const totalToCollect = 
+  // Total actually being collected in cash now (based on "collect now" toggles)
+  const totalCollectingNow = 
     (form.collectRemainingRental ? form.remainingRentalAmount : 0) +
     (form.collectDamagePayment ? form.damagePaymentAmount : 0) +
     (form.collectFuelPayment ? form.fuelPaymentAmount : 0);
+
+  // Total customer obligation (always includes all charges regardless of collect toggles)
+  const totalCustomerOwes = remainingRental + remainingDamageCost + remainingFuelCost;
   
   const updateTotals = (updates: Partial<ReturnPaymentFormData>) => {
     const newForm = { ...form, ...updates };
@@ -116,6 +120,7 @@ export function ReturnPaymentStep({
       (newForm.collectRemainingRental ? newForm.remainingRentalAmount : 0) +
       (newForm.collectDamagePayment ? newForm.damagePaymentAmount : 0) +
       (newForm.collectFuelPayment ? newForm.fuelPaymentAmount : 0);
+    // Note: totalCollected in form tracks cash collected; net display uses totalCustomerOwes
     const toRefund = newForm.refundDeposit ? newForm.depositRefundAmount : 0;
     
     onChange({
@@ -542,7 +547,7 @@ export function ReturnPaymentStep({
       )}
 
       {/* Payment Method */}
-      {(totalToCollect > 0 || (form.refundDeposit && form.depositRefundAmount > 0)) && (
+      {(totalCollectingNow > 0 || totalCustomerOwes > 0 || (form.refundDeposit && form.depositRefundAmount > 0)) && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2">
@@ -586,22 +591,28 @@ export function ReturnPaymentStep({
         </CardHeader>
         <CardContent>
           <div className="space-y-2 text-sm">
-            {form.collectRemainingRental && form.remainingRentalAmount > 0 && (
+            {remainingRental > 0 && (
               <div className="flex justify-between">
-                <span>Collect: Rental Balance</span>
-                <span className="text-green-600">+{formatCurrency(form.remainingRentalAmount)}</span>
+                <span>Rental Balance{!form.collectRemainingRental ? " (deferred)" : ""}</span>
+                <span className={form.collectRemainingRental ? "text-green-600" : "text-muted-foreground"}>
+                  +{formatCurrency(remainingRental)}
+                </span>
               </div>
             )}
-            {form.collectDamagePayment && form.damagePaymentAmount > 0 && (
+            {remainingDamageCost > 0 && (
               <div className="flex justify-between">
-                <span>Collect: Damage Charges</span>
-                <span className="text-green-600">+{formatCurrency(form.damagePaymentAmount)}</span>
+                <span>Damage Charges{!form.collectDamagePayment ? " (deferred)" : ""}</span>
+                <span className={form.collectDamagePayment ? "text-green-600" : "text-muted-foreground"}>
+                  +{formatCurrency(remainingDamageCost)}
+                </span>
               </div>
             )}
-            {form.collectFuelPayment && form.fuelPaymentAmount > 0 && (
+            {remainingFuelCost > 0 && (
               <div className="flex justify-between">
-                <span>Collect: Fuel Charges</span>
-                <span className="text-green-600">+{formatCurrency(form.fuelPaymentAmount)}</span>
+                <span>Fuel Charges{!form.collectFuelPayment ? " (deferred)" : ""}</span>
+                <span className={form.collectFuelPayment ? "text-green-600" : "text-muted-foreground"}>
+                  +{formatCurrency(remainingFuelCost)}
+                </span>
               </div>
             )}
             {form.applyDepositToDamages && form.depositAppliedAmount > 0 && (
@@ -625,8 +636,8 @@ export function ReturnPaymentStep({
             <Separator />
             <div className="flex justify-between font-bold text-lg">
               <span>Net to Collect</span>
-              <span className={totalToCollect - (form.refundDeposit ? form.depositRefundAmount : 0) >= 0 ? "text-green-600" : "text-destructive"}>
-                {formatCurrency(totalToCollect - (form.refundDeposit ? form.depositRefundAmount : 0))}
+              <span className={totalCustomerOwes - (form.refundDeposit ? form.depositRefundAmount : 0) >= 0 ? "text-green-600" : "text-destructive"}>
+                {formatCurrency(totalCustomerOwes - (form.refundDeposit ? form.depositRefundAmount : 0))}
               </span>
             </div>
           </div>
