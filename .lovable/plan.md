@@ -1,47 +1,60 @@
 
 
-## Plan: Self-Pickup Location Type with Multiple Addresses
+## Plan: Add Extra Charges to Vehicle Return Flow
 
-### Concept
-Add a new location type "Self Pickup" that tenants can configure. Instead of a single address, self-pickup locations can have multiple addresses. When a customer selects a self-pickup location, they see the address directly (if one) or choose from a dropdown (if multiple).
+### Problem
+At vehicle return, tenants sometimes need to charge for items beyond fuel and damage (e.g., cleaning fee, late return fee, toll charges). Currently the return payment step only supports automated fuel charges and damage charges. There is no way to add ad-hoc line items.
 
-### Database Change
-Add two columns to `pickup_locations`:
-- `is_self_pickup` (boolean, default false) — marks a location as self-pickup type
-- `self_pickup_addresses` (jsonb, default '[]') — array of address objects: `[{ "label": "Main Office", "address": "123 Street, City" }]`
+### Design
+
+**1. Update `ReturnPaymentFormData` interface** (`ReturnPaymentStep.tsx`)
+- Add `extraCharges: Array<{ id: string; description: string; amount: number }>` to the form data type.
+
+**2. Update `ReturnPaymentStep` component** (`ReturnPaymentStep.tsx`)
+- Redesign the page as a single consolidated view: a unified "Charges" card that lists all charge categories as rows (rental balance, each damage item, fuel charge, and extra charges) in a clean table-like layout.
+- Add an "Add Extra Charge" section at the bottom with a description input and amount input, plus a button to add rows. Each row gets a delete button.
+- Include extra charges in the deposit waterfall logic: add a toggle "Apply deposit to extra charges" and "Collect extra charges now" similar to fuel/damage.
+- Update `totalCustomerOwes` to include the sum of extra charges.
+- Update `updateTotals` to cascade deposit allocation: damages → fuel → extra charges.
+
+**3. Update `VehiclePickupReturn.tsx`**
+- Initialize `extraCharges: []` in the `returnPaymentForm` state.
+- Include extra charges total in `totalCharges` when building the settlement invoice.
+- Add extra charge lines to the settlement invoice notes (e.g., `Extra charge: Cleaning fee: 50`).
+- Include extra charges in the `needsReturnPaymentStep` condition.
+
+**4. Update settlement PDF generation** (`send-inspection-email/index.ts`)
+- Add `extraCharges` to the `generateSettlementPDF` data interface.
+- Render each extra charge as an individual row in the "Charges" section.
+- Parse extra charge lines from settlement notes when reconstructing data for the PDF.
+
+**5. Update `needsReturnPaymentStep` logic**
+- The return payment step should always show when there's a deposit to handle OR any charges exist, so extra charges added mid-flow will be included. Since extra charges are only added on the payment step itself, we ensure the step is available whenever there's a deposit (already the case).
+
+### Technical Details
+
+**Deposit waterfall order**: Damages → Fuel → Extra Charges → Refund remainder.
+
+**Settlement invoice notes format** (new lines):
+```
+Extra: Cleaning fee: 50
+Extra: Late return: 25
+Extra charges total: 75
+```
+
+**Form state shape**:
+```typescript
+extraCharges: Array<{
+  id: string;        // uuid for React keys
+  description: string;
+  amount: number;
+}>
+```
+
+**Settlement PDF**: Extra charges rendered as individual rows under the "Charges" section, between damage costs and total charges.
 
 ### Files to modify
-
-**1. Database migration** — add `is_self_pickup` and `self_pickup_addresses` columns to `pickup_locations`
-
-**2. `src/hooks/use-locations.ts`** — add `is_self_pickup` and `self_pickup_addresses` fields to the `PickupLocation` interface
-
-**3. `src/components/settings/LocationsSettingsTab.tsx`** — Admin UI changes:
-- Add a "Self Pickup" toggle in the location form
-- When enabled, hide the single address field and show a dynamic list where the tenant can add/remove multiple addresses (label + address pairs)
-- Show a badge "Self Pickup" in the locations table for self-pickup locations
-
-**4. `src/components/booking/BookingSearchForm.tsx`** — Public booking:
-- When a self-pickup location is selected, if it has 1 address: display it as info text
-- If it has multiple addresses: show a dropdown for the customer to pick the correct one
-- Store the selected self-pickup address in the `locationDetails` URL param (reuse existing field)
-
-**5. `src/pages/public/VehicleDetails.tsx`** — Same self-pickup address selection logic as the search form
-
-**6. `src/components/reservations/wizard/ReservationDetailsStep.tsx`** — Admin wizard:
-- When a self-pickup location is chosen, show the address selection (single display or dropdown) instead of the "requires customer address" input
-
-**7. `src/pages/public/Checkout.tsx`** — Display the selected self-pickup address in the booking summary
-
-### How it works for the customer
-1. Customer selects a location marked as "Self Pickup" 
-2. If the location has **one** address → the address is displayed as read-only info
-3. If the location has **multiple** addresses → a dropdown appears for the customer to select one
-4. The selected address is stored as `pickup_location_details` on the reservation (reusing the existing field)
-
-### How it works for the tenant
-1. Go to Settings → Locations → Add/Edit Location
-2. Toggle "Self Pickup" on
-3. Add one or more addresses with labels (e.g., "Airport Office — 123 Airport Rd")
-4. Operating hours and fees still apply as normal
+1. `src/components/reservations/ReturnPaymentStep.tsx` — redesign UI, add extra charges, update calculations
+2. `src/components/reservations/VehiclePickupReturn.tsx` — init state, include in settlement invoice creation
+3. `supabase/functions/send-inspection-email/index.ts` — parse extra charges from notes, render in PDF
 
