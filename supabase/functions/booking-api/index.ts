@@ -461,6 +461,12 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
   if (!customer.first_name || !customer.last_name || !customer.phone) {
     return errorResponse("Customer must have first_name, last_name, and phone");
   }
+  if (!customer.email) {
+    return errorResponse("Customer must have an email address");
+  }
+  if (!customer.driver_license_number || !customer.driver_license_expiry) {
+    return errorResponse("Customer must have driver_license_number and driver_license_expiry");
+  }
 
   const startDate = new Date(pickup_date);
   const endDate = new Date(return_date);
@@ -694,6 +700,10 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
       return_location_id: return_location_id || null,
       pickup_location_details: sanitize(body.pickup_location_details, 500) || null,
       communication_preference: customer.communication_preference || "email",
+      has_separate_biller: !!body.has_separate_biller,
+      biller_name: body.has_separate_biller ? sanitize(body.biller_name, 200) || null : null,
+      biller_email: body.has_separate_biller ? sanitize(body.biller_email, 255) || null : null,
+      biller_address: body.has_separate_biller ? sanitize(body.biller_address, 500) || null : null,
     })
     .select("id")
     .single();
@@ -1273,8 +1283,8 @@ input:focus,select:focus{outline:none;border-color:var(--primary)}
       <div class="field"><label>Phone *</label><input type="tel" id="c_phone" required /></div>
     </div>
     <div class="form-row">
-      <div class="field"><label>Date of Birth *</label><input type="date" id="c_dob" required /></div>
       <div class="field"><label>Country</label><input type="text" id="c_country" /></div>
+      <div class="field"><label>City</label><input type="text" id="c_city" /></div>
     </div>
     <div class="form-row">
       <div class="field"><label>Driver License Number *</label><input type="text" id="c_license" required /></div>
@@ -1295,6 +1305,21 @@ input:focus,select:focus{outline:none;border-color:var(--primary)}
     </div>
     <div class="field"><label>Address</label><input type="text" id="c_address" /></div>
     <div class="field"><label>Notes</label><textarea id="c_notes" rows="2" placeholder="Any special requests..."></textarea></div>
+    <div class="field hidden" id="biller_section">
+      <div style="margin-top:12px;padding:14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2)">
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:400;font-size:.9rem;margin-bottom:12px">
+          <input type="checkbox" id="c_separate_biller" style="width:18px;height:18px;accent-color:var(--primary);cursor:pointer" />
+          <span>Bill to a different person / company</span>
+        </label>
+        <div id="biller_fields" class="hidden">
+          <div class="form-row">
+            <div class="field"><label>Biller Name</label><input type="text" id="c_biller_name" placeholder="Company or person name" /></div>
+            <div class="field"><label>Biller Email</label><input type="email" id="c_biller_email" placeholder="billing@example.com" /></div>
+          </div>
+          <div class="field"><label>Biller Address</label><input type="text" id="c_biller_address" placeholder="Billing address" /></div>
+        </div>
+      </div>
+    </div>
     <div style="margin-top:16px;padding:14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2)">
       <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-weight:400;font-size:.9rem;line-height:1.4">
         <input type="checkbox" id="c_terms" style="margin-top:3px;width:18px;height:18px;accent-color:var(--primary);flex-shrink:0;cursor:pointer" />
@@ -1355,17 +1380,22 @@ function initDates() {
   const pd = document.getElementById('pickup_date');
   const rd = document.getElementById('return_date');
   const licExp = document.getElementById('c_license_expiry');
-  const dob = document.getElementById('c_dob');
   pd.min = today;
   rd.min = today;
   if (licExp) licExp.min = today;
-  if (dob) dob.max = today;
   // Default: tomorrow pickup, +3 days return
   const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
   const ret = new Date(); ret.setDate(ret.getDate() + 4);
   pd.value = tomorrow.toISOString().split('T')[0];
   rd.value = ret.toISOString().split('T')[0];
   pd.addEventListener('change', () => { if (rd.value < pd.value) rd.value = pd.value; rd.min = pd.value; });
+}
+
+function initBillerToggle() {
+  const cb = document.getElementById('c_separate_biller');
+  const fields = document.getElementById('biller_fields');
+  if (!cb || !fields) return;
+  cb.addEventListener('change', () => { fields.classList.toggle('hidden', !cb.checked); });
 }
 
 // License image upload handler
@@ -1577,12 +1607,16 @@ async function confirmBooking() {
       last_name: document.getElementById('c_last_name').value,
       email: document.getElementById('c_email').value,
       phone: document.getElementById('c_phone').value,
-      date_of_birth: document.getElementById('c_dob').value || undefined,
       country: document.getElementById('c_country').value || undefined,
+      city: document.getElementById('c_city').value || undefined,
       address: document.getElementById('c_address').value || undefined,
       driver_license_number: document.getElementById('c_license').value,
       driver_license_expiry: document.getElementById('c_license_expiry').value,
-    }
+    },
+    has_separate_biller: document.getElementById('c_separate_biller') && document.getElementById('c_separate_biller').checked,
+    biller_name: document.getElementById('c_biller_name') ? document.getElementById('c_biller_name').value : undefined,
+    biller_email: document.getElementById('c_biller_email') ? document.getElementById('c_biller_email').value : undefined,
+    biller_address: document.getElementById('c_biller_address') ? document.getElementById('c_biller_address').value : undefined,
   };
 
   try {
@@ -1639,7 +1673,7 @@ function goToStep(n) {
   }
   if (n === 3 && currentStep === 2) { clearError(); }
   if (n === 4 && currentStep === 3) {
-    const required = ['c_first_name','c_last_name','c_email','c_phone','c_license','c_license_expiry','c_dob'];
+    const required = ['c_first_name','c_last_name','c_email','c_phone','c_license','c_license_expiry'];
     for (const id of required) {
       if (!document.getElementById(id).value.trim()) {
         showError('Please fill in all required fields (*).'); return;
@@ -1648,9 +1682,6 @@ function goToStep(n) {
     const today = new Date().toISOString().split('T')[0];
     if (document.getElementById('c_license_expiry').value <= today) {
       showError('License expiry date must be in the future.'); return;
-    }
-    if (document.getElementById('c_dob').value >= today) {
-      showError('Date of birth must be in the past.'); return;
     }
     if (!document.getElementById('c_terms').checked) {
       showError('Please accept the Terms and Conditions.'); return;
@@ -1678,6 +1709,7 @@ function formatDate(d) { const dt = new Date(d+'T00:00:00'); return dt.toLocaleD
 initTimes();
 initDates();
 initLicenseUpload();
+initBillerToggle();
 loadLocations();
 </script>
 </body>
@@ -2208,7 +2240,7 @@ function handleGetEmbedScript(body: any) {
       var locations = (locationsData.locations || []).filter(function(l){return l.is_active !== false});
       var today = new Date().toISOString().split('T')[0];
 
-      var state = {step:1,pickup:'',returnD:'',pickupTime:'09:00',returnTime:'18:00',selectedCar:null,selectedExtras:[],pickupLoc:'',returnLoc:'',pickupLocDetails:'',termsAccepted:false,licenseImageData:null,licenseFileName:null,customer:{first_name:'',last_name:'',email:'',phone:'',date_of_birth:'',driver_license_number:'',driver_license_expiry:'',address:'',city:'',country:''},_error:''};
+      var state = {step:1,pickup:'',returnD:'',pickupTime:'09:00',returnTime:'18:00',selectedCar:null,selectedExtras:[],pickupLoc:'',returnLoc:'',pickupLocDetails:'',termsAccepted:false,licenseImageData:null,licenseFileName:null,hasSeparateBiller:false,billerName:'',billerEmail:'',billerAddress:'',customer:{first_name:'',last_name:'',email:'',phone:'',driver_license_number:'',driver_license_expiry:'',address:'',city:'',country:''},_error:''};
 
       function render(){
         var primaryColor = (settings.tenant && settings.tenant.primary_color) || '#3B82F6';
@@ -2327,7 +2359,7 @@ function handleGetEmbedScript(body: any) {
           html+='<h2>👤 Your Information</h2>';
           html+='<div class="bw-row"><div><label>First Name *</label><input id="bw-fn" value="'+escHtml(state.customer.first_name)+'" placeholder="John"></div><div><label>Last Name *</label><input id="bw-ln" value="'+escHtml(state.customer.last_name)+'" placeholder="Doe"></div></div>';
           html+='<div class="bw-row"><div><label>Email *</label><input type="email" id="bw-email" value="'+escHtml(state.customer.email)+'" placeholder="john@example.com"></div><div><label>Phone *</label><input type="tel" id="bw-phone" value="'+escHtml(state.customer.phone)+'" placeholder="+1 234 567 890"></div></div>';
-          html+='<div class="bw-row"><div><label>Date of Birth *</label><input type="date" id="bw-dob" value="'+escHtml(state.customer.date_of_birth)+'" max="'+today+'"></div><div><label>Country</label><input id="bw-country" value="'+escHtml(state.customer.country||"")+'" placeholder="e.g. Netherlands"></div></div>';
+          html+='<div class="bw-row"><div><label>Country</label><input id="bw-country" value="'+escHtml(state.customer.country||"")+'" placeholder="e.g. Netherlands"></div><div><label>City</label><input id="bw-city" value="'+escHtml(state.customer.city||"")+'" placeholder="Amsterdam"></div></div>';
 
           // Driver License section
           html+='<div style="border:1.5px solid #e8ecf1;border-radius:14px;padding:16px;margin:16px 0">';
@@ -2341,8 +2373,17 @@ function handleGetEmbedScript(body: any) {
           }
           html+='</div></div>';
 
-          html+='<div class="bw-row"><div><label>Address</label><input id="bw-addr" value="'+escHtml(state.customer.address)+'" placeholder="Street address"></div><div><label>City</label><input id="bw-city" value="'+escHtml(state.customer.city)+'" placeholder="Amsterdam"></div></div>';
+          html+='<div class="bw-field"><label>Address</label><input id="bw-addr" value="'+escHtml(state.customer.address)+'" placeholder="Street address"></div>';
           html+='<div class="bw-field"><label>Notes</label><textarea id="bw-notes" rows="2" placeholder="Any special requests..."></textarea></div>';
+
+          // Separate biller section
+          html+='<div style="margin-top:12px;padding:14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc">';
+          html+='<label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:400;font-size:.9rem;margin-bottom:'+(state.hasSeparateBiller?'12px':'0')+'"><input type="checkbox" id="bw-sep-biller" style="width:18px;height:18px;accent-color:'+primaryColor+';cursor:pointer"'+(state.hasSeparateBiller?' checked':'')+' /> Bill to a different person / company</label>';
+          if(state.hasSeparateBiller){
+            html+='<div class="bw-row"><div><label>Biller Name</label><input id="bw-biller-name" value="'+escHtml(state.billerName)+'" placeholder="Company or person name"></div><div><label>Biller Email</label><input type="email" id="bw-biller-email" value="'+escHtml(state.billerEmail)+'" placeholder="billing@example.com"></div></div>';
+            html+='<div class="bw-field"><label>Biller Address</label><input id="bw-biller-addr" value="'+escHtml(state.billerAddress)+'" placeholder="Billing address"></div>';
+          }
+          html+='</div>';
 
           // Terms checkbox
           html+='<div class="bw-terms"><label><input type="checkbox" id="bw-terms"'+(state.termsAccepted?' checked':'')+' /> I agree to the Terms and Conditions and confirm that the information provided is correct. *</label></div>';
@@ -2439,14 +2480,20 @@ function handleGetEmbedScript(body: any) {
             var ln=el.querySelector('#bw-ln');if(ln)state.customer.last_name=ln.value;
             var em=el.querySelector('#bw-email');if(em)state.customer.email=em.value;
             var ph=el.querySelector('#bw-phone');if(ph)state.customer.phone=ph.value;
-            var dob=el.querySelector('#bw-dob');if(dob)state.customer.date_of_birth=dob.value;
             var lic=el.querySelector('#bw-license');if(lic)state.customer.driver_license_number=lic.value;
             var licExp=el.querySelector('#bw-license-exp');if(licExp)state.customer.driver_license_expiry=licExp.value;
             var co=el.querySelector('#bw-country');if(co)state.customer.country=co.value;
             var ad=el.querySelector('#bw-addr');if(ad)state.customer.address=ad.value;
             var ci=el.querySelector('#bw-city');if(ci)state.customer.city=ci.value;
             var terms=el.querySelector('#bw-terms');if(terms)state.termsAccepted=terms.checked;
+            var sepBiller=el.querySelector('#bw-sep-biller');if(sepBiller)state.hasSeparateBiller=sepBiller.checked;
+            var bn=el.querySelector('#bw-biller-name');if(bn)state.billerName=bn.value;
+            var be=el.querySelector('#bw-biller-email');if(be)state.billerEmail=be.value;
+            var ba=el.querySelector('#bw-biller-addr');if(ba)state.billerAddress=ba.value;
           }
+          // Biller toggle re-render
+          var sepBillerCb=el.querySelector('#bw-sep-biller');
+          if(sepBillerCb) sepBillerCb.addEventListener('change',function(){saveForm();render();});
           el.querySelectorAll('.bw-extra').forEach(function(e){
             e.addEventListener('click',function(){
               var idx=parseInt(e.getAttribute('data-extidx'));
@@ -2471,9 +2518,8 @@ function handleGetEmbedScript(body: any) {
           var bookBtn=el.querySelector('#bw-book');
           if(bookBtn)bookBtn.addEventListener('click',function(){
             saveForm();
-            if(!state.customer.first_name||!state.customer.last_name||!state.customer.email||!state.customer.phone||!state.customer.date_of_birth||!state.customer.driver_license_number||!state.customer.driver_license_expiry){state._error='Please fill in all required fields (*).';render();return;}
+            if(!state.customer.first_name||!state.customer.last_name||!state.customer.email||!state.customer.phone||!state.customer.driver_license_number||!state.customer.driver_license_expiry){state._error='Please fill in all required fields (*).';render();return;}
             if(state.customer.driver_license_expiry<=today){state._error='License expiry must be in the future.';render();return;}
-            if(state.customer.date_of_birth>=today){state._error='Date of birth must be in the past.';render();return;}
             if(!state.termsAccepted){state._error='Please accept the Terms and Conditions.';render();return;}
             state._error='';
             bookBtn.disabled=true;bookBtn.textContent='Creating booking...';
@@ -2482,7 +2528,11 @@ function handleGetEmbedScript(body: any) {
               pickup_date:state.pickup+'T'+state.pickupTime+':00',
               return_date:state.returnD+'T'+state.returnTime+':00',
               customer:state.customer,
-              extras:state.selectedExtras.length?state.selectedExtras:undefined
+              extras:state.selectedExtras.length?state.selectedExtras:undefined,
+              has_separate_biller:state.hasSeparateBiller,
+              biller_name:state.hasSeparateBiller?state.billerName:undefined,
+              biller_email:state.hasSeparateBiller?state.billerEmail:undefined,
+              biller_address:state.hasSeparateBiller?state.billerAddress:undefined
             };
             if(state.pickupLoc) payload.pickup_location_id=state.pickupLoc;
             if(state.returnLoc) payload.return_location_id=state.returnLoc;
