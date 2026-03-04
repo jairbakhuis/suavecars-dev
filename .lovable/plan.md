@@ -1,60 +1,82 @@
 
 
-## Plan: Add Extra Charges to Vehicle Return Flow
+## Plan: Communication Reminders (Email Only + Manual Send)
 
-### Problem
-At vehicle return, tenants sometimes need to charge for items beyond fuel and damage (e.g., cleaning fee, late return fee, toll charges). Currently the return payment step only supports automated fuel charges and damage charges. There is no way to add ad-hoc line items.
+### Overview
+Add a "Communication" settings tab where tenants configure automated email reminders (before pickup / before dropoff). Also add a "Send Reminder" action in the client details dialog so tenants can manually trigger any configured reminder for a specific reservation.
 
-### Design
+### Database
 
-**1. Update `ReturnPaymentFormData` interface** (`ReturnPaymentStep.tsx`)
-- Add `extraCharges: Array<{ id: string; description: string; amount: number }>` to the form data type.
+**New table: `communication_reminders`**
 
-**2. Update `ReturnPaymentStep` component** (`ReturnPaymentStep.tsx`)
-- Redesign the page as a single consolidated view: a unified "Charges" card that lists all charge categories as rows (rental balance, each damage item, fuel charge, and extra charges) in a clean table-like layout.
-- Add an "Add Extra Charge" section at the bottom with a description input and amount input, plus a button to add rows. Each row gets a delete button.
-- Include extra charges in the deposit waterfall logic: add a toggle "Apply deposit to extra charges" and "Collect extra charges now" similar to fuel/damage.
-- Update `totalCustomerOwes` to include the sum of extra charges.
-- Update `updateTotals` to cascade deposit allocation: damages → fuel → extra charges.
+| Column | Type | Default |
+|--------|------|---------|
+| id | uuid PK | gen_random_uuid() |
+| tenant_id | uuid NOT NULL | |
+| name | text NOT NULL | |
+| reminder_type | text NOT NULL | `before_pickup` or `before_dropoff` |
+| time_value | integer NOT NULL | e.g. 24 |
+| time_unit | text NOT NULL | `hours` or `days` |
+| is_active | boolean | true |
+| email_subject | text NOT NULL | |
+| email_body | text NOT NULL | |
+| created_at / updated_at | timestamptz | now() |
 
-**3. Update `VehiclePickupReturn.tsx`**
-- Initialize `extraCharges: []` in the `returnPaymentForm` state.
-- Include extra charges total in `totalCharges` when building the settlement invoice.
-- Add extra charge lines to the settlement invoice notes (e.g., `Extra charge: Cleaning fee: 50`).
-- Include extra charges in the `needsReturnPaymentStep` condition.
+RLS: admin/super_admin can manage. No public access.
 
-**4. Update settlement PDF generation** (`send-inspection-email/index.ts`)
-- Add `extraCharges` to the `generateSettlementPDF` data interface.
-- Render each extra charge as an individual row in the "Charges" section.
-- Parse extra charge lines from settlement notes when reconstructing data for the PDF.
+**New table: `reminder_logs`** (dedup for automated sends)
 
-**5. Update `needsReturnPaymentStep` logic**
-- The return payment step should always show when there's a deposit to handle OR any charges exist, so extra charges added mid-flow will be included. Since extra charges are only added on the payment step itself, we ensure the step is available whenever there's a deposit (already the case).
+| Column | Type |
+|--------|------|
+| id | uuid PK |
+| reminder_id | uuid NOT NULL |
+| reservation_id | uuid NOT NULL |
+| sent_at | timestamptz | now() |
+| UNIQUE(reminder_id, reservation_id) |
 
-### Technical Details
+RLS: admin/super_admin only.
 
-**Deposit waterfall order**: Damages → Fuel → Extra Charges → Refund remainder.
+Update trigger on `communication_reminders` for `updated_at`.
 
-**Settlement invoice notes format** (new lines):
-```
-Extra: Cleaning fee: 50
-Extra: Late return: 25
-Extra charges total: 75
-```
+### Frontend
 
-**Form state shape**:
-```typescript
-extraCharges: Array<{
-  id: string;        // uuid for React keys
-  description: string;
-  amount: number;
-}>
-```
+**1. `CommunicationSettingsTab.tsx`** — new settings tab
+- Table listing reminders (name, type badge, timing, active toggle, edit/delete)
+- Add/Edit dialog: name, type select, time_value + time_unit, email subject, email body textarea
+- Placeholder hints shown below body: `{{client_name}}`, `{{vehicle}}`, `{{start_date}}`, `{{end_date}}`, `{{start_time}}`, `{{end_time}}`, `{{location}}`
+- Follows same CRUD pattern as ConfigOptionsTab
 
-**Settlement PDF**: Extra charges rendered as individual rows under the "Charges" section, between damage costs and total charges.
+**2. `use-communication-reminders.ts`** — standard CRUD hook
 
-### Files to modify
-1. `src/components/reservations/ReturnPaymentStep.tsx` — redesign UI, add extra charges, update calculations
-2. `src/components/reservations/VehiclePickupReturn.tsx` — init state, include in settlement invoice creation
-3. `supabase/functions/send-inspection-email/index.ts` — parse extra charges from notes, render in PDF
+**3. `Settings.tsx`** — add "Communication" tab between "Website" and "Maintenance"
+
+**4. Translations** — add keys in en.json and nl.json
+
+**5. `ClientDetailsDialog.tsx`** — add "Send Reminder" button per reservation
+- When expanded, show a dropdown/button next to each reservation that lists active reminders
+- Clicking one invokes the edge function to send that reminder immediately for that reservation
+- Shows toast on success/failure
+
+### Backend
+
+**New edge function: `send-reminder-emails/index.ts`**
+- Two modes:
+  - **Manual**: receives `{ reminderId, reservationId }` — sends immediately, logs to `reminder_logs`
+  - **Cron**: no body — queries all active reminders across tenants, finds matching reservations within the time window, sends unsent ones, logs each
+- Fetches reminder template, reservation + client + vehicle data
+- Replaces placeholders in subject/body
+- Sends via Resend using tenant's sender settings (from `business_settings`)
+- `verify_jwt = false` in config.toml (cron needs unauthenticated access; manual calls pass auth header)
+
+**Cron job**: pg_cron + pg_net to invoke every 15 minutes.
+
+### Files to create/modify
+1. **DB migration** — `communication_reminders`, `reminder_logs` tables + RLS + trigger
+2. **Create** `src/hooks/use-communication-reminders.ts`
+3. **Create** `src/components/settings/CommunicationSettingsTab.tsx`
+4. **Edit** `src/pages/Settings.tsx` — add tab
+5. **Edit** `src/i18n/locales/en.json` + `nl.json`
+6. **Edit** `src/components/clients/ClientDetailsDialog.tsx` — add send reminder action per reservation
+7. **Create** `supabase/functions/send-reminder-emails/index.ts`
+8. **Cron SQL** via insert tool (contains project-specific URL/key)
 
