@@ -1691,7 +1691,7 @@ function handleGetEmbedScript(body: any) {
   }
 
   // Currency map for symbol resolution
-  var currencyMap = {'EUR':'€','USD':'$','GBP':'£','XCG':'ƒ','ANG':'ƒ','AWG':'ƒ'};
+  var currencyMap = {'EUR':'€','USD':'$','GBP':'£','XCG':'cg','ANG':'ƒ','AWG':'ƒ'};
 
   containers.forEach(function(el){
     var slug = el.getAttribute('data-tenant');
@@ -2453,7 +2453,7 @@ async function handleWidget(supabase: any, tenantId: string, body: any) {
   const borderRadius = settings.widget_border_radius || "12";
   const fontFamily = settings.widget_font_family && settings.widget_font_family !== "system" ? settings.widget_font_family : "";
   const btnStyle = settings.widget_button_style || "rounded";
-  const currencyMap: Record<string,string> = {"EUR":"€","USD":"$","GBP":"£","XCG":"ƒ","ANG":"ƒ","AWG":"ƒ"};
+  const currencyMap: Record<string,string> = {"EUR":"€","USD":"$","GBP":"£","XCG":"cg","ANG":"ƒ","AWG":"ƒ"};
   const currency = settings.currency_symbol || currencyMap[settings.currency || "EUR"] || "€";
 
   // No external redirects — widgets stay self-contained inside the iframe

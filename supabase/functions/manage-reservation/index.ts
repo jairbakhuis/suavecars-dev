@@ -355,7 +355,7 @@ async function sendNotificationEmail(
     const replyTo = (getSetting("email_reply_to", getSetting("business_email", getSetting("company_email"))) || "").trim() || undefined;
     console.log("[manage-reservation] reply_to resolved to:", replyTo || "(none)");
     const currencyCode = getSetting("currency", "EUR");
-    const currencySymbols: Record<string, string> = { EUR: "€", USD: "$", XCG: "ƒ" };
+    const currencySymbols: Record<string, string> = { EUR: "€", USD: "$", XCG: "cg" };
     const cs = currencySymbols[currencyCode] || currencyCode + " ";
     const fmtAmount = (amount: number) => `${cs}${amount.toFixed(2)}`;
 
