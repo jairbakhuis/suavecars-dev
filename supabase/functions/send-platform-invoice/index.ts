@@ -13,7 +13,7 @@ function formatAmount(amount: number, currency: string): string {
   return `$${amount.toFixed(2)} USD`;
 }
 
-function generateInvoicePdf(invoice: any, tenant: any, currency: string, periodStart: string, periodEnd: string): string {
+function generateInvoicePdf(invoice: any, tenant: any, currency: string, periodStart: string, periodEnd: string, ps: Record<string, string>): string {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageWidth = 210;
   const margin = 20;
@@ -31,7 +31,7 @@ function generateInvoicePdf(invoice: any, tenant: any, currency: string, periodS
 
   doc.setFontSize(10);
   doc.setFont("helvetica", "normal");
-  doc.text("SuaveCars Platform", margin, 26);
+  doc.text(ps.company_name || "SuaveCars Platform", margin, 26);
 
   // Invoice number & date (right side of header)
   doc.setFontSize(14);
@@ -158,22 +158,36 @@ function generateInvoicePdf(invoice: any, tenant: any, currency: string, periodS
   y += 7;
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
+
+  const bankName = ps.bank_name || "Orco Bank Curaçao";
+  const bankAccount = ps.bank_account || "";
+  const bankHolder = ps.bank_account_holder || "";
+  const bankBic = ps.bank_bic_swift || "";
+
   doc.setTextColor(107, 114, 128);
   doc.text("Bank:", margin + 8, y);
   doc.setTextColor(51, 51, 51);
-  doc.text("Orco Bank Curaçao", margin + 38, y);
+  doc.text(bankName, margin + 38, y);
 
   y += 6;
   doc.setTextColor(107, 114, 128);
   doc.text("Account #:", margin + 8, y);
   doc.setTextColor(51, 51, 51);
-  doc.text("1172150295", margin + 38, y);
+  doc.text(bankAccount, margin + 38, y);
 
   y += 6;
   doc.setTextColor(107, 114, 128);
   doc.text("Account Holder:", margin + 8, y);
   doc.setTextColor(51, 51, 51);
-  doc.text("Jair Bakhuis", margin + 38, y);
+  doc.text(bankHolder, margin + 38, y);
+
+  if (bankBic) {
+    y += 6;
+    doc.setTextColor(107, 114, 128);
+    doc.text("BIC/SWIFT:", margin + 8, y);
+    doc.setTextColor(51, 51, 51);
+    doc.text(bankBic, margin + 38, y);
+  }
 
   y += 7;
   doc.setFontSize(8);
@@ -188,7 +202,7 @@ function generateInvoicePdf(invoice: any, tenant: any, currency: string, periodS
   y += 6;
   doc.setFontSize(8);
   doc.setTextColor(156, 163, 175);
-  doc.text("SuaveCars Platform · noreply@suavecars.com", pageWidth / 2, y, { align: "center" });
+  doc.text(`${ps.company_name || "SuaveCars Platform"} · noreply@suavecars.com`, pageWidth / 2, y, { align: "center" });
   doc.text("Thank you for your business!", pageWidth / 2, y + 5, { align: "center" });
 
   // Return base64
@@ -245,11 +259,16 @@ Deno.serve(async (req) => {
     const periodStart = new Date(invoice.billing_period_start).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
     const periodEnd = new Date(invoice.billing_period_end).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
 
+    // Load platform settings
+    const { data: psRows } = await supabase.from("platform_settings").select("key, value");
+    const ps: Record<string, string> = {};
+    (psRows || []).forEach((r: any) => { ps[r.key] = r.value; });
+
     const appBaseUrl = "https://suavecarssaas.lovable.app";
     const paymentUrl = currency === "USD" ? `${appBaseUrl}/pay-invoice/${invoice_id}` : null;
 
     // Generate actual PDF
-    const pdfBase64 = generateInvoicePdf(invoice, tenant, currency, periodStart, periodEnd);
+    const pdfBase64 = generateInvoicePdf(invoice, tenant, currency, periodStart, periodEnd, ps);
 
     const html = `
 <!DOCTYPE html>
@@ -276,7 +295,7 @@ Deno.serve(async (req) => {
 </head>
 <body>
   <div class="header">
-    <h1>SuaveCars Platform Invoice</h1>
+    <h1>${ps.company_name || "SuaveCars"} Platform Invoice</h1>
     <p>${invoice.invoice_number}</p>
   </div>
   <div class="body">
@@ -296,9 +315,10 @@ Deno.serve(async (req) => {
 
     <div class="bank-box">
       <h3>🏦 Bank Payment Details</h3>
-      <div class="bank-row"><span class="bank-label">Bank:</span> Orco Bank Curaçao</div>
-      <div class="bank-row"><span class="bank-label">Account #:</span> 1172150295</div>
-      <div class="bank-row"><span class="bank-label">Account Holder:</span> Jair Bakhuis</div>
+      <div class="bank-row"><span class="bank-label">Bank:</span> ${ps.bank_name || ""}</div>
+      <div class="bank-row"><span class="bank-label">Account #:</span> ${ps.bank_account || ""}</div>
+      <div class="bank-row"><span class="bank-label">Account Holder:</span> ${ps.bank_account_holder || ""}</div>
+      ${ps.bank_bic_swift ? `<div class="bank-row"><span class="bank-label">BIC/SWIFT:</span> ${ps.bank_bic_swift}</div>` : ""}
       <div class="bank-row" style="margin-top: 6px; font-size: 12px; color: #6b7280;">Please reference <strong>${invoice.invoice_number}</strong> in your transfer.</div>
     </div>
 
@@ -313,10 +333,10 @@ Deno.serve(async (req) => {
 
     <p>If you have any questions about this invoice, please reply to this email.</p>
 
-    <p>Thank you,<br/>The SuaveCars Team</p>
+    <p>Thank you,<br/>The ${ps.company_name || "SuaveCars"} Team</p>
   </div>
   <div class="footer">
-    SuaveCars Platform · noreply@suavecars.com
+    ${ps.company_name || "SuaveCars Platform"} · noreply@suavecars.com
   </div>
 </body>
 </html>

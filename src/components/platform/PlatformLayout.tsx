@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Building2,
   Receipt,
+  Settings,
   Menu,
   X,
   ChevronLeft,
@@ -33,6 +34,7 @@ const navItems = [
   { title: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { title: "Tenants", href: "/admin/tenants", icon: Building2 },
   { title: "Invoices", href: "/admin/platform-invoices", icon: Receipt },
+  { title: "Settings", href: "/admin/settings", icon: Settings },
 ];
 
 interface PlatformLayoutProps {
