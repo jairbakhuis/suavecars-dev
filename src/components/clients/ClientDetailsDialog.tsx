@@ -67,15 +67,26 @@ export function ClientDetailsDialog({
         setSignedLicenseUrl(null);
         return;
       }
-      // If it's already a full URL (legacy data), use it directly
-      if (client.driver_license_image_url.startsWith("http")) {
-        setSignedLicenseUrl(client.driver_license_image_url);
-        return;
+
+      let storagePath = client.driver_license_image_url;
+
+      // If it's a full URL pointing to our bucket, extract the storage path
+      if (storagePath.startsWith("http")) {
+        const bucketSegment = "/driver-license-images/";
+        const idx = storagePath.indexOf(bucketSegment);
+        if (idx !== -1) {
+          storagePath = storagePath.substring(idx + bucketSegment.length);
+        } else {
+          // External URL not from our bucket — use directly
+          setSignedLicenseUrl(storagePath);
+          return;
+        }
       }
+
       // Generate a signed URL (valid for 1 hour)
       const { data, error } = await supabase.storage
         .from("driver-license-images")
-        .createSignedUrl(client.driver_license_image_url, 3600);
+        .createSignedUrl(storagePath, 3600);
       if (error) {
         console.error("Failed to generate signed URL for license image:", error);
         setSignedLicenseUrl(null);
