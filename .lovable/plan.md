@@ -1,82 +1,65 @@
 
 
-## Plan: Communication Reminders (Email Only + Manual Send)
+## Plan: Operational Buffer Time Between Rentals
 
-### Overview
-Add a "Communication" settings tab where tenants configure automated email reminders (before pickup / before dropoff). Also add a "Send Reminder" action in the client details dialog so tenants can manually trigger any configured reminder for a specific reservation.
+### Problem
+Currently, availability checks only look at reservation date/time overlaps. Two back-to-back reservations on the same vehicle are allowed even if there's no time for cleaning/inspection between them. Additionally, buffer time that extends past closing hours should make the vehicle unavailable until the next opening.
 
-### Database
+### Solution
+Add a new business setting `operational_buffer_hours` (default: 0) that defines the minimum hours between a vehicle's return and its next availability. All availability checks will extend each existing reservation's `end_date` by the buffer amount, and if the buffered time falls outside opening hours, push availability to the next opening.
 
-**New table: `communication_reminders`**
+### Settings (no DB migration needed)
+New `business_settings` key: `operational_buffer_hours` with a numeric value (e.g. "4"). Added via the existing `useUpdateBusinessSetting` pattern in `GeneralSettingsTab`.
 
-| Column | Type | Default |
-|--------|------|---------|
-| id | uuid PK | gen_random_uuid() |
-| tenant_id | uuid NOT NULL | |
-| name | text NOT NULL | |
-| reminder_type | text NOT NULL | `before_pickup` or `before_dropoff` |
-| time_value | integer NOT NULL | e.g. 24 |
-| time_unit | text NOT NULL | `hours` or `days` |
-| is_active | boolean | true |
-| email_subject | text NOT NULL | |
-| email_body | text NOT NULL | |
-| created_at / updated_at | timestamptz | now() |
+### Files to modify
 
-RLS: admin/super_admin can manage. No public access.
+**1. `src/components/settings/GeneralSettingsTab.tsx`**
+- Add a new card/field for "Operational Buffer Time" (hours input, 0-24)
+- Auto-save on blur like other numeric settings
+- Add help text explaining the feature
 
-**New table: `reminder_logs`** (dedup for automated sends)
+**2. `src/i18n/locales/en.json` + `nl.json`**
+- Add translation keys for the buffer time setting label, description, and help text
 
-| Column | Type |
-|--------|------|
-| id | uuid PK |
-| reminder_id | uuid NOT NULL |
-| reservation_id | uuid NOT NULL |
-| sent_at | timestamptz | now() |
-| UNIQUE(reminder_id, reservation_id) |
+**3. `src/hooks/use-public-data.ts`** — all availability hooks
+- `useVehicleAvailability`: extend each reservation's `end_date` by buffer hours before overlap check; if buffered end falls past location closing time, extend to next day opening
+- `useCarModelAvailability`: same buffer logic
+- `useAvailableCarModels`: same buffer logic
+- `usePublicReservations`: return raw data (buffer applied by consumers)
+- Each hook will need to fetch `operational_buffer_hours` from business_settings and optionally location closing/opening times
 
-RLS: admin/super_admin only.
+**4. `src/hooks/use-car-model-calendar.ts`**
+- Apply buffer to reservation end times when calculating daily availability
 
-Update trigger on `communication_reminders` for `updated_at`.
+**5. `src/components/reservations/wizard/ReservationDetailsStep.tsx`**
+- `getAvailableVehicles()`: apply buffer + opening hours logic when checking conflicts
 
-### Frontend
+**6. `supabase/functions/booking-api/index.ts`**
+- `handleGetVehicles`, `handleCheckAvailability`, `handleCreateBooking`: fetch tenant's `operational_buffer_hours` setting and apply buffer to conflict detection queries
 
-**1. `CommunicationSettingsTab.tsx`** — new settings tab
-- Table listing reminders (name, type badge, timing, active toggle, edit/delete)
-- Add/Edit dialog: name, type select, time_value + time_unit, email subject, email body textarea
-- Placeholder hints shown below body: `{{client_name}}`, `{{vehicle}}`, `{{start_date}}`, `{{end_date}}`, `{{start_time}}`, `{{end_time}}`, `{{location}}`
-- Follows same CRUD pattern as ConfigOptionsTab
+### Buffer + Opening Hours Logic (shared utility)
 
-**2. `use-communication-reminders.ts`** — standard CRUD hook
+```text
+function getBufferedEndTime(reservationEnd, bufferHours, closingTime, openingTime):
+  bufferedEnd = reservationEnd + bufferHours
+  
+  if closingTime exists:
+    closingToday = reservationEnd.date + closingTime
+    if bufferedEnd > closingToday:
+      // Vehicle won't be ready before close → next day opening
+      bufferedEnd = nextDay + openingTime
+  
+  return bufferedEnd
+```
 
-**3. `Settings.tsx`** — add "Communication" tab between "Website" and "Maintenance"
+Create a shared utility `src/lib/buffer-utils.ts` with this function, used by both admin wizard and public hooks.
 
-**4. Translations** — add keys in en.json and nl.json
-
-**5. `ClientDetailsDialog.tsx`** — add "Send Reminder" button per reservation
-- When expanded, show a dropdown/button next to each reservation that lists active reminders
-- Clicking one invokes the edge function to send that reminder immediately for that reservation
-- Shows toast on success/failure
-
-### Backend
-
-**New edge function: `send-reminder-emails/index.ts`**
-- Two modes:
-  - **Manual**: receives `{ reminderId, reservationId }` — sends immediately, logs to `reminder_logs`
-  - **Cron**: no body — queries all active reminders across tenants, finds matching reservations within the time window, sends unsent ones, logs each
-- Fetches reminder template, reservation + client + vehicle data
-- Replaces placeholders in subject/body
-- Sends via Resend using tenant's sender settings (from `business_settings`)
-- `verify_jwt = false` in config.toml (cron needs unauthenticated access; manual calls pass auth header)
-
-**Cron job**: pg_cron + pg_net to invoke every 15 minutes.
-
-### Files to create/modify
-1. **DB migration** — `communication_reminders`, `reminder_logs` tables + RLS + trigger
-2. **Create** `src/hooks/use-communication-reminders.ts`
-3. **Create** `src/components/settings/CommunicationSettingsTab.tsx`
-4. **Edit** `src/pages/Settings.tsx` — add tab
-5. **Edit** `src/i18n/locales/en.json` + `nl.json`
-6. **Edit** `src/components/clients/ClientDetailsDialog.tsx` — add send reminder action per reservation
-7. **Create** `supabase/functions/send-reminder-emails/index.ts`
-8. **Cron SQL** via insert tool (contains project-specific URL/key)
+### Summary of changes
+1. **Edit** `GeneralSettingsTab.tsx` — add buffer hours input
+2. **Create** `src/lib/buffer-utils.ts` — shared buffer calculation utility
+3. **Edit** `use-public-data.ts` — apply buffer in all availability hooks
+4. **Edit** `use-car-model-calendar.ts` — apply buffer in calendar availability
+5. **Edit** `ReservationDetailsStep.tsx` — apply buffer in admin wizard
+6. **Edit** `booking-api/index.ts` — apply buffer in API availability checks
+7. **Edit** `en.json` + `nl.json` — add translation keys
 
