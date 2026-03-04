@@ -828,7 +828,10 @@ function generateSettlementPDF(data: {
 }): string {
   const cs = data.currencySymbol || "€";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
+  // In settlement docs, dual currency is only shown for final outcome amounts
   const fmtWithDual = (amount: number) => fmt(amount) + (data.dualCurrencyFmt ? data.dualCurrencyFmt(amount) : "");
+  const fmtSettlement = (amount: number) => fmt(amount);
+  const fmtOutcome = (amount: number) => fmtWithDual(amount);
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 20;
@@ -908,16 +911,16 @@ function generateSettlementPDF(data: {
     doc.setTextColor(color[0], color[1], color[2]);
     doc.setFont("helvetica", bold ? "bold" : "normal");
     doc.text(value, valueX, y, { align: "right" });
-    y += 6;
+    y += 5;
   };
 
   // Deposit held
-  addRow("Deposit held:", fmtWithDual(data.depositHeld));
+  addRow("Deposit held:", fmtSettlement(data.depositHeld));
 
   // Separator
   doc.setDrawColor(229, 231, 235);
   doc.line(margin, y, pageWidth - margin, y);
-  y += 5;
+  y += 4;
 
   // Charges section — always show individual items for clarity
   const totalCharges = data.fuelSurcharge + data.damageCosts + data.extraChargesTotal;
@@ -931,25 +934,25 @@ function generateSettlementPDF(data: {
     // No charges — show "None" on the same line
     doc.setTextColor(34, 139, 34);
     doc.text("None", valueX, y, { align: "right" });
-    y += 6;
+    y += 5;
   } else {
-    y += 6;
+    y += 5;
 
     if (data.fuelSurcharge > 0) {
-      addRow("Fuel surcharge", fmtWithDual(data.fuelSurcharge), [220, 38, 38]);
+      addRow("Fuel surcharge", fmtSettlement(data.fuelSurcharge), [220, 38, 38]);
       if (data.fuelDescription) {
         doc.setFontSize(8);
         doc.setFont("helvetica", "normal");
         doc.setTextColor(140, 140, 140);
         doc.text(`(${data.fuelDescription})`, labelX + 2, y - 1);
-        y += 3;
+        y += 2;
       }
     } else {
       addRow("Fuel surcharge:", "None", [34, 139, 34]);
     }
 
     if (data.damageCosts > 0) {
-      addRow(`Damage costs (${data.damageCount} item${data.damageCount !== 1 ? "s" : ""})`, fmtWithDual(data.damageCosts), [220, 38, 38]);
+      addRow(`Damage costs (${data.damageCount} item${data.damageCount !== 1 ? "s" : ""})`, fmtSettlement(data.damageCosts), [220, 38, 38]);
     } else {
       addRow("Damage costs:", "None", [34, 139, 34]);
     }
@@ -957,53 +960,53 @@ function generateSettlementPDF(data: {
     // Extra charges — render each as individual row
     if (data.extraCharges && data.extraCharges.length > 0) {
       for (const ec of data.extraCharges) {
-        addRow(`Extra: ${ec.description}`, fmtWithDual(ec.amount), [220, 38, 38]);
+        addRow(`Extra: ${ec.description}`, fmtSettlement(ec.amount), [220, 38, 38]);
       }
     }
 
     // Total charges line
     y += 1;
-    addRow("Total charges:", fmtWithDual(totalCharges), [51, 51, 51], true);
+    addRow("Total charges:", fmtSettlement(totalCharges), [51, 51, 51], true);
   }
 
   // Separator
-  y += 2;
+  y += 1;
   doc.setDrawColor(51, 51, 51);
   doc.setLineWidth(0.5);
   doc.line(margin, y, pageWidth - margin, y);
-  y += 8;
+  y += 6;
 
   // Deposit applied to charges
   if (data.depositApplied > 0) {
-    addRow("Deposit applied to charges:", `−${fmtWithDual(data.depositApplied)}`, [34, 139, 34]);
+    addRow("Deposit applied to charges:", `−${fmtSettlement(data.depositApplied)}`, [34, 139, 34]);
   }
 
   // Result
   if (data.depositRefunded > 0) {
-    addRow("Deposit refunded:", fmtWithDual(data.depositRefunded), [34, 139, 34], true);
+    addRow("Deposit refunded:", fmtOutcome(data.depositRefunded), [34, 139, 34], true);
     if (data.refundMethod) {
       doc.setFontSize(9);
       doc.setFont("helvetica", "normal");
       doc.setTextColor(102, 102, 102);
       doc.text(`Refund method: ${data.refundMethod}`, labelX, y);
-      y += 7;
+      y += 6;
     }
   }
 
   if (data.amountDueFromCustomer > 0) {
-    addRow("Amount due from customer:", fmtWithDual(data.amountDueFromCustomer), [220, 38, 38], true);
+    addRow("Amount due from customer:", fmtOutcome(data.amountDueFromCustomer), [220, 38, 38], true);
     if (data.amountCollected > 0) {
-      addRow("Amount collected:", fmtWithDual(data.amountCollected), [34, 139, 34]);
+      addRow("Amount collected:", fmtSettlement(data.amountCollected), [34, 139, 34]);
       if (data.paymentMethod) {
         doc.setFontSize(9);
         doc.setFont("helvetica", "normal");
         doc.setTextColor(102, 102, 102);
         doc.text(`Payment method: ${data.paymentMethod}`, labelX, y);
-        y += 7;
+        y += 6;
       }
       const remaining = data.amountDueFromCustomer - data.amountCollected;
       if (remaining > 0) {
-        addRow("Remaining balance:", fmt(remaining), [220, 38, 38], true);
+        addRow("Remaining balance:", fmtSettlement(remaining), [220, 38, 38], true);
       }
     }
   }
@@ -1340,7 +1343,12 @@ serve(async (req) => {
         const depositHeld = parseAmount(noteLines.find((l: string) => l.startsWith("Deposit held:")) || "");
         const fuelLine = noteLines.find((l: string) => l.startsWith("Fuel surcharge:")) || "";
         const fuelSurcharge = parseAmount(fuelLine);
-        const fuelDesc = fuelLine.replace(/Fuel surcharge:\s*[\d.]+\s*/, "").replace(/^\(/, "").replace(/\)$/, "");
+        const fuelDescRaw = fuelLine
+          .replace(/Fuel surcharge:\s*[\d.]+\s*/, "")
+          .replace(/^\(/, "")
+          .replace(/\)$/, "")
+          .trim();
+        const fuelDesc = fuelDescRaw.replace(/^['"]+|['"]+$/g, "");
         const damageLine = noteLines.find((l: string) => l.startsWith("Damage costs:")) || "";
         const damageCosts = parseAmount(damageLine);
         const damageCountMatch = damageLine.match(/(\d+)\s*item/);
@@ -1348,10 +1356,10 @@ serve(async (req) => {
         const depositApplied = parseAmount(noteLines.find((l: string) => l.startsWith("Deposit applied")) || "");
         const depositRefunded = parseAmount(noteLines.find((l: string) => l.startsWith("Deposit refunded:")) || "");
         const refundMethodMatch = (noteLines.find((l: string) => l.startsWith("Deposit refunded:")) || "").match(/via\s+(.+)/);
-        const refundMethod = refundMethodMatch ? refundMethodMatch[1] : undefined;
+        const refundMethod = refundMethodMatch ? refundMethodMatch[1].trim().replace(/^['"]+|['"]+$/g, "") : undefined;
         const amountCollected = parseAmount(noteLines.find((l: string) => l.startsWith("Amount collected")) || "");
         const collectMethodMatch = (noteLines.find((l: string) => l.startsWith("Amount collected")) || "").match(/via\s+(.+)/);
-        const collectMethod = collectMethodMatch ? collectMethodMatch[1] : undefined;
+        const collectMethod = collectMethodMatch ? collectMethodMatch[1].trim().replace(/^['"]+|['"]+$/g, "") : undefined;
 
         // Parse extra charges from notes
         const extraCharges: Array<{ description: string; amount: number }> = [];
