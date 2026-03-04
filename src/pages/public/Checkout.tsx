@@ -539,6 +539,54 @@ export default function Checkout() {
                     onSubmit={handleCustomerSubmit}
                     defaultValues={customerData || undefined}
                   >
+                    {/* Biller section inside the customer form */}
+                    <div className="space-y-3 border rounded-lg p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Building2 className="h-4 w-4 text-muted-foreground" />
+                          <Label className="font-medium text-sm">{t("booking.customerForm.biller", "Biller")}</Label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-muted-foreground">
+                            {hasSeparateBiller ? t("booking.customerForm.separateBiller", "Separate biller") : t("booking.customerForm.sameAsDriver", "Same as driver")}
+                          </span>
+                          <Switch
+                            checked={hasSeparateBiller}
+                            onCheckedChange={setHasSeparateBiller}
+                          />
+                        </div>
+                      </div>
+                      {hasSeparateBiller && (
+                        <div className="space-y-3">
+                          <div>
+                            <Label className="text-sm">{t("booking.customerForm.billerName", "Biller / Company Name")} *</Label>
+                            <Input
+                              value={billerName}
+                              onChange={(e) => setBillerName(e.target.value)}
+                              placeholder={t("booking.customerForm.billerNamePlaceholder", "Company name")}
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-sm">{t("booking.customerForm.billerEmail", "Biller Email")} *</Label>
+                            <Input
+                              type="email"
+                              value={billerEmail}
+                              onChange={(e) => setBillerEmail(e.target.value)}
+                              placeholder="billing@company.com"
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-sm">{t("booking.customerForm.billerAddress", "Biller Address")}</Label>
+                            <Input
+                              value={billerAddress}
+                              onChange={(e) => setBillerAddress(e.target.value)}
+                              placeholder={t("booking.customerForm.billerAddressPlaceholder", "Company address")}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
                     <div className="flex gap-4 pt-6">
                       <Button type="button" variant="outline" onClick={handleBack}>
                         <ArrowLeft className="h-4 w-4 mr-2" />
