@@ -394,7 +394,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
           </Popover>
           <TimeSelect
             value={state.pickup_time}
-            onChange={(value) => setState((prev) => ({ ...prev, pickup_time: value }))}
+            onChange={(value) => setState((prev) => ({ ...prev, pickup_time: value, vehicle_id: "" }))}
             placeholder="Pickup time"
           />
         </div>
@@ -428,7 +428,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
           </Popover>
           <TimeSelect
             value={state.return_time}
-            onChange={(value) => setState((prev) => ({ ...prev, return_time: value }))}
+            onChange={(value) => setState((prev) => ({ ...prev, return_time: value, vehicle_id: "" }))}
             placeholder="Return time"
           />
         </div>
