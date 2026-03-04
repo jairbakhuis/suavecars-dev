@@ -213,6 +213,11 @@ export default function Auth() {
     return msg;
   };
 
+  const isCustomDomain = () => {
+    const hostname = window.location.hostname;
+    return !hostname.includes("lovable.app") && !hostname.includes("lovableproject.com") && hostname !== "localhost";
+  };
+
   const handleGoogleSignIn = async () => {
     setIsSubmitting(true);
     setError(null);
@@ -222,14 +227,37 @@ export default function Auth() {
     }
 
     try {
-      const { error } = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
-      });
+      if (isCustomDomain()) {
+        // Custom domains: bypass Lovable auth-bridge, use direct Supabase OAuth
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo: window.location.origin,
+            skipBrowserRedirect: true,
+          },
+        });
 
-      if (error) {
-        setError(error.message || t("auth.failedGoogleSignIn"));
-        localStorage.removeItem("signup_intent");
-        setIsSubmitting(false);
+        if (error) {
+          setError(error.message || t("auth.failedGoogleSignIn"));
+          localStorage.removeItem("signup_intent");
+          setIsSubmitting(false);
+          return;
+        }
+
+        if (data?.url) {
+          window.location.href = data.url;
+        }
+      } else {
+        // Lovable domains: use managed auth-bridge
+        const { error } = await lovable.auth.signInWithOAuth("google", {
+          redirect_uri: window.location.origin,
+        });
+
+        if (error) {
+          setError(error.message || t("auth.failedGoogleSignIn"));
+          localStorage.removeItem("signup_intent");
+          setIsSubmitting(false);
+        }
       }
     } catch (err) {
       setError(t("auth.unexpectedError"));
