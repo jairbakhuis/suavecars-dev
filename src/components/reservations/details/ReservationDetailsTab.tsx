@@ -720,11 +720,11 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
           <CardContent className="space-y-3">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Pickup Date</span>
-              <span className="font-medium">{format(startDate, "PPP")}</span>
+              <span className="font-medium">{format(startDate, "PPP 'at' HH:mm")}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Return Date</span>
-              <span className="font-medium">{format(endDate, "PPP")}</span>
+              <span className="font-medium">{format(endDate, "PPP 'at' HH:mm")}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Duration</span>

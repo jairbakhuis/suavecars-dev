@@ -165,7 +165,7 @@ async function generateInvoicePage(doc: jsPDF, data: InvoiceData, currencyCode: 
   doc.text(`Vehicle: ${data.vehicle} (${data.licensePlate})`, margin, y);
   y += 5;
   doc.text(
-    `Rental Period: ${format(data.rentalPeriod.start, "MMM d, yyyy")} - ${format(data.rentalPeriod.end, "MMM d, yyyy")}`,
+    `Rental Period: ${format(data.rentalPeriod.start, "MMM d, yyyy HH:mm")} - ${format(data.rentalPeriod.end, "MMM d, yyyy HH:mm")}`,
     margin,
     y
   );

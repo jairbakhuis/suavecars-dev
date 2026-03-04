@@ -137,11 +137,18 @@ function replaceContractPlaceholders(template: string, data: {
 }
 
 function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("en-US", {
+  const d = new Date(dateStr);
+  const datePart = d.toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
     day: "numeric",
   });
+  const timePart = d.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  return `${datePart} at ${timePart}`;
 }
 
 async function loadLogoAsBase64(url: string): Promise<string | null> {

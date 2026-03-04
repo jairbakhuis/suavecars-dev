@@ -162,8 +162,8 @@ export async function generateContractPdf(data: ContractData, customTemplate?: s
 
   // Section: Rental Period
   addSection("Rental Period");
-  const pickupText = `${format(data.startDate, "MMMM d, yyyy")}${data.pickupLocation ? ` at ${data.pickupLocation}` : ""}`;
-  const returnText = `${format(data.endDate, "MMMM d, yyyy")}${data.returnLocation ? ` at ${data.returnLocation}` : ""}`;
+  const pickupText = `${format(data.startDate, "MMMM d, yyyy HH:mm")}${data.pickupLocation ? ` at ${data.pickupLocation}` : ""}`;
+  const returnText = `${format(data.endDate, "MMMM d, yyyy HH:mm")}${data.returnLocation ? ` at ${data.returnLocation}` : ""}`;
   addInfoRow("Pickup:", pickupText, 1);
   y += 5;
   addInfoRow("Return:", returnText, 1);

@@ -153,7 +153,7 @@ export async function generatePickupDocumentPdf(data: PickupDocumentData): Promi
 
   pdf.setFontSize(9);
   pdf.setFont("helvetica", "normal");
-  pdf.text(`Expected Return: ${format(data.returnDate, "MMMM d, yyyy")}`, margin, y);
+  pdf.text(`Expected Return: ${format(data.returnDate, "MMMM d, yyyy HH:mm")}`, margin, y);
   y += 5;
   pdf.text(`Total Amount: ${fmt(data.totalAmount)}`, margin, y);
   if (data.depositAmount && data.depositAmount > 0) {
