@@ -917,25 +917,24 @@ function generateSettlementPDF(data: {
   doc.line(margin, y, pageWidth - margin, y);
   y += 5;
 
-  // Calculate total deductions
-  const totalDeductions = data.fuelSurcharge + data.damageCosts;
+  // Charges section — always show individual items for clarity
+  const totalCharges = data.fuelSurcharge + data.damageCosts;
 
-  // Charges
   doc.setFontSize(10);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(102, 102, 102);
-  doc.text("Deductions:", labelX, y);
+  doc.text("Charges:", labelX, y);
 
-  if (totalDeductions === 0) {
-    // No deductions — show a clean zero on the same line
+  if (totalCharges === 0) {
+    // No charges — show "None" on the same line
     doc.setTextColor(34, 139, 34);
-    doc.text(fmtWithDual(0), valueX, y, { align: "right" });
+    doc.text("None", valueX, y, { align: "right" });
     y += 6;
   } else {
     y += 6;
 
     if (data.fuelSurcharge > 0) {
-      addRow("Fuel surcharge", `−${fmtWithDual(data.fuelSurcharge)}`, [220, 38, 38]);
+      addRow("Fuel surcharge", fmtWithDual(data.fuelSurcharge), [220, 38, 38]);
       if (data.fuelDescription) {
         doc.setFontSize(8);
         doc.setFont("helvetica", "normal");
@@ -943,11 +942,19 @@ function generateSettlementPDF(data: {
         doc.text(`(${data.fuelDescription})`, labelX + 2, y - 1);
         y += 3;
       }
+    } else {
+      addRow("Fuel surcharge:", "None", [34, 139, 34]);
     }
 
     if (data.damageCosts > 0) {
-      addRow(`Damage costs (${data.damageCount} item${data.damageCount !== 1 ? "s" : ""})`, `−${fmtWithDual(data.damageCosts)}`, [220, 38, 38]);
+      addRow(`Damage costs (${data.damageCount} item${data.damageCount !== 1 ? "s" : ""})`, fmtWithDual(data.damageCosts), [220, 38, 38]);
+    } else {
+      addRow("Damage costs:", "None", [34, 139, 34]);
     }
+
+    // Total charges line
+    y += 1;
+    addRow("Total charges:", fmtWithDual(totalCharges), [51, 51, 51], true);
   }
 
   // Separator
@@ -957,9 +964,9 @@ function generateSettlementPDF(data: {
   doc.line(margin, y, pageWidth - margin, y);
   y += 8;
 
-  // Deposit applied
+  // Deposit applied to charges
   if (data.depositApplied > 0) {
-    addRow("Deposit applied to charges:", fmtWithDual(data.depositApplied), [34, 139, 34]);
+    addRow("Deposit applied to charges:", `−${fmtWithDual(data.depositApplied)}`, [34, 139, 34]);
   }
 
   // Result
