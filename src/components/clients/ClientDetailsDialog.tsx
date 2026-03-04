@@ -76,7 +76,10 @@ export function ClientDetailsDialog({
       const { data, error } = await supabase.storage
         .from("driver-license-images")
         .createSignedUrl(client.driver_license_image_url, 3600);
-      if (!error && data?.signedUrl) {
+      if (error) {
+        console.error("Failed to generate signed URL for license image:", error);
+        setSignedLicenseUrl(null);
+      } else if (data?.signedUrl) {
         setSignedLicenseUrl(data.signedUrl);
       }
     };
