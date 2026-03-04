@@ -177,3 +177,21 @@ export function useUpdatePlatformInvoiceStatus() {
     },
   });
 }
+
+export function useDeletePlatformInvoice() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("platform_invoices").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["platform-invoices"] });
+      toast.success("Invoice deleted");
+    },
+    onError: (error: Error) => {
+      toast.error(`Failed to delete invoice: ${error.message}`);
+    },
+  });
+}

@@ -4,8 +4,9 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { GenerateInvoiceDialog } from "@/components/platform/GenerateInvoiceDialog";
-import { usePlatformInvoices, useUpdatePlatformInvoiceStatus, useSendPlatformInvoiceEmail, formatInvoiceAmount } from "@/hooks/use-platform-invoices";
-import { Plus, CheckCircle, CreditCard, Loader2, ExternalLink, Mail } from "lucide-react";
+import { usePlatformInvoices, useUpdatePlatformInvoiceStatus, useSendPlatformInvoiceEmail, useDeletePlatformInvoice, formatInvoiceAmount } from "@/hooks/use-platform-invoices";
+import { Plus, CheckCircle, CreditCard, Loader2, ExternalLink, Mail, Trash2 } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -17,6 +18,7 @@ export default function PlatformInvoices() {
   const { data: invoices = [], isLoading } = usePlatformInvoices();
   const updateStatus = useUpdatePlatformInvoiceStatus();
   const sendEmail = useSendPlatformInvoiceEmail();
+  const deleteInvoice = useDeletePlatformInvoice();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Handle Stripe redirect back to this page
@@ -184,6 +186,30 @@ export default function PlatformInvoices() {
                               Paid {format(new Date(inv.paid_at), "MMM d, yyyy")}
                             </span>
                           )}
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive">
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Delete Invoice</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  Are you sure you want to delete invoice <strong>{inv.invoice_number}</strong>? This action cannot be undone.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                  onClick={() => deleteInvoice.mutate(inv.id)}
+                                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                >
+                                  Delete
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
                         </div>
                       </td>
                     </tr>
