@@ -21,6 +21,7 @@ interface EmailRequest {
   customEmail?: CustomEmail;
   displayCurrency?: string;
   emailType?: "confirmation" | "cancellation";
+  billerEmail?: string;
 }
 
 const DEFAULT_TERMS_AND_CONDITIONS = `Contract/Agreement
@@ -1278,7 +1279,7 @@ serve(async (req) => {
   }
 
   try {
-    const { reservationId, contractId, recipientEmail, customEmail, displayCurrency, emailType }: EmailRequest = await req.json();
+    const { reservationId, contractId, recipientEmail, customEmail, displayCurrency, emailType, billerEmail: requestBillerEmail }: EmailRequest = await req.json();
 
     if (!reservationId) {
       throw new Error("Missing required field: reservationId");
@@ -2085,7 +2086,7 @@ serve(async (req) => {
     // Determine biller email from reservation or request body
     const billerEmail = (reservation.has_separate_biller && reservation.biller_email)
       ? reservation.biller_email
-      : (body?.billerEmail || null);
+      : (requestBillerEmail || null);
 
     // When a separate biller exists, send TO biller and CC client
     // Otherwise send TO client as usual
