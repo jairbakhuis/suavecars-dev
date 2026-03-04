@@ -70,7 +70,7 @@ export function GenerateInvoiceDialog({ open, onOpenChange }: GenerateInvoiceDia
             <Select value={tenantId} onValueChange={setTenantId}>
               <SelectTrigger><SelectValue placeholder="Select tenant" /></SelectTrigger>
               <SelectContent>
-                {tenants.map((t) => (
+                {tenants.filter((t) => (t as any).subscription_status !== "demo").map((t) => (
                   <SelectItem key={t.id} value={t.id}>
                     {t.name} ({t.vehicle_count} vehicles · {(t as any).billing_currency || "USD"})
                   </SelectItem>

@@ -21,7 +21,8 @@ Deno.serve(async (req) => {
     // Get all tenants
     const { data: tenants, error: tenantsError } = await supabase
       .from("tenants")
-      .select("id");
+      .select("id")
+      .neq("subscription_status", "demo");
 
     if (tenantsError) throw tenantsError;
 
