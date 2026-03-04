@@ -537,23 +537,6 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
         </div>
       </div>
 
-      {/* Communication Preference */}
-      <div className="space-y-2">
-        <Label>Communication Preference</Label>
-        <Select
-          value={state.communication_preference}
-          onValueChange={(value) => setState((prev) => ({ ...prev, communication_preference: value }))}
-        >
-          <SelectTrigger>
-            <SelectValue placeholder="Select preference" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="email">Email</SelectItem>
-            <SelectItem value="whatsapp">WhatsApp</SelectItem>
-            <SelectItem value="both">Both</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
 
       {/* Notes */}
       <div className="space-y-2">
