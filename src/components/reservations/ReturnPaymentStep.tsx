@@ -547,7 +547,7 @@ export function ReturnPaymentStep({
       )}
 
       {/* Payment Method */}
-      {(totalToCollect > 0 || (form.refundDeposit && form.depositRefundAmount > 0)) && (
+      {(totalCollectingNow > 0 || totalCustomerOwes > 0 || (form.refundDeposit && form.depositRefundAmount > 0)) && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2">
