@@ -11,6 +11,17 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.7.3",
+    date: "2026-03-04",
+    title: "Zoho Export, Return Location Fix & Cleanup",
+    changes: [
+      "Added Zoho Books CSV export for both invoices and expenses — available alongside QuickBooks in the export dialogs",
+      "Fixed return location address: selecting a different drop-off location (e.g. Hotel) now correctly shows an address input field, independent of the pickup location",
+      "Invoice PDFs now display pickup and drop-off locations separately — hotel/address details only appear on the drop-off side",
+      "Removed communication preference selector from the new reservation wizard — WhatsApp messaging is now handled via the Clients menu",
+    ],
+  },
+  {
     version: "1.7.2",
     date: "2026-03-02",
     title: "Website Settings Now Live on Public Site",
