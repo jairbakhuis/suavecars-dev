@@ -33,6 +33,7 @@ export interface WizardState {
   pickup_location_id: string;
   return_location_id: string;
   pickup_location_details: string;
+  return_location_details: string;
   notes: string;
   communication_preference: string;
   
@@ -72,6 +73,7 @@ export const initialWizardState: WizardState = {
   pickup_location_id: "",
   return_location_id: "",
   pickup_location_details: "",
+  return_location_details: "",
   notes: "",
   communication_preference: "email",
   selectedExtras: [],

@@ -743,10 +743,19 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
             )}
             {reservation.pickup_location_details && (
               <div className="flex flex-col gap-1 pt-1">
-                <span className="text-muted-foreground text-sm">Customer Address / Hotel</span>
+                <span className="text-muted-foreground text-sm">Pickup Address / Hotel</span>
                 <div className="flex items-start gap-2 rounded-md bg-muted border px-3 py-2 text-sm font-medium">
                   <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
                   <span>{reservation.pickup_location_details}</span>
+                </div>
+              </div>
+            )}
+            {(reservation as any).return_location_details && (
+              <div className="flex flex-col gap-1 pt-1">
+                <span className="text-muted-foreground text-sm">Drop-off Address / Hotel</span>
+                <div className="flex items-start gap-2 rounded-md bg-muted border px-3 py-2 text-sm font-medium">
+                  <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
+                  <span>{(reservation as any).return_location_details}</span>
                 </div>
               </div>
             )}
