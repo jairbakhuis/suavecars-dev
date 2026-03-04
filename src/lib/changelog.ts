@@ -11,6 +11,18 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.7.5",
+    date: "2026-03-04",
+    title: "Separate Biller / Company Invoicing",
+    changes: [
+      "Added 'Biller' toggle on both public checkout and admin reservation wizard — allows specifying a separate billing company (name, email, address) for the reservation",
+      "Invoice PDFs now show biller/company info in the 'Bill To' section when a separate biller is set, with the driver shown as 'Renter'",
+      "Reservation confirmation and invoice emails are sent to both the client and the biller when a separate biller is configured",
+      "Pickup and return inspection documents continue to be sent only to the client/driver",
+      "Biller information is visible in the reservation details dialog under both the Reservation Details and Client Info tabs",
+    ],
+  },
+  {
     version: "1.7.4",
     date: "2026-03-04",
     title: "Independent Fuel Charge Collection at Return",

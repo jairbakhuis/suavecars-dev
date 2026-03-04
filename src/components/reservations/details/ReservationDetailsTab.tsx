@@ -36,6 +36,7 @@ import {
 } from "@/hooks/use-rental-extras";
 import {
   Calendar as CalendarIcon,
+  Building2,
   Car,
   DollarSign,
   Edit2,
@@ -765,6 +766,22 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                 <div>
                   <span className="text-muted-foreground text-sm">Notes</span>
                   <p className="text-sm mt-1">{reservation.notes}</p>
+                </div>
+              </>
+            )}
+            {(reservation as any).has_separate_biller && (
+              <>
+                <Separator />
+                <div className="space-y-2">
+                  <span className="text-muted-foreground text-sm font-medium flex items-center gap-1">
+                    <Building2 className="h-3.5 w-3.5" />
+                    Biller Information
+                  </span>
+                  <div className="rounded-md bg-muted border px-3 py-2 text-sm space-y-1">
+                    {(reservation as any).biller_name && <p className="font-medium">{(reservation as any).biller_name}</p>}
+                    {(reservation as any).biller_email && <p className="text-muted-foreground">{(reservation as any).biller_email}</p>}
+                    {(reservation as any).biller_address && <p className="text-muted-foreground">{(reservation as any).biller_address}</p>}
+                  </div>
                 </div>
               </>
             )}
