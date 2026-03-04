@@ -906,7 +906,7 @@ function generateSettlementPDF(data: {
     doc.setTextColor(color[0], color[1], color[2]);
     doc.setFont("helvetica", bold ? "bold" : "normal");
     doc.text(value, valueX, y, { align: "right" });
-    y += 7;
+    y += 6;
   };
 
   // Deposit held
@@ -915,42 +915,47 @@ function generateSettlementPDF(data: {
   // Separator
   doc.setDrawColor(229, 231, 235);
   doc.line(margin, y, pageWidth - margin, y);
-  y += 7;
+  y += 5;
+
+  // Calculate total deductions
+  const totalDeductions = data.fuelSurcharge + data.damageCosts;
 
   // Charges
   doc.setFontSize(10);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(102, 102, 102);
   doc.text("Deductions:", labelX, y);
-  y += 7;
 
-  if (data.fuelSurcharge > 0) {
-    addRow("Fuel surcharge", `−${fmtWithDual(data.fuelSurcharge)}`, [220, 38, 38]);
-    if (data.fuelDescription) {
-      doc.setFontSize(8);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(140, 140, 140);
-      doc.text(`(${data.fuelDescription})`, labelX + 2, y - 1);
-      y += 4;
+  if (totalDeductions === 0) {
+    // No deductions — show a clean zero on the same line
+    doc.setTextColor(34, 139, 34);
+    doc.text(fmtWithDual(0), valueX, y, { align: "right" });
+    y += 6;
+  } else {
+    y += 6;
+
+    if (data.fuelSurcharge > 0) {
+      addRow("Fuel surcharge", `−${fmtWithDual(data.fuelSurcharge)}`, [220, 38, 38]);
+      if (data.fuelDescription) {
+        doc.setFontSize(8);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(140, 140, 140);
+        doc.text(`(${data.fuelDescription})`, labelX + 2, y - 1);
+        y += 3;
+      }
     }
-  } else {
-    addRow("Fuel surcharge:", "None", [34, 139, 34]);
-  }
 
-  if (data.damageCosts > 0) {
-    addRow(`Damage costs (${data.damageCount} item${data.damageCount !== 1 ? "s" : ""})`, `−${fmtWithDual(data.damageCosts)}`, [220, 38, 38]);
-  } else {
-    addRow("Damage costs:", "None", [34, 139, 34]);
+    if (data.damageCosts > 0) {
+      addRow(`Damage costs (${data.damageCount} item${data.damageCount !== 1 ? "s" : ""})`, `−${fmtWithDual(data.damageCosts)}`, [220, 38, 38]);
+    }
   }
-
-  // No tax line on settlement deductions
 
   // Separator
-  y += 3;
+  y += 2;
   doc.setDrawColor(51, 51, 51);
   doc.setLineWidth(0.5);
   doc.line(margin, y, pageWidth - margin, y);
-  y += 10;
+  y += 8;
 
   // Deposit applied
   if (data.depositApplied > 0) {
@@ -1110,7 +1115,7 @@ serve(async (req) => {
 
     // Resolve currency symbol from tenant settings
     const currencyCode = getSetting("currency", "EUR");
-    const currencySymbolMap: Record<string, string> = { EUR: "€", USD: "$", GBP: "£", ANG: "ƒ", XCG: "ƒ" };
+    const currencySymbolMap: Record<string, string> = { EUR: "€", USD: "$", GBP: "£", ANG: "ƒ", XCG: "cg" };
     const currencySymbol = currencySymbolMap[currencyCode] || currencyCode + " ";
 
     // Dual currency settings
