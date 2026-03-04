@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DayPicker, DateRange } from "react-day-picker";
 import { useCarModelCalendarAvailability, isRangeAvailable } from "@/hooks/use-car-model-calendar";
+import { useTenant } from "@/contexts/TenantContext";
 
 interface AvailabilityCalendarProps {
   modelId: string;
@@ -19,8 +20,9 @@ export function AvailabilityCalendar({
   className,
 }: AvailabilityCalendarProps) {
   const [viewMonth, setViewMonth] = useState(new Date());
+  const { tenantId } = useTenant();
   
-  const { data: availability } = useCarModelCalendarAvailability(modelId, viewMonth);
+  const { data: availability } = useCarModelCalendarAvailability(modelId, viewMonth, tenantId);
 
   const today = startOfDay(new Date());
 

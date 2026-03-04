@@ -170,6 +170,90 @@ Deno.serve(async (req) => {
   }
 });
 
+// ─── BUFFER UTILS ─────────────────────────────────────────────
+
+async function getBufferConfig(supabase: any, tenantId: string) {
+  const { data: bufferSetting } = await supabase
+    .from("business_settings")
+    .select("value")
+    .eq("tenant_id", tenantId)
+    .eq("key", "operational_buffer_hours")
+    .maybeSingle();
+  
+  const bufferHours = parseFloat(bufferSetting?.value || "0") || 0;
+  
+  let closingTime: string | null = null;
+  let openingTime: string | null = null;
+  
+  if (bufferHours > 0) {
+    const { data: locations } = await supabase
+      .from("pickup_locations")
+      .select("opening_time, closing_time")
+      .eq("tenant_id", tenantId)
+      .eq("is_active", true)
+      .limit(1);
+    
+    if (locations && locations.length > 0) {
+      openingTime = locations[0].opening_time;
+      closingTime = locations[0].closing_time;
+    }
+  }
+  
+  return { bufferHours, closingTime, openingTime };
+}
+
+function addHoursToDate(date: Date, hours: number): Date {
+  return new Date(date.getTime() + hours * 60 * 60 * 1000);
+}
+
+function getBufferedEndTime(reservationEnd: Date, bufferHours: number, closingTime: string | null, openingTime: string | null): Date {
+  if (!bufferHours || bufferHours <= 0) return reservationEnd;
+  
+  const bufferedEnd = addHoursToDate(reservationEnd, bufferHours);
+  
+  if (closingTime) {
+    const [closeH, closeM] = closingTime.split(":").map(Number);
+    const closingToday = new Date(reservationEnd);
+    closingToday.setHours(closeH, closeM || 0, 0, 0);
+    
+    if (bufferedEnd > closingToday) {
+      const [openH, openM] = (openingTime || "08:00").split(":").map(Number);
+      const nextDayOpening = new Date(reservationEnd);
+      nextDayOpening.setDate(nextDayOpening.getDate() + 1);
+      nextDayOpening.setHours(openH, openM || 0, 0, 0);
+      return nextDayOpening;
+    }
+  }
+  
+  return bufferedEnd;
+}
+
+function isVehicleAvailableWithBuffer(
+  vehicleId: string,
+  pickupDate: string,
+  returnDate: string,
+  reservations: any[],
+  bufferHours: number,
+  closingTime: string | null,
+  openingTime: string | null
+): boolean {
+  const proposedStart = new Date(pickupDate);
+  const proposedEnd = new Date(returnDate);
+  
+  for (const res of reservations) {
+    if (res.vehicle_id !== vehicleId) continue;
+    const resStart = new Date(res.start_date);
+    const resEnd = new Date(res.end_date);
+    const bufferedEnd = getBufferedEndTime(resEnd, bufferHours, closingTime, openingTime);
+    
+    // Check overlap: proposed start < buffered end AND proposed end > res start
+    if (proposedStart < bufferedEnd && proposedEnd > resStart) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // ─── ACTION HANDLERS ──────────────────────────────────────────
 
 async function handleGetVehicles(supabase: any, tenantId: string, body: any) {
@@ -191,13 +275,18 @@ async function handleGetVehicles(supabase: any, tenantId: string, body: any) {
 
   // If dates provided, filter out unavailable models
   if (pickupDate && returnDate) {
+    const { bufferHours, closingTime, openingTime } = await getBufferConfig(supabase, tenantId);
+
+    // Fetch wider range of reservations to account for buffer
+    const fetchStart = new Date(pickupDate);
+    fetchStart.setDate(fetchStart.getDate() - 2);
+
     const { data: reservations } = await supabase
       .from("reservations")
-      .select("vehicle_id, vehicles!inner(car_model_id)")
-      .eq("vehicles.tenant_id", tenantId)
+      .select("vehicle_id, start_date, end_date")
       .not("status", "in", '("cancelled","completed")')
       .lte("start_date", returnDate)
-      .gte("end_date", pickupDate);
+      .gte("end_date", fetchStart.toISOString());
 
     // Get all vehicles per model
     const { data: allVehicles } = await supabase
@@ -206,11 +295,10 @@ async function handleGetVehicles(supabase: any, tenantId: string, body: any) {
       .eq("tenant_id", tenantId)
       .neq("status", "maintenance");
 
-    // Calculate available count per model
-    const bookedVehicleIds = new Set((reservations || []).map((r: any) => r.vehicle_id));
+    // Calculate available count per model using buffer logic
     const modelAvailability = new Map<string, number>();
     for (const v of (allVehicles || [])) {
-      if (!bookedVehicleIds.has(v.id)) {
+      if (isVehicleAvailableWithBuffer(v.id, pickupDate, returnDate, reservations || [], bufferHours, closingTime, openingTime)) {
         modelAvailability.set(v.car_model_id, (modelAvailability.get(v.car_model_id) || 0) + 1);
       }
     }
@@ -268,16 +356,21 @@ async function handleCheckAvailability(supabase: any, tenantId: string, body: an
   if (!pickup_date || !return_date) return errorResponse("Missing 'pickup_date' and/or 'return_date'");
   if (!(vehicle_id || car_model_id)) return errorResponse("Missing 'vehicle_id' or 'car_model_id'");
 
+  const { bufferHours, closingTime, openingTime } = await getBufferConfig(supabase, tenantId);
+  const fetchStart = new Date(pickup_date);
+  fetchStart.setDate(fetchStart.getDate() - 2);
+
   if (vehicle_id) {
-    const { data: conflicts } = await supabase
+    const { data: reservations } = await supabase
       .from("reservations")
-      .select("id")
+      .select("id, vehicle_id, start_date, end_date")
       .eq("vehicle_id", vehicle_id)
       .not("status", "in", '("cancelled","completed")')
       .lte("start_date", return_date)
-      .gte("end_date", pickup_date);
+      .gte("end_date", fetchStart.toISOString());
 
-    return jsonResponse({ success: true, available: !(conflicts && conflicts.length > 0), vehicle_id });
+    const available = isVehicleAvailableWithBuffer(vehicle_id, pickup_date, return_date, reservations || [], bufferHours, closingTime, openingTime);
+    return jsonResponse({ success: true, available, vehicle_id });
   }
 
   // Check by car_model_id
@@ -291,16 +384,17 @@ async function handleCheckAvailability(supabase: any, tenantId: string, body: an
   const vehicleIds = (vehicles || []).map((v: any) => v.id);
   if (vehicleIds.length === 0) return jsonResponse({ success: true, available: false, available_count: 0, car_model_id });
 
-  const { data: conflicts } = await supabase
+  const { data: reservations } = await supabase
     .from("reservations")
-    .select("vehicle_id")
+    .select("vehicle_id, start_date, end_date")
     .in("vehicle_id", vehicleIds)
     .not("status", "in", '("cancelled","completed")')
     .lte("start_date", return_date)
-    .gte("end_date", pickup_date);
+    .gte("end_date", fetchStart.toISOString());
 
-  const bookedIds = new Set((conflicts || []).map((r: any) => r.vehicle_id));
-  const availableCount = vehicleIds.filter((id: string) => !bookedIds.has(id)).length;
+  const availableCount = vehicleIds.filter((id: string) => 
+    isVehicleAvailableWithBuffer(id, pickup_date, return_date, reservations || [], bufferHours, closingTime, openingTime)
+  ).length;
 
   return jsonResponse({ success: true, available: availableCount > 0, available_count: availableCount, car_model_id });
 }
@@ -375,6 +469,9 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
 
   // Resolve which vehicle to assign
   let assignedVehicleId = vehicle_id;
+  const { bufferHours, closingTime, openingTime } = await getBufferConfig(supabase, tenantId);
+  const fetchStart = new Date(pickup_date);
+  fetchStart.setDate(fetchStart.getDate() - 2);
 
   if (!assignedVehicleId && car_model_id) {
     // Auto-assign an available vehicle from the model
@@ -390,14 +487,15 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
 
     const { data: conflicts } = await supabase
       .from("reservations")
-      .select("vehicle_id")
+      .select("vehicle_id, start_date, end_date")
       .in("vehicle_id", vehicleIds)
       .not("status", "in", '("cancelled","completed")')
       .lte("start_date", return_date)
-      .gte("end_date", pickup_date);
+      .gte("end_date", fetchStart.toISOString());
 
-    const bookedIds = new Set((conflicts || []).map((r: any) => r.vehicle_id));
-    const available = vehicleIds.filter((id: string) => !bookedIds.has(id));
+    const available = vehicleIds.filter((id: string) => 
+      isVehicleAvailableWithBuffer(id, pickup_date, return_date, conflicts || [], bufferHours, closingTime, openingTime)
+    );
     if (available.length === 0) return errorResponse("No vehicles available for the selected dates", 409);
     assignedVehicleId = available[0];
   }
@@ -414,16 +512,18 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
 
   if (!vehicle) return errorResponse("Vehicle not found", 404);
 
-  // Check availability for the specific vehicle
+  // Check availability for the specific vehicle with buffer
   const { data: conflicts } = await supabase
     .from("reservations")
-    .select("id")
+    .select("id, vehicle_id, start_date, end_date")
     .eq("vehicle_id", assignedVehicleId)
     .not("status", "in", '("cancelled","completed")')
     .lte("start_date", return_date)
-    .gte("end_date", pickup_date);
+    .gte("end_date", fetchStart.toISOString());
 
-  if (conflicts && conflicts.length > 0) return errorResponse("Vehicle is not available for the selected dates", 409);
+  if (!isVehicleAvailableWithBuffer(assignedVehicleId, pickup_date, return_date, conflicts || [], bufferHours, closingTime, openingTime)) {
+    return errorResponse("Vehicle is not available for the selected dates", 409);
+  }
 
   const carModel = vehicle.car_models;
   const days = Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)));

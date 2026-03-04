@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import type { Tables } from "@/integrations/supabase/types";
+import { getBufferedEndTime } from "@/lib/buffer-utils";
 
 // Type for vehicle with joined car model (used by public views)
 type PublicVehicle = {
@@ -11,6 +12,40 @@ type PublicVehicle = {
   car_model_id?: string;
   car_model?: Tables<"car_models"> | null;
 };
+
+// Helper to fetch buffer settings for a tenant
+async function fetchBufferSettings(tenantId: string | null) {
+  if (!tenantId) return { bufferHours: 0, closingTime: null as string | null, openingTime: null as string | null };
+  
+  const { data: bufferSetting } = await supabase
+    .from("business_settings")
+    .select("value")
+    .eq("tenant_id", tenantId)
+    .eq("key", "operational_buffer_hours")
+    .maybeSingle();
+  
+  const bufferHours = parseFloat(bufferSetting?.value || "0") || 0;
+  
+  // Fetch first active location for opening/closing times as default
+  let closingTime: string | null = null;
+  let openingTime: string | null = null;
+  
+  if (bufferHours > 0) {
+    const { data: locations } = await supabase
+      .from("pickup_locations")
+      .select("opening_time, closing_time")
+      .eq("tenant_id", tenantId)
+      .eq("is_active", true)
+      .limit(1);
+    
+    if (locations && locations.length > 0) {
+      openingTime = locations[0].opening_time;
+      closingTime = locations[0].closing_time;
+    }
+  }
+  
+  return { bufferHours, closingTime, openingTime };
+}
 
 // Fetch car models with public read access
 export function usePublicCarModels() {
@@ -123,30 +158,48 @@ export function usePublicSeasons() {
   });
 }
 
-// Check vehicle availability for given dates
+// Check vehicle availability for given dates (with buffer)
 export function useVehicleAvailability(
   vehicleId: string | undefined,
   startDate: Date | undefined,
   endDate: Date | undefined
 ) {
+  const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["vehicle-availability", vehicleId, startDate?.toISOString(), endDate?.toISOString()],
+    queryKey: ["vehicle-availability", vehicleId, startDate?.toISOString(), endDate?.toISOString(), tenantId],
     queryFn: async () => {
       if (!vehicleId || !startDate || !endDate) return true;
+      
+      const { bufferHours, closingTime, openingTime } = await fetchBufferSettings(tenantId);
+      
       const start = new Date(startDate);
       start.setHours(0, 0, 0, 0);
       const end = new Date(endDate);
       end.setHours(23, 59, 59, 999);
+
+      // Fetch wider range to account for buffer
+      const fetchStart = new Date(start);
+      fetchStart.setDate(fetchStart.getDate() - 2); // 2 days before to catch buffered reservations
 
       const { data: reservations, error } = await supabase
         .from("reservations")
         .select("id, start_date, end_date")
         .eq("vehicle_id", vehicleId)
         .not("status", "in", '("cancelled","completed")')
-        .or(`and(start_date.lte.${end.toISOString()},end_date.gte.${start.toISOString()})`);
+        .or(`and(start_date.lte.${end.toISOString()},end_date.gte.${fetchStart.toISOString()})`);
 
       if (error) throw error;
-      return !reservations || reservations.length === 0;
+      
+      if (!reservations || reservations.length === 0) return true;
+      
+      // Check with buffer applied
+      return !reservations.some(res => {
+        const resStart = new Date(res.start_date);
+        const resEnd = new Date(res.end_date);
+        const bufferedEnd = getBufferedEndTime(resEnd, bufferHours, closingTime, openingTime);
+        // Overlap: proposed start < bufferedEnd AND proposed end > resStart
+        return start < bufferedEnd && end > resStart;
+      });
     },
     enabled: !!vehicleId && !!startDate && !!endDate,
   });
@@ -166,7 +219,7 @@ export function usePublicCarModel(modelId: string | undefined) {
   });
 }
 
-// Check car model availability for given dates
+// Check car model availability for given dates (with buffer)
 export function useCarModelAvailability(
   modelId: string | undefined,
   startDate: Date | undefined,
@@ -177,6 +230,8 @@ export function useCarModelAvailability(
     queryKey: ["car-model-availability", modelId, startDate?.toISOString(), endDate?.toISOString(), tenantId],
     queryFn: async () => {
       if (!modelId || !startDate || !endDate) return { available: true, availableVehicleId: null };
+
+      const { bufferHours, closingTime, openingTime } = await fetchBufferSettings(tenantId);
 
       let vehicleQuery = supabase.from("vehicles_public" as any).select("id").eq("car_model_id", modelId).neq("status", "maintenance");
       if (tenantId) vehicleQuery = vehicleQuery.eq("tenant_id", tenantId);
@@ -189,18 +244,33 @@ export function useCarModelAvailability(
       const end = new Date(endDate);
       end.setHours(23, 59, 59, 999);
 
+      const fetchStart = new Date(start);
+      fetchStart.setDate(fetchStart.getDate() - 2);
+
       const vehicleIds = (vehicles as any[]).map(v => v.id);
       const { data: reservations, error: resError } = await supabase
         .from("reservations")
-        .select("vehicle_id")
+        .select("vehicle_id, start_date, end_date")
         .in("vehicle_id", vehicleIds)
         .not("status", "in", '("cancelled","completed")')
-        .or(`and(start_date.lte.${end.toISOString()},end_date.gte.${start.toISOString()})`);
+        .or(`and(start_date.lte.${end.toISOString()},end_date.gte.${fetchStart.toISOString()})`);
 
       if (resError) throw resError;
 
-      const reservedVehicleIds = new Set(reservations?.map(r => r.vehicle_id) || []);
-      const availableVehicle = (vehicles as any[]).find(v => !reservedVehicleIds.has(v.id));
+      // For each vehicle, check if any reservation (with buffer) conflicts
+      const unavailableVehicleIds = new Set<string>();
+      for (const vehicle of (vehicles as any[])) {
+        const vehicleReservations = (reservations || []).filter(r => r.vehicle_id === vehicle.id);
+        const hasConflict = vehicleReservations.some(res => {
+          const resStart = new Date(res.start_date);
+          const resEnd = new Date(res.end_date);
+          const bufferedEnd = getBufferedEndTime(resEnd, bufferHours, closingTime, openingTime);
+          return start < bufferedEnd && end > resStart;
+        });
+        if (hasConflict) unavailableVehicleIds.add(vehicle.id);
+      }
+
+      const availableVehicle = (vehicles as any[]).find(v => !unavailableVehicleIds.has(v.id));
 
       return {
         available: !!availableVehicle,
@@ -256,7 +326,7 @@ export function usePublicReservations(startDate?: Date, endDate?: Date) {
   });
 }
 
-// Fetch available car models for given dates
+// Fetch available car models for given dates (with buffer)
 export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
   const { tenantId } = useTenant();
   return useQuery({
@@ -269,10 +339,15 @@ export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
       if (!carModels) return [];
       if (!startDate || !endDate) return carModels;
 
+      const { bufferHours, closingTime, openingTime } = await fetchBufferSettings(tenantId);
+
       const start = new Date(startDate);
       start.setHours(0, 0, 0, 0);
       const end = new Date(endDate);
       end.setHours(23, 59, 59, 999);
+
+      const fetchStart = new Date(start);
+      fetchStart.setDate(fetchStart.getDate() - 2);
 
       let vehiclesQuery = supabase.from("vehicles_public" as any).select("id, car_model_id").eq("status", "available");
       if (tenantId) vehiclesQuery = vehiclesQuery.eq("tenant_id", tenantId);
@@ -280,18 +355,31 @@ export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
       if (vehiclesError) throw vehiclesError;
       if (!vehicles || vehicles.length === 0) return [];
 
+      const vehicleIds = (vehicles as any[]).map(v => v.id);
       const { data: reservations, error: resError } = await supabase
         .from("reservations")
-        .select("vehicle_id")
+        .select("vehicle_id, start_date, end_date")
+        .in("vehicle_id", vehicleIds)
         .not("status", "in", '("cancelled","completed")')
-        .or(`and(start_date.lte.${end.toISOString()},end_date.gte.${start.toISOString()})`);
+        .or(`and(start_date.lte.${end.toISOString()},end_date.gte.${fetchStart.toISOString()})`);
 
       if (resError) throw resError;
 
-      const reservedVehicleIds = new Set(reservations?.map(r => r.vehicle_id) || []);
+      const unavailableVehicleIds = new Set<string>();
+      for (const vehicle of (vehicles as any[])) {
+        const vehicleReservations = (reservations || []).filter(r => r.vehicle_id === vehicle.id);
+        const hasConflict = vehicleReservations.some(res => {
+          const resStart = new Date(res.start_date);
+          const resEnd = new Date(res.end_date);
+          const bufferedEnd = getBufferedEndTime(resEnd, bufferHours, closingTime, openingTime);
+          return start < bufferedEnd && end > resStart;
+        });
+        if (hasConflict) unavailableVehicleIds.add(vehicle.id);
+      }
+
       const modelsWithAvailableVehicles = new Set<string>();
       (vehicles as any[]).forEach(vehicle => {
-        if (!reservedVehicleIds.has(vehicle.id)) {
+        if (!unavailableVehicleIds.has(vehicle.id)) {
           modelsWithAvailableVehicles.add(vehicle.car_model_id);
         }
       });

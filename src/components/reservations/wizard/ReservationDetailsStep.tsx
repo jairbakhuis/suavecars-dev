@@ -24,7 +24,7 @@ import { useLocations, filterLocationsByTime } from "@/hooks/use-locations";
 import { SelfPickupAddressSelector } from "@/components/booking/SelfPickupAddressSelector";
 import { useCarModels } from "@/hooks/use-car-models";
 import { useReservations } from "@/hooks/use-reservations";
-import { useActiveSeasons, getSeasonMultiplier } from "@/hooks/use-settings";
+import { useActiveSeasons, getSeasonMultiplier, useBusinessSettings } from "@/hooks/use-settings";
 import { PhoneInput } from "@/components/ui/phone-input";
 import {
   Command,
@@ -39,6 +39,7 @@ import { countries } from "@/lib/countries";
 import { format, addDays } from "date-fns";
 import { calculateRentalDays } from "@/lib/pricing-utils";
 import { combineDateAndTime } from "@/lib/date-time-utils";
+import { getBufferedEndTime } from "@/lib/buffer-utils";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { StepProps } from "./types";
@@ -50,7 +51,14 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
   const { data: carModels = [] } = useCarModels();
   const { data: reservations = [] } = useReservations();
   const { data: seasons = [] } = useActiveSeasons();
+  const { data: settings = [] } = useBusinessSettings();
   const createClient = useCreateClient();
+
+  // Get buffer settings
+  const bufferHours = parseFloat(settings.find(s => s.key === "operational_buffer_hours")?.value || "0") || 0;
+  const defaultLocation = locations.find(l => l.is_active);
+  const closingTime = defaultLocation?.closing_time || null;
+  const openingTime = defaultLocation?.opening_time || null;
 
   const [showNewClientForm, setShowNewClientForm] = useState(false);
   const [countryOpen, setCountryOpen] = useState(false);
@@ -85,7 +93,11 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
 
         const reservationStart = new Date(reservation.start_date);
         const reservationEnd = new Date(reservation.end_date);
-        return startDateTime < reservationEnd && reservationStart < endDateTime;
+        
+        // Apply buffer to reservation end time
+        const bufferedEnd = getBufferedEndTime(reservationEnd, bufferHours, closingTime, openingTime);
+        
+        return startDateTime < bufferedEnd && reservationStart < endDateTime;
       });
 
       return !hasConflict;
