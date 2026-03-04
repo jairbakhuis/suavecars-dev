@@ -1477,13 +1477,21 @@ serve(async (req) => {
     const Resend = resendModule.Resend;
     const resend = new Resend(resendApiKey);
 
+    // For return inspections with a settlement, send TO biller (if exists) and CC client
+    const hasBiller = inspectionType === "return" && reservation.has_separate_biller && reservation.biller_email;
+    
     const emailOptions: any = {
       from: `${emailSenderName} <noreply@suavecars.com>`,
-      to: [targetEmail],
+      to: hasBiller ? [reservation.biller_email] : [targetEmail],
       subject: emailSubject,
       html: emailHtml,
       attachments: pdfAttachments,
     };
+
+    // CC the client when sending to biller
+    if (hasBiller && reservation.biller_email !== targetEmail) {
+      emailOptions.cc = [targetEmail];
+    }
 
     if (emailReplyTo) {
       emailOptions.reply_to = emailReplyTo;
