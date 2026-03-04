@@ -83,10 +83,14 @@ export function ReturnPaymentStep({
   const remainingDepositAfterAll = Math.max(0, remainingDepositAfterDamages - fuelDepositApplied);
   const remainingFuelCost = Math.max(0, fuelCharge - fuelDepositApplied);
 
-  const totalToCollect = 
+  // Total actually being collected in cash now (based on "collect now" toggles)
+  const totalCollectingNow = 
     (form.collectRemainingRental ? form.remainingRentalAmount : 0) +
     (form.collectDamagePayment ? form.damagePaymentAmount : 0) +
     (form.collectFuelPayment ? form.fuelPaymentAmount : 0);
+
+  // Total customer obligation (always includes all charges regardless of collect toggles)
+  const totalCustomerOwes = remainingRental + remainingDamageCost + remainingFuelCost;
   
   const updateTotals = (updates: Partial<ReturnPaymentFormData>) => {
     const newForm = { ...form, ...updates };
