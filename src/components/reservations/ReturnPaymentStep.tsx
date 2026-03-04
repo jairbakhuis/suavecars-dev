@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -10,11 +11,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { DollarSign, CreditCard, AlertTriangle, Check, Receipt, Minus, Fuel } from "lucide-react";
+import { DollarSign, CreditCard, AlertTriangle, Check, Receipt, Fuel, Plus, Trash2 } from "lucide-react";
 import { Reservation } from "@/hooks/use-reservations";
 import { Invoice } from "@/hooks/use-invoices";
 import { useCurrency } from "@/hooks/use-currency";
 import { DamageMarker } from "./VehicleDamageDiagram";
+
+export interface ExtraCharge {
+  id: string;
+  description: string;
+  amount: number;
+}
 
 export interface ReturnPaymentFormData {
   // Deposit handling
@@ -33,6 +40,12 @@ export interface ReturnPaymentFormData {
   depositAppliedToFuel: number;
   collectFuelPayment: boolean;
   fuelPaymentAmount: number;
+  // Extra charges
+  extraCharges: ExtraCharge[];
+  applyDepositToExtras: boolean;
+  depositAppliedToExtras: number;
+  collectExtraPayment: boolean;
+  extraPaymentAmount: number;
   // Payment details
   paymentMethod: string;
   totalCollected: number;
@@ -74,36 +87,49 @@ export function ReturnPaymentStep({
   // Calculate total damage costs
   const totalDamageCost = damageMarkers.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
   
-  // Calculate net amounts - ensure deposit is never double-counted
+  // Calculate total extra charges
+  const totalExtraCharges = form.extraCharges.reduce((sum, ec) => sum + (ec.amount || 0), 0);
+  
+  // Calculate net amounts - deposit waterfall: damages → fuel → extras
   const depositApplied = form.applyDepositToDamages ? Math.min(form.depositAppliedAmount, depositReceived, totalDamageCost) : 0;
   const remainingDepositAfterDamages = Math.max(0, depositReceived - depositApplied);
   const remainingDamageCost = Math.max(0, totalDamageCost - depositApplied);
   
   const fuelDepositApplied = form.applyDepositToFuel ? Math.min(form.depositAppliedToFuel, remainingDepositAfterDamages, fuelCharge) : 0;
-  const remainingDepositAfterAll = Math.max(0, remainingDepositAfterDamages - fuelDepositApplied);
+  const remainingDepositAfterFuel = Math.max(0, remainingDepositAfterDamages - fuelDepositApplied);
   const remainingFuelCost = Math.max(0, fuelCharge - fuelDepositApplied);
+
+  const extrasDepositApplied = form.applyDepositToExtras ? Math.min(form.depositAppliedToExtras, remainingDepositAfterFuel, totalExtraCharges) : 0;
+  const remainingDepositAfterAll = Math.max(0, remainingDepositAfterFuel - extrasDepositApplied);
+  const remainingExtraCost = Math.max(0, totalExtraCharges - extrasDepositApplied);
 
   // Total actually being collected in cash now (based on "collect now" toggles)
   const totalCollectingNow = 
     (form.collectRemainingRental ? form.remainingRentalAmount : 0) +
     (form.collectDamagePayment ? form.damagePaymentAmount : 0) +
-    (form.collectFuelPayment ? form.fuelPaymentAmount : 0);
+    (form.collectFuelPayment ? form.fuelPaymentAmount : 0) +
+    (form.collectExtraPayment ? form.extraPaymentAmount : 0);
 
   // Total customer obligation (always includes all charges regardless of collect toggles)
-  const totalCustomerOwes = remainingRental + remainingDamageCost + remainingFuelCost;
+  const totalCustomerOwes = remainingRental + remainingDamageCost + remainingFuelCost + remainingExtraCost;
   
   const updateTotals = (updates: Partial<ReturnPaymentFormData>) => {
     const newForm = { ...form, ...updates };
+    
+    const currentExtraTotal = (newForm.extraCharges || []).reduce((sum: number, ec: ExtraCharge) => sum + (ec.amount || 0), 0);
     
     // Recalculate cascading deposit allocation
     const dmgApplied = newForm.applyDepositToDamages ? Math.min(newForm.depositAppliedAmount, depositReceived, totalDamageCost) : 0;
     const remainingAfterDmg = Math.max(0, depositReceived - dmgApplied);
     const fuelApplied = newForm.applyDepositToFuel ? Math.min(newForm.depositAppliedToFuel, remainingAfterDmg, fuelCharge) : 0;
-    const remainingAfterAll = Math.max(0, remainingAfterDmg - fuelApplied);
+    const remainingAfterFuel = Math.max(0, remainingAfterDmg - fuelApplied);
+    const extApplied = newForm.applyDepositToExtras ? Math.min(newForm.depositAppliedToExtras, remainingAfterFuel, currentExtraTotal) : 0;
+    const remainingAfterAll = Math.max(0, remainingAfterFuel - extApplied);
     
     // Correct the deposit amounts to prevent double-counting
     newForm.depositAppliedAmount = dmgApplied;
     newForm.depositAppliedToFuel = fuelApplied;
+    newForm.depositAppliedToExtras = extApplied;
     
     // Update refund amount based on actual remaining deposit
     if (newForm.refundDeposit) {
@@ -113,14 +139,16 @@ export function ReturnPaymentStep({
     // Update remaining amounts to collect
     const remDmg = Math.max(0, totalDamageCost - dmgApplied);
     const remFuel = Math.max(0, fuelCharge - fuelApplied);
+    const remExtra = Math.max(0, currentExtraTotal - extApplied);
     if (newForm.collectDamagePayment) newForm.damagePaymentAmount = remDmg;
     if (newForm.collectFuelPayment) newForm.fuelPaymentAmount = remFuel;
+    if (newForm.collectExtraPayment) newForm.extraPaymentAmount = remExtra;
     
     const toCollect = 
       (newForm.collectRemainingRental ? newForm.remainingRentalAmount : 0) +
       (newForm.collectDamagePayment ? newForm.damagePaymentAmount : 0) +
-      (newForm.collectFuelPayment ? newForm.fuelPaymentAmount : 0);
-    // Note: totalCollected in form tracks cash collected; net display uses totalCustomerOwes
+      (newForm.collectFuelPayment ? newForm.fuelPaymentAmount : 0) +
+      (newForm.collectExtraPayment ? newForm.extraPaymentAmount : 0);
     const toRefund = newForm.refundDeposit ? newForm.depositRefundAmount : 0;
     
     onChange({
@@ -134,6 +162,29 @@ export function ReturnPaymentStep({
   const hasDamages = damageMarkers.length > 0;
   const hasFuelCharge = fuelCharge > 0;
   const hasDeposit = depositReceived > 0;
+  const hasExtraCharges = totalExtraCharges > 0;
+
+  // Extra charge management
+  const addExtraCharge = () => {
+    const newCharge: ExtraCharge = {
+      id: crypto.randomUUID(),
+      description: "",
+      amount: 0,
+    };
+    updateTotals({ extraCharges: [...form.extraCharges, newCharge] });
+  };
+
+  const removeExtraCharge = (id: string) => {
+    const updated = form.extraCharges.filter(ec => ec.id !== id);
+    updateTotals({ extraCharges: updated });
+  };
+
+  const updateExtraCharge = (id: string, field: "description" | "amount", value: string | number) => {
+    const updated = form.extraCharges.map(ec => 
+      ec.id === id ? { ...ec, [field]: value } : ec
+    );
+    updateTotals({ extraCharges: updated });
+  };
 
   return (
     <div className="space-y-4">
@@ -179,6 +230,12 @@ export function ReturnPaymentStep({
                 <span>{formatCurrency(fuelCharge)}</span>
               </div>
             )}
+            {hasExtraCharges && (
+              <div className="flex justify-between font-medium text-amber-600">
+                <span>Extra Charges ({form.extraCharges.filter(ec => ec.amount > 0).length} items)</span>
+                <span>{formatCurrency(totalExtraCharges)}</span>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -203,18 +260,22 @@ export function ReturnPaymentStep({
                       onCheckedChange={(checked) => {
                         const dmgApplied = checked ? Math.min(depositReceived, totalDamageCost) : 0;
                         const remainAfterDmg = Math.max(0, depositReceived - dmgApplied);
-                        // Don't auto-apply deposit to fuel — keep fuel toggle independent
                         const fuelApplied = form.applyDepositToFuel ? Math.min(remainAfterDmg, fuelCharge) : 0;
+                        const remainAfterFuel = Math.max(0, remainAfterDmg - fuelApplied);
+                        const extApplied = form.applyDepositToExtras ? Math.min(remainAfterFuel, totalExtraCharges) : 0;
                         updateTotals({
                           applyDepositToDamages: checked,
                           depositAppliedAmount: dmgApplied,
                           depositAppliedToFuel: fuelApplied,
-                          refundDeposit: (dmgApplied + fuelApplied) < depositReceived,
-                          depositRefundAmount: Math.max(0, depositReceived - dmgApplied - fuelApplied),
+                          depositAppliedToExtras: extApplied,
+                          refundDeposit: (dmgApplied + fuelApplied + extApplied) < depositReceived,
+                          depositRefundAmount: Math.max(0, depositReceived - dmgApplied - fuelApplied - extApplied),
                           collectDamagePayment: totalDamageCost > dmgApplied,
                           damagePaymentAmount: Math.max(0, totalDamageCost - dmgApplied),
                           collectFuelPayment: fuelCharge > fuelApplied,
                           fuelPaymentAmount: Math.max(0, fuelCharge - fuelApplied),
+                          collectExtraPayment: totalExtraCharges > extApplied,
+                          extraPaymentAmount: Math.max(0, totalExtraCharges - extApplied),
                         });
                       }}
                     />
@@ -473,7 +534,7 @@ export function ReturnPaymentStep({
               )}
             </div>
 
-            {/* Apply deposit to fuel toggle — only show when there's remaining deposit after damages */}
+            {/* Apply deposit to fuel toggle */}
             {hasDeposit && remainingDepositAfterDamages > 0 && (
               <div className="pt-2 border-t">
                 <div className="flex items-center justify-between">
@@ -483,14 +544,19 @@ export function ReturnPaymentStep({
                       checked={form.applyDepositToFuel}
                       onCheckedChange={(checked) => {
                         const fuelApplied = checked ? Math.min(remainingDepositAfterDamages, fuelCharge) : 0;
+                        const remAfterFuel = Math.max(0, remainingDepositAfterDamages - fuelApplied);
+                        const extApplied = form.applyDepositToExtras ? Math.min(remAfterFuel, totalExtraCharges) : 0;
                         const remFuel = Math.max(0, fuelCharge - fuelApplied);
                         updateTotals({
                           applyDepositToFuel: checked,
                           depositAppliedToFuel: fuelApplied,
-                          refundDeposit: (depositReceived - depositApplied - fuelApplied) > 0,
-                          depositRefundAmount: Math.max(0, depositReceived - depositApplied - fuelApplied),
+                          depositAppliedToExtras: extApplied,
+                          refundDeposit: (depositReceived - depositApplied - fuelApplied - extApplied) > 0,
+                          depositRefundAmount: Math.max(0, depositReceived - depositApplied - fuelApplied - extApplied),
                           collectFuelPayment: remFuel > 0,
                           fuelPaymentAmount: remFuel,
+                          collectExtraPayment: totalExtraCharges > extApplied,
+                          extraPaymentAmount: Math.max(0, totalExtraCharges - extApplied),
                         });
                       }}
                     />
@@ -545,6 +611,153 @@ export function ReturnPaymentStep({
           </CardContent>
         </Card>
       )}
+
+      {/* Extra Charges */}
+      <Card className="border-muted">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm flex items-center gap-2">
+            <Plus className="h-4 w-4" />
+            Extra Charges
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {form.extraCharges.length > 0 && (
+            <div className="space-y-3">
+              {form.extraCharges.map((charge) => (
+                <div key={charge.id} className="flex items-start gap-2">
+                  <div className="flex-1 space-y-1">
+                    <Input
+                      placeholder="Description (e.g. Cleaning fee)"
+                      value={charge.description}
+                      onChange={(e) => updateExtraCharge(charge.id, "description", e.target.value)}
+                    />
+                  </div>
+                  <div className="w-28">
+                    <Input
+                      type="number"
+                      placeholder="Amount"
+                      value={charge.amount || ""}
+                      onChange={(e) => updateExtraCharge(charge.id, "amount", parseFloat(e.target.value) || 0)}
+                      min={0}
+                      step="0.01"
+                    />
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-10 w-10 text-destructive hover:text-destructive"
+                    onClick={() => removeExtraCharge(charge.id)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+              
+              {totalExtraCharges > 0 && (
+                <>
+                  <Separator />
+                  <div className="flex justify-between font-medium text-sm">
+                    <span>Total Extra Charges</span>
+                    <span>{formatCurrency(totalExtraCharges)}</span>
+                  </div>
+                  {form.applyDepositToExtras && extrasDepositApplied > 0 && (
+                    <div className="flex justify-between text-green-600 text-sm">
+                      <span>Deposit Applied</span>
+                      <span>-{formatCurrency(extrasDepositApplied)}</span>
+                    </div>
+                  )}
+                  {remainingExtraCost > 0 && form.applyDepositToExtras && (
+                    <div className="flex justify-between font-bold text-amber-600 text-sm">
+                      <span>Remaining to Collect</span>
+                      <span>{formatCurrency(remainingExtraCost)}</span>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full"
+            onClick={addExtraCharge}
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Add Extra Charge
+          </Button>
+
+          {/* Apply deposit to extras toggle */}
+          {hasDeposit && remainingDepositAfterFuel > 0 && totalExtraCharges > 0 && (
+            <div className="pt-2 border-t">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="apply-deposit-extras"
+                    checked={form.applyDepositToExtras}
+                    onCheckedChange={(checked) => {
+                      const extApplied = checked ? Math.min(remainingDepositAfterFuel, totalExtraCharges) : 0;
+                      const remExtra = Math.max(0, totalExtraCharges - extApplied);
+                      updateTotals({
+                        applyDepositToExtras: checked,
+                        depositAppliedToExtras: extApplied,
+                        refundDeposit: (depositReceived - depositApplied - fuelDepositApplied - extApplied) > 0,
+                        depositRefundAmount: Math.max(0, depositReceived - depositApplied - fuelDepositApplied - extApplied),
+                        collectExtraPayment: remExtra > 0,
+                        extraPaymentAmount: remExtra,
+                      });
+                    }}
+                  />
+                  <Label htmlFor="apply-deposit-extras" className="font-medium">
+                    Apply deposit to extra charges
+                  </Label>
+                </div>
+                {form.applyDepositToExtras && (
+                  <span className="text-sm text-green-600 font-medium">
+                    {formatCurrency(extrasDepositApplied)}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Collect extra payment toggle */}
+          {remainingExtraCost > 0 && (
+            <div className="pt-2 border-t">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="collect-extras"
+                    checked={form.collectExtraPayment}
+                    onCheckedChange={(checked) =>
+                      updateTotals({
+                        collectExtraPayment: checked,
+                        extraPaymentAmount: checked ? remainingExtraCost : 0,
+                      })
+                    }
+                  />
+                  <Label htmlFor="collect-extras" className="font-medium">
+                    Collect Extra Charges Now
+                  </Label>
+                </div>
+              </div>
+
+              {form.collectExtraPayment && (
+                <div className="space-y-2 mt-3">
+                  <Label>Amount to Collect</Label>
+                  <Input
+                    type="number"
+                    value={form.extraPaymentAmount}
+                    onChange={(e) =>
+                      updateTotals({ extraPaymentAmount: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Payment Method */}
       {(totalCollectingNow > 0 || totalCustomerOwes > 0 || (form.refundDeposit && form.depositRefundAmount > 0)) && (
@@ -615,6 +828,14 @@ export function ReturnPaymentStep({
                 </span>
               </div>
             )}
+            {remainingExtraCost > 0 && (
+              <div className="flex justify-between">
+                <span>Extra Charges{!form.collectExtraPayment ? " (deferred)" : ""}</span>
+                <span className={form.collectExtraPayment ? "text-green-600" : "text-muted-foreground"}>
+                  +{formatCurrency(remainingExtraCost)}
+                </span>
+              </div>
+            )}
             {form.applyDepositToDamages && form.depositAppliedAmount > 0 && (
               <div className="flex justify-between text-muted-foreground">
                 <span>Deposit Applied to Damages</span>
@@ -625,6 +846,12 @@ export function ReturnPaymentStep({
               <div className="flex justify-between text-muted-foreground">
                 <span>Deposit Applied to Fuel</span>
                 <span>{formatCurrency(form.depositAppliedToFuel)}</span>
+              </div>
+            )}
+            {form.applyDepositToExtras && extrasDepositApplied > 0 && (
+              <div className="flex justify-between text-muted-foreground">
+                <span>Deposit Applied to Extras</span>
+                <span>{formatCurrency(extrasDepositApplied)}</span>
               </div>
             )}
             {form.refundDeposit && form.depositRefundAmount > 0 && (
