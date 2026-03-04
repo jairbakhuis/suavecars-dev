@@ -120,6 +120,7 @@ export function ReturnPaymentStep({
       (newForm.collectRemainingRental ? newForm.remainingRentalAmount : 0) +
       (newForm.collectDamagePayment ? newForm.damagePaymentAmount : 0) +
       (newForm.collectFuelPayment ? newForm.fuelPaymentAmount : 0);
+    // Note: totalCollected in form tracks cash collected; net display uses totalCustomerOwes
     const toRefund = newForm.refundDeposit ? newForm.depositRefundAmount : 0;
     
     onChange({
