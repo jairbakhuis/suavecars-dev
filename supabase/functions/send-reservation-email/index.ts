@@ -2116,6 +2116,20 @@ serve(async (req) => {
 
     console.log("Email sent successfully with separate Invoice and Contract PDFs to:", targetEmail);
 
+    // Log successful email send
+    try {
+      await supabase.from("email_send_logs").insert({
+        reservation_id: reservationId,
+        tenant_id: reservation.tenant_id,
+        email_type: emailType || "confirmation",
+        status: "sent",
+        retry_count: 0,
+      });
+      console.log("Email send logged successfully");
+    } catch (logErr: any) {
+      console.error("Failed to log email send (non-fatal):", logErr.message);
+    }
+
     // Send admin notification email to the reply-to address
     if (emailReplyTo && emailReplyTo !== targetEmail) {
       const clientName = `${client?.first_name || ""} ${client?.last_name || ""}`.trim() || "N/A";

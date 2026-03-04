@@ -626,6 +626,39 @@ export type Database = {
           },
         ]
       }
+      email_send_logs: {
+        Row: {
+          email_type: string
+          error_message: string | null
+          id: string
+          reservation_id: string
+          retry_count: number | null
+          sent_at: string
+          status: string
+          tenant_id: string | null
+        }
+        Insert: {
+          email_type?: string
+          error_message?: string | null
+          id?: string
+          reservation_id: string
+          retry_count?: number | null
+          sent_at?: string
+          status?: string
+          tenant_id?: string | null
+        }
+        Update: {
+          email_type?: string
+          error_message?: string | null
+          id?: string
+          reservation_id?: string
+          retry_count?: number | null
+          sent_at?: string
+          status?: string
+          tenant_id?: string | null
+        }
+        Relationships: []
+      }
       extra_categories: {
         Row: {
           created_at: string
