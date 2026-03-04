@@ -160,6 +160,7 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
       returnLocation: reservation.return_location?.name
         ? [
             reservation.return_location.name,
+            (reservation as any).return_location_details ? `/ ${(reservation as any).return_location_details}` : '',
             reservation.return_location.is_self_pickup ? '(Self Pickup)' : '',
           ].filter(Boolean).join(' ')
         : undefined,

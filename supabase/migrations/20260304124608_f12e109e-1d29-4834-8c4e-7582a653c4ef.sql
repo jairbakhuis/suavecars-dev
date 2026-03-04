@@ -1,0 +1,1 @@
+ALTER TABLE public.reservations ADD COLUMN return_location_details text DEFAULT NULL;

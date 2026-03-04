@@ -216,6 +216,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         notes: state.notes || null,
         communication_preference: state.communication_preference || "email",
         pickup_location_details: state.pickup_location_details || null,
+        return_location_details: state.return_location_details || null,
       });
 
       // 2. Add selected extras

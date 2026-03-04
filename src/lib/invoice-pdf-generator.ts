@@ -176,11 +176,11 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     const returnLocObj = reservation.return_location;
     const dropoffLocBase = returnLocObj?.name || pickupLocBase;
     const locDetails = reservation.pickup_location_details;
+    const returnLocDetails = (reservation as any).return_location_details;
     const pickupSelf = (reservation.pickup_location as any)?.is_self_pickup;
     const dropoffSelf = (returnLocObj as any)?.is_self_pickup;
-    // Only add pickup_location_details (hotel/address) to pickup, never to dropoff
     const pickupLoc = [pickupLocBase, locDetails ? `/ ${locDetails}` : '', pickupSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
-    const dropoffLoc = [dropoffLocBase, dropoffSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
+    const dropoffLoc = [dropoffLocBase, returnLocDetails ? `/ ${returnLocDetails}` : '', dropoffSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
     const startDate = format(new Date(reservation.start_date), "MMM d, yyyy");
     const endDate = format(new Date(reservation.end_date), "MMM d, yyyy");
 
@@ -779,11 +779,11 @@ export async function generateMergedPackagePdf(data: MergedPackageData): Promise
     const returnLocObj = reservation.return_location;
     const dropoffLocBase = returnLocObj?.name || pickupLocBase;
     const locDetails = reservation.pickup_location_details;
+    const returnLocDetails = (reservation as any).return_location_details;
     const pickupSelf = (reservation.pickup_location as any)?.is_self_pickup;
     const dropoffSelf = (returnLocObj as any)?.is_self_pickup;
-    // Only add pickup_location_details (hotel/address) to pickup, never to dropoff
     const pickupLoc = [pickupLocBase, locDetails ? `/ ${locDetails}` : '', pickupSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
-    const dropoffLoc = [dropoffLocBase, dropoffSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
+    const dropoffLoc = [dropoffLocBase, returnLocDetails ? `/ ${returnLocDetails}` : '', dropoffSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
     const startDate = format(new Date(reservation.start_date), "MMM d, yyyy");
     const endDate = format(new Date(reservation.end_date), "MMM d, yyyy");
     const locMaxWidth = halfWidth - 42 - 4;
