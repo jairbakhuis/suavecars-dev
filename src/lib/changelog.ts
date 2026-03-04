@@ -11,18 +11,16 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.8",
+    version: "1.9",
     date: "2026-03-04",
-    title: "Settlement PDF Improvements & Currency Fixes",
+    title: "Automated Client Reminders & Return Extra Charges",
     changes: [
-      "Fixed Caribbean Guilder (XCG) currency symbol — now displays 'cg' instead of 'ƒ' across all documents, emails, and the booking widget",
-      "Settlement PDF 'Deductions' section renamed to 'Charges' — now always shows individual fuel and damage line items with amounts so the biller can see exactly what's owed, even when charges are not deducted from the deposit",
-      "Added 'Total charges' summary line in the settlement breakdown when charges exist",
-      "When no charges apply, the settlement now cleanly shows 'Charges: None' instead of listing each category separately",
-      "Reduced vertical spacing in the settlement PDF for a tighter, more professional layout",
-      "Fixed 'Net to Collect' calculation at vehicle return — now correctly includes all customer obligations (rental, fuel, damages) even when individual 'collect now' toggles are off; deferred charges are labeled accordingly",
-      "Reservation wizard confirmation step now shows actual email recipients (To / CC) when a separate biller is configured",
-      "Success message after sending documents now lists both the primary recipient and CC addresses",
+      "New Communication settings tab — tenants can now configure automated email reminders sent to clients before pickup or dropoff",
+      "Flexible reminder timing — set reminders in hours or days before the event, with customizable email templates using placeholders like {{client_name}}, {{vehicle}}, and {{location}}",
+      "Manual reminder sending — admins can trigger any configured reminder directly from the client details dialog for a specific reservation",
+      "Automated delivery — a background process checks every 15 minutes for due reminders and sends them automatically, with built-in duplicate prevention",
+      "Extra charges at vehicle return — tenants can now add ad-hoc charges (cleaning fees, late fees, etc.) during the return process, which appear as individual line items in the Final Settlement PDF",
+      "New onboarding step — the setup guide now includes a Communication step to help new tenants configure their client reminders",
     ],
   },
   {
