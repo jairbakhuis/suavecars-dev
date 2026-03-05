@@ -286,6 +286,7 @@ export function ReservationDocumentsCard({
       inspectedBy: returnInspection.inspected_by || undefined,
       logoUrl: tenantLogoUrl || undefined,
       inspectionPhotos: returnInspection.photos || undefined,
+      companySignatureUrl,
     };
   };
 
@@ -401,8 +402,8 @@ export function ReservationDocumentsCard({
       pickupMileage: pickupInspection.mileage,
       fuelLevel: pickupInspection.fuel_level,
       existingDamages,
-      signatureUrl: pickupInspection.signature_url || undefined,
-      signedAt: pickupInspection.signed_at ? new Date(pickupInspection.signed_at) : undefined,
+      signatureUrl: pickupInspection.signature_url || contract.signature_url || undefined,
+      signedAt: pickupInspection.signed_at ? new Date(pickupInspection.signed_at) : contract.signed_at ? new Date(contract.signed_at) : undefined,
       companyName: settings.companyName,
       companyAddress: settings.companyAddress,
       companyPhone: settings.companyPhone,
@@ -415,6 +416,7 @@ export function ReservationDocumentsCard({
       currencyCode: settings.currencyCode || "EUR",
       logoUrl: tenantLogoUrl || undefined,
       inspectionPhotos: pickupInspection.photos || undefined,
+      companySignatureUrl,
     };
   };
 
