@@ -40,11 +40,14 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
   const { data: vehicles = [] } = useVehicles();
   const { data: carModels = [] } = useCarModels();
   const { data: locations = [] } = useLocations();
+  const { data: settings = [] } = useBusinessSettings();
 
+  const gracePeriodHours = parseFloat(settings.find(s => s.key === "grace_period_hours")?.value || "0");
   const rentalDays = state.start_date && state.end_date
     ? calculateRentalDays(
         combineDateAndTime(state.start_date, state.pickup_time),
-        combineDateAndTime(state.end_date, state.return_time)
+        combineDateAndTime(state.end_date, state.return_time),
+        gracePeriodHours
       )
     : 0;
 
