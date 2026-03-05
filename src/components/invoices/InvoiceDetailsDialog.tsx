@@ -174,6 +174,8 @@ export function InvoiceDetailsDialog({
     address: getSetting("business_address") || undefined,
     phone: getSetting("whatsapp_number") || undefined,
     email: getSetting("business_email") || undefined,
+    kvk: getSetting("company_kvk") || undefined,
+    cribNumber: getSetting("company_crib") || undefined,
   };
 
   // Build extras line items for the PDF
