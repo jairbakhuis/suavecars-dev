@@ -53,6 +53,8 @@ export function GeneralSettingsTab() {
   const [businessAddress, setBusinessAddress] = useState("");
   const [googleReviewLink, setGoogleReviewLink] = useState("");
   const [documentModeMerged, setDocumentModeMerged] = useState(false);
+  const [kvkNumber, setKvkNumber] = useState("");
+  const [cribNumber, setCribNumber] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Track initial values to avoid saving on first render
@@ -130,6 +132,11 @@ export function GeneralSettingsTab() {
 
     const docModeSetting = settings?.find((s) => s.key === "document_mode");
     if (docModeSetting) setDocumentModeMerged(docModeSetting.value === "merged");
+
+    const kvkSetting = settings?.find((s) => s.key === "company_kvk");
+    if (kvkSetting) setKvkNumber(kvkSetting.value);
+    const cribSetting = settings?.find((s) => s.key === "company_crib");
+    if (cribSetting) setCribNumber(cribSetting.value);
 
 
     const langSetting = settings?.find((s) => s.key === "website_language");
@@ -423,6 +430,43 @@ export function GeneralSettingsTab() {
                   if (businessAddress !== undefined) autoSave("business_address", businessAddress, { is_public: true });
                 }}
                 placeholder="123 Main Street"
+              />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* KVK & CRIB Number */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            {t("settings.registrationNumbers", "Registration Numbers")}
+          </CardTitle>
+          <CardDescription>
+            {t("settings.registrationNumbersDescription", "These numbers will appear in the header of all invoice PDFs.")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 max-w-sm">
+            <div className="space-y-2">
+              <Label htmlFor="kvk-number">KVK</Label>
+              <Input
+                id="kvk-number"
+                value={kvkNumber}
+                onChange={(e) => setKvkNumber(e.target.value)}
+                onBlur={() => autoSave("company_kvk", kvkNumber)}
+                placeholder={t("settings.kvkPlaceholder", "e.g. 12345678")}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="crib-number">{t("settings.cribNumber", "CRIB Number")}</Label>
+              <Input
+                id="crib-number"
+                value={cribNumber}
+                onChange={(e) => setCribNumber(e.target.value)}
+                onBlur={() => autoSave("company_crib", cribNumber)}
+                placeholder={t("settings.cribPlaceholder", "e.g. 987654")}
               />
             </div>
           </div>

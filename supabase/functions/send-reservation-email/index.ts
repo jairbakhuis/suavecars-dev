@@ -214,6 +214,8 @@ function generateInvoicePDF(data: {
   companyAddress?: string;
   companyPhone?: string;
   companyEmail?: string;
+  companyKvk?: string;
+  companyCrib?: string;
   taxRate: number;
   taxAmount: number;
   subtotal: number;
@@ -302,6 +304,13 @@ function generateInvoicePDF(data: {
   if (data.companyEmail) contactParts.push(data.companyEmail);
   if (contactParts.length > 0) {
     doc.text(contactParts.join(" | "), pageWidth - margin, companyY, { align: "right" });
+    companyY += 3.5;
+  }
+  const regParts: string[] = [];
+  if (data.companyKvk) regParts.push(`KVK: ${data.companyKvk}`);
+  if (data.companyCrib) regParts.push(`CRIB: ${data.companyCrib}`);
+  if (regParts.length > 0) {
+    doc.text(regParts.join(" | "), pageWidth - margin, companyY, { align: "right" });
     companyY += 3.5;
   }
 
@@ -1016,6 +1025,10 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
   if (invoiceData.companyPhone) contactParts.push(`Tel: ${invoiceData.companyPhone}`);
   if (invoiceData.companyEmail) contactParts.push(invoiceData.companyEmail);
   if (contactParts.length > 0) { doc.text(contactParts.join(" | "), pageWidth - margin, companyY, { align: "right" }); companyY += 3.5; }
+  const regParts: string[] = [];
+  if (invoiceData.companyKvk) regParts.push(`KVK: ${invoiceData.companyKvk}`);
+  if (invoiceData.companyCrib) regParts.push(`CRIB: ${invoiceData.companyCrib}`);
+  if (regParts.length > 0) { doc.text(regParts.join(" | "), pageWidth - margin, companyY, { align: "right" }); companyY += 3.5; }
 
   y = Math.max(companyY, headerStartY + logoRenderedHeight + 2) + 4;
   doc.setDrawColor(...BLACK);
@@ -1678,6 +1691,8 @@ serve(async (req) => {
     const companyAddress = getSetting("business_address", getSetting("company_address"));
     const companyPhone = getSetting("business_phone", getSetting("company_phone"));
     const companyEmail = getSetting("business_email", getSetting("company_email"));
+    const companyKvk = getSetting("company_kvk") || undefined;
+    const companyCrib = getSetting("company_crib") || undefined;
     const taxRate = parseFloat(getSetting("tax_rate", "0"));
     const depositEnabled = getSetting("deposit_enabled") === "true";
     // Use the reservation's deposit_amount (set from car model) first, fall back to global setting
@@ -1836,6 +1851,8 @@ serve(async (req) => {
       companyAddress,
       companyPhone,
       companyEmail,
+      companyKvk,
+      companyCrib,
       taxRate,
       taxAmount: convert(taxAmount),
       subtotal: convert(grossSubtotal),
