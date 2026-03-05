@@ -43,12 +43,16 @@ export function ConfirmationStep({ state }: StepProps) {
 
     setIsSending(true);
     try {
+      const body: any = {
+        reservationId: state.reservationId,
+        contractId: state.contractId,
+        recipientEmail: emailToSend,
+      };
+      if (hasBiller && state.biller_email) {
+        body.billerEmail = state.biller_email;
+      }
       const { data, error } = await supabase.functions.invoke("send-reservation-email", {
-        body: {
-          reservationId: state.reservationId,
-          contractId: state.contractId,
-          recipientEmail: emailToSend,
-        },
+        body,
       });
 
       if (error) throw error;
