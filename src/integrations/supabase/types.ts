@@ -1575,6 +1575,8 @@ export type Database = {
           primary_color: string | null
           secondary_color: string | null
           slug: string
+          stripe_account_id: string | null
+          stripe_onboarding_complete: boolean | null
           subscription_status: Database["public"]["Enums"]["subscription_status"]
           trial_ends_at: string | null
           updated_at: string
@@ -1591,6 +1593,8 @@ export type Database = {
           primary_color?: string | null
           secondary_color?: string | null
           slug: string
+          stripe_account_id?: string | null
+          stripe_onboarding_complete?: boolean | null
           subscription_status?: Database["public"]["Enums"]["subscription_status"]
           trial_ends_at?: string | null
           updated_at?: string
@@ -1607,6 +1611,8 @@ export type Database = {
           primary_color?: string | null
           secondary_color?: string | null
           slug?: string
+          stripe_account_id?: string | null
+          stripe_onboarding_complete?: boolean | null
           subscription_status?: Database["public"]["Enums"]["subscription_status"]
           trial_ends_at?: string | null
           updated_at?: string
