@@ -149,6 +149,7 @@ export function VehiclePickupReturn({
   const [damageMarkers, setDamageMarkers] = useState<DamageMarker[]>([]);
   const [inspectionPhotos, setInspectionPhotos] = useState<string[]>([]);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   // Step 1: Inspection form
