@@ -392,6 +392,7 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
       inspectedBy: returnInspection.inspected_by || undefined,
       logoUrl: tenantLogoUrl || undefined,
       inspectionPhotos: returnInspection.photos || undefined,
+      companySignatureUrl,
     };
   };
 
