@@ -806,6 +806,8 @@ function generateSettlementPDF(data: {
   companyAddress?: string;
   companyPhone?: string;
   companyEmail?: string;
+  companyKvk?: string;
+  companyCrib?: string;
   depositHeld: number;
   fuelSurcharge: number;
   fuelDescription?: string;
