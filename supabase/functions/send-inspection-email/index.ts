@@ -1393,6 +1393,8 @@ serve(async (req) => {
           companyAddress,
           companyPhone,
           companyEmail,
+          companyKvk,
+          companyCrib,
           depositHeld,
           fuelSurcharge,
           fuelDescription: fuelDesc || undefined,
