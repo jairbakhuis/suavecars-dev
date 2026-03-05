@@ -125,7 +125,10 @@ export function PaymentSettingsTab() {
       });
       if (error) throw error;
       if (data.url) {
-        window.location.href = data.url;
+        const stripeWindow = window.open(data.url, "_blank", "noopener,noreferrer");
+        if (!stripeWindow) {
+          window.location.assign(data.url);
+        }
       }
     } catch (err) {
       console.error("Failed to start Stripe onboarding:", err);
