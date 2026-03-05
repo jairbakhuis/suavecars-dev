@@ -96,6 +96,10 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   if (companyInfo.phone) contactParts.push(`Tel: ${companyInfo.phone}`);
   if (companyInfo.email) contactParts.push(companyInfo.email);
   if (contactParts.length > 0) companyLines.push(contactParts.join(" | "));
+  const regParts: string[] = [];
+  if (companyInfo.kvk) regParts.push(`KVK: ${companyInfo.kvk}`);
+  if (companyInfo.cribNumber) regParts.push(`CRIB: ${companyInfo.cribNumber}`);
+  if (regParts.length > 0) companyLines.push(regParts.join(" | "));
 
   companyLines.forEach((line) => {
     doc.text(line, pageWidth - margin, y, { align: "right" });
@@ -734,6 +738,10 @@ export async function generateMergedPackagePdf(data: MergedPackageData): Promise
   if (companyInfo.phone) contactParts.push(`Tel: ${companyInfo.phone}`);
   if (companyInfo.email) contactParts.push(companyInfo.email);
   if (contactParts.length > 0) companyLines.push(contactParts.join(" | "));
+  const regParts: string[] = [];
+  if (companyInfo.kvk) regParts.push(`KVK: ${companyInfo.kvk}`);
+  if (companyInfo.cribNumber) regParts.push(`CRIB: ${companyInfo.cribNumber}`);
+  if (regParts.length > 0) companyLines.push(regParts.join(" | "));
   companyLines.forEach((line) => {
     doc.text(line, pageWidth - margin, y, { align: "right" });
     y += 3.5;
