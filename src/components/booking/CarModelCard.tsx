@@ -4,6 +4,7 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useCurrency } from "@/hooks/use-currency";
+import { toLocalDateString } from "@/lib/date-time-utils";
 
 interface CarModelCardProps {
   carModel: {
@@ -31,8 +32,8 @@ export function CarModelCard({ carModel, pickupDate, returnDate, locationId }: C
     const baseUrl = `/vehicles/${carModel.id}`;
     const params = new URLSearchParams();
     
-    if (pickupDate) params.set("pickup", pickupDate.toISOString());
-    if (returnDate) params.set("return", returnDate.toISOString());
+    if (pickupDate) params.set("pickup", toLocalDateString(pickupDate));
+    if (returnDate) params.set("return", toLocalDateString(returnDate));
     if (locationId) params.set("location", locationId);
     
     const queryString = params.toString();

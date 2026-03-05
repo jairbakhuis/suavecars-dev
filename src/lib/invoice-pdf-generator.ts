@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import { format } from "date-fns";
+import { formatReservationDateTime } from "./date-time-utils";
 import { Invoice } from "@/hooks/use-invoices";
 import { formatCurrencySimple } from "@/hooks/use-currency";
 import { addLogoToHeader } from "./pdf-logo-helper";
@@ -181,8 +182,8 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     const dropoffSelf = (returnLocObj as any)?.is_self_pickup;
     const pickupLoc = [pickupLocBase, locDetails ? `/ ${locDetails}` : '', pickupSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
     const dropoffLoc = [dropoffLocBase, returnLocDetails ? `/ ${returnLocDetails}` : '', dropoffSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
-    const startDate = format(new Date(reservation.start_date), "MMM d, yyyy HH:mm");
-    const endDate = format(new Date(reservation.end_date), "MMM d, yyyy HH:mm");
+    const startDate = formatReservationDateTime(new Date(reservation.start_date), "MMM d, yyyy HH:mm");
+    const endDate = formatReservationDateTime(new Date(reservation.end_date), "MMM d, yyyy HH:mm");
 
     const locMaxWidth = halfWidth - 42 - 4; // leave gap before date column
 

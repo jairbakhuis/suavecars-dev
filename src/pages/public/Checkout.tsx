@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { useTenant } from "@/contexts/TenantContext";
 import { useBasePath } from "@/hooks/use-base-path";
 import { format } from "date-fns";
+import { formatReservationDateTime } from "@/lib/date-time-utils";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { BookingSteps } from "@/components/booking/BookingSteps";
 import { CustomerForm, CustomerFormData } from "@/components/booking/CustomerForm";
@@ -52,19 +53,20 @@ export default function Checkout() {
   const pickupDate = useMemo(() => {
     const raw = searchParams.get("pickup");
     if (!raw) return undefined;
-    const d = new Date(raw);
+    // Parse calendar date (YYYY-MM-DD) safely, combine with time as UTC
+    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return undefined;
     const [h, m] = pickupTime.split(":").map(Number);
-    d.setHours(h, m, 0, 0);
-    return d;
+    return new Date(Date.UTC(parseInt(match[1]), parseInt(match[2]) - 1, parseInt(match[3]), h, m, 0, 0));
   }, [searchParams, pickupTime]);
 
   const returnDate = useMemo(() => {
     const raw = searchParams.get("return");
     if (!raw) return undefined;
-    const d = new Date(raw);
+    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return undefined;
     const [h, m] = returnTime.split(":").map(Number);
-    d.setHours(h, m, 0, 0);
-    return d;
+    return new Date(Date.UTC(parseInt(match[1]), parseInt(match[2]) - 1, parseInt(match[3]), h, m, 0, 0));
   }, [searchParams, returnTime]);
 
   const [currentStep, setCurrentStep] = useState(1);
@@ -645,7 +647,7 @@ export default function Checkout() {
                     <div className="flex items-center gap-2 text-sm">
                       <CalendarIcon className="h-4 w-4 text-muted-foreground" />
                       <span>
-                        {format(pickupDate, "PP")} at {pickupTime} — {format(returnDate, "PP")} at {returnTime}
+                        {formatReservationDateTime(pickupDate, "PP")} at {pickupTime} — {formatReservationDateTime(returnDate, "PP")} at {returnTime}
                       </span>
                       <span className="text-muted-foreground">({days} {t("common.days")})</span>
                     </div>

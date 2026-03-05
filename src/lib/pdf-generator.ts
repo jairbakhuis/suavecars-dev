@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import { format } from "date-fns";
+import { formatReservationDateTime } from "./date-time-utils";
 import { ContractData, TERMS_AND_CONDITIONS, processContractTemplate } from "./contract-template";
 import { formatCurrencySimple } from "@/hooks/use-currency";
 import { addLogoToHeader } from "./pdf-logo-helper";
@@ -162,8 +163,8 @@ export async function generateContractPdf(data: ContractData, customTemplate?: s
 
   // Section: Rental Period
   addSection("Rental Period");
-  const pickupText = `${format(data.startDate, "MMMM d, yyyy HH:mm")}${data.pickupLocation ? ` at ${data.pickupLocation}` : ""}`;
-  const returnText = `${format(data.endDate, "MMMM d, yyyy HH:mm")}${data.returnLocation ? ` at ${data.returnLocation}` : ""}`;
+  const pickupText = `${formatReservationDateTime(data.startDate, "MMMM d, yyyy HH:mm")}${data.pickupLocation ? ` at ${data.pickupLocation}` : ""}`;
+  const returnText = `${formatReservationDateTime(data.endDate, "MMMM d, yyyy HH:mm")}${data.returnLocation ? ` at ${data.returnLocation}` : ""}`;
   addInfoRow("Pickup:", pickupText, 1);
   y += 5;
   addInfoRow("Return:", returnText, 1);

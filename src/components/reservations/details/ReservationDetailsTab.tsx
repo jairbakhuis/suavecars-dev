@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { format } from "date-fns";
+import { formatReservationDateTime } from "@/lib/date-time-utils";
 import { calculateRentalDays } from "@/lib/pricing-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -720,11 +721,11 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
           <CardContent className="space-y-3">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Pickup Date</span>
-              <span className="font-medium">{format(startDate, "PPP 'at' HH:mm")}</span>
+              <span className="font-medium">{formatReservationDateTime(startDate)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Return Date</span>
-              <span className="font-medium">{format(endDate, "PPP 'at' HH:mm")}</span>
+              <span className="font-medium">{formatReservationDateTime(endDate)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Duration</span>
