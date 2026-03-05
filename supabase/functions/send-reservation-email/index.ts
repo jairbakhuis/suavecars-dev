@@ -306,6 +306,13 @@ function generateInvoicePDF(data: {
     doc.text(contactParts.join(" | "), pageWidth - margin, companyY, { align: "right" });
     companyY += 3.5;
   }
+  const regParts: string[] = [];
+  if (data.companyKvk) regParts.push(`KVK: ${data.companyKvk}`);
+  if (data.companyCrib) regParts.push(`CRIB: ${data.companyCrib}`);
+  if (regParts.length > 0) {
+    doc.text(regParts.join(" | "), pageWidth - margin, companyY, { align: "right" });
+    companyY += 3.5;
+  }
 
   y = Math.max(companyY, headerStartY + logoRenderedHeight + 2) + 4;
 
