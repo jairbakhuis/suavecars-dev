@@ -119,7 +119,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
   const startDate = new Date(reservation.start_date);
   const endDate = new Date(reservation.end_date);
-  const rentalDays = calculateRentalDays(startDate, endDate);
+  const gracePeriodHours = parseFloat(settings.find(s => s.key === "grace_period_hours")?.value || "0");
+  const rentalDays = calculateRentalDays(startDate, endDate, gracePeriodHours);
 
   // Calculate pricing
   const baseRentalCost = reservation.daily_rate * rentalDays;
@@ -166,7 +167,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   };
 
   const handleSave = async () => {
-    const editRentalDays = calculateRentalDays(editData.start_date, editData.end_date);
+    const editRentalDays = calculateRentalDays(editData.start_date, editData.end_date, gracePeriodHours);
     
     // Get daily rate from selected vehicle (or keep original if swapping vehicle)
     const selectedVehicle = vehicles.find(v => v.id === editData.vehicle_id);

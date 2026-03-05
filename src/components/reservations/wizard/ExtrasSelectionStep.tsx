@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { calculateRentalDays } from "@/lib/pricing-utils";
 import { combineDateAndTime } from "@/lib/date-time-utils";
+import { useBusinessSettings } from "@/hooks/use-settings";
 import { Minus, Plus, Shield, Wrench, Sparkles, DollarSign, Percent, Tag, Trash2 } from "lucide-react";
 import { StepProps, SelectedExtra, DiscountType, DiscountTarget, DiscountConfig, initialDiscountConfig } from "./types";
 
@@ -39,11 +40,14 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
   const { data: vehicles = [] } = useVehicles();
   const { data: carModels = [] } = useCarModels();
   const { data: locations = [] } = useLocations();
+  const { data: settings = [] } = useBusinessSettings();
 
+  const gracePeriodHours = parseFloat(settings.find(s => s.key === "grace_period_hours")?.value || "0");
   const rentalDays = state.start_date && state.end_date
     ? calculateRentalDays(
         combineDateAndTime(state.start_date, state.pickup_time),
-        combineDateAndTime(state.end_date, state.return_time)
+        combineDateAndTime(state.end_date, state.return_time),
+        gracePeriodHours
       )
     : 0;
 

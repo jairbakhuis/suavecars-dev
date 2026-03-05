@@ -133,7 +133,8 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
     const baseRate = model.daily_rate;
     const startDateTime = combineDateAndTime(state.start_date, state.pickup_time);
     const endDateTime = combineDateAndTime(state.end_date, state.return_time);
-    const days = calculateRentalDays(startDateTime, endDateTime);
+    const gracePeriodHours = parseFloat(settings.find(s => s.key === "grace_period_hours")?.value || "0");
+    const days = calculateRentalDays(startDateTime, endDateTime, gracePeriodHours);
     let totalRentalCost = 0;
     const breakdown: { date: Date; rate: number; multiplier: number }[] = [];
     
