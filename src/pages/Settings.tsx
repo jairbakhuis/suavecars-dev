@@ -14,6 +14,7 @@ import { MaintenanceSettingsTab } from "@/components/settings/MaintenanceSetting
 import { AdminManagementTab } from "@/components/settings/AdminManagementTab";
 import { WebsiteSettingsTab } from "@/components/settings/WebsiteSettingsTab";
 import { CommunicationSettingsTab } from "@/components/settings/CommunicationSettingsTab";
+import { PaymentSettingsTab } from "@/components/settings/PaymentSettingsTab";
 
 export default function Settings() {
   const { t } = useTranslation();
