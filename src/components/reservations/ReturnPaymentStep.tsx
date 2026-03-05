@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -11,10 +12,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { DollarSign, CreditCard, AlertTriangle, Check, Receipt, Fuel, Plus, Trash2 } from "lucide-react";
+import { DollarSign, CreditCard, AlertTriangle, Check, Receipt, Fuel, Plus, Trash2, Zap, ExternalLink, Loader2 } from "lucide-react";
 import { Reservation } from "@/hooks/use-reservations";
 import { Invoice } from "@/hooks/use-invoices";
 import { useCurrency } from "@/hooks/use-currency";
+import { useTenant } from "@/contexts/TenantContext";
+import { useBusinessSettings } from "@/hooks/use-settings";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import { DamageMarker } from "./VehicleDamageDiagram";
 
 export interface ExtraCharge {
@@ -80,6 +85,16 @@ export function ReturnPaymentStep({
   onChange,
 }: ReturnPaymentStepProps) {
   const { format: formatCurrency } = useCurrency();
+  const { tenantId } = useTenant();
+  const { data: settings = [] } = useBusinessSettings();
+  const [creatingCheckout, setCreatingCheckout] = useState(false);
+
+  // Parse enabled payment methods
+  const enabledMethodsStr = settings.find((s) => s.key === "payment_methods_enabled")?.value;
+  const enabledMethods: string[] = enabledMethodsStr
+    ? (() => { try { return JSON.parse(enabledMethodsStr); } catch { return ["cash", "card", "bank_transfer"]; } })()
+    : ["cash", "card", "bank_transfer"];
+
   const totalRental = reservation.total_amount || 0;
   const amountPaid = rentalInvoice?.amount_paid || 0;
   const remainingRental = Math.max(0, totalRental - amountPaid);
@@ -768,7 +783,7 @@ export function ReturnPaymentStep({
               Payment Method
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-3">
             <Select
               value={form.paymentMethod}
               onValueChange={(value) => updateTotals({ paymentMethod: value })}
@@ -777,22 +792,71 @@ export function ReturnPaymentStep({
                 <SelectValue placeholder="Select payment method" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="cash">
-                  <div className="flex items-center gap-2">
-                    <DollarSign className="h-4 w-4" />
-                    Cash
-                  </div>
-                </SelectItem>
-                <SelectItem value="card">
-                  <div className="flex items-center gap-2">
-                    <CreditCard className="h-4 w-4" />
-                    Card
-                  </div>
-                </SelectItem>
-                <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                {enabledMethods.includes("cash") && (
+                  <SelectItem value="cash">
+                    <div className="flex items-center gap-2">
+                      <DollarSign className="h-4 w-4" />
+                      Cash
+                    </div>
+                  </SelectItem>
+                )}
+                {enabledMethods.includes("card") && (
+                  <SelectItem value="card">
+                    <div className="flex items-center gap-2">
+                      <CreditCard className="h-4 w-4" />
+                      Card
+                    </div>
+                  </SelectItem>
+                )}
+                {enabledMethods.includes("bank_transfer") && (
+                  <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                )}
+                {enabledMethods.includes("stripe") && (
+                  <SelectItem value="stripe">
+                    <div className="flex items-center gap-2">
+                      <Zap className="h-4 w-4" />
+                      Stripe (Online)
+                    </div>
+                  </SelectItem>
+                )}
                 <SelectItem value="other">Other</SelectItem>
               </SelectContent>
             </Select>
+
+            {form.paymentMethod === "stripe" && totalCollectingNow > 0 && (
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={async () => {
+                  setCreatingCheckout(true);
+                  try {
+                    const { data, error } = await supabase.functions.invoke("stripe-connect-checkout", {
+                      body: {
+                        tenantId,
+                        reservationId: reservation.id,
+                        amount: totalCollectingNow,
+                        type: "settlement",
+                        customerEmail: (reservation as any).clients?.email,
+                      },
+                    });
+                    if (error) throw error;
+                    if (data?.url) {
+                      window.open(data.url, "_blank");
+                      toast.success("Stripe checkout opened in a new tab");
+                    }
+                  } catch (err: any) {
+                    console.error("Stripe checkout error:", err);
+                    toast.error(err.message || "Failed to create Stripe checkout");
+                  } finally {
+                    setCreatingCheckout(false);
+                  }
+                }}
+                disabled={creatingCheckout}
+              >
+                {creatingCheckout ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ExternalLink className="h-4 w-4 mr-2" />}
+                Open Stripe Checkout ({formatCurrency(totalCollectingNow)})
+              </Button>
+            )}
           </CardContent>
         </Card>
       )}

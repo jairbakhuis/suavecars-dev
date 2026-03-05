@@ -14,6 +14,7 @@ import { MaintenanceSettingsTab } from "@/components/settings/MaintenanceSetting
 import { AdminManagementTab } from "@/components/settings/AdminManagementTab";
 import { WebsiteSettingsTab } from "@/components/settings/WebsiteSettingsTab";
 import { CommunicationSettingsTab } from "@/components/settings/CommunicationSettingsTab";
+import { PaymentSettingsTab } from "@/components/settings/PaymentSettingsTab";
 
 export default function Settings() {
   const { t } = useTranslation();
@@ -35,6 +36,7 @@ export default function Settings() {
         <TabsList className="flex-wrap h-auto gap-1">
           <TabsTrigger value="general">{t("settings.general")}</TabsTrigger>
           <TabsTrigger value="website">{t("settings.website", "Website")}</TabsTrigger>
+          <TabsTrigger value="payments">{t("settings.payments", "Payments")}</TabsTrigger>
           <TabsTrigger value="communication">{t("settings.communication", "Communication")}</TabsTrigger>
           <TabsTrigger value="maintenance">{t("settings.maintenance")}</TabsTrigger>
           <TabsTrigger value="contract">{t("settings.contractTemplate")}</TabsTrigger>
@@ -52,6 +54,10 @@ export default function Settings() {
 
         <TabsContent value="website">
           <WebsiteSettingsTab />
+        </TabsContent>
+
+        <TabsContent value="payments">
+          <PaymentSettingsTab />
         </TabsContent>
 
         <TabsContent value="communication">
