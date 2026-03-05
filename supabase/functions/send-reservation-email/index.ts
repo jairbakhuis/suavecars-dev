@@ -1025,6 +1025,10 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
   if (invoiceData.companyPhone) contactParts.push(`Tel: ${invoiceData.companyPhone}`);
   if (invoiceData.companyEmail) contactParts.push(invoiceData.companyEmail);
   if (contactParts.length > 0) { doc.text(contactParts.join(" | "), pageWidth - margin, companyY, { align: "right" }); companyY += 3.5; }
+  const regParts: string[] = [];
+  if (invoiceData.companyKvk) regParts.push(`KVK: ${invoiceData.companyKvk}`);
+  if (invoiceData.companyCrib) regParts.push(`CRIB: ${invoiceData.companyCrib}`);
+  if (regParts.length > 0) { doc.text(regParts.join(" | "), pageWidth - margin, companyY, { align: "right" }); companyY += 3.5; }
 
   y = Math.max(companyY, headerStartY + logoRenderedHeight + 2) + 4;
   doc.setDrawColor(...BLACK);
