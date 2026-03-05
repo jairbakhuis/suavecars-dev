@@ -810,8 +810,8 @@ export async function generateMergedPackagePdf(data: MergedPackageData): Promise
     const dropoffSelf = (returnLocObj as any)?.is_self_pickup;
     const pickupLoc = [pickupLocBase, locDetails ? `/ ${locDetails}` : '', pickupSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
     const dropoffLoc = [dropoffLocBase, returnLocDetails ? `/ ${returnLocDetails}` : '', dropoffSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
-    const startDate = format(new Date(reservation.start_date), "MMM d, yyyy");
-    const endDate = format(new Date(reservation.end_date), "MMM d, yyyy");
+    const startDate = formatReservationDateTime(new Date(reservation.start_date), "MMM d, yyyy HH:mm");
+    const endDate = formatReservationDateTime(new Date(reservation.end_date), "MMM d, yyyy HH:mm");
     const locMaxWidth = halfWidth - 42 - 4;
 
     infoRow("Pickup Location:", pickupLoc, 0, locMaxWidth);
