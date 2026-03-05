@@ -383,7 +383,29 @@ async function generatePickupDocumentPDF(data: {
     doc.text("Date", pageWidth - margin - sigBoxWidth, y + 5);
   }
 
-  // Inspection Photos Section
+  // Company signature
+  y += 15;
+  const compSigX = pageWidth - margin - sigBoxWidth;
+  if (data.companySignatureUrl) {
+    const compSigBase64 = await fetchImageAsBase64(data.companySignatureUrl);
+    if (compSigBase64) {
+      try {
+        doc.addImage(compSigBase64, "PNG", compSigX, y - 25, sigBoxWidth, 25);
+      } catch (e) {
+        console.error("Failed to add company signature:", e);
+      }
+    }
+  }
+  doc.setDrawColor(51, 51, 51);
+  doc.line(compSigX, y, pageWidth - margin, y);
+  doc.setFontSize(8);
+  doc.setTextColor(102, 102, 102);
+  doc.text(`For ${data.companyName}`, compSigX, y + 5);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(51, 51, 51);
+  doc.text(formatDate(new Date().toISOString()), compSigX, y + 10);
+
+
   if (data.inspectionPhotos && data.inspectionPhotos.length > 0) {
     y += 10;
     checkPageBreak(50);
