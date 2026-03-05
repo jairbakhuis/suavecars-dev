@@ -1254,6 +1254,7 @@ serve(async (req) => {
         pickupLocationName: reservation.pickup_locations?.name,
         returnLocationName: reservation.return_locations?.name,
         dualCurrencyFmt: dualRate > 0 ? (amount: number) => ` (${dualSymbol}${(amount * dualRate).toFixed(2)})` : undefined,
+        companySignatureUrl: getSetting("company_signature_url") || undefined,
       });
 
       pdfAttachments.push({
@@ -1365,6 +1366,7 @@ serve(async (req) => {
         signedAt: inspection?.signed_at,
         inspectionPhotos: inspection?.photos || [],
         currencySymbol,
+        companySignatureUrl: getSetting("company_signature_url") || undefined,
       });
 
       pdfAttachments.push({
