@@ -305,7 +305,7 @@ const Clients = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>{t("clients.licenseExpiry", "License Expiry Date")} *</Label>
+                  <Label>{t("clients.licenseExpiry", "Driver's License Expiry Date")} *</Label>
                   <Input
                     type="date"
                     value={form.driver_license_expiry}
