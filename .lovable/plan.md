@@ -1,73 +1,32 @@
 
 
-## Plan: Email Delivery Checker (Cron Job)
+## Issue Analysis
 
-### What it does
-Every 2 hours, scan for reservations created in the last 24 hours that are missing a confirmation email send log. Auto-retry sending the email. If retry fails, log the failure for admin visibility.
+Three problems identified:
 
-### Implementation
+1. **Email not sent to biller**: The `ConfirmationStep` passes `recipientEmail` (client email) to `send-reservation-email`, but the biller routing logic in the edge function correctly reads from `reservation.has_separate_biller`. However, the `recipientEmail` value overrides `client.email` via `targetEmail`, and the biller logic at line ~2091 works correctly. The real issue: `recipientEmail` is set to the editable email field value (which defaults to client email), and this becomes `targetEmail`. The biller logic then sends TO biller and CC's `targetEmail`. This should work — but need to verify the reservation actually has `has_separate_biller=true` stored. The confirmation step should also explicitly pass `billerEmail` for redundancy.
 
-**1. Create `email_send_logs` table (migration)**
-Track every confirmation email sent per reservation to know which ones are missing.
+2. **Edge function Invoice PDF missing biller section**: The `generateInvoicePDF` function (lines 388-415) in the edge function has no biller information at all — just "RENTER INFORMATION".
 
-```sql
-CREATE TABLE public.email_send_logs (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  reservation_id uuid NOT NULL,
-  tenant_id uuid,
-  email_type text NOT NULL DEFAULT 'confirmation',
-  sent_at timestamptz NOT NULL DEFAULT now(),
-  status text NOT NULL DEFAULT 'sent',
-  error_message text,
-  retry_count integer DEFAULT 0
-);
-ALTER TABLE public.email_send_logs ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Admins can manage email logs" ON public.email_send_logs FOR ALL
-  USING (has_role(auth.uid(), 'admin') OR has_role(auth.uid(), 'super_admin'))
-  WITH CHECK (has_role(auth.uid(), 'admin') OR has_role(auth.uid(), 'super_admin'));
-CREATE INDEX idx_email_logs_reservation ON public.email_send_logs(reservation_id);
-```
+3. **Client-side Invoice PDF**: Already has biller info as "BILL TO" above renter (lines 236-260 of `invoice-pdf-generator.ts`), but user wants it as a section **below** renter information, not above.
 
-**2. Create Edge Function `check-email-delivery/index.ts`**
-- Query reservations created in last 24h with status `confirmed` or `pending`
-- LEFT JOIN against `email_send_logs` to find those without a `confirmation` log
-- For each missing one: invoke `send-reservation-email` function
-- On success: insert a log row with status `sent`
-- On failure: insert a log row with status `failed` and error message
-- Cap retries at 3 per reservation to avoid infinite loops
+## Plan
 
-**3. Log successful sends from existing flows**
-- Edit `send-reservation-email/index.ts`: after successful Resend send, insert into `email_send_logs`
-- Edit `booking-api/index.ts` (`handleCreateBooking`): same — log after calling send-reservation-email
-- Edit frontend confirmation step and checkout: the edge function handles logging, so no frontend changes needed
+### 1. Fix email sending to include biller explicitly
+- **`src/components/reservations/wizard/ConfirmationStep.tsx`**: Pass `billerEmail` in the function invoke body when `has_separate_biller` is true.
 
-**4. Set up cron job (SQL insert, not migration)**
-```sql
-SELECT cron.schedule(
-  'check-email-delivery-every-2h',
-  '0 */2 * * *',
-  $$ SELECT net.http_post(
-    url:='https://lppyxeoskelndowurxay.supabase.co/functions/v1/check-email-delivery',
-    headers:='{"Content-Type":"application/json","Authorization":"Bearer <anon_key>"}'::jsonb,
-    body:='{}'::jsonb
-  ) AS request_id; $$
-);
-```
+### 2. Add biller section to edge function Invoice PDF
+- **`supabase/functions/send-reservation-email/index.ts`**:
+  - Update `generateInvoicePDF` function signature to accept biller fields (`billerName`, `billerEmail`, `billerAddress`, `hasSeparateBiller`).
+  - Add a "BILLER INFORMATION" section below "RENTER INFORMATION" when biller exists, showing Company/Name, Email, and Address.
+  - Update the caller to pass biller data from the reservation record.
 
-**5. Config**
-- Add `verify_jwt = false` for `check-email-delivery` in `supabase/config.toml`
+### 3. Move biller section in client-side Invoice PDF
+- **`src/lib/invoice-pdf-generator.ts`**: Move the "BILL TO" section from above renter to **below** renter as "BILLER INFORMATION", showing Company, Email, Address in the same style as renter info.
 
-### Files to create/edit
-1. **Migration** — create `email_send_logs` table
-2. **Create** `supabase/functions/check-email-delivery/index.ts`
-3. **Edit** `supabase/functions/send-reservation-email/index.ts` — insert log on success
-4. **Edit** `supabase/config.toml` — add function config
-5. **SQL insert** — schedule cron job
+### 4. Add biller section to settlement PDF
+- Same file (`invoice-pdf-generator.ts`): The settlement type uses the same `generateInvoicePdf` function, so the biller section will automatically apply there too.
 
-### Summary
-- Runs every 2 hours
-- Catches any reservation missing a confirmation email within 24h
-- Auto-retries up to 3 times
-- Logs all attempts for audit trail
-- No admin notification noise for transient failures
+### 5. Add biller section to edge function email HTML
+- **`supabase/functions/send-reservation-email/index.ts`**: Add a "Biller" section in the confirmation email HTML body when a separate biller exists.
 
