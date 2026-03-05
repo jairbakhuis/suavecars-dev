@@ -121,9 +121,9 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   doc.setFont("helvetica", "normal");
   doc.setTextColor(...DARK_GRAY);
   doc.text(`Invoice #: ${invoice.invoice_number}`, pageWidth - margin, y - 5, { align: "right" });
-  doc.text(`Date: ${format(new Date(invoice.created_at), "MMMM d, yyyy")}`, pageWidth - margin, y, { align: "right" });
+  doc.text(`Date: ${formatReservationDateTime(invoice.created_at, "MMMM d, yyyy")}`, pageWidth - margin, y, { align: "right" });
   if (invoice.due_date) {
-    doc.text(`Due: ${format(new Date(invoice.due_date), "MMMM d, yyyy")}`, pageWidth - margin, y + 5, { align: "right" });
+    doc.text(`Due: ${formatReservationDateTime(invoice.due_date, "MMMM d, yyyy")}`, pageWidth - margin, y + 5, { align: "right" });
   }
   y += 10;
 
@@ -257,7 +257,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
 
     // Row 2: DOB + Email
     if (client.date_of_birth) {
-      infoRow("Date of Birth:", format(new Date(client.date_of_birth), "MMM d, yyyy"));
+      infoRow("Date of Birth:", formatReservationDateTime(client.date_of_birth, "MMM d, yyyy"));
     }
     if (client.email) {
       doc.setFontSize(8.5);
@@ -606,7 +606,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     doc.setFontSize(8.5);
     doc.setTextColor(34, 139, 34);
     doc.setFont("helvetica", "bold");
-    let paidText = `Paid on ${format(new Date(invoice.paid_at), "MMMM d, yyyy")}`;
+    let paidText = `Paid on ${formatReservationDateTime(invoice.paid_at, "MMMM d, yyyy")}`;
     if (invoice.payment_method) paidText += ` via ${invoice.payment_method}`;
     doc.text(paidText, margin, y);
     doc.setTextColor(...BLACK);
@@ -753,9 +753,9 @@ export async function generateMergedPackagePdf(data: MergedPackageData): Promise
   doc.setFont("helvetica", "normal");
   doc.setTextColor(...DARK_GRAY);
   doc.text(`Invoice #: ${invoice.invoice_number}`, pageWidth - margin, y - 5, { align: "right" });
-  doc.text(`Date: ${format(new Date(invoice.created_at), "MMMM d, yyyy")}`, pageWidth - margin, y, { align: "right" });
+  doc.text(`Date: ${formatReservationDateTime(invoice.created_at, "MMMM d, yyyy")}`, pageWidth - margin, y, { align: "right" });
   if (invoice.due_date) {
-    doc.text(`Due: ${format(new Date(invoice.due_date), "MMMM d, yyyy")}`, pageWidth - margin, y + 5, { align: "right" });
+    doc.text(`Due: ${formatReservationDateTime(invoice.due_date, "MMMM d, yyyy")}`, pageWidth - margin, y + 5, { align: "right" });
   }
   y += 10;
 
@@ -862,7 +862,7 @@ export async function generateMergedPackagePdf(data: MergedPackageData): Promise
     }
     y += 5;
     if (client.date_of_birth) {
-      infoRow("Date of Birth:", format(new Date(client.date_of_birth), "MMM d, yyyy"));
+      infoRow("Date of Birth:", formatReservationDateTime(client.date_of_birth, "MMM d, yyyy"));
     }
     if (client.email) {
       doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(...MID_GRAY);
