@@ -74,6 +74,8 @@ interface ReservationDocumentsCardProps {
     customTemplate?: string;
     taxRate: number;
     currencyCode?: string;
+    kvk?: string;
+    cribNumber?: string;
   };
 }
 
@@ -519,6 +521,8 @@ export function ReservationDocumentsCard({
         address: settings.companyAddress,
         phone: settings.companyPhone,
         email: settings.companyEmail,
+        kvk: settings.kvk,
+        cribNumber: settings.cribNumber,
       },
       taxRate: settings.taxRate,
       currencyCode: settings.currencyCode || "EUR",
