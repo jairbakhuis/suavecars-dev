@@ -230,6 +230,10 @@ function generateInvoicePDF(data: {
   logoBase64?: string | null;
   dualCurrencySymbol?: string;
   dualCurrencyRate?: number;
+  hasSeparateBiller?: boolean;
+  billerName?: string;
+  billerEmail?: string;
+  billerAddress?: string;
 }): string {
   const cs = data.currencySymbol || "$";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
@@ -410,6 +414,20 @@ function generateInvoicePDF(data: {
     const addressParts = [data.client.address, data.client.city, data.client.country].filter(Boolean);
     if (addressParts.length > 0) {
       infoRowRight("Address:", addressParts.join(", "));
+    }
+    y += 10;
+  }
+
+  // ── BILLER INFORMATION (below renter) ─────────────────────
+  if (data.hasSeparateBiller && data.billerName) {
+    sectionHeading("BILLER INFORMATION");
+    infoRow("Company / Name:", data.billerName);
+    if (data.billerEmail) {
+      infoRowRight("Email:", data.billerEmail);
+    }
+    y += 5;
+    if (data.billerAddress) {
+      infoRow("Address:", data.billerAddress);
     }
     y += 10;
   }
@@ -1816,6 +1834,10 @@ serve(async (req) => {
         const toU = DEFAULT_RATES_TO_USD[dualCurrencyCode] || 1;
         return toU / fromU;
       })() : undefined,
+      hasSeparateBiller: !!reservation.has_separate_biller,
+      billerName: reservation.biller_name || undefined,
+      billerEmail: reservation.biller_email || undefined,
+      billerAddress: reservation.biller_address || undefined,
     };
 
     const contractPdfData = {
@@ -1931,6 +1953,26 @@ serve(async (req) => {
       </tr>
     </table>
   </div>
+
+  ${reservation.has_separate_biller && reservation.biller_name ? `
+  <div style="background: #f8fafc; border-radius: 8px; padding: 20px; margin: 20px 0;">
+    <h2 style="margin: 0 0 15px 0; font-size: 16px; color: #64748b; text-transform: uppercase; letter-spacing: 1px;">Biller Details</h2>
+    <table style="width: 100%;">
+      <tr>
+        <td style="padding: 8px 0; color: #64748b;">Company / Name:</td>
+        <td style="padding: 8px 0; font-weight: bold;">${reservation.biller_name}</td>
+      </tr>
+      ${reservation.biller_email ? `<tr>
+        <td style="padding: 8px 0; color: #64748b;">Email:</td>
+        <td style="padding: 8px 0;">${reservation.biller_email}</td>
+      </tr>` : ""}
+      ${reservation.biller_address ? `<tr>
+        <td style="padding: 8px 0; color: #64748b;">Address:</td>
+        <td style="padding: 8px 0;">${reservation.biller_address}</td>
+      </tr>` : ""}
+    </table>
+  </div>
+  ` : ""}
 
   <div style="background: #f8fafc; border-radius: 8px; padding: 20px; margin: 20px 0;">
     <h2 style="margin: 0 0 15px 0; font-size: 16px; color: #64748b; text-transform: uppercase; letter-spacing: 1px;">Charges</h2>
