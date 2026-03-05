@@ -1109,6 +1109,8 @@ serve(async (req) => {
     const companyAddress = getSetting("business_address", getSetting("company_address"));
     const companyPhone = getSetting("business_phone", getSetting("company_phone"));
     const companyEmail = getSetting("business_email", getSetting("company_email"));
+    const companyKvk = getSetting("company_kvk", getSetting("kvk")) || undefined;
+    const companyCrib = getSetting("company_crib", getSetting("crib_number")) || undefined;
     const emailSenderName = getSetting("email_sender_name", companyName);
     const emailReplyTo = (getSetting("email_reply_to", companyEmail) || "").trim() || undefined;
     console.log("[inspection-email] reply_to resolved to:", emailReplyTo || "(none)");
