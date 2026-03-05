@@ -884,9 +884,30 @@ export async function generateMergedPackagePdf(data: MergedPackageData): Promise
       });
     }
     y += 10;
+
+    // ── BILLER INFORMATION (below renter) ─────────────────────
+    const hasBiller = reservation && (reservation as any).has_separate_biller;
+    const billerName = (reservation as any)?.biller_name;
+    const billerEmailVal = (reservation as any)?.biller_email;
+    const billerAddress = (reservation as any)?.biller_address;
+    if (hasBiller && billerName) {
+      sectionHeading("BILLER INFORMATION");
+      infoRow("Company / Name:", billerName);
+      if (billerEmailVal) {
+        doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(...MID_GRAY);
+        doc.text("Email:", margin + halfWidth, y);
+        doc.setFont("helvetica", "normal"); doc.setTextColor(...BLACK);
+        doc.text(billerEmailVal, margin + halfWidth + 42, y);
+      }
+      y += 5;
+      if (billerAddress) {
+        infoRow("Address:", billerAddress);
+      }
+      y += 10;
+    }
   }
 
-  // ── CHARGES TABLE ──
+
   sectionHeading("CHARGES");
   const col1X = margin;
   const col2X = margin + contentWidth * 0.55;
