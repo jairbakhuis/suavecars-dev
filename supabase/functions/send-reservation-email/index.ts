@@ -214,6 +214,8 @@ function generateInvoicePDF(data: {
   companyAddress?: string;
   companyPhone?: string;
   companyEmail?: string;
+  companyKvk?: string;
+  companyCrib?: string;
   taxRate: number;
   taxAmount: number;
   subtotal: number;
