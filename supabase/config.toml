@@ -11,3 +11,9 @@ verify_jwt = false
 
 [functions.booking-api]
 verify_jwt = false
+
+[functions.stripe-connect-onboard]
+verify_jwt = false
+
+[functions.stripe-connect-checkout]
+verify_jwt = false
