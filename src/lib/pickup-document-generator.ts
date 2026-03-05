@@ -53,6 +53,7 @@ export interface PickupDocumentData {
   currencyCode?: string;
   logoUrl?: string;
   inspectionPhotos?: string[];
+  companySignatureUrl?: string;
 }
 
 export async function generatePickupDocumentPdf(data: PickupDocumentData): Promise<Blob> {
@@ -475,7 +476,36 @@ export async function generatePickupDocumentPdf(data: PickupDocumentData): Promi
 
   y += 15;
 
+  // Company signature
+  const compSigX = pageWidth - margin - sigBoxWidth;
+  if (data.companySignatureUrl) {
+    try {
+      const compSigResponse = await fetch(data.companySignatureUrl);
+      const compSigBlob = await compSigResponse.blob();
+      const compSigBase64 = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.readAsDataURL(compSigBlob);
+      });
+      pdf.addImage(compSigBase64, "PNG", compSigX, y - 25, sigBoxWidth, 25);
+    } catch (e) {
+      console.error("Failed to add company signature:", e);
+    }
+  }
+
+  pdf.setDrawColor(51, 51, 51);
+  pdf.line(compSigX, y, pageWidth - margin, y);
+  pdf.setFontSize(8);
+  pdf.setTextColor(102, 102, 102);
+  pdf.text(`For ${data.companyName}`, compSigX, y + 5);
+
+  // Company date
+  pdf.setFont("helvetica", "normal");
+  pdf.setTextColor(51, 51, 51);
+  pdf.text(format(new Date(), "MMMM d, yyyy"), compSigX + sigBoxWidth + 5 > pageWidth - margin ? compSigX : compSigX, y + 10);
+
   // Inspector signature
+  y += 20;
   pdf.setDrawColor(51, 51, 51);
   pdf.line(margin, y, margin + sigBoxWidth, y);
   pdf.setFontSize(8);
