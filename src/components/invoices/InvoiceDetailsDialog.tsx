@@ -812,7 +812,7 @@ export function InvoiceDetailsDialog({
 
             {/* Metadata */}
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Created: {formatReservationDateTime(invoice.created_at, "MMM d, yyyy 'at' HH:mm")}</span>
+              <span>Created: {format(new Date(invoice.created_at), "MMM d, yyyy 'at' HH:mm")}</span>
               {invoice.due_date && (
                 <span>Due: {formatReservationDateTime(invoice.due_date, "MMM d, yyyy")}</span>
               )}
