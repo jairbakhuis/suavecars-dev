@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -9,9 +11,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { DollarSign, CreditCard, Receipt, Check } from "lucide-react";
+import { DollarSign, CreditCard, Receipt, Check, Zap, ExternalLink, Loader2 } from "lucide-react";
 import { Reservation } from "@/hooks/use-reservations";
 import { useCurrency } from "@/hooks/use-currency";
+import { useTenant } from "@/contexts/TenantContext";
+import { useBusinessSettings } from "@/hooks/use-settings";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 export interface PaymentFormData {
   paymentReceived: boolean;
@@ -27,18 +33,67 @@ interface PickupPaymentStepProps {
   onChange: (form: PaymentFormData) => void;
 }
 
+const PAYMENT_METHOD_OPTIONS = [
+  { value: "cash", label: "Cash", icon: DollarSign },
+  { value: "card", label: "Card", icon: CreditCard },
+  { value: "bank_transfer", label: "Bank Transfer", icon: null },
+  { value: "stripe", label: "Stripe (Online)", icon: Zap },
+  { value: "other", label: "Other", icon: null },
+];
+
 export function PickupPaymentStep({
   reservation,
   form,
   onChange,
 }: PickupPaymentStepProps) {
   const { format: formatCurrency } = useCurrency();
+  const { tenantId } = useTenant();
+  const { data: settings = [] } = useBusinessSettings();
+  const [creatingCheckout, setCreatingCheckout] = useState(false);
   const defaultDepositAmount = reservation.deposit_amount || 300;
   const totalAmount = reservation.total_amount || 0;
 
+  // Parse enabled payment methods
+  const enabledMethodsStr = settings.find((s) => s.key === "payment_methods_enabled")?.value;
+  const enabledMethods: string[] = enabledMethodsStr
+    ? (() => { try { return JSON.parse(enabledMethodsStr); } catch { return ["cash", "card", "bank_transfer"]; } })()
+    : ["cash", "card", "bank_transfer"];
+
+  // Always include "other" as an option
+  const availableMethods = PAYMENT_METHOD_OPTIONS.filter(
+    (m) => enabledMethods.includes(m.value) || m.value === "other"
+  );
+
+  const handleStripeCheckout = async (amount: number, type: "deposit" | "rental") => {
+    setCreatingCheckout(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("stripe-connect-checkout", {
+        body: {
+          tenantId,
+          reservationId: reservation.id,
+          amount,
+          type,
+          customerEmail: (reservation as any).clients?.email,
+        },
+      });
+      if (error) throw error;
+      if (data?.url) {
+        window.open(data.url, "_blank");
+        toast.success("Stripe checkout opened in a new tab");
+      }
+    } catch (err: any) {
+      console.error("Stripe checkout error:", err);
+      toast.error(err.message || "Failed to create Stripe checkout");
+    } finally {
+      setCreatingCheckout(false);
+    }
+  };
+
+  const isStripeSelected = form.paymentMethod === "stripe";
+
   return (
     <div className="space-y-4">
-      {/* Deposit Section - Always visible */}
+      {/* Deposit Section */}
       <Card className="border-amber-200 bg-amber-50/50">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm flex items-center gap-2">
@@ -79,6 +134,17 @@ export function PickupPaymentStep({
                   placeholder="Enter deposit amount"
                 />
               </div>
+              {isStripeSelected && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleStripeCheckout(form.depositAmount, "deposit")}
+                  disabled={creatingCheckout || !form.depositAmount}
+                >
+                  {creatingCheckout ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <ExternalLink className="h-4 w-4 mr-1" />}
+                  Send Stripe Payment Link (Deposit)
+                </Button>
+              )}
               <div className="flex items-center gap-2 text-green-600">
                 <Check className="h-4 w-4" />
                 <span className="text-sm">
@@ -140,20 +206,14 @@ export function PickupPaymentStep({
                     <SelectValue placeholder="Select method" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="cash">
-                      <div className="flex items-center gap-2">
-                        <DollarSign className="h-4 w-4" />
-                        Cash
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="card">
-                      <div className="flex items-center gap-2">
-                        <CreditCard className="h-4 w-4" />
-                        Card
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
-                    <SelectItem value="other">Other</SelectItem>
+                    {availableMethods.map((method) => (
+                      <SelectItem key={method.value} value={method.value}>
+                        <div className="flex items-center gap-2">
+                          {method.icon && <method.icon className="h-4 w-4" />}
+                          {method.label}
+                        </div>
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -171,7 +231,19 @@ export function PickupPaymentStep({
             </div>
           )}
 
-          {form.paymentReceived && (
+          {form.paymentReceived && isStripeSelected && (
+            <Button
+              variant="outline"
+              onClick={() => handleStripeCheckout(form.amountPaid, "rental")}
+              disabled={creatingCheckout || !form.amountPaid}
+              className="w-full"
+            >
+              {creatingCheckout ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ExternalLink className="h-4 w-4 mr-2" />}
+              Open Stripe Checkout ({formatCurrency(form.amountPaid)})
+            </Button>
+          )}
+
+          {form.paymentReceived && !isStripeSelected && (
             <div className="flex items-center gap-2 text-green-600">
               <Check className="h-4 w-4" />
               <span className="text-sm">
