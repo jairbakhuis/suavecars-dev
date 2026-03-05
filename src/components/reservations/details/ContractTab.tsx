@@ -80,6 +80,8 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
   const companyAddress = settings.find((s) => s.key === "business_address")?.value;
   const companyPhone = settings.find((s) => s.key === "business_phone")?.value || settings.find((s) => s.key === "whatsapp_number")?.value;
   const companyEmail = settings.find((s) => s.key === "business_email")?.value;
+  const companyKvk = settings.find((s) => s.key === "company_kvk")?.value || settings.find((s) => s.key === "kvk")?.value;
+  const companyCrib = settings.find((s) => s.key === "company_crib")?.value || settings.find((s) => s.key === "crib_number")?.value;
   const taxRateSetting = settings.find((s) => s.key === "tax_rate")?.value;
   const taxRate = taxRateSetting ? parseFloat(taxRateSetting) : 0;
   const currencyCode = settings.find((s) => s.key === "currency")?.value || "EUR";
@@ -208,6 +210,8 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
         address: companyAddress,
         phone: companyPhone,
         email: companyEmail,
+        kvk: companyKvk,
+        cribNumber: companyCrib,
       },
       taxRate,
       currencyCode,
