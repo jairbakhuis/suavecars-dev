@@ -1112,9 +1112,23 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     const addressParts = [invoiceData.client.address, invoiceData.client.city, invoiceData.client.country].filter(Boolean);
     if (addressParts.length > 0) infoRowRight("Address:", addressParts.join(", "));
     y += 10;
+
+    // ── BILLER INFORMATION (below renter) ─────────────────────
+    if (invoiceData.hasSeparateBiller && invoiceData.billerName) {
+      sectionHeading("BILLER INFORMATION");
+      infoRow("Company / Name:", invoiceData.billerName);
+      if (invoiceData.billerEmail) {
+        infoRowRight("Email:", invoiceData.billerEmail);
+      }
+      y += 5;
+      if (invoiceData.billerAddress) {
+        infoRow("Address:", invoiceData.billerAddress);
+      }
+      y += 10;
+    }
   }
 
-  // ── CHARGES TABLE ──
+
   sectionHeading("CHARGES");
   const col1X = margin;
   const col2X = margin + contentWidth * 0.55;
