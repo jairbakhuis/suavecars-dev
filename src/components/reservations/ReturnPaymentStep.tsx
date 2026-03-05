@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -11,10 +12,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { DollarSign, CreditCard, AlertTriangle, Check, Receipt, Fuel, Plus, Trash2 } from "lucide-react";
+import { DollarSign, CreditCard, AlertTriangle, Check, Receipt, Fuel, Plus, Trash2, Zap, ExternalLink, Loader2 } from "lucide-react";
 import { Reservation } from "@/hooks/use-reservations";
 import { Invoice } from "@/hooks/use-invoices";
 import { useCurrency } from "@/hooks/use-currency";
+import { useTenant } from "@/contexts/TenantContext";
+import { useBusinessSettings } from "@/hooks/use-settings";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import { DamageMarker } from "./VehicleDamageDiagram";
 
 export interface ExtraCharge {
