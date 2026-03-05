@@ -21,6 +21,8 @@ export interface InvoicePDFData {
     address?: string;
     phone?: string;
     email?: string;
+    kvk?: string;
+    cribNumber?: string;
   };
   taxRate?: number;
   currencyCode?: string;
