@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import { format } from "date-fns";
+import { formatReservationDateTime } from "./date-time-utils";
 import vehicleDiagramImage from "@/assets/vehicle-damage-diagram.png";
 import { formatCurrencySimple } from "@/hooks/use-currency";
 import { addLogoToHeader } from "./pdf-logo-helper";
@@ -114,7 +115,7 @@ export async function generatePickupDocumentPdf(data: PickupDocumentData): Promi
   pdf.text(`Reservation: ${data.reservationNumber}`, margin, y);
   pdf.text(`Contract: ${data.contractNumber}`, pageWidth / 2, y);
   y += 5;
-  pdf.text(`Pickup Date: ${format(data.pickupDate, "MMMM d, yyyy HH:mm")}`, margin, y);
+  pdf.text(`Pickup Date: ${formatReservationDateTime(data.pickupDate, "MMMM d, yyyy HH:mm")}`, margin, y);
   y += 8;
 
   // Vehicle & Client info
@@ -153,7 +154,7 @@ export async function generatePickupDocumentPdf(data: PickupDocumentData): Promi
 
   pdf.setFontSize(9);
   pdf.setFont("helvetica", "normal");
-  pdf.text(`Expected Return: ${format(data.returnDate, "MMMM d, yyyy HH:mm")}`, margin, y);
+  pdf.text(`Expected Return: ${formatReservationDateTime(data.returnDate, "MMMM d, yyyy HH:mm")}`, margin, y);
   y += 5;
   pdf.text(`Total Amount: ${fmt(data.totalAmount)}`, margin, y);
   if (data.depositAmount && data.depositAmount > 0) {

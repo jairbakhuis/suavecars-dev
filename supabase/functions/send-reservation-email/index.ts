@@ -138,17 +138,14 @@ function replaceContractPlaceholders(template: string, data: {
 
 function formatDate(dateStr: string): string {
   const d = new Date(dateStr);
-  const datePart = d.toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-  const timePart = d.toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  return `${datePart} at ${timePart}`;
+  // Use UTC methods to display times as stored (UTC-intended local times)
+  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const month = months[d.getUTCMonth()];
+  const day = d.getUTCDate();
+  const year = d.getUTCFullYear();
+  const hours = String(d.getUTCHours()).padStart(2, "0");
+  const minutes = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${month} ${day}, ${year} at ${hours}:${minutes}`;
 }
 
 async function loadLogoAsBase64(url: string): Promise<string | null> {

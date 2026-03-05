@@ -34,6 +34,7 @@ import {
   MapPin
 } from "lucide-react";
 import { calculateRentalDays } from "@/lib/pricing-utils";
+import { toLocalDateString, parseCalendarDate } from "@/lib/date-time-utils";
 import { DateRange } from "react-day-picker";
 import { useTranslation } from "react-i18next";
 
@@ -61,7 +62,7 @@ export default function VehicleDetails() {
   });
   const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
     if (pickupDateParam && returnDateParam) {
-      return { from: new Date(pickupDateParam), to: new Date(returnDateParam) };
+      return { from: parseCalendarDate(pickupDateParam), to: parseCalendarDate(returnDateParam) };
     }
     return undefined;
   });
@@ -97,8 +98,8 @@ export default function VehicleDetails() {
     const params = new URLSearchParams();
     params.set("vehicleId", availability.availableVehicleId);
     params.set("modelId", id!);
-    params.set("pickup", dateRange.from.toISOString());
-    params.set("return", dateRange.to.toISOString());
+    params.set("pickup", toLocalDateString(dateRange.from));
+    params.set("return", toLocalDateString(dateRange.to));
     params.set("pickupTime", pickupTime);
     params.set("returnTime", returnTime);
     if (pickupLocation) params.set("location", pickupLocation);

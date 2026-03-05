@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import { format } from "date-fns";
+import { formatReservationDateTime } from "./date-time-utils";
 import { ContractData, TERMS_AND_CONDITIONS, processContractTemplate } from "./contract-template";
 import vehicleDiagramImage from "@/assets/vehicle-damage-diagram.png";
 import { formatCurrencySimple } from "@/hooks/use-currency";
@@ -165,7 +166,7 @@ async function generateInvoicePage(doc: jsPDF, data: InvoiceData, currencyCode: 
   doc.text(`Vehicle: ${data.vehicle} (${data.licensePlate})`, margin, y);
   y += 5;
   doc.text(
-    `Rental Period: ${format(data.rentalPeriod.start, "MMM d, yyyy HH:mm")} - ${format(data.rentalPeriod.end, "MMM d, yyyy HH:mm")}`,
+    `Rental Period: ${formatReservationDateTime(data.rentalPeriod.start, "MMM d, yyyy HH:mm")} - ${formatReservationDateTime(data.rentalPeriod.end, "MMM d, yyyy HH:mm")}`,
     margin,
     y
   );
@@ -503,7 +504,7 @@ async function generateDamageReportPage(doc: jsPDF, data: DocumentPackageData): 
   }
   y += 6;
   if (data.inspectionDate) {
-    doc.text(`Inspection Date: ${format(data.inspectionDate, "MMMM d, yyyy HH:mm")}`, margin, y);
+    doc.text(`Inspection Date: ${formatReservationDateTime(data.inspectionDate, "MMMM d, yyyy HH:mm")}`, margin, y);
   }
   y += 12;
 
@@ -957,7 +958,7 @@ export function generateDocumentPackageHtml(data: DocumentPackageData): string {
         <p style="color: #666;">
           ${data.vehicleName ? `Vehicle: ${data.vehicleName}` : ""} 
           ${data.licensePlate ? `| Plate: ${data.licensePlate}` : ""}
-          ${data.inspectionDate ? `| Date: ${format(data.inspectionDate, "MMMM d, yyyy HH:mm")}` : ""}
+          ${data.inspectionDate ? `| Date: ${formatReservationDateTime(data.inspectionDate, "MMMM d, yyyy HH:mm")}` : ""}
         </p>
       </div>
 

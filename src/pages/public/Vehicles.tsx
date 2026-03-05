@@ -3,6 +3,7 @@ import { useSearchParams, Link } from "react-router-dom";
 import { useTenant } from "@/contexts/TenantContext";
 import { useBasePath } from "@/hooks/use-base-path";
 import { format, addDays, isBefore, startOfDay } from "date-fns";
+import { toLocalDateString, parseCalendarDate, formatReservationDateTime } from "@/lib/date-time-utils";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { VehicleFilters } from "@/components/booking/VehicleFilters";
 import { useAvailableCarModels, usePublicCarCategories, usePublicConfigOptions } from "@/hooks/use-public-data";
@@ -31,8 +32,8 @@ export default function Vehicles() {
   const pickupTimeParam = searchParams.get("pickupTime");
   const returnTimeParam = searchParams.get("returnTime");
   
-  const pickupDate = pickupDateParam ? new Date(pickupDateParam) : undefined;
-  const returnDate = returnDateParam ? new Date(returnDateParam) : undefined;
+  const pickupDate = pickupDateParam ? parseCalendarDate(pickupDateParam) : undefined;
+  const returnDate = returnDateParam ? parseCalendarDate(returnDateParam) : undefined;
 
   const { data: carModels, isLoading } = useAvailableCarModels(pickupDate, returnDate);
   const { data: carCategories = [] } = usePublicCarCategories();
@@ -166,7 +167,7 @@ export default function Vehicles() {
               >
                 <CalendarIcon className="h-4 w-4" />
                 <span className="font-medium">
-                  {format(pickupDate, "MMM d")} {pickupTimeParam ? `at ${pickupTimeParam}` : ""} — {format(returnDate, "MMM d, yyyy")} {returnTimeParam ? `at ${returnTimeParam}` : ""}
+                  {formatReservationDateTime(pickupDate, "MMM d")} {pickupTimeParam ? `at ${pickupTimeParam}` : ""} — {formatReservationDateTime(returnDate, "MMM d, yyyy")} {returnTimeParam ? `at ${returnTimeParam}` : ""}
                 </span>
               </div>
             ) : (
@@ -257,8 +258,8 @@ export default function Vehicles() {
                 onClearFilters={clearFilters}
                 onDatesChange={(newPickup, newReturn) => {
                   const params = new URLSearchParams(searchParams);
-                  params.set("pickup", newPickup.toISOString());
-                  params.set("return", newReturn.toISOString());
+                  params.set("pickup", toLocalDateString(newPickup));
+                  params.set("return", toLocalDateString(newReturn));
                   setSearchParams(params);
                 }}
               />
@@ -326,8 +327,8 @@ function VehicleCard({
 
   const buildUrl = () => {
     const params = new URLSearchParams();
-    if (pickupDate) params.set("pickup", pickupDate.toISOString());
-    if (returnDate) params.set("return", returnDate.toISOString());
+    if (pickupDate) params.set("pickup", toLocalDateString(pickupDate));
+    if (returnDate) params.set("return", toLocalDateString(returnDate));
     if (pickupTime) params.set("pickupTime", pickupTime);
     if (returnTime) params.set("returnTime", returnTime);
     if (locationId) params.set("location", locationId);

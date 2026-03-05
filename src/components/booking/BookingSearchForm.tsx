@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useBasePath } from "@/hooks/use-base-path";
 import { format, addDays, differenceInDays } from "date-fns";
+import { toLocalDateString } from "@/lib/date-time-utils";
 import { Calendar as CalendarIcon, MapPin, Search, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DayPicker, DateRange } from "react-day-picker";
@@ -81,8 +82,8 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
   const handleSearch = () => {
     if (!canSearch) return;
     const params = new URLSearchParams();
-    if (dateRange?.from) params.set("pickup", dateRange.from.toISOString());
-    if (dateRange?.to) params.set("return", dateRange.to.toISOString());
+    if (dateRange?.from) params.set("pickup", toLocalDateString(dateRange.from));
+    if (dateRange?.to) params.set("return", toLocalDateString(dateRange.to));
     if (pickupTime) params.set("pickupTime", pickupTime);
     if (returnTime) params.set("returnTime", returnTime);
     if (pickupLocation) params.set("location", pickupLocation);

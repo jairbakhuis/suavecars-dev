@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import { format } from "date-fns";
+import { formatReservationDateTime } from "./date-time-utils";
 import vehicleDiagramImage from "@/assets/vehicle-damage-diagram.png";
 import { addLogoToHeader } from "./pdf-logo-helper";
 
@@ -103,7 +104,7 @@ export async function generateReturnDocumentPdf(data: ReturnDocumentData): Promi
   pdf.setFontSize(10);
   pdf.setTextColor(102, 102, 102);
   pdf.text(`Reservation: ${data.reservationNumber}`, margin, y);
-  pdf.text(`Return Date: ${format(data.returnDate, "MMMM d, yyyy HH:mm")}`, pageWidth - margin, y, { align: "right" });
+  pdf.text(`Return Date: ${formatReservationDateTime(data.returnDate, "MMMM d, yyyy HH:mm")}`, pageWidth - margin, y, { align: "right" });
   y += 6;
 
   pdf.setFontSize(11);
@@ -506,7 +507,7 @@ export function generateReturnDocumentHtml(data: ReturnDocumentData): string {
         <h1 style="font-size: 24px; color: #333; margin: 0;">VEHICLE RETURN REPORT</h1>
         <div style="border-bottom: 2px solid #333; margin: 15px 0;"></div>
         <p style="color: #666;">
-          Reservation: ${data.reservationNumber} | Return Date: ${format(data.returnDate, "MMMM d, yyyy HH:mm")}
+          Reservation: ${data.reservationNumber} | Return Date: ${formatReservationDateTime(data.returnDate, "MMMM d, yyyy HH:mm")}
         </p>
       </div>
 
