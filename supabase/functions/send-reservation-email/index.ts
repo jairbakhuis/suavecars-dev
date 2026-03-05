@@ -201,6 +201,8 @@ function generateInvoicePDF(data: {
   carModel: any;
   pickupLocation: any;
   returnLocation: any;
+  pickupLocationDetails?: string;
+  returnLocationDetails?: string;
   startDate: string;
   endDate: string;
   dailyRate: number;
@@ -366,8 +368,12 @@ function generateInvoicePDF(data: {
 
   // ── RESERVATION SUMMARY ────────────────────────────────────
   sectionHeading("RESERVATION SUMMARY");
-  const pickupLocName = data.pickupLocation?.name || "—";
-  const dropoffLocName = data.returnLocation?.name || pickupLocName;
+  const pickupLocBase = data.pickupLocation?.name || "—";
+  const dropoffLocBase = data.returnLocation?.name || pickupLocBase;
+  const pickupSelf = data.pickupLocation?.is_self_pickup;
+  const dropoffSelf = data.returnLocation?.is_self_pickup;
+  const pickupLocName = [pickupLocBase, data.pickupLocationDetails ? `/ ${data.pickupLocationDetails}` : '', pickupSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
+  const dropoffLocName = [dropoffLocBase, data.returnLocationDetails ? `/ ${data.returnLocationDetails}` : '', dropoffSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
   const startDateFmt = formatDate(data.startDate);
   const endDateFmt = formatDate(data.endDate);
 
@@ -1068,12 +1074,16 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
 
   // ── RESERVATION SUMMARY ──
   sectionHeading("RESERVATION SUMMARY");
-  const pickupLocName = invoiceData.pickupLocation?.name || "—";
-  const dropoffLocName = invoiceData.returnLocation?.name || pickupLocName;
-  infoRow("Pickup Location:", pickupLocName);
+  const mergedPickupBase = invoiceData.pickupLocation?.name || "—";
+  const mergedDropoffBase = invoiceData.returnLocation?.name || mergedPickupBase;
+  const mergedPickupSelf = invoiceData.pickupLocation?.is_self_pickup;
+  const mergedDropoffSelf = invoiceData.returnLocation?.is_self_pickup;
+  const mergedPickupLoc = [mergedPickupBase, invoiceData.pickupLocationDetails ? `/ ${invoiceData.pickupLocationDetails}` : '', mergedPickupSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
+  const mergedDropoffLoc = [mergedDropoffBase, invoiceData.returnLocationDetails ? `/ ${invoiceData.returnLocationDetails}` : '', mergedDropoffSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
+  infoRow("Pickup Location:", mergedPickupLoc);
   infoRowRight("Start Date:", formatDate(invoiceData.startDate));
   y += 5;
-  infoRow("Dropoff Location:", dropoffLocName);
+  infoRow("Dropoff Location:", mergedDropoffLoc);
   infoRowRight("End Date:", formatDate(invoiceData.endDate));
   y += 5;
   infoRow("Reservation #:", invoiceData.reservationNumber);
@@ -1795,6 +1805,8 @@ serve(async (req) => {
       carModel,
       pickupLocation,
       returnLocation,
+      pickupLocationDetails: reservation.pickup_location_details || undefined,
+      returnLocationDetails: reservation.return_location_details || undefined,
       startDate: reservation.start_date,
       endDate: reservation.end_date,
       dailyRate: convert(reservation.daily_rate || 0),
