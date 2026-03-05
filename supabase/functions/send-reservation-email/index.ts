@@ -1691,6 +1691,8 @@ serve(async (req) => {
     const companyAddress = getSetting("business_address", getSetting("company_address"));
     const companyPhone = getSetting("business_phone", getSetting("company_phone"));
     const companyEmail = getSetting("business_email", getSetting("company_email"));
+    const companyKvk = getSetting("company_kvk") || undefined;
+    const companyCrib = getSetting("company_crib") || undefined;
     const taxRate = parseFloat(getSetting("tax_rate", "0"));
     const depositEnabled = getSetting("deposit_enabled") === "true";
     // Use the reservation's deposit_amount (set from car model) first, fall back to global setting
