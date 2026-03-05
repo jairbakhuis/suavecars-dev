@@ -96,15 +96,15 @@ export function useCarModelCalendarAvailability(
         
         reservations?.forEach((res) => {
           const resStart = new Date(res.start_date);
-          resStart.setHours(0, 0, 0, 0);
+          resStart.setUTCHours(0, 0, 0, 0);
           const resEnd = new Date(res.end_date);
           
           // Apply buffer to end time
           const bufferedEnd = getBufferedEndTime(resEnd, bufferHours, closingTime, openingTime);
-          bufferedEnd.setHours(23, 59, 59, 999);
+          bufferedEnd.setUTCHours(23, 59, 59, 999);
           
           const checkDate = new Date(date);
-          checkDate.setHours(12, 0, 0, 0);
+          checkDate.setUTCHours(12, 0, 0, 0);
           
           if (checkDate >= resStart && checkDate <= bufferedEnd) {
             reservedOnDay.add(res.vehicle_id);

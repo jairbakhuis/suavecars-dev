@@ -342,9 +342,9 @@ export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
       const { bufferHours, closingTime, openingTime } = await fetchBufferSettings(tenantId);
 
       const start = new Date(startDate);
-      start.setHours(0, 0, 0, 0);
+      start.setUTCHours(0, 0, 0, 0);
       const end = new Date(endDate);
-      end.setHours(23, 59, 59, 999);
+      end.setUTCHours(23, 59, 59, 999);
 
       const fetchStart = new Date(start);
       fetchStart.setDate(fetchStart.getDate() - 2);
