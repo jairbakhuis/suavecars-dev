@@ -806,6 +806,8 @@ function generateSettlementPDF(data: {
   companyAddress?: string;
   companyPhone?: string;
   companyEmail?: string;
+  companyKvk?: string;
+  companyCrib?: string;
   depositHeld: number;
   fuelSurcharge: number;
   fuelDescription?: string;
@@ -868,6 +870,10 @@ function generateSettlementPDF(data: {
   if (data.companyAddress) { doc.text(data.companyAddress, margin, y); y += 4; }
   if (data.companyPhone) { doc.text(`Phone: ${data.companyPhone}`, margin, y); y += 4; }
   if (data.companyEmail) { doc.text(`Email: ${data.companyEmail}`, margin, y); y += 4; }
+  const regParts: string[] = [];
+  if (data.companyKvk) regParts.push(`KVK: ${data.companyKvk}`);
+  if (data.companyCrib) regParts.push(`CRIB: ${data.companyCrib}`);
+  if (regParts.length > 0) { doc.text(regParts.join(" | "), margin, y); y += 4; }
   y += 8;
 
   // Bill To
@@ -1103,6 +1109,8 @@ serve(async (req) => {
     const companyAddress = getSetting("business_address", getSetting("company_address"));
     const companyPhone = getSetting("business_phone", getSetting("company_phone"));
     const companyEmail = getSetting("business_email", getSetting("company_email"));
+    const companyKvk = getSetting("company_kvk", getSetting("kvk")) || undefined;
+    const companyCrib = getSetting("company_crib", getSetting("crib_number")) || undefined;
     const emailSenderName = getSetting("email_sender_name", companyName);
     const emailReplyTo = (getSetting("email_reply_to", companyEmail) || "").trim() || undefined;
     console.log("[inspection-email] reply_to resolved to:", emailReplyTo || "(none)");
@@ -1385,6 +1393,8 @@ serve(async (req) => {
           companyAddress,
           companyPhone,
           companyEmail,
+          companyKvk,
+          companyCrib,
           depositHeld,
           fuelSurcharge,
           fuelDescription: fuelDesc || undefined,
