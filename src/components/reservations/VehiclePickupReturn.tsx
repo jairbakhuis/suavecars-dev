@@ -149,6 +149,7 @@ export function VehiclePickupReturn({
   const [damageMarkers, setDamageMarkers] = useState<DamageMarker[]>([]);
   const [inspectionPhotos, setInspectionPhotos] = useState<string[]>([]);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   // Step 1: Inspection form
@@ -317,6 +318,8 @@ export function VehiclePickupReturn({
   };
 
   const handleSubmit = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       // 1. Create vehicle inspection record
       await createInspection.mutateAsync({
@@ -572,6 +575,8 @@ export function VehiclePickupReturn({
     } catch (error) {
       console.error("Inspection error:", error);
       toast.error("Failed to complete inspection");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -1262,21 +1267,9 @@ export function VehiclePickupReturn({
             ) : (
               <Button
                 onClick={handleSubmit}
-                disabled={
-                  createInspection.isPending ||
-                  createDamageReport.isPending ||
-                  updateReservation.isPending ||
-                  updateVehicle.isPending ||
-                  createInvoice.isPending ||
-                  updateInvoice.isPending
-                }
+                disabled={isSubmitting}
               >
-                {createInspection.isPending ||
-                createDamageReport.isPending ||
-                updateReservation.isPending ||
-                updateVehicle.isPending ||
-                createInvoice.isPending ||
-                updateInvoice.isPending
+                {isSubmitting
                   ? "Saving..."
                   : isReturn
                   ? "Complete Return"
