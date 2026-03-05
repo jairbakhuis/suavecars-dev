@@ -870,6 +870,10 @@ function generateSettlementPDF(data: {
   if (data.companyAddress) { doc.text(data.companyAddress, margin, y); y += 4; }
   if (data.companyPhone) { doc.text(`Phone: ${data.companyPhone}`, margin, y); y += 4; }
   if (data.companyEmail) { doc.text(`Email: ${data.companyEmail}`, margin, y); y += 4; }
+  const regParts: string[] = [];
+  if (data.companyKvk) regParts.push(`KVK: ${data.companyKvk}`);
+  if (data.companyCrib) regParts.push(`CRIB: ${data.companyCrib}`);
+  if (regParts.length > 0) { doc.text(regParts.join(" | "), margin, y); y += 4; }
   y += 8;
 
   // Bill To
