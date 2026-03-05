@@ -54,6 +54,7 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { format } from "date-fns";
+import { formatReservationDateTime } from "@/lib/date-time-utils";
 import { toast } from "sonner";
 
 interface InvoiceDetailsDialogProps {
@@ -809,9 +810,9 @@ export function InvoiceDetailsDialog({
 
             {/* Metadata */}
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Created: {format(new Date(invoice.created_at), "MMM d, yyyy 'at' h:mm a")}</span>
+              <span>Created: {formatReservationDateTime(invoice.created_at, "MMM d, yyyy 'at' HH:mm")}</span>
               {invoice.due_date && (
-                <span>Due: {format(new Date(invoice.due_date), "MMM d, yyyy")}</span>
+                <span>Due: {formatReservationDateTime(invoice.due_date, "MMM d, yyyy")}</span>
               )}
             </div>
           </div>

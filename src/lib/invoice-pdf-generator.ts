@@ -121,7 +121,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   doc.setFont("helvetica", "normal");
   doc.setTextColor(...DARK_GRAY);
   doc.text(`Invoice #: ${invoice.invoice_number}`, pageWidth - margin, y - 5, { align: "right" });
-  doc.text(`Date: ${formatReservationDateTime(invoice.created_at, "MMMM d, yyyy")}`, pageWidth - margin, y, { align: "right" });
+  doc.text(`Date: ${formatReservationDateTime(invoice.created_at, "MMMM d, yyyy 'at' HH:mm")}`, pageWidth - margin, y, { align: "right" });
   if (invoice.due_date) {
     doc.text(`Due: ${formatReservationDateTime(invoice.due_date, "MMMM d, yyyy")}`, pageWidth - margin, y + 5, { align: "right" });
   }
@@ -606,7 +606,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     doc.setFontSize(8.5);
     doc.setTextColor(34, 139, 34);
     doc.setFont("helvetica", "bold");
-    let paidText = `Paid on ${formatReservationDateTime(invoice.paid_at, "MMMM d, yyyy")}`;
+    let paidText = `Paid on ${formatReservationDateTime(invoice.paid_at, "MMMM d, yyyy 'at' HH:mm")}`;
     if (invoice.payment_method) paidText += ` via ${invoice.payment_method}`;
     doc.text(paidText, margin, y);
     doc.setTextColor(...BLACK);
@@ -753,7 +753,7 @@ export async function generateMergedPackagePdf(data: MergedPackageData): Promise
   doc.setFont("helvetica", "normal");
   doc.setTextColor(...DARK_GRAY);
   doc.text(`Invoice #: ${invoice.invoice_number}`, pageWidth - margin, y - 5, { align: "right" });
-  doc.text(`Date: ${formatReservationDateTime(invoice.created_at, "MMMM d, yyyy")}`, pageWidth - margin, y, { align: "right" });
+  doc.text(`Date: ${formatReservationDateTime(invoice.created_at, "MMMM d, yyyy 'at' HH:mm")}`, pageWidth - margin, y, { align: "right" });
   if (invoice.due_date) {
     doc.text(`Due: ${formatReservationDateTime(invoice.due_date, "MMMM d, yyyy")}`, pageWidth - margin, y + 5, { align: "right" });
   }
