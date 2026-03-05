@@ -57,7 +57,7 @@ serve(async (req) => {
       .eq("tenant_id", tenantId)
       .maybeSingle();
 
-    if (!membership || !["owner", "admin"].includes(membership.role)) {
+    if (!membership || !["owner", "staff"].includes(membership.role)) {
       return new Response(JSON.stringify({ error: "Insufficient permissions" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
