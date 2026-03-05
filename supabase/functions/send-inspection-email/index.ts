@@ -92,6 +92,7 @@ async function generatePickupDocumentPDF(data: {
   pickupLocationName?: string;
   returnLocationName?: string;
   dualCurrencyFmt?: (amount: number) => string;
+  companySignatureUrl?: string;
 }): Promise<string> {
   const cs = data.currencySymbol || "€";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
