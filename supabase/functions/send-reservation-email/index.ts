@@ -1851,6 +1851,8 @@ serve(async (req) => {
       companyAddress,
       companyPhone,
       companyEmail,
+      companyKvk,
+      companyCrib,
       taxRate,
       taxAmount: convert(taxAmount),
       subtotal: convert(grossSubtotal),
