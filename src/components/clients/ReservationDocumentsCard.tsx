@@ -171,6 +171,8 @@ export function ReservationDocumentsCard({
 
   const effectiveCompanyName =
     settings.companyName?.trim() || tenantName || "Rental Company";
+  const companyKvk = settings.kvk || getSettingFn("company_kvk", "") || undefined;
+  const companyCrib = settings.cribNumber || getSettingFn("company_crib", "") || undefined;
 
   // Build contract data for contract/merged PDFs (same source used by invoice/merged flow)
   const buildContractData = (): ContractData | null => {
@@ -471,8 +473,8 @@ export function ReservationDocumentsCard({
         address: settings.companyAddress,
         phone: settings.companyPhone,
         email: settings.companyEmail,
-        kvk: settings.kvk,
-        cribNumber: settings.cribNumber,
+        kvk: companyKvk,
+        cribNumber: companyCrib,
       },
       taxRate: settings.taxRate,
       currencyCode: settings.currencyCode || "EUR",
@@ -498,8 +500,8 @@ export function ReservationDocumentsCard({
         address: settings.companyAddress,
         phone: settings.companyPhone,
         email: settings.companyEmail,
-        kvk: settings.kvk,
-        cribNumber: settings.cribNumber,
+        kvk: companyKvk,
+        cribNumber: companyCrib,
       },
       taxRate: settings.taxRate,
       currencyCode: settings.currencyCode || "EUR",
@@ -525,8 +527,8 @@ export function ReservationDocumentsCard({
         address: settings.companyAddress,
         phone: settings.companyPhone,
         email: settings.companyEmail,
-        kvk: settings.kvk,
-        cribNumber: settings.cribNumber,
+        kvk: companyKvk,
+        cribNumber: companyCrib,
       },
       taxRate: settings.taxRate,
       currencyCode: settings.currencyCode || "EUR",
