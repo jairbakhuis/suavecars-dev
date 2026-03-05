@@ -53,6 +53,7 @@ export interface PickupDocumentData {
   currencyCode?: string;
   logoUrl?: string;
   inspectionPhotos?: string[];
+  companySignatureUrl?: string;
 }
 
 export async function generatePickupDocumentPdf(data: PickupDocumentData): Promise<Blob> {

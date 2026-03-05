@@ -45,6 +45,7 @@ export interface ReturnDocumentData {
   inspectedBy?: string;
   logoUrl?: string;
   inspectionPhotos?: string[];
+  companySignatureUrl?: string;
 }
 
 export async function generateReturnDocumentPdf(data: ReturnDocumentData): Promise<Blob> {
