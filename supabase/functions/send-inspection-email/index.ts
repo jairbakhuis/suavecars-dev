@@ -472,6 +472,7 @@ async function generateReturnDocumentPDF(data: {
   signedAt?: string;
   inspectionPhotos?: string[];
   currencySymbol?: string;
+  companySignatureUrl?: string;
 }): Promise<string> {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -813,6 +814,28 @@ async function generateReturnDocumentPDF(data: {
     doc.line(pageWidth - margin - sigBoxWidth, y, pageWidth - margin, y);
     doc.text("Date", pageWidth - margin - sigBoxWidth, y + 5);
   }
+
+  // Company signature
+  y += 15;
+  const compSigX2 = pageWidth - margin - sigBoxWidth;
+  if (data.companySignatureUrl) {
+    const compSigBase64 = await fetchImageAsBase64(data.companySignatureUrl);
+    if (compSigBase64) {
+      try {
+        doc.addImage(compSigBase64, "PNG", compSigX2, y - 25, sigBoxWidth, 25);
+      } catch (e) {
+        console.error("Failed to add company signature:", e);
+      }
+    }
+  }
+  doc.setDrawColor(51, 51, 51);
+  doc.line(compSigX2, y, pageWidth - margin, y);
+  doc.setFontSize(8);
+  doc.setTextColor(102, 102, 102);
+  doc.text(`For ${data.companyName}`, compSigX2, y + 5);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(51, 51, 51);
+  doc.text(formatDate(new Date().toISOString()), compSigX2, y + 10);
 
   return doc.output("datauristring").split(",")[1];
 }
