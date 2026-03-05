@@ -1281,12 +1281,14 @@ serve(async (req) => {
     } else {
       // Return inspection
       // Fetch pickup inspection for comparison
-      const { data: pickupInspection } = await supabase
+      const { data: pickupInspections } = await supabase
         .from("vehicle_inspections")
         .select("*")
         .eq("reservation_id", reservationId)
         .eq("inspection_type", "pickup")
-        .single();
+        .order("inspected_at", { ascending: false })
+        .limit(1);
+      const pickupInspection = pickupInspections?.[0] || null;
 
       // Fetch new damages reported during return (after pickup inspection)
       const { data: newDamages } = await supabase
