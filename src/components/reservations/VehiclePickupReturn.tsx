@@ -318,6 +318,8 @@ export function VehiclePickupReturn({
   };
 
   const handleSubmit = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       // 1. Create vehicle inspection record
       await createInspection.mutateAsync({
@@ -573,6 +575,8 @@ export function VehiclePickupReturn({
     } catch (error) {
       console.error("Inspection error:", error);
       toast.error("Failed to complete inspection");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
