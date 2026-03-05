@@ -1267,21 +1267,9 @@ export function VehiclePickupReturn({
             ) : (
               <Button
                 onClick={handleSubmit}
-                disabled={
-                  createInspection.isPending ||
-                  createDamageReport.isPending ||
-                  updateReservation.isPending ||
-                  updateVehicle.isPending ||
-                  createInvoice.isPending ||
-                  updateInvoice.isPending
-                }
+                disabled={isSubmitting}
               >
-                {createInspection.isPending ||
-                createDamageReport.isPending ||
-                updateReservation.isPending ||
-                updateVehicle.isPending ||
-                createInvoice.isPending ||
-                updateInvoice.isPending
+                {isSubmitting
                   ? "Saving..."
                   : isReturn
                   ? "Complete Return"
