@@ -22,6 +22,8 @@ interface EmailRequest {
   displayCurrency?: string;
   emailType?: "confirmation" | "cancellation";
   billerEmail?: string;
+  generateOnly?: boolean;
+  documentType?: "invoice" | "merged" | "contract" | "settlement" | "damage";
 }
 
 const DEFAULT_TERMS_AND_CONDITIONS = `Contract/Agreement
