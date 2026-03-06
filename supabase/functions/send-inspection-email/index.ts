@@ -63,6 +63,23 @@ function formatDateShort(dateStr: string): string {
   });
 }
 
+async function addLogoToHeaderEdge(doc: any, logoUrl: string | undefined, x: number, y: number, maxHeight = 15, maxWidth = 40): Promise<number> {
+  if (!logoUrl) return 0;
+  try {
+    const base64 = await fetchImageAsBase64(logoUrl);
+    if (!base64) return 0;
+    // Determine format
+    const isJpeg = base64.includes("data:image/jpeg") || base64.includes("data:image/jpg");
+    const fmt = isJpeg ? "JPEG" : "PNG";
+    // Use fixed aspect ratio estimate since we can't measure in Deno
+    doc.addImage(base64, fmt, x, y, maxWidth, maxHeight);
+    return maxHeight;
+  } catch (e) {
+    console.error("Failed to add logo to PDF:", e);
+    return 0;
+  }
+}
+
 async function generatePickupDocumentPDF(data: {
   reservationNumber: string;
   contractNumber: string;
@@ -93,6 +110,7 @@ async function generatePickupDocumentPDF(data: {
   returnLocationName?: string;
   dualCurrencyFmt?: (amount: number) => string;
   companySignatureUrl?: string;
+  logoUrl?: string;
 }): Promise<string> {
   const cs = data.currencySymbol || "€";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
@@ -110,6 +128,10 @@ async function generatePickupDocumentPDF(data: {
       y = margin;
     }
   };
+
+  // Logo
+  const logoHeight = await addLogoToHeaderEdge(doc, data.logoUrl, margin, y);
+  if (logoHeight > 0) y += logoHeight + 5;
 
   // Header
   doc.setFontSize(20);
@@ -473,6 +495,7 @@ async function generateReturnDocumentPDF(data: {
   inspectionPhotos?: string[];
   currencySymbol?: string;
   companySignatureUrl?: string;
+  logoUrl?: string;
 }): Promise<string> {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
