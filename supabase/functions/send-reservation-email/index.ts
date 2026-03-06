@@ -620,7 +620,7 @@ function generateInvoicePDF(data: {
   }
 
   // ── BANK DETAILS FOOTER ─────────────────────────────────────
-  const hasBankDetails = data.downpaymentEnabled && (data.downpaymentBankName || data.downpaymentBankAccount || data.downpaymentBankHolder || data.downpaymentBicSwift);
+  const hasBankDetails = data.downpaymentBankName || data.downpaymentBankAccount || data.downpaymentBankHolder || data.downpaymentBicSwift;
   if (hasBankDetails) {
     y += 8;
     const bankParts: string[] = [];
