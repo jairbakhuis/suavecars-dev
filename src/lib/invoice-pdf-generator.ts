@@ -38,6 +38,7 @@ export interface InvoicePDFData {
   downpaymentAmount?: number;
   downpaymentBankName?: string;
   downpaymentBankAccount?: string;
+  downpaymentBankHolder?: string;
   downpaymentBicSwift?: string;
 }
 
@@ -50,7 +51,7 @@ const TABLE_HEADER_BG = [240, 240, 240] as const;
 const ROW_ALT_BG = [248, 248, 248] as const;
 
 export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
-  const { invoice, companyInfo, taxRate = 0, currencyCode = "EUR", logoUrl, extras = [], dualCurrencyCode, dualCurrencyRate, pickupFee = 0, dropoffFee = 0, pickupLocationName, dropoffLocationName, downpaymentEnabled, downpaymentAmount, downpaymentBankName, downpaymentBankAccount, downpaymentBicSwift } = data;
+  const { invoice, companyInfo, taxRate = 0, currencyCode = "EUR", logoUrl, extras = [], dualCurrencyCode, dualCurrencyRate, pickupFee = 0, dropoffFee = 0, pickupLocationName, dropoffLocationName, downpaymentEnabled, downpaymentAmount, downpaymentBankName, downpaymentBankAccount, downpaymentBankHolder, downpaymentBicSwift } = data;
   const fmt = (amount: number) => formatCurrencySimple(amount, currencyCode);
   const fmtDual = dualCurrencyCode && dualCurrencyRate ? (amount: number) => formatCurrencySimple(amount * dualCurrencyRate, dualCurrencyCode) : null;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
