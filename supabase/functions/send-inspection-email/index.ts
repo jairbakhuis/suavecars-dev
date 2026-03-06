@@ -511,6 +511,10 @@ async function generateReturnDocumentPDF(data: {
     }
   };
 
+  // Logo
+  const logoHeight2 = await addLogoToHeaderEdge(doc, data.logoUrl, margin, y);
+  if (logoHeight2 > 0) y += logoHeight2 + 5;
+
   // Header
   doc.setFontSize(20);
   doc.setFont("helvetica", "bold");
