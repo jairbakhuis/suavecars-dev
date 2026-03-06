@@ -1293,6 +1293,61 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     y += 8;
   }
 
+  // ── DOWNPAYMENT BLOCK (merged) ───────────────────────────────
+  if (invoiceData.downpaymentEnabled && invoiceData.downpaymentAmount > 0 && invoiceData.reservationStatus === "pending") {
+    y += 6;
+    checkPageBreak(36);
+    doc.setFillColor(254, 243, 199);
+    doc.rect(margin, y - 4, contentWidth, 36, "F");
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(146, 64, 14);
+    doc.text("Downpayment Required", margin + 5, y + 2);
+    y += 8;
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(120, 53, 15);
+    doc.text(`A downpayment of ${fmt(invoiceData.downpaymentAmount)} is required to confirm your reservation.`, margin + 5, y);
+    y += 6;
+    if (invoiceData.downpaymentBankName) { doc.text(`Bank Name: ${invoiceData.downpaymentBankName}`, margin + 5, y); y += 5; }
+    if (invoiceData.downpaymentBankAccount) { doc.text(`Bank Account: ${invoiceData.downpaymentBankAccount}`, margin + 5, y); y += 5; }
+    if (invoiceData.downpaymentBicSwift) { doc.text(`BIC/SWIFT: ${invoiceData.downpaymentBicSwift}`, margin + 5, y); y += 5; }
+    y += 4;
+  }
+
+  // ── BANK DETAILS FOOTER (merged) ─────────────────────────────
+  const hasBankDetailsMerged = invoiceData.downpaymentBankName || invoiceData.downpaymentBankAccount || invoiceData.downpaymentBankHolder || invoiceData.downpaymentBicSwift;
+  if (hasBankDetailsMerged) {
+    y += 8;
+    const bankParts: string[] = [];
+    if (invoiceData.downpaymentBankName) bankParts.push(`Bank: ${invoiceData.downpaymentBankName}`);
+    if (invoiceData.downpaymentBankAccount) bankParts.push(`Account: ${invoiceData.downpaymentBankAccount}`);
+    if (invoiceData.downpaymentBankHolder) bankParts.push(`Holder: ${invoiceData.downpaymentBankHolder}`);
+    if (invoiceData.downpaymentBicSwift) bankParts.push(`BIC/SWIFT: ${invoiceData.downpaymentBicSwift}`);
+    checkPageBreak(16);
+    drawLine(y, 0.3);
+    y += 5;
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...DARK_GRAY);
+    doc.text("BANK DETAILS", margin, y);
+    y += 4;
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(bankParts.join("  |  "), margin, y);
+    y += 6;
+  }
+
+  // Footer
+  y += hasBankDetailsMerged ? 4 : 14;
+  checkPageBreak(12);
+  drawLine(y, 0.3);
+  y += 6;
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...MID_GRAY);
+  doc.text(`Thank you for choosing ${invoiceData.companyName}. Please retain this document for your records.`, pageWidth / 2, y, { align: "center" });
+
   // ── CONTRACT SECTION (new page) ──────────────────────────────
   doc.addPage();
   y = margin;
