@@ -1180,7 +1180,7 @@ serve(async (req) => {
       return settings.find((s: any) => s.key === key)?.value || defaultValue;
     };
 
-    const companyName = getSetting("business_name", getSetting("company_name", "Car Rental Company"));
+    const companyName = getSetting("business_name", getSetting("company_name", tenantName || "Car Rental Company"));
     const companyAddress = getSetting("business_address", getSetting("company_address"));
     const companyPhone = getSetting("business_phone", getSetting("company_phone"));
     const companyEmail = getSetting("business_email", getSetting("company_email"));
