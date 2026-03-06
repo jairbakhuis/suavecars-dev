@@ -1215,6 +1215,10 @@ serve(async (req) => {
     const companyCrib = getSetting("company_crib", getSetting("crib_number")) || undefined;
     const emailSenderName = getSetting("email_sender_name", companyName);
     const emailReplyTo = (getSetting("email_reply_to", companyEmail) || "").trim() || undefined;
+    const bankName = getSetting("downpayment_bank_name") || undefined;
+    const bankAccount = getSetting("downpayment_bank_account") || undefined;
+    const bankHolder = getSetting("downpayment_bank_holder") || undefined;
+    const bicSwift = getSetting("downpayment_bic_swift") || undefined;
     console.log("[inspection-email] reply_to resolved to:", emailReplyTo || "(none)");
 
     // Fetch contract
@@ -1522,6 +1526,10 @@ serve(async (req) => {
           currencySymbol: cs,
           notes: settlementInvoice.notes,
           dualCurrencyFmt: dualRate > 0 ? (amount: number) => ` (${dualSymbol}${(amount * dualRate).toFixed(2)})` : undefined,
+          bankName,
+          bankAccount,
+          bankHolder,
+          bicSwift,
         });
 
         pdfAttachments.push({
