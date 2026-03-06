@@ -39,6 +39,7 @@ export function GeneralSettingsTab() {
   const [downpaymentBankAccount, setDownpaymentBankAccount] = useState("");
   const [downpaymentBankName, setDownpaymentBankName] = useState("");
   const [downpaymentBicSwift, setDownpaymentBicSwift] = useState("");
+  const [downpaymentBankHolder, setDownpaymentBankHolder] = useState("");
   const [downpaymentAmount, setDownpaymentAmount] = useState("");
   const [fuelPricePerEighth, setFuelPricePerEighth] = useState("");
   const [exchangeRates, setExchangeRates] = useState<Record<string, string>>({});
@@ -90,6 +91,8 @@ export function GeneralSettingsTab() {
     if (dpBankNameSetting) setDownpaymentBankName(dpBankNameSetting.value);
     const dpBicSetting = settings?.find((s) => s.key === "downpayment_bic_swift");
     if (dpBicSetting) setDownpaymentBicSwift(dpBicSetting.value);
+    const dpHolderSetting = settings?.find((s) => s.key === "downpayment_bank_holder");
+    if (dpHolderSetting) setDownpaymentBankHolder(dpHolderSetting.value);
     const dpAmountSetting = settings?.find((s) => s.key === "downpayment_amount");
     if (dpAmountSetting) setDownpaymentAmount(dpAmountSetting.value);
 
