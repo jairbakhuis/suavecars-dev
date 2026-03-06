@@ -1109,10 +1109,33 @@ function generateSettlementPDF(data: {
 
   y += 20;
 
+  // Bank details footer
+  const hasBankDetails = data.bankName || data.bankAccount || data.bankHolder || data.bicSwift;
+  if (hasBankDetails) {
+    y += 8;
+    const bankParts: string[] = [];
+    if (data.bankName) bankParts.push(`Bank: ${data.bankName}`);
+    if (data.bankAccount) bankParts.push(`Account: ${data.bankAccount}`);
+    if (data.bankHolder) bankParts.push(`Holder: ${data.bankHolder}`);
+    if (data.bicSwift) bankParts.push(`BIC/SWIFT: ${data.bicSwift}`);
+    doc.setDrawColor(221, 221, 221);
+    doc.line(margin, y, pageWidth - margin, y);
+    y += 5;
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(68, 68, 68);
+    doc.text("BANK DETAILS", margin, y);
+    y += 4;
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(120, 120, 120);
+    doc.text(bankParts.join("  |  "), margin, y);
+    y += 6;
+  }
+
   // Footer
   doc.setDrawColor(221, 221, 221);
-  doc.line(margin, y, pageWidth - margin, y);
-  y += 8;
+  doc.line(margin, y + (hasBankDetails ? 4 : 8), pageWidth - margin, y + (hasBankDetails ? 4 : 8));
+  y += hasBankDetails ? 12 : 16;
   doc.setFontSize(8);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(120, 120, 120);
