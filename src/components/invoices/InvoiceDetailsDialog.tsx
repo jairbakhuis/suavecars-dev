@@ -193,6 +193,7 @@ export function InvoiceDetailsDialog({
   const dpAmount = parseFloat(getSetting("downpayment_amount") || "0");
   const dpBankName = getSetting("downpayment_bank_name") || undefined;
   const dpBankAccount = getSetting("downpayment_bank_account") || undefined;
+  const dpBankHolder = getSetting("downpayment_bank_holder") || undefined;
   const dpBicSwift = getSetting("downpayment_bic_swift") || undefined;
 
   // Pickup/dropoff fees
@@ -218,6 +219,7 @@ export function InvoiceDetailsDialog({
     downpaymentAmount: dpAmount,
     downpaymentBankName: dpBankName,
     downpaymentBankAccount: dpBankAccount,
+    downpaymentBankHolder: dpBankHolder,
     downpaymentBicSwift: dpBicSwift,
   });
 
