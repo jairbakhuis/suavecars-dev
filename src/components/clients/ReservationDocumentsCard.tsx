@@ -30,13 +30,8 @@ import {
   downloadInvoicePdf,
   viewInvoicePdf,
   InvoicePDFData,
-  MergedPackageData,
-  viewMergedPackagePdf,
-  downloadMergedPackagePdf,
-  viewContractOnlyPdf,
-  downloadContractOnlyPdf,
-  ContractOnlyPdfData,
 } from "@/lib/invoice-pdf-generator";
+import { viewDocument, downloadDocument } from "@/lib/document-api";
 
 import { Client } from "@/hooks/use-clients";
 import { useDualCurrency } from "@/hooks/use-dual-currency";
