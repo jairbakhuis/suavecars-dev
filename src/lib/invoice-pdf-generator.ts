@@ -640,7 +640,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   }
 
   // ── BANK DETAILS FOOTER ─────────────────────────────────────
-  const hasBankDetails = downpaymentEnabled && (downpaymentBankName || downpaymentBankAccount || downpaymentBankHolder || downpaymentBicSwift);
+  const hasBankDetails = downpaymentBankName || downpaymentBankAccount || downpaymentBankHolder || downpaymentBicSwift;
   if (hasBankDetails) {
     y += 8;
     const bankLines: string[] = [];
