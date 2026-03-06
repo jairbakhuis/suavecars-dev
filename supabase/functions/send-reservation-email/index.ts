@@ -226,6 +226,7 @@ function generateInvoicePDF(data: {
   downpaymentAmount: number;
   downpaymentBankName?: string;
   downpaymentBankAccount?: string;
+  downpaymentBankHolder?: string;
   downpaymentBicSwift?: string;
   reservationStatus?: string;
   paymentStatus?: string;
