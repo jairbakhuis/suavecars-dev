@@ -1166,12 +1166,14 @@ serve(async (req) => {
       throw new Error("No recipient email address available");
     }
 
-    // Fetch tenant settings
+    // Fetch tenant settings and tenant info
     const tenantId = reservation.tenant_id;
-    const { data: settingsData } = await supabase
-      .from("business_settings")
-      .select("key, value")
-      .eq("tenant_id", tenantId);
+    const [{ data: settingsData }, { data: tenantData }] = await Promise.all([
+      supabase.from("business_settings").select("key, value").eq("tenant_id", tenantId),
+      supabase.from("tenants").select("logo_url, name").eq("id", tenantId).single(),
+    ]);
+    const tenantLogoUrl = tenantData?.logo_url || undefined;
+    const tenantName = tenantData?.name || "";
 
     const settings = settingsData || [];
     const getSetting = (key: string, defaultValue: string = "") => {
