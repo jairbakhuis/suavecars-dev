@@ -1889,6 +1889,7 @@ serve(async (req) => {
       downpaymentAmount: convert(downpaymentAmount),
       downpaymentBankName,
       downpaymentBankAccount,
+      downpaymentBankHolder,
       downpaymentBicSwift,
       reservationStatus: reservation.status,
       paymentStatus: invoice?.payment_status || "pending",
