@@ -1220,6 +1220,7 @@ serve(async (req) => {
     const bankAccount = getSetting("downpayment_bank_account") || undefined;
     const bankHolder = getSetting("downpayment_bank_holder") || undefined;
     const bicSwift = getSetting("downpayment_bic_swift") || undefined;
+    const downpaymentEnabled = getSetting("downpayment_enabled") === "true";
     console.log("[inspection-email] reply_to resolved to:", emailReplyTo || "(none)");
 
     // Fetch contract
@@ -1531,6 +1532,7 @@ serve(async (req) => {
           bankAccount,
           bankHolder,
           bicSwift,
+          downpaymentEnabled,
         });
 
         pdfAttachments.push({
