@@ -1110,7 +1110,7 @@ function generateSettlementPDF(data: {
   y += 20;
 
   // Bank details footer
-  const hasBankDetails = data.bankName || data.bankAccount || data.bankHolder || data.bicSwift;
+  const hasBankDetails = data.downpaymentEnabled && (data.bankName || data.bankAccount || data.bankHolder || data.bicSwift);
   if (hasBankDetails) {
     y += 8;
     const bankParts: string[] = [];
