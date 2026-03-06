@@ -474,33 +474,6 @@ export function ReservationDocumentsCard({
     };
   };
 
-  // Build rental invoice PDF data
-  const buildRentalInvoicePdfData = (): InvoicePDFData | null => {
-    if (!rentalInvoice) return null;
-    const enrichedInvoice: Invoice = {
-      ...rentalInvoice,
-      reservations: reservation,
-      clients: client,
-    };
-    return {
-      invoice: enrichedInvoice,
-      companyInfo: {
-        name: effectiveCompanyName,
-        address: settings.companyAddress,
-        phone: settings.companyPhone,
-        email: settings.companyEmail,
-        kvk: companyKvk,
-        cribNumber: companyCrib,
-      },
-      taxRate: settings.taxRate,
-      currencyCode: settings.currencyCode || "EUR",
-      logoUrl: tenantLogoUrl || undefined,
-      dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
-      dualCurrencyRate: dualRate,
-      extras: extrasLineItems,
-      ...commonInvoicePdfFields,
-    };
-  };
 
   const handleViewRentalInvoice = async () => {
     if (!rentalInvoice) { toast.error("Rental invoice not available"); return; }
