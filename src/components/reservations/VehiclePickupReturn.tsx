@@ -443,7 +443,7 @@ export function VehiclePickupReturn({
               // Build detailed notes
               const noteLines: string[] = ["Final Settlement"];
               noteLines.push(`Deposit held: ${depositHeld}`);
-              if (fuelCharge > 0) noteLines.push(`Fuel surcharge: ${fuelCharge} (${pickupFuelLabel} → ${returnFuelLabel}, ${fuelDifferenceEighths} × 1/8 tank)`);
+              if (fuelCharge > 0) noteLines.push(`Fuel surcharge: ${fuelCharge} (${pickupFuelLabel} to ${returnFuelLabel}, ${fuelDifferenceEighths} x 1/8 tank)`);
               if (totalDamageCost > 0) noteLines.push(`Damage costs: ${totalDamageCost} (${damageMarkers.length} item(s))`);
               // Extra charges - each as individual line
               for (const ec of returnPaymentForm.extraCharges) {
