@@ -1100,8 +1100,31 @@ export async function generateMergedPackagePdf(data: MergedPackageData): Promise
     y += 4;
   }
 
+  // ── BANK DETAILS FOOTER ─────────────────────────────────────
+  const hasBankDetailsMerged = downpaymentBankName || downpaymentBankAccount || downpaymentBankHolder || downpaymentBicSwift;
+  if (hasBankDetailsMerged) {
+    y += 8;
+    const bankLines: string[] = [];
+    if (downpaymentBankName) bankLines.push(`Bank: ${downpaymentBankName}`);
+    if (downpaymentBankAccount) bankLines.push(`Account: ${downpaymentBankAccount}`);
+    if (downpaymentBankHolder) bankLines.push(`Holder: ${downpaymentBankHolder}`);
+    if (downpaymentBicSwift) bankLines.push(`BIC/SWIFT: ${downpaymentBicSwift}`);
+    checkPageBreak(10 + bankLines.length * 4);
+    drawLine(y, 0.3);
+    y += 5;
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...DARK_GRAY);
+    doc.text("BANK DETAILS", margin, y);
+    y += 4;
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(bankLines.join("  |  "), margin, y);
+    y += 6;
+  }
+
   // Footer
-  y += 14;
+  y += hasBankDetailsMerged ? 4 : 14;
   checkPageBreak(12);
   drawLine(y, 0.3);
   y += 6;
