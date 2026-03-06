@@ -30,13 +30,8 @@ import {
   downloadInvoicePdf,
   viewInvoicePdf,
   InvoicePDFData,
-  MergedPackageData,
-  viewMergedPackagePdf,
-  downloadMergedPackagePdf,
-  viewContractOnlyPdf,
-  downloadContractOnlyPdf,
-  ContractOnlyPdfData,
 } from "@/lib/invoice-pdf-generator";
+import { viewDocument, downloadDocument } from "@/lib/document-api";
 
 import { Client } from "@/hooks/use-clients";
 import { useDualCurrency } from "@/hooks/use-dual-currency";
@@ -292,54 +287,17 @@ export function ReservationDocumentsCard({
     };
   };
 
-  // Build contract-only PDF data
-  const buildContractOnlyPdfData = (): ContractOnlyPdfData | null => {
-    const contractData = buildContractData();
-    if (!contractData || !contract) return null;
+  // Handlers — use edge function for invoice, contract, merged PDFs (single source of truth)
+  const edgeParams = { reservationId: reservation.id, contractId: contract?.id };
 
-    return {
-      contractData,
-      customTemplate: settings.customTemplate,
-      contractNumber: contract.contract_number,
-      reservationNumber: reservation.reservation_number,
-      companyInfo: {
-        name: effectiveCompanyName,
-        address: settings.companyAddress,
-        phone: settings.companyPhone,
-        email: settings.companyEmail,
-      },
-      logoUrl: tenantLogoUrl || undefined,
-      currencyCode: settings.currencyCode || "EUR",
-    };
-  };
-
-  // Handlers
   const handleViewContract = async () => {
-    const data = buildContractOnlyPdfData();
-    if (!data) {
-      toast.error("Contract document not available");
-      return;
-    }
-    try {
-      await viewContractOnlyPdf(data);
-    } catch (error) {
-      console.error("Failed to view contract:", error);
-      toast.error("Failed to view contract");
-    }
+    if (!contract) { toast.error("Contract document not available"); return; }
+    try { await viewDocument({ ...edgeParams, documentType: "contract" }); } catch (error) { console.error("Failed to view contract:", error); toast.error("Failed to view contract"); }
   };
 
   const handleDownloadContract = async () => {
-    const data = buildContractOnlyPdfData();
-    if (!data) {
-      toast.error("Contract document not available");
-      return;
-    }
-    try {
-      await downloadContractOnlyPdf(data, `Contract-${contract?.contract_number}.pdf`);
-      toast.success("Contract downloaded");
-    } catch (error) {
-      toast.error("Failed to download contract");
-    }
+    if (!contract) { toast.error("Contract document not available"); return; }
+    try { await downloadDocument({ ...edgeParams, documentType: "contract" }, `Contract-${contract.contract_number}.pdf`); toast.success("Contract downloaded"); } catch (error) { toast.error("Failed to download contract"); }
   };
 
   const handleViewReturnDocument = () => {
@@ -516,81 +474,26 @@ export function ReservationDocumentsCard({
     };
   };
 
-  // Build rental invoice PDF data
-  const buildRentalInvoicePdfData = (): InvoicePDFData | null => {
-    if (!rentalInvoice) return null;
-    const enrichedInvoice: Invoice = {
-      ...rentalInvoice,
-      reservations: reservation,
-      clients: client,
-    };
-    return {
-      invoice: enrichedInvoice,
-      companyInfo: {
-        name: effectiveCompanyName,
-        address: settings.companyAddress,
-        phone: settings.companyPhone,
-        email: settings.companyEmail,
-        kvk: companyKvk,
-        cribNumber: companyCrib,
-      },
-      taxRate: settings.taxRate,
-      currencyCode: settings.currencyCode || "EUR",
-      logoUrl: tenantLogoUrl || undefined,
-      dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
-      dualCurrencyRate: dualRate,
-      extras: extrasLineItems,
-      ...commonInvoicePdfFields,
-    };
-  };
 
   const handleViewRentalInvoice = async () => {
-    const data = buildRentalInvoicePdfData();
-    if (!data) { toast.error("Rental invoice not available"); return; }
-    try { await viewInvoicePdf(data); } catch (error) { console.error("Failed to view rental invoice:", error); toast.error("Failed to view rental invoice"); }
+    if (!rentalInvoice) { toast.error("Rental invoice not available"); return; }
+    try { await viewDocument({ ...edgeParams, documentType: "invoice" }); } catch (error) { console.error("Failed to view rental invoice:", error); toast.error("Failed to view rental invoice"); }
   };
 
   const handleDownloadRentalInvoice = async () => {
-    const data = buildRentalInvoicePdfData();
-    if (!data) { toast.error("Rental invoice not available"); return; }
-    try { await downloadInvoicePdf(data, `invoice-${rentalInvoice?.invoice_number}.pdf`); toast.success("Rental invoice downloaded"); } catch (error) { console.error("Failed to download rental invoice:", error); toast.error("Failed to download rental invoice"); }
+    if (!rentalInvoice) { toast.error("Rental invoice not available"); return; }
+    try { await downloadDocument({ ...edgeParams, documentType: "invoice" }, `invoice-${rentalInvoice.invoice_number}.pdf`); toast.success("Rental invoice downloaded"); } catch (error) { console.error("Failed to download rental invoice:", error); toast.error("Failed to download rental invoice"); }
   };
 
-  // Build merged package data (same format as customer receives)
-  const buildMergedPackageData = (): MergedPackageData | null => {
-    const invoiceData = buildRentalInvoicePdfData();
-    const contractResult = buildContractOnlyPdfData();
-    if (!invoiceData || !contractResult) return null;
-    return {
-      invoiceData,
-      contractData: contractResult.contractData,
-      customTemplate: contractResult.customTemplate,
-      contractNumber: contract?.contract_number || "",
-    };
-  };
-
-  // Merged document handlers — use the same generateMergedPackagePdf as customer emails
+  // Merged document handlers — use edge function (single source of truth)
   const handleViewMergedDocument = async () => {
-    const data = buildMergedPackageData();
-    if (!data) { toast.error("No documents available"); return; }
-    try {
-      await viewMergedPackagePdf(data);
-    } catch (error) {
-      console.error("Failed to view merged document:", error);
-      toast.error("Failed to view document");
-    }
+    if (!contract && !rentalInvoice) { toast.error("No documents available"); return; }
+    try { await viewDocument({ ...edgeParams, documentType: "merged" }); } catch (error) { console.error("Failed to view merged document:", error); toast.error("Failed to view document"); }
   };
 
   const handleDownloadMergedDocument = async () => {
-    const data = buildMergedPackageData();
-    if (!data) { toast.error("No documents available"); return; }
-    try {
-      await downloadMergedPackagePdf(data, `Rental-Package-${reservation.reservation_number}.pdf`);
-      toast.success("Rental package downloaded");
-    } catch (error) {
-      console.error("Failed to download merged document:", error);
-      toast.error("Failed to download document");
-    }
+    if (!contract && !rentalInvoice) { toast.error("No documents available"); return; }
+    try { await downloadDocument({ ...edgeParams, documentType: "merged" }, `Rental-Package-${reservation.reservation_number}.pdf`); toast.success("Rental package downloaded"); } catch (error) { console.error("Failed to download merged document:", error); toast.error("Failed to download document"); }
   };
 
   const handleViewDamageInvoice = async () => {

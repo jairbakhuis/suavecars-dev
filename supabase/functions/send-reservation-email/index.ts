@@ -22,6 +22,8 @@ interface EmailRequest {
   displayCurrency?: string;
   emailType?: "confirmation" | "cancellation";
   billerEmail?: string;
+  generateOnly?: boolean;
+  documentType?: "invoice" | "merged" | "contract" | "settlement" | "damage";
 }
 
 const DEFAULT_TERMS_AND_CONDITIONS = `Contract/Agreement
@@ -1417,13 +1419,13 @@ serve(async (req) => {
   }
 
   try {
-    const { reservationId, contractId, recipientEmail, customEmail, displayCurrency, emailType, billerEmail: requestBillerEmail }: EmailRequest = await req.json();
+    const { reservationId, contractId, recipientEmail, customEmail, displayCurrency, emailType, billerEmail: requestBillerEmail, generateOnly, documentType }: EmailRequest = await req.json();
 
     if (!reservationId) {
       throw new Error("Missing required field: reservationId");
     }
 
-    console.log("Processing email request for reservation:", reservationId);
+    console.log("Processing request for reservation:", reservationId, generateOnly ? `(generateOnly: ${documentType})` : "");
 
     // Initialize Supabase client
     const supabase = createClient(
@@ -1452,9 +1454,9 @@ serve(async (req) => {
     const vehicle = reservation.vehicles;
     const carModel = vehicle?.car_models;
 
-    // Determine recipient email
+    // Determine recipient email (not required for generateOnly mode)
     const targetEmail = customEmail?.to || recipientEmail || client?.email;
-    if (!targetEmail) {
+    if (!generateOnly && !targetEmail) {
       throw new Error("No recipient email address available");
     }
 
@@ -1999,6 +2001,40 @@ serve(async (req) => {
         },
       ];
       console.log("Invoice and Contract PDFs generated successfully");
+    }
+
+    // ── GENERATE-ONLY MODE: return PDF(s) without sending email ──
+    if (generateOnly) {
+      console.log("generateOnly mode — returning PDF(s) without sending email");
+
+      // For specific document types, generate only that document
+      if (documentType === "invoice") {
+        const invoiceBase64 = generateInvoicePDF(invoicePdfData);
+        return new Response(
+          JSON.stringify({ success: true, pdfs: [{ filename: `Invoice-${invoice?.invoice_number || reservation.reservation_number}.pdf`, content: invoiceBase64 }] }),
+          { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+        );
+      }
+      if (documentType === "contract") {
+        const contractBase64 = await generateContractPDF(contractPdfData);
+        return new Response(
+          JSON.stringify({ success: true, pdfs: [{ filename: `Contract-${contract.contract_number}.pdf`, content: contractBase64 }] }),
+          { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+        );
+      }
+      if (documentType === "merged") {
+        const mergedBase64 = await generateMergedPDF(invoicePdfData, contractPdfData);
+        return new Response(
+          JSON.stringify({ success: true, pdfs: [{ filename: `Rental-Package-${reservation.reservation_number}.pdf`, content: mergedBase64 }] }),
+          { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+        );
+      }
+
+      // Default: return whatever mode dictates
+      return new Response(
+        JSON.stringify({ success: true, pdfs: attachments }),
+        { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
     }
 
     // Build email HTML
