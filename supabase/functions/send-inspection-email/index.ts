@@ -904,6 +904,7 @@ function generateSettlementPDF(data: {
   bankAccount?: string;
   bankHolder?: string;
   bicSwift?: string;
+  downpaymentEnabled?: boolean;
 }): string {
   const cs = data.currencySymbol || "€";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
@@ -1110,7 +1111,7 @@ function generateSettlementPDF(data: {
   y += 20;
 
   // Bank details footer
-  const hasBankDetails = data.bankName || data.bankAccount || data.bankHolder || data.bicSwift;
+  const hasBankDetails = data.downpaymentEnabled && (data.bankName || data.bankAccount || data.bankHolder || data.bicSwift);
   if (hasBankDetails) {
     y += 8;
     const bankParts: string[] = [];
@@ -1219,6 +1220,7 @@ serve(async (req) => {
     const bankAccount = getSetting("downpayment_bank_account") || undefined;
     const bankHolder = getSetting("downpayment_bank_holder") || undefined;
     const bicSwift = getSetting("downpayment_bic_swift") || undefined;
+    const downpaymentEnabled = getSetting("downpayment_enabled") === "true";
     console.log("[inspection-email] reply_to resolved to:", emailReplyTo || "(none)");
 
     // Fetch contract
@@ -1530,6 +1532,7 @@ serve(async (req) => {
           bankAccount,
           bankHolder,
           bicSwift,
+          downpaymentEnabled,
         });
 
         pdfAttachments.push({
