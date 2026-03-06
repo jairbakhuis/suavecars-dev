@@ -23,7 +23,6 @@ import {
   ReturnDamageMarker,
 } from "@/lib/return-document-generator";
 import { viewDocument, downloadDocument } from "@/lib/document-api";
-import { viewDocument, downloadDocument } from "@/lib/document-api";
 import {
   Download,
   Eye,
