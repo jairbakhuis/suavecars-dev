@@ -22,16 +22,8 @@ import {
   ReturnDocumentData,
   ReturnDamageMarker,
 } from "@/lib/return-document-generator";
-import {
-  ContractOnlyPdfData,
-  downloadContractOnlyPdf,
-  downloadMergedPackagePdf,
-  InvoiceLineItem,
-  InvoicePDFData,
-  MergedPackageData,
-  viewContractOnlyPdf,
-  viewMergedPackagePdf,
-} from "@/lib/invoice-pdf-generator";
+import { InvoiceLineItem, InvoicePDFData } from "@/lib/invoice-pdf-generator";
+import { viewDocument, downloadDocument } from "@/lib/document-api";
 import {
   Download,
   Eye,
