@@ -1454,13 +1454,10 @@ serve(async (req) => {
     const vehicle = reservation.vehicles;
     const carModel = vehicle?.car_models;
 
-    // For generateOnly mode, skip email validation
-    if (!generateOnly) {
-      // Determine recipient email
-      const targetEmail = customEmail?.to || recipientEmail || client?.email;
-      if (!targetEmail) {
-        throw new Error("No recipient email address available");
-      }
+    // Determine recipient email (not required for generateOnly mode)
+    const targetEmail = customEmail?.to || recipientEmail || client?.email;
+    if (!generateOnly && !targetEmail) {
+      throw new Error("No recipient email address available");
     }
 
     // Handle custom email (simple message without contract)
