@@ -351,11 +351,13 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     const fuelLine = noteLines.find(l => l.startsWith("Fuel surcharge:"));
     const damageLine = noteLines.find(l => l.startsWith("Damage costs:"));
     
-    if (fuelLine) {
+     if (fuelLine) {
       const fuelMatch = fuelLine.match(/Fuel surcharge:\s*([\d.]+)/);
       const fuelAmount = fuelMatch ? parseFloat(fuelMatch[1]) : 0;
       if (fuelAmount > 0) {
-        const fuelDesc = fuelLine.replace(/Fuel surcharge:\s*[\d.]+\s*/, "").replace(/^\(/, "").replace(/\)$/, "");
+        let fuelDesc = fuelLine.replace(/Fuel surcharge:\s*[\d.]+\s*/, "").replace(/^\(/, "").replace(/\)$/, "");
+        // Normalize Unicode characters that jsPDF can't render properly
+        fuelDesc = fuelDesc.replace(/→/g, "to").replace(/×/g, "x");
         lineItems.push({
           description: `Fuel Surcharge${fuelDesc ? ` (${fuelDesc})` : ""}`,
           quantity: 1,
