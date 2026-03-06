@@ -22,7 +22,7 @@ import {
   ReturnDocumentData,
   ReturnDamageMarker,
 } from "@/lib/return-document-generator";
-import { InvoiceLineItem, InvoicePDFData } from "@/lib/invoice-pdf-generator";
+import { viewDocument, downloadDocument } from "@/lib/document-api";
 import { viewDocument, downloadDocument } from "@/lib/document-api";
 import {
   Download,
