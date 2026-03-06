@@ -287,54 +287,17 @@ export function ReservationDocumentsCard({
     };
   };
 
-  // Build contract-only PDF data
-  const buildContractOnlyPdfData = (): ContractOnlyPdfData | null => {
-    const contractData = buildContractData();
-    if (!contractData || !contract) return null;
+  // Handlers — use edge function for invoice, contract, merged PDFs (single source of truth)
+  const edgeParams = { reservationId: reservation.id, contractId: contract?.id };
 
-    return {
-      contractData,
-      customTemplate: settings.customTemplate,
-      contractNumber: contract.contract_number,
-      reservationNumber: reservation.reservation_number,
-      companyInfo: {
-        name: effectiveCompanyName,
-        address: settings.companyAddress,
-        phone: settings.companyPhone,
-        email: settings.companyEmail,
-      },
-      logoUrl: tenantLogoUrl || undefined,
-      currencyCode: settings.currencyCode || "EUR",
-    };
-  };
-
-  // Handlers
   const handleViewContract = async () => {
-    const data = buildContractOnlyPdfData();
-    if (!data) {
-      toast.error("Contract document not available");
-      return;
-    }
-    try {
-      await viewContractOnlyPdf(data);
-    } catch (error) {
-      console.error("Failed to view contract:", error);
-      toast.error("Failed to view contract");
-    }
+    if (!contract) { toast.error("Contract document not available"); return; }
+    try { await viewDocument({ ...edgeParams, documentType: "contract" }); } catch (error) { console.error("Failed to view contract:", error); toast.error("Failed to view contract"); }
   };
 
   const handleDownloadContract = async () => {
-    const data = buildContractOnlyPdfData();
-    if (!data) {
-      toast.error("Contract document not available");
-      return;
-    }
-    try {
-      await downloadContractOnlyPdf(data, `Contract-${contract?.contract_number}.pdf`);
-      toast.success("Contract downloaded");
-    } catch (error) {
-      toast.error("Failed to download contract");
-    }
+    if (!contract) { toast.error("Contract document not available"); return; }
+    try { await downloadDocument({ ...edgeParams, documentType: "contract" }, `Contract-${contract.contract_number}.pdf`); toast.success("Contract downloaded"); } catch (error) { toast.error("Failed to download contract"); }
   };
 
   const handleViewReturnDocument = () => {
