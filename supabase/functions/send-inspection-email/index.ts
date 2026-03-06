@@ -900,6 +900,10 @@ function generateSettlementPDF(data: {
   currencySymbol: string;
   notes?: string;
   dualCurrencyFmt?: (amount: number) => string;
+  bankName?: string;
+  bankAccount?: string;
+  bankHolder?: string;
+  bicSwift?: string;
 }): string {
   const cs = data.currencySymbol || "€";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
