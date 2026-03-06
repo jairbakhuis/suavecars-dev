@@ -1419,13 +1419,13 @@ serve(async (req) => {
   }
 
   try {
-    const { reservationId, contractId, recipientEmail, customEmail, displayCurrency, emailType, billerEmail: requestBillerEmail }: EmailRequest = await req.json();
+    const { reservationId, contractId, recipientEmail, customEmail, displayCurrency, emailType, billerEmail: requestBillerEmail, generateOnly, documentType }: EmailRequest = await req.json();
 
     if (!reservationId) {
       throw new Error("Missing required field: reservationId");
     }
 
-    console.log("Processing email request for reservation:", reservationId);
+    console.log("Processing request for reservation:", reservationId, generateOnly ? `(generateOnly: ${documentType})` : "");
 
     // Initialize Supabase client
     const supabase = createClient(
@@ -1454,10 +1454,13 @@ serve(async (req) => {
     const vehicle = reservation.vehicles;
     const carModel = vehicle?.car_models;
 
-    // Determine recipient email
-    const targetEmail = customEmail?.to || recipientEmail || client?.email;
-    if (!targetEmail) {
-      throw new Error("No recipient email address available");
+    // For generateOnly mode, skip email validation
+    if (!generateOnly) {
+      // Determine recipient email
+      const targetEmail = customEmail?.to || recipientEmail || client?.email;
+      if (!targetEmail) {
+        throw new Error("No recipient email address available");
+      }
     }
 
     // Handle custom email (simple message without contract)
