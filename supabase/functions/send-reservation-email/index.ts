@@ -1768,6 +1768,7 @@ serve(async (req) => {
     const downpaymentEnabled = getSetting("downpayment_enabled") === "true";
     const downpaymentBankAccount = getSetting("downpayment_bank_account");
     const downpaymentBankName = getSetting("downpayment_bank_name");
+    const downpaymentBankHolder = getSetting("downpayment_bank_holder");
     const downpaymentBicSwift = getSetting("downpayment_bic_swift");
     const downpaymentAmount = parseFloat(getSetting("downpayment_amount", "0"));
     
