@@ -173,109 +173,14 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
     };
   };
 
-  const buildRentalInvoicePdfData = (): InvoicePDFData | null => {
-    if (!rentalInvoice || !client) return null;
-
-    const enrichedInvoice: Invoice = {
-      ...rentalInvoice,
-      reservations: reservation,
-      clients: client,
-    };
-
-    const extrasLineItems: InvoiceLineItem[] = reservationExtras.map((re) => ({
-      description: re.rental_extras?.name || "Extra",
-      quantity: re.quantity || 1,
-      unitPrice: re.unit_price || 0,
-      total: re.total_price || 0,
-    }));
-
-    const downpaymentEnabled = getSetting("downpayment_enabled", "false") === "true";
-    const downpaymentAmount = parseFloat(getSetting("downpayment_amount", "0"));
-    const downpaymentBankName = getSetting("downpayment_bank_name", "") || undefined;
-    const downpaymentBankAccount = getSetting("downpayment_bank_account", "") || undefined;
-    const downpaymentBankHolder = getSetting("downpayment_bank_holder", "") || undefined;
-    const downpaymentBicSwift = getSetting("downpayment_bic_swift", "") || undefined;
-
-    return {
-      invoice: enrichedInvoice,
-      companyInfo: {
-        name: companyName,
-        address: companyAddress,
-        phone: companyPhone,
-        email: companyEmail,
-        kvk: companyKvk,
-        cribNumber: companyCrib,
-      },
-      taxRate,
-      currencyCode,
-      logoUrl: tenantLogoUrl || undefined,
-      dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
-      dualCurrencyRate: dualRate,
-      extras: extrasLineItems,
-      pickupFee: reservation.pickup_location?.pickup_fee || 0,
-      dropoffFee: reservation.return_location?.dropoff_fee || 0,
-      pickupLocationName: reservation.pickup_location?.name || undefined,
-      dropoffLocationName: reservation.return_location?.name || undefined,
-      downpaymentEnabled,
-      downpaymentAmount,
-      downpaymentBankName,
-      downpaymentBankAccount,
-      downpaymentBankHolder,
-      downpaymentBicSwift,
-    };
-  };
-
-  const buildContractOnlyPdfData = (): ContractOnlyPdfData | null => {
-    const contractData = buildContractData();
-    if (!contractData) return null;
-
-    return {
-      contractData,
-      customTemplate,
-      contractNumber: contract?.contract_number || reservation.reservation_number,
-      reservationNumber: reservation.reservation_number,
-      companyInfo: {
-        name: companyName,
-        address: companyAddress,
-        phone: companyPhone,
-        email: companyEmail,
-      },
-      logoUrl: tenantLogoUrl || undefined,
-      currencyCode,
-    };
-  };
-
-  const buildMergedPackageData = (): MergedPackageData | null => {
-    const invoiceData = buildRentalInvoicePdfData();
-    const contractData = buildContractData();
-    if (!invoiceData || !contractData) return null;
-
-    return {
-      invoiceData,
-      contractData,
-      customTemplate,
-      contractNumber: contract?.contract_number || reservation.reservation_number,
-    };
-  };
+  // Edge function params for PDF generation (single source of truth)
+  const edgeParams = { reservationId: reservation.id, contractId: contract?.id };
 
   const handleViewContract = async () => {
     setGeneratingPdf(true);
     try {
-      if (isMergedMode) {
-        const mergedData = buildMergedPackageData();
-        if (!mergedData) {
-          toast.error("Merged document is not available");
-          return;
-        }
-        await viewMergedPackagePdf(mergedData);
-      } else {
-        const contractData = buildContractOnlyPdfData();
-        if (!contractData) {
-          toast.error("Contract document is not available");
-          return;
-        }
-        await viewContractOnlyPdf(contractData);
-      }
+      const docType = isMergedMode ? "merged" : "contract";
+      await viewDocument({ ...edgeParams, documentType: docType });
     } catch (error) {
       console.error("Error viewing document:", error);
       toast.error("Failed to view document");
@@ -287,27 +192,11 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
   const handleDownloadContract = async () => {
     setGeneratingPdf(true);
     try {
-      if (isMergedMode) {
-        const mergedData = buildMergedPackageData();
-        if (!mergedData) {
-          toast.error("Merged document is not available");
-          return;
-        }
-        await downloadMergedPackagePdf(
-          mergedData,
-          `Rental-Package-${reservation.reservation_number}.pdf`
-        );
-      } else {
-        const contractData = buildContractOnlyPdfData();
-        if (!contractData) {
-          toast.error("Contract document is not available");
-          return;
-        }
-        await downloadContractOnlyPdf(
-          contractData,
-          `Contract-${contract?.contract_number || reservation.reservation_number}.pdf`
-        );
-      }
+      const docType = isMergedMode ? "merged" : "contract";
+      const filename = isMergedMode
+        ? `Rental-Package-${reservation.reservation_number}.pdf`
+        : `Contract-${contract?.contract_number || reservation.reservation_number}.pdf`;
+      await downloadDocument({ ...edgeParams, documentType: docType }, filename);
       toast.success("Document downloaded");
     } catch (error) {
       console.error("Error generating PDF:", error);
