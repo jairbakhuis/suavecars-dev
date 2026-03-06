@@ -904,6 +904,7 @@ function generateSettlementPDF(data: {
   bankAccount?: string;
   bankHolder?: string;
   bicSwift?: string;
+  downpaymentEnabled?: boolean;
 }): string {
   const cs = data.currencySymbol || "€";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
