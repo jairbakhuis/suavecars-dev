@@ -58,8 +58,8 @@ export async function addLogoToHeader(
   logoUrl: string | undefined | null,
   x: number,
   y: number,
-  maxHeight: number = 15,
-  maxWidth: number = 40
+  maxHeight: number = 18,
+  maxWidth: number = 50
 ): Promise<number> {
   if (!logoUrl) return 0;
 

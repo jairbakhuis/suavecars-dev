@@ -169,7 +169,7 @@ async function loadLogoAsBase64(url: string): Promise<string | null> {
   }
 }
 
-function addLogoToDoc(doc: any, logoBase64: string, x: number, y: number, maxHeight: number = 15, maxWidth: number = 40): number {
+function addLogoToDoc(doc: any, logoBase64: string, x: number, y: number, maxHeight: number = 18, maxWidth: number = 50): number {
   try {
     const format = logoBase64.includes("image/png") ? "PNG" : "JPEG";
     // Get image dimensions to preserve aspect ratio
