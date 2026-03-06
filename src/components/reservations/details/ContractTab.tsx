@@ -201,6 +201,7 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
     const downpaymentAmount = parseFloat(getSetting("downpayment_amount", "0"));
     const downpaymentBankName = getSetting("downpayment_bank_name", "") || undefined;
     const downpaymentBankAccount = getSetting("downpayment_bank_account", "") || undefined;
+    const downpaymentBankHolder = getSetting("downpayment_bank_holder", "") || undefined;
     const downpaymentBicSwift = getSetting("downpayment_bic_swift", "") || undefined;
 
     return {
@@ -227,6 +228,7 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
       downpaymentAmount,
       downpaymentBankName,
       downpaymentBankAccount,
+      downpaymentBankHolder,
       downpaymentBicSwift,
     };
   };

@@ -39,6 +39,7 @@ export function GeneralSettingsTab() {
   const [downpaymentBankAccount, setDownpaymentBankAccount] = useState("");
   const [downpaymentBankName, setDownpaymentBankName] = useState("");
   const [downpaymentBicSwift, setDownpaymentBicSwift] = useState("");
+  const [downpaymentBankHolder, setDownpaymentBankHolder] = useState("");
   const [downpaymentAmount, setDownpaymentAmount] = useState("");
   const [fuelPricePerEighth, setFuelPricePerEighth] = useState("");
   const [exchangeRates, setExchangeRates] = useState<Record<string, string>>({});
@@ -90,6 +91,8 @@ export function GeneralSettingsTab() {
     if (dpBankNameSetting) setDownpaymentBankName(dpBankNameSetting.value);
     const dpBicSetting = settings?.find((s) => s.key === "downpayment_bic_swift");
     if (dpBicSetting) setDownpaymentBicSwift(dpBicSetting.value);
+    const dpHolderSetting = settings?.find((s) => s.key === "downpayment_bank_holder");
+    if (dpHolderSetting) setDownpaymentBankHolder(dpHolderSetting.value);
     const dpAmountSetting = settings?.find((s) => s.key === "downpayment_amount");
     if (dpAmountSetting) setDownpaymentAmount(dpAmountSetting.value);
 
@@ -757,6 +760,63 @@ export function GeneralSettingsTab() {
         </CardContent>
       </Card>
 
+      {/* Bank Details */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Banknote className="h-5 w-5" />
+            {t("settings.bankDetails")}
+          </CardTitle>
+          <CardDescription>
+            {t("settings.bankDetailsDescription")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 max-w-sm">
+            <div className="space-y-2">
+              <Label htmlFor="bank-name">{t("settings.bankName")}</Label>
+              <Input
+                id="bank-name"
+                value={downpaymentBankName}
+                onChange={(e) => setDownpaymentBankName(e.target.value)}
+                onBlur={() => handleDownpaymentFieldBlur("downpayment_bank_name", downpaymentBankName)}
+                placeholder="e.g. ING Bank"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="bank-account">{t("settings.bankAccount")}</Label>
+              <Input
+                id="bank-account"
+                value={downpaymentBankAccount}
+                onChange={(e) => setDownpaymentBankAccount(e.target.value)}
+                onBlur={() => handleDownpaymentFieldBlur("downpayment_bank_account", downpaymentBankAccount)}
+                placeholder="NL00 BANK 0000 0000 00"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="bank-holder">{t("settings.accountHolder")}</Label>
+              <Input
+                id="bank-holder"
+                value={downpaymentBankHolder}
+                onChange={(e) => setDownpaymentBankHolder(e.target.value)}
+                onBlur={() => handleDownpaymentFieldBlur("downpayment_bank_holder", downpaymentBankHolder)}
+                placeholder="e.g. Company Name B.V."
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="bank-bic">{t("settings.bicSwift")}</Label>
+              <Input
+                id="bank-bic"
+                value={downpaymentBicSwift}
+                onChange={(e) => setDownpaymentBicSwift(e.target.value)}
+                onBlur={() => handleDownpaymentFieldBlur("downpayment_bic_swift", downpaymentBicSwift)}
+                placeholder="BANKXX2X"
+              />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Downpayment Settings */}
       <Card>
         <CardHeader>
@@ -788,36 +848,6 @@ export function GeneralSettingsTab() {
           </div>
           {downpaymentEnabled && (
             <div className="grid gap-4 max-w-sm">
-              <div className="space-y-2">
-                <Label htmlFor="downpayment-bank-name">{t("settings.bankName")}</Label>
-                <Input
-                  id="downpayment-bank-name"
-                  value={downpaymentBankName}
-                  onChange={(e) => setDownpaymentBankName(e.target.value)}
-                  onBlur={() => handleDownpaymentFieldBlur("downpayment_bank_name", downpaymentBankName)}
-                  placeholder="e.g. ING Bank"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="downpayment-bank">{t("settings.bankAccount")}</Label>
-                <Input
-                  id="downpayment-bank"
-                  value={downpaymentBankAccount}
-                  onChange={(e) => setDownpaymentBankAccount(e.target.value)}
-                  onBlur={() => handleDownpaymentFieldBlur("downpayment_bank_account", downpaymentBankAccount)}
-                  placeholder="NL00 BANK 0000 0000 00"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="downpayment-bic">{t("settings.bicSwift")}</Label>
-                <Input
-                  id="downpayment-bic"
-                  value={downpaymentBicSwift}
-                  onChange={(e) => setDownpaymentBicSwift(e.target.value)}
-                  onBlur={() => handleDownpaymentFieldBlur("downpayment_bic_swift", downpaymentBicSwift)}
-                  placeholder="BANKXX2X"
-                />
-              </div>
               <div className="space-y-2">
                 <Label htmlFor="downpayment-amount">{t("settings.downpaymentAmount")} ({formatCurrencySimple(0, currency).charAt(0)})</Label>
                 <Input

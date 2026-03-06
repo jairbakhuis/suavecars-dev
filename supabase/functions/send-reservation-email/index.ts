@@ -226,6 +226,7 @@ function generateInvoicePDF(data: {
   downpaymentAmount: number;
   downpaymentBankName?: string;
   downpaymentBankAccount?: string;
+  downpaymentBankHolder?: string;
   downpaymentBicSwift?: string;
   reservationStatus?: string;
   paymentStatus?: string;
@@ -618,8 +619,31 @@ function generateInvoicePDF(data: {
     y += 4;
   }
 
+  // ── BANK DETAILS FOOTER ─────────────────────────────────────
+  const hasBankDetails = data.downpaymentBankName || data.downpaymentBankAccount || data.downpaymentBankHolder || data.downpaymentBicSwift;
+  if (hasBankDetails) {
+    y += 8;
+    const bankParts: string[] = [];
+    if (data.downpaymentBankName) bankParts.push(`Bank: ${data.downpaymentBankName}`);
+    if (data.downpaymentBankAccount) bankParts.push(`Account: ${data.downpaymentBankAccount}`);
+    if (data.downpaymentBankHolder) bankParts.push(`Holder: ${data.downpaymentBankHolder}`);
+    if (data.downpaymentBicSwift) bankParts.push(`BIC/SWIFT: ${data.downpaymentBicSwift}`);
+    checkPageBreak(16);
+    drawLine(y, 0.3);
+    y += 5;
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...DARK_GRAY);
+    doc.text("BANK DETAILS", margin, y);
+    y += 4;
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(bankParts.join("  |  "), margin, y);
+    y += 6;
+  }
+
   // ── FOOTER ─────────────────────────────────────────────────
-  y += 14;
+  y += hasBankDetails ? 4 : 14;
   checkPageBreak(12);
   drawLine(y, 0.3);
   y += 6;
@@ -1744,6 +1768,7 @@ serve(async (req) => {
     const downpaymentEnabled = getSetting("downpayment_enabled") === "true";
     const downpaymentBankAccount = getSetting("downpayment_bank_account");
     const downpaymentBankName = getSetting("downpayment_bank_name");
+    const downpaymentBankHolder = getSetting("downpayment_bank_holder");
     const downpaymentBicSwift = getSetting("downpayment_bic_swift");
     const downpaymentAmount = parseFloat(getSetting("downpayment_amount", "0"));
     
@@ -1864,6 +1889,7 @@ serve(async (req) => {
       downpaymentAmount: convert(downpaymentAmount),
       downpaymentBankName,
       downpaymentBankAccount,
+      downpaymentBankHolder,
       downpaymentBicSwift,
       reservationStatus: reservation.status,
       paymentStatus: invoice?.payment_status || "pending",

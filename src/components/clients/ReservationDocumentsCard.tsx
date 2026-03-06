@@ -139,6 +139,7 @@ export function ReservationDocumentsCard({
   const dpAmount = parseFloat(getSettingFn("downpayment_amount", "0"));
   const dpBankName = getSettingFn("downpayment_bank_name", "") || undefined;
   const dpBankAccount = getSettingFn("downpayment_bank_account", "") || undefined;
+  const dpBankHolder = getSettingFn("downpayment_bank_holder", "") || undefined;
   const dpBicSwift = getSettingFn("downpayment_bic_swift", "") || undefined;
 
   // Pickup/dropoff fees
@@ -157,6 +158,7 @@ export function ReservationDocumentsCard({
     downpaymentAmount: dpAmount,
     downpaymentBankName: dpBankName,
     downpaymentBankAccount: dpBankAccount,
+    downpaymentBankHolder: dpBankHolder,
     downpaymentBicSwift: dpBicSwift,
   };
 
