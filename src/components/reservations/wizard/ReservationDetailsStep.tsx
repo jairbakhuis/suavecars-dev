@@ -62,6 +62,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
 
   const [showNewClientForm, setShowNewClientForm] = useState(false);
   const [countryOpen, setCountryOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [newClientForm, setNewClientForm] = useState({
     first_name: "",
     last_name: "",
