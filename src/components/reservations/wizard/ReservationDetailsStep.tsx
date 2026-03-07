@@ -76,6 +76,12 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
     driver_license_expiry: "",
   });
 
+  useEffect(() => {
+    if (calendarOpen) {
+      setCalendarMonth(state.start_date ?? new Date());
+    }
+  }, [calendarOpen, state.start_date]);
+
   // Filter vehicles that are available for the selected date range (including times)
   const getAvailableVehicles = () => {
     if (!state.start_date || !state.end_date) {
