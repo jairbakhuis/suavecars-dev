@@ -386,12 +386,12 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
               month: "space-y-4",
               caption: "flex justify-center relative items-center h-10",
               caption_label: "text-sm font-medium",
-              nav: "flex items-center gap-1",
+              nav: "flex items-center gap-1 pointer-events-auto",
               nav_button: cn(
-                "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100 inline-flex items-center justify-center rounded-md border border-input hover:bg-accent hover:text-accent-foreground transition-colors"
+                "h-9 w-9 sm:h-7 sm:w-7 bg-transparent p-0 opacity-50 hover:opacity-100 active:opacity-100 inline-flex items-center justify-center rounded-md border border-input hover:bg-accent hover:text-accent-foreground active:bg-accent active:text-accent-foreground transition-colors pointer-events-auto touch-manipulation"
               ),
-              nav_button_previous: "absolute left-1",
-              nav_button_next: "absolute right-1",
+              nav_button_previous: "absolute left-1 z-10",
+              nav_button_next: "absolute right-1 z-10",
               table: "w-full border-collapse",
               head_row: "flex",
               head_cell: "text-muted-foreground w-9 font-normal text-xs",
