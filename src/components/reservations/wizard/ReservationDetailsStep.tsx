@@ -364,74 +364,99 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
         </div>
       </div>
 
-      {/* Date & Time Selection */}
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label>Pickup Date *</Label>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                className={cn(
-                  "w-full justify-start text-left font-normal",
-                  !state.start_date && "text-muted-foreground"
-                )}
-              >
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                {state.start_date ? format(state.start_date, "PPP") : "Select date"}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar
-                mode="single"
-                selected={state.start_date}
-                onSelect={(date) =>
-                  setState((prev) => ({ ...prev, start_date: date, vehicle_id: "" }))
-                }
-                initialFocus
-                className="pointer-events-auto"
-              />
-            </PopoverContent>
-          </Popover>
-          <TimeSelect
-            value={state.pickup_time}
-            onChange={(value) => setState((prev) => ({ ...prev, pickup_time: value, vehicle_id: "" }))}
-            placeholder="Pickup time"
+      {/* Date & Time Selection - Unified Range Calendar */}
+      <div className="space-y-3">
+        <Label>Pickup & Return Dates *</Label>
+        <div className="rounded-lg border bg-card p-4">
+          <DayPicker
+            mode="range"
+            selected={state.start_date && state.end_date ? { from: state.start_date, to: state.end_date } : state.start_date ? { from: state.start_date, to: undefined } : undefined}
+            onSelect={(range) => {
+              setState((prev) => ({
+                ...prev,
+                start_date: range?.from || undefined,
+                end_date: range?.to || undefined,
+                vehicle_id: "",
+              }));
+            }}
+            numberOfMonths={2}
+            className="pointer-events-auto"
+            classNames={{
+              months: "flex flex-col sm:flex-row gap-4",
+              month: "space-y-4",
+              caption: "flex justify-center relative items-center h-10",
+              caption_label: "text-sm font-medium",
+              nav: "flex items-center gap-1",
+              nav_button: cn(
+                "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100 inline-flex items-center justify-center rounded-md border border-input hover:bg-accent hover:text-accent-foreground transition-colors"
+              ),
+              nav_button_previous: "absolute left-1",
+              nav_button_next: "absolute right-1",
+              table: "w-full border-collapse",
+              head_row: "flex",
+              head_cell: "text-muted-foreground w-9 font-normal text-xs",
+              row: "flex w-full mt-1",
+              cell: cn(
+                "relative h-9 w-9 text-center text-sm p-0 focus-within:relative focus-within:z-20",
+                "[&:has([aria-selected])]:bg-primary/10 [&:has([aria-selected].day-range-end)]:rounded-r-md [&:has([aria-selected].day-range-start)]:rounded-l-md"
+              ),
+              day: cn(
+                "h-9 w-9 p-0 font-normal aria-selected:opacity-100 rounded-md hover:bg-accent hover:text-accent-foreground inline-flex items-center justify-center transition-colors"
+              ),
+              day_range_start: "day-range-start bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground rounded-l-md",
+              day_range_end: "day-range-end bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground rounded-r-md",
+              day_selected: "bg-primary text-primary-foreground",
+              day_today: "border border-primary font-semibold",
+              day_outside: "opacity-50",
+              day_disabled: "text-muted-foreground opacity-50",
+              day_range_middle: "aria-selected:bg-primary/10 aria-selected:text-foreground",
+              day_hidden: "invisible",
+            }}
+            components={{
+              IconLeft: () => <ChevronLeft className="h-4 w-4" />,
+              IconRight: () => <ChevronRight className="h-4 w-4" />,
+            }}
           />
+          {(state.start_date || state.end_date) && (
+            <div className="mt-3 flex items-center justify-between text-sm border-t pt-3">
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <CalendarIcon className="h-3.5 w-3.5" />
+                <span>
+                  {state.start_date ? format(state.start_date, "MMM d, yyyy") : "Select pickup"} 
+                  {" — "} 
+                  {state.end_date ? format(state.end_date, "MMM d, yyyy") : "Select return"}
+                </span>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => setState((prev) => ({ ...prev, start_date: undefined, end_date: undefined, vehicle_id: "" }))}
+              >
+                Clear
+              </Button>
+            </div>
+          )}
         </div>
-        <div className="space-y-2">
-          <Label>Return Date *</Label>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                className={cn(
-                  "w-full justify-start text-left font-normal",
-                  !state.end_date && "text-muted-foreground"
-                )}
-              >
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                {state.end_date ? format(state.end_date, "PPP") : "Select date"}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar
-                mode="single"
-                selected={state.end_date}
-                onSelect={(date) =>
-                  setState((prev) => ({ ...prev, end_date: date, vehicle_id: "" }))
-                }
-                disabled={(date) => (state.start_date ? date < state.start_date : false)}
-                initialFocus
-                className="pointer-events-auto"
-              />
-            </PopoverContent>
-          </Popover>
-          <TimeSelect
-            value={state.return_time}
-            onChange={(value) => setState((prev) => ({ ...prev, return_time: value, vehicle_id: "" }))}
-            placeholder="Return time"
-          />
+
+        {/* Time Selection */}
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <Label className="text-xs text-muted-foreground">Pickup Time</Label>
+            <TimeSelect
+              value={state.pickup_time}
+              onChange={(value) => setState((prev) => ({ ...prev, pickup_time: value, vehicle_id: "" }))}
+              placeholder="Pickup time"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs text-muted-foreground">Return Time</Label>
+            <TimeSelect
+              value={state.return_time}
+              onChange={(value) => setState((prev) => ({ ...prev, return_time: value, vehicle_id: "" }))}
+              placeholder="Return time"
+            />
+          </div>
         </div>
       </div>
 
