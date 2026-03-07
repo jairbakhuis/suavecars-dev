@@ -406,8 +406,36 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
         </Button>
         {calendarOpen && (
         <div className="rounded-lg border bg-card p-4 animate-in fade-in-0 slide-in-from-top-2 duration-200">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-sm font-medium">
+              {format(calendarMonth, "MMMM yyyy")}
+            </p>
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => setCalendarMonth((prev) => addMonths(prev, -1))}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => setCalendarMonth((prev) => addMonths(prev, 1))}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+
           <DayPicker
             mode="range"
+            month={calendarMonth}
+            onMonthChange={setCalendarMonth}
             selected={state.start_date && state.end_date ? { from: state.start_date, to: state.end_date } : state.start_date ? { from: state.start_date, to: undefined } : undefined}
             onSelect={(range) => {
               setState((prev) => ({
@@ -416,24 +444,22 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
                 end_date: range?.to || undefined,
                 vehicle_id: "",
               }));
-              // Auto-collapse when both dates are selected
+
+              if (range?.from && !range?.to) {
+                setCalendarMonth(range.from);
+              }
+
               if (range?.from && range?.to) {
                 setTimeout(() => setCalendarOpen(false), 300);
               }
             }}
-            numberOfMonths={2}
-            className="pointer-events-auto"
+            numberOfMonths={isMobile ? 1 : 2}
+            className="p-3 pointer-events-auto"
             classNames={{
               months: "flex flex-col sm:flex-row gap-4",
               month: "space-y-4",
-              caption: "flex justify-center relative items-center h-10",
-              caption_label: "text-sm font-medium",
-              nav: "flex items-center gap-1 pointer-events-auto",
-              nav_button: cn(
-                "h-9 w-9 sm:h-7 sm:w-7 bg-transparent p-0 opacity-50 hover:opacity-100 active:opacity-100 inline-flex items-center justify-center rounded-md border border-input hover:bg-accent hover:text-accent-foreground active:bg-accent active:text-accent-foreground transition-colors pointer-events-auto touch-manipulation"
-              ),
-              nav_button_previous: "absolute left-1 z-10",
-              nav_button_next: "absolute right-1 z-10",
+              caption: "hidden",
+              nav: "hidden",
               table: "w-full border-collapse",
               head_row: "flex",
               head_cell: "text-muted-foreground w-9 font-normal text-xs",
@@ -453,10 +479,6 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
               day_disabled: "text-muted-foreground opacity-50",
               day_range_middle: "aria-selected:bg-primary/10 aria-selected:text-foreground",
               day_hidden: "invisible",
-            }}
-            components={{
-              IconLeft: () => <ChevronLeft className="h-4 w-4" />,
-              IconRight: () => <ChevronRight className="h-4 w-4" />,
             }}
           />
         </div>
