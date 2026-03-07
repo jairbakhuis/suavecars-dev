@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -36,13 +36,14 @@ import {
 } from "@/components/ui/command";
 import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2, ChevronLeft, ChevronRight } from "lucide-react";
 import { countries } from "@/lib/countries";
-import { format, addDays } from "date-fns";
+import { format, addDays, addMonths } from "date-fns";
 import { calculateRentalDays } from "@/lib/pricing-utils";
 import { combineDateAndTime } from "@/lib/date-time-utils";
 import { getBufferedEndTime } from "@/lib/buffer-utils";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { StepProps } from "./types";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 export function ReservationDetailsStep({ state, setState }: StepProps) {
   const { data: vehicles = [] } = useVehicles();
