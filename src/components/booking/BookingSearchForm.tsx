@@ -408,7 +408,18 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
       </div>
 
       {/* Address input if needed (requires_customer_address) */}
-      {showAddressInput && (
+      {showPickupAddressInput && (
+        <div className="mt-2 px-2">
+          <Input
+            placeholder={`${selectedPickupLocationData?.name} — ${t("booking.searchForm.enterLocation")}`}
+            value={pickupLocationDetails}
+            onChange={(e) => setPickupLocationDetails(e.target.value)}
+            className="max-w-md"
+          />
+        </div>
+      )}
+
+      {showReturnAddressInput && (
         <div className="mt-2 px-2">
           <Input
             placeholder={`${selectedReturnLocationData?.name} — ${t("booking.searchForm.enterLocation")}`}
@@ -418,8 +429,6 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           />
         </div>
       )}
-
-      {/* Self-pickup address selector */}
       {isSelfPickup && selfPickupAddresses.length > 0 && (
         <div className="mt-2 px-2">
           {selfPickupAddresses.length === 1 ? (
