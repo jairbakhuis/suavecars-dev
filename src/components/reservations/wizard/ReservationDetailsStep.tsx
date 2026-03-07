@@ -66,6 +66,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const isMobile = useIsMobile();
   const [calendarMonth, setCalendarMonth] = useState<Date>(state.start_date ?? new Date());
+  const [newClientForm, setNewClientForm] = useState({
     first_name: "",
     last_name: "",
     phone: "",
