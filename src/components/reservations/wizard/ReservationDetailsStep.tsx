@@ -4,7 +4,7 @@ import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Calendar } from "@/components/ui/calendar";
+import { DayPicker } from "react-day-picker";
 import { TimeSelect } from "@/components/booking/TimeSelect";
 import {
   Popover,
@@ -34,7 +34,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2 } from "lucide-react";
+import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2, ChevronLeft, ChevronRight } from "lucide-react";
 import { countries } from "@/lib/countries";
 import { format, addDays } from "date-fns";
 import { calculateRentalDays } from "@/lib/pricing-utils";
