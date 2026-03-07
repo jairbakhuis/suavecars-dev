@@ -62,6 +62,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
 
   const [showNewClientForm, setShowNewClientForm] = useState(false);
   const [countryOpen, setCountryOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [newClientForm, setNewClientForm] = useState({
     first_name: "",
     last_name: "",
@@ -364,10 +365,38 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
         </div>
       </div>
 
-      {/* Date & Time Selection - Unified Range Calendar */}
+      {/* Date & Time Selection - Collapsible Range Calendar */}
       <div className="space-y-3">
         <Label>Pickup & Return Dates *</Label>
-        <div className="rounded-lg border bg-card p-4">
+        <Button
+          type="button"
+          variant="outline"
+          className={cn(
+            "w-full justify-start text-left font-normal",
+            !state.start_date && "text-muted-foreground"
+          )}
+          onClick={() => setCalendarOpen(!calendarOpen)}
+        >
+          <CalendarIcon className="mr-2 h-4 w-4" />
+          {state.start_date && state.end_date
+            ? `${format(state.start_date, "MMM d, yyyy")} — ${format(state.end_date, "MMM d, yyyy")}`
+            : state.start_date
+            ? `${format(state.start_date, "MMM d, yyyy")} — Select return`
+            : "Select pickup & return dates"}
+          {(state.start_date || state.end_date) && (
+            <span
+              className="ml-auto text-xs text-muted-foreground hover:text-foreground"
+              onClick={(e) => {
+                e.stopPropagation();
+                setState((prev) => ({ ...prev, start_date: undefined, end_date: undefined, vehicle_id: "" }));
+              }}
+            >
+              Clear
+            </span>
+          )}
+        </Button>
+        {calendarOpen && (
+        <div className="rounded-lg border bg-card p-4 animate-in fade-in-0 slide-in-from-top-2 duration-200">
           <DayPicker
             mode="range"
             selected={state.start_date && state.end_date ? { from: state.start_date, to: state.end_date } : state.start_date ? { from: state.start_date, to: undefined } : undefined}
@@ -378,6 +407,10 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
                 end_date: range?.to || undefined,
                 vehicle_id: "",
               }));
+              // Auto-collapse when both dates are selected
+              if (range?.from && range?.to) {
+                setTimeout(() => setCalendarOpen(false), 300);
+              }
             }}
             numberOfMonths={2}
             className="pointer-events-auto"
@@ -417,27 +450,8 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
               IconRight: () => <ChevronRight className="h-4 w-4" />,
             }}
           />
-          {(state.start_date || state.end_date) && (
-            <div className="mt-3 flex items-center justify-between text-sm border-t pt-3">
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <CalendarIcon className="h-3.5 w-3.5" />
-                <span>
-                  {state.start_date ? format(state.start_date, "MMM d, yyyy") : "Select pickup"} 
-                  {" — "} 
-                  {state.end_date ? format(state.end_date, "MMM d, yyyy") : "Select return"}
-                </span>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 text-xs"
-                onClick={() => setState((prev) => ({ ...prev, start_date: undefined, end_date: undefined, vehicle_id: "" }))}
-              >
-                Clear
-              </Button>
-            </div>
-          )}
         </div>
+        )}
 
         {/* Time Selection */}
         <div className="grid grid-cols-2 gap-4">
