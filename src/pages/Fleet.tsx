@@ -87,6 +87,7 @@ const Fleet = () => {
         { label: t("fleet.status.rented"), value: "rented" },
         { label: t("fleet.status.reserved"), value: "reserved" },
         { label: t("fleet.status.maintenance"), value: "maintenance" },
+        { label: t("fleet.status.sold"), value: "sold" },
       ],
     },
   ];
@@ -182,6 +183,7 @@ const Fleet = () => {
     mileage: 0,
     status: "available" as VehicleStatus,
     notes: "",
+    sold_amount: null as number | null,
   });
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -324,11 +326,19 @@ const Fleet = () => {
       return;
     }
 
+    // Validate sold amount when status is sold
+    if (vehicleForm.status === "sold" && (vehicleForm.sold_amount === null || vehicleForm.sold_amount <= 0)) {
+      toast.error(t("fleet.soldAmountRequired", "Please enter the sold amount"));
+      return;
+    }
+
     try {
       if (editingVehicle) {
         await updateVehicle.mutateAsync({
           id: editingVehicle,
           ...vehicleForm,
+          sold_amount: vehicleForm.status === "sold" ? vehicleForm.sold_amount : null,
+          sold_at: vehicleForm.status === "sold" ? new Date().toISOString() : null,
         });
         toast.success(t("messages.updateSuccess"));
       } else {
@@ -350,6 +360,7 @@ const Fleet = () => {
         mileage: 0,
         status: "available",
         notes: "",
+        sold_amount: null,
       });
     } catch (error) {
       toast.error(t("messages.saveFailed"));
@@ -386,6 +397,7 @@ const Fleet = () => {
       mileage: vehicle.mileage || 0,
       status: vehicle.status,
       notes: vehicle.notes || "",
+      sold_amount: vehicle.sold_amount || null,
     });
     setVehicleDialogOpen(true);
   };
@@ -803,6 +815,7 @@ const Fleet = () => {
               mileage: 0,
               status: "available",
               notes: "",
+              sold_amount: null,
             });
           }
         }}>
@@ -898,9 +911,26 @@ const Fleet = () => {
                     <SelectItem value="rented">{t("fleet.status.rented")}</SelectItem>
                     <SelectItem value="maintenance">{t("fleet.status.maintenance")}</SelectItem>
                     <SelectItem value="reserved">{t("fleet.status.reserved")}</SelectItem>
+                    <SelectItem value="sold">{t("fleet.status.sold")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
+              {vehicleForm.status === "sold" && (
+                <div className="space-y-2">
+                  <Label>{t("fleet.soldAmount")} *</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={vehicleForm.sold_amount ?? ""}
+                    onChange={(e) =>
+                      setVehicleForm({ ...vehicleForm, sold_amount: e.target.value ? parseFloat(e.target.value) : null })
+                    }
+                    placeholder={t("fleet.enterSoldAmount")}
+                  />
+                  <p className="text-xs text-muted-foreground">{t("fleet.soldAmountHint")}</p>
+                </div>
+              )}
               <div className="space-y-2">
                 <Label>{t("common.notes")}</Label>
                 <Textarea

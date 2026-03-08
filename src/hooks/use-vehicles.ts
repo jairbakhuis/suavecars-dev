@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 
-export type VehicleStatus = "available" | "rented" | "maintenance" | "reserved";
+export type VehicleStatus = "available" | "rented" | "maintenance" | "reserved" | "sold";
 
 export interface Vehicle {
   id: string;
@@ -19,6 +19,8 @@ export interface Vehicle {
   tenant_id: string | null;
   created_at: string;
   updated_at: string;
+  sold_amount: number | null;
+  sold_at: string | null;
   car_models?: any;
 }
 
@@ -78,7 +80,7 @@ export function useCreateVehicle() {
   const queryClient = useQueryClient();
   const { tenantId } = useTenant();
   return useMutation({
-    mutationFn: async (vehicle: Omit<Vehicle, "id" | "created_at" | "updated_at" | "car_models" | "tenant_id">) => {
+    mutationFn: async (vehicle: Omit<Vehicle, "id" | "created_at" | "updated_at" | "car_models" | "tenant_id" | "sold_amount" | "sold_at">) => {
       const { data, error } = await supabase
         .from("vehicles")
         .insert({ ...vehicle, tenant_id: tenantId })

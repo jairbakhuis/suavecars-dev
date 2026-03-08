@@ -202,6 +202,24 @@ export function VehicleDetailsDialog({
                       {vehicle.status}
                     </StatusBadge>
                   </div>
+                  {vehicle.status === "sold" && vehicle.sold_amount && (
+                    <>
+                      <Separator />
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Sold Amount</span>
+                        <span className="font-medium">{vehicle.sold_amount.toLocaleString()}</span>
+                      </div>
+                      {vehicle.sold_at && (
+                        <>
+                          <Separator />
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Sold Date</span>
+                            <span>{format(new Date(vehicle.sold_at), "MMM d, yyyy")}</span>
+                          </div>
+                        </>
+                      )}
+                    </>
+                  )}
                 </CardContent>
               </Card>
 

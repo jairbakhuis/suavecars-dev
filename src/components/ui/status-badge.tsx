@@ -27,6 +27,8 @@ const statusBadgeVariants = cva(
         equipment: "bg-accent text-accent-foreground",
         service: "bg-secondary text-secondary-foreground",
         fee: "bg-warning text-warning-foreground",
+        // Vehicle sold status
+        sold: "bg-muted text-muted-foreground",
         // Subscription statuses
         trial: "bg-secondary text-secondary-foreground",
         suspended: "bg-destructive text-destructive-foreground",
@@ -79,6 +81,7 @@ export function getStatusVariant(status: string): StatusBadgeProps["variant"] {
     minor: "minor",
     moderate: "moderate",
     severe: "severe",
+    sold: "sold",
     trial: "trial",
     suspended: "suspended",
   };

@@ -2067,6 +2067,8 @@ export type Database = {
           mileage: number | null
           notes: string | null
           registration_expiry: string | null
+          sold_amount: number | null
+          sold_at: string | null
           status: Database["public"]["Enums"]["vehicle_status"]
           tenant_id: string | null
           updated_at: string
@@ -2083,6 +2085,8 @@ export type Database = {
           mileage?: number | null
           notes?: string | null
           registration_expiry?: string | null
+          sold_amount?: number | null
+          sold_at?: string | null
           status?: Database["public"]["Enums"]["vehicle_status"]
           tenant_id?: string | null
           updated_at?: string
@@ -2099,6 +2103,8 @@ export type Database = {
           mileage?: number | null
           notes?: string | null
           registration_expiry?: string | null
+          sold_amount?: number | null
+          sold_at?: string | null
           status?: Database["public"]["Enums"]["vehicle_status"]
           tenant_id?: string | null
           updated_at?: string
@@ -2431,7 +2437,12 @@ export type Database = {
         | "cancelled"
         | "demo"
       tenant_role: "owner" | "admin" | "staff"
-      vehicle_status: "available" | "rented" | "maintenance" | "reserved"
+      vehicle_status:
+        | "available"
+        | "rented"
+        | "maintenance"
+        | "reserved"
+        | "sold"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2590,7 +2601,13 @@ export const Constants = {
         "demo",
       ],
       tenant_role: ["owner", "admin", "staff"],
-      vehicle_status: ["available", "rented", "maintenance", "reserved"],
+      vehicle_status: [
+        "available",
+        "rented",
+        "maintenance",
+        "reserved",
+        "sold",
+      ],
     },
   },
 } as const
