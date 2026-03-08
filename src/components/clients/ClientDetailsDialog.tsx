@@ -689,6 +689,13 @@ export function ClientDetailsDialog({
               })
             )}
           </TabsContent>
+
+          <TabsContent value="exceptions" className="flex-1 overflow-y-auto mt-4">
+            <CustomerExceptionsTab
+              clientId={client.id}
+              clientName={`${client.first_name} ${client.last_name}`}
+            />
+          </TabsContent>
         </Tabs>
 
         {/* Reservation Details Dialog */}
