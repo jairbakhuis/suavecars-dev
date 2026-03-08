@@ -49,8 +49,11 @@ import {
   Trash2,
   Shield,
   Receipt,
+  AlertTriangleIcon,
 } from "lucide-react";
 import vehicleDiagramImage from "@/assets/vehicle-damage-diagram.png";
+import { getEffectiveStatus, isStatusOverdue } from "@/lib/vehicle-status-utils";
+import { toast } from "sonner";
 
 interface VehicleDetailsDialogProps {
   vehicle: Vehicle | null;
