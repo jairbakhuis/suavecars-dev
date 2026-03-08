@@ -75,6 +75,7 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
   const companyCrib = settings.find((s) => s.key === "company_crib")?.value || settings.find((s) => s.key === "crib_number")?.value;
   const taxRateSetting = settings.find((s) => s.key === "tax_rate")?.value;
   const taxRate = taxRateSetting ? parseFloat(taxRateSetting) : 0;
+  const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
   const currencyCode = settings.find((s) => s.key === "currency")?.value || "EUR";
   const companySignatureUrl = settings.find((s) => s.key === "company_signature_url")?.value || undefined;
   const documentMode = getSetting("document_mode", "separate");

@@ -136,8 +136,9 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
 
   const discountAmount = calculateDiscountAmount();
   const subtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal - discountAmount;
-  const taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
-  const grandTotal = subtotal + taxAmount;
+  const taxResult = calculateTax(subtotal, taxRate, ratesIncludeTax);
+  const taxAmount = taxResult.taxAmount;
+  const grandTotal = taxResult.total;
 
   // Build contract data for template processing
   const buildContractData = (): ContractData => ({
