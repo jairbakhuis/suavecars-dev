@@ -1,5 +1,6 @@
-import { Vehicle } from "@/hooks/use-vehicles";
-import { useVehicleDamageReports } from "@/hooks/use-damage-reports";
+import { useState } from "react";
+import { Vehicle, useUpdateVehicle } from "@/hooks/use-vehicles";
+import { useReservations } from "@/hooks/use-reservations";
 import { useVehicleInspections } from "@/hooks/use-vehicle-inspections";
 import { useVehicleInsurance } from "@/hooks/use-vehicle-insurance";
 import { useVehicleRoadTax } from "@/hooks/use-vehicle-road-tax";
