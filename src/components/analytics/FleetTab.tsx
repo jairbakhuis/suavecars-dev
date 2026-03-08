@@ -165,34 +165,99 @@ export function FleetTab() {
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-base">Availability Heatmap</CardTitle></CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
-            <div className="flex flex-wrap gap-1 min-w-[600px]">
-              {data.heatmap.map((day: any) => {
-                const intensity = Math.min(day.utilization, 100);
-                const opacity = intensity / 100;
-                return (
-                  <div
-                    key={day.date}
-                    className="w-3 h-3 rounded-sm border border-border relative group cursor-default"
-                    style={{ backgroundColor: `hsl(var(--chart-1) / ${Math.max(0.05, opacity)})` }}
-                    title={`${day.date}: ${day.rented}/${day.total} (${day.utilization}%)`}
-                  >
-                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block z-10
-                      bg-popover text-popover-foreground text-xs px-2 py-1 rounded shadow-md whitespace-nowrap border border-border">
-                      {day.date}: {day.rented}/{day.total} ({day.utilization}%)
-                    </div>
+          {(() => {
+            // Build weeks grid: columns = weeks, rows = days of week (0=Sun..6=Sat)
+            const days: any[] = data.heatmap;
+            if (days.length === 0) return <p className="text-sm text-muted-foreground py-8 text-center">No heatmap data available.</p>;
+
+            // Group into weeks (Sun-start)
+            const weeks: (any | null)[][] = [];
+            let currentWeek: (any | null)[] = [];
+
+            // Pad first week with nulls for days before the range start
+            const firstDow = new Date(days[0].date).getDay();
+            for (let i = 0; i < firstDow; i++) currentWeek.push(null);
+
+            days.forEach((day) => {
+              if (currentWeek.length === 7) {
+                weeks.push(currentWeek);
+                currentWeek = [];
+              }
+              currentWeek.push(day);
+            });
+            // Pad last week
+            while (currentWeek.length < 7) currentWeek.push(null);
+            weeks.push(currentWeek);
+
+            const dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+            // Determine month labels for the top axis
+            const monthLabels: { label: string; colStart: number }[] = [];
+            let lastMonth = "";
+            weeks.forEach((week, wi) => {
+              const firstDay = week.find((d) => d !== null);
+              if (firstDay) {
+                const m = format(new Date(firstDay.date), "MMM yyyy");
+                if (m !== lastMonth) {
+                  monthLabels.push({ label: format(new Date(firstDay.date), "MMM"), colStart: wi });
+                  lastMonth = m;
+                }
+              }
+            });
+
+            return (
+              <div className="overflow-x-auto">
+                <div className="inline-flex flex-col gap-0">
+                  {/* Month labels row */}
+                  <div className="flex ml-8">
+                    {weeks.map((_, wi) => {
+                      const ml = monthLabels.find((m) => m.colStart === wi);
+                      return (
+                        <div key={wi} className="w-[14px] mx-[1px] text-[9px] text-muted-foreground leading-none">
+                          {ml ? ml.label : ""}
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })}
-            </div>
-            <div className="flex items-center gap-2 mt-3 text-xs text-muted-foreground">
-              <span>Less</span>
-              {[0.05, 0.25, 0.5, 0.75, 1].map((o) => (
-                <div key={o} className="w-3 h-3 rounded-sm border border-border" style={{ backgroundColor: `hsl(var(--chart-1) / ${o})` }} />
-              ))}
-              <span>More</span>
-            </div>
-          </div>
+                  {/* Grid: 7 rows (days of week) × N cols (weeks) */}
+                  {dayLabels.map((label, dow) => (
+                    <div key={dow} className="flex items-center">
+                      <span className="w-8 text-[9px] text-muted-foreground text-right pr-1 shrink-0">
+                        {dow % 2 === 1 ? label : ""}
+                      </span>
+                      <div className="flex gap-[2px]">
+                        {weeks.map((week, wi) => {
+                          const cell = week[dow];
+                          if (!cell) return <div key={wi} className="w-[12px] h-[12px]" />;
+                          const opacity = Math.max(0.06, Math.min(cell.utilization, 100) / 100);
+                          return (
+                            <div
+                              key={wi}
+                              className="w-[12px] h-[12px] rounded-[2px] border border-border/50 relative group cursor-default"
+                              style={{ backgroundColor: `hsl(var(--chart-1) / ${opacity})` }}
+                            >
+                              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block z-10
+                                bg-popover text-popover-foreground text-[10px] px-2 py-1 rounded shadow-md whitespace-nowrap border border-border pointer-events-none">
+                                {format(new Date(cell.date), "MMM d, yyyy")}: {cell.rented}/{cell.total} vehicles ({cell.utilization}%)
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {/* Legend */}
+                <div className="flex items-center gap-2 mt-3 text-xs text-muted-foreground">
+                  <span>Less</span>
+                  {[0.06, 0.25, 0.5, 0.75, 1].map((o) => (
+                    <div key={o} className="w-3 h-3 rounded-[2px] border border-border/50" style={{ backgroundColor: `hsl(var(--chart-1) / ${o})` }} />
+                  ))}
+                  <span>More</span>
+                </div>
+              </div>
+            );
+          })()}
         </CardContent>
       </Card>
 
