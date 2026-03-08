@@ -238,8 +238,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
       // Sync rental invoice totals with updated reservation
       if (rentalInvoice && !(vehicleChanged && keepPricing && !datesChanged)) {
-        const newTaxAmount = taxRate > 0 ? (newSubtotalBeforeDiscount - currentDiscountAmount) * (taxRate / 100) : 0;
-        const newGrandTotal = (newSubtotalBeforeDiscount - currentDiscountAmount) + newTaxAmount;
+        const newTaxResult = calculateTax(newSubtotalBeforeDiscount - currentDiscountAmount, taxRate, ratesIncludeTax);
+        const newGrandTotal = newTaxResult.total;
         await updateInvoice.mutateAsync({
           id: rentalInvoice.id,
           subtotal: newSubtotalBeforeDiscount,
