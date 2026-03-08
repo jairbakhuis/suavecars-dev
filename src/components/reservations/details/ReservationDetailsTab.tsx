@@ -166,6 +166,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     setEditData({
       start_date: new Date(reservation.start_date),
       end_date: new Date(reservation.end_date),
+      start_time: extractTimeFromDate(reservation.start_date),
+      end_time: extractTimeFromDate(reservation.end_date),
       status: reservation.status,
       vehicle_id: reservation.vehicle_id,
       pickup_location_id: reservation.pickup_location_id || "",
