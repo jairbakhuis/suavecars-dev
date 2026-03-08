@@ -769,11 +769,7 @@ export default function Checkout() {
                     <CouponInput
                       subtotal={(() => {
                         const dr = vehicle.car_model?.daily_rate || 0;
-                        const wr = vehicle.car_model?.weekly_rate;
-                        const mr = vehicle.car_model?.monthly_rate;
-                        const tieredCalc = calculateRentalDays ? days : days;
-                        const rt = dr * tieredCalc;
-                        return rt + extrasWithPrices.reduce((s, e) => s + e.price, 0) + (selectedLocation?.pickup_fee || 0);
+                        return dr * days + extrasWithPrices.reduce((s, e) => s + e.price, 0) + (selectedLocation?.pickup_fee || 0);
                       })()}
                       rentalDays={days}
                       appliedCoupon={appliedCoupon}
