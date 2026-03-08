@@ -82,6 +82,7 @@ function AppRoutes() {
           <Route path="admin/contracts" element={<ProtectedRoute><Contracts /></ProtectedRoute>} />
           <Route path="admin/invoices" element={<ProtectedRoute><Invoices /></ProtectedRoute>} />
           <Route path="admin/damage-reports" element={<ProtectedRoute><DamageReports /></ProtectedRoute>} />
+          <Route path="admin/coupons" element={<ProtectedRoute><Coupons /></ProtectedRoute>} />
           <Route path="admin/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
         </Route>
 
