@@ -28,6 +28,7 @@ export function GeneralSettingsTab() {
   const { tenantId } = useTenant();
   const updateSetting = useUpdateBusinessSetting();
   const [taxRate, setTaxRate] = useState("");
+  const [ratesIncludeTax, setRatesIncludeTax] = useState(false);
   const [depositEnabled, setDepositEnabled] = useState(true);
   const [depositAmount, setDepositAmount] = useState("300");
   const [currency, setCurrency] = useState("EUR");
