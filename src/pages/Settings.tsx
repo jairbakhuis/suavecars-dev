@@ -1,6 +1,5 @@
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -16,26 +15,11 @@ import { AdminManagementTab } from "@/components/settings/AdminManagementTab";
 import { WebsiteSettingsTab } from "@/components/settings/WebsiteSettingsTab";
 import { CommunicationSettingsTab } from "@/components/settings/CommunicationSettingsTab";
 import { PaymentSettingsTab } from "@/components/settings/PaymentSettingsTab";
-import { TeamManagementTab } from "@/components/settings/TeamManagementTab";
-import { usePermissions } from "@/hooks/use-permissions";
-import { toast } from "sonner";
 
 export default function Settings() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const { hasPermission, isLoading: permissionsLoading } = usePermissions();
   const activeTab = searchParams.get("tab") || "general";
-
-  const canViewTeam = hasPermission("team.view");
-
-  // Redirect if user navigates to team tab without permission
-  useEffect(() => {
-    if (!permissionsLoading && activeTab === "team" && !canViewTeam) {
-      setSearchParams({ tab: "general" }, { replace: true });
-      toast.error("You don't have permission to manage the team.");
-    }
-  }, [activeTab, canViewTeam, permissionsLoading, setSearchParams]);
 
   const handleTabChange = (value: string) => {
     setSearchParams({ tab: value }, { replace: true });
@@ -61,65 +45,21 @@ export default function Settings() {
           <TabsTrigger value="categories">{t("settings.categories")}</TabsTrigger>
           <TabsTrigger value="options">{t("settings.configOptions")}</TabsTrigger>
           <TabsTrigger value="seasons">{t("settings.seasons")}</TabsTrigger>
-          <TabsTrigger value="admins">{t("settings.adminUsers")}</TabsTrigger>
-          {canViewTeam && (
-            <TabsTrigger value="team">Team</TabsTrigger>
-          )}
+          <TabsTrigger value="users">Users</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="general">
-          <GeneralSettingsTab />
-        </TabsContent>
-
-        <TabsContent value="website">
-          <WebsiteSettingsTab />
-        </TabsContent>
-
-        <TabsContent value="payments">
-          <PaymentSettingsTab />
-        </TabsContent>
-
-        <TabsContent value="communication">
-          <CommunicationSettingsTab />
-        </TabsContent>
-
-        <TabsContent value="maintenance">
-          <MaintenanceSettingsTab />
-        </TabsContent>
-
-        <TabsContent value="contract">
-          <ContractTemplateTab />
-        </TabsContent>
-
-        <TabsContent value="locations">
-          <LocationsSettingsTab />
-        </TabsContent>
-
-        <TabsContent value="extras">
-          <ExtrasSettingsTab />
-        </TabsContent>
-
-        <TabsContent value="categories">
-          <CategoriesTab />
-        </TabsContent>
-
-        <TabsContent value="options">
-          <ConfigOptionsTab />
-        </TabsContent>
-
-        <TabsContent value="seasons">
-          <SeasonsTab />
-        </TabsContent>
-
-        <TabsContent value="admins">
-          <AdminManagementTab />
-        </TabsContent>
-
-        {canViewTeam && (
-          <TabsContent value="team">
-            <TeamManagementTab />
-          </TabsContent>
-        )}
+        <TabsContent value="general"><GeneralSettingsTab /></TabsContent>
+        <TabsContent value="website"><WebsiteSettingsTab /></TabsContent>
+        <TabsContent value="payments"><PaymentSettingsTab /></TabsContent>
+        <TabsContent value="communication"><CommunicationSettingsTab /></TabsContent>
+        <TabsContent value="maintenance"><MaintenanceSettingsTab /></TabsContent>
+        <TabsContent value="contract"><ContractTemplateTab /></TabsContent>
+        <TabsContent value="locations"><LocationsSettingsTab /></TabsContent>
+        <TabsContent value="extras"><ExtrasSettingsTab /></TabsContent>
+        <TabsContent value="categories"><CategoriesTab /></TabsContent>
+        <TabsContent value="options"><ConfigOptionsTab /></TabsContent>
+        <TabsContent value="seasons"><SeasonsTab /></TabsContent>
+        <TabsContent value="users"><AdminManagementTab /></TabsContent>
       </Tabs>
     </AppLayout>
   );
