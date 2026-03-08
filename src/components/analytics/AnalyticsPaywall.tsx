@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import {
   DollarSign, CalendarCheck, Activity, Gauge, TrendingUp, UserPlus,
 } from "lucide-react";
@@ -7,6 +8,12 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar,
 } from "recharts";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+} from "@/components/ui/dialog";
+import { supabase } from "@/integrations/supabase/client";
+import { useTenant } from "@/contexts/TenantContext";
+import { toast } from "sonner";
 
 const dummyRevenue = [
   { date: "Jan", revenue: 4200, bookings: 12 },
@@ -49,8 +56,59 @@ const kpis = [
 ];
 
 export function AnalyticsPaywall() {
+  const [dialogOpen, setDialogOpen] = useState(true);
+  const [sending, setSending] = useState(false);
+  const { tenantName, tenantSlug } = useTenant();
+
+  // Always show dialog when component mounts
+  useEffect(() => {
+    setDialogOpen(true);
+  }, []);
+
+  const handleInterested = async () => {
+    setSending(true);
+    try {
+      await supabase.functions.invoke("send-support-email", {
+        body: {
+          subject: `Analytics Interest — ${tenantName || tenantSlug || "Unknown tenant"}`,
+          message: `Tenant "${tenantName}" (slug: ${tenantSlug}) has expressed interest in enabling the Analytics add-on.`,
+          userEmail: "noreply@suavecars.com",
+        },
+      });
+      toast.success("Thanks for your interest! We'll be in touch soon.");
+      setDialogOpen(false);
+    } catch {
+      toast.error("Something went wrong. Please try again later.");
+    } finally {
+      setSending(false);
+    }
+  };
+
   return (
     <div className="relative">
+      {/* Info dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-primary" />
+              Analytics Preview
+            </DialogTitle>
+            <DialogDescription>
+              The data shown on this page is <strong>demo data</strong> to give you a preview of what the Analytics add-on offers. Enable it to see real insights into your revenue, fleet, bookings, and more.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3 pt-2">
+            <Button onClick={handleInterested} disabled={sending}>
+              {sending ? "Sending…" : "I'm interested"}
+            </Button>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+              Just browsing
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Blurred dummy content */}
       <div className="filter blur-[3px] pointer-events-none select-none opacity-70 space-y-6">
         {/* KPI Cards */}
@@ -180,10 +238,10 @@ export function AnalyticsPaywall() {
             Get detailed insights into your revenue, fleet utilization, customer behavior, bookings, extras, and coupons — all in real time.
           </p>
           <p className="text-sm text-muted-foreground">
-            Contact your platform administrator to enable analytics for your account.
+            This page shows demo data. Contact your platform administrator to enable analytics for your account.
           </p>
-          <Button variant="outline" size="sm" disabled>
-            Analytics Add-on Required
+          <Button onClick={() => setDialogOpen(true)} variant="default" size="sm">
+            I'm interested
           </Button>
         </div>
       </div>

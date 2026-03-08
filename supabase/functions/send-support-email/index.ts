@@ -35,7 +35,7 @@ serve(async (req) => {
       },
       body: JSON.stringify({
         from: 'noreply@suavecars.com',
-        to: ['suav@bakhuismc.atlassian.net'],
+        to: ['jair.bakhuis@gmail.com'],
         subject: `[Support] ${subject}`,
         text: body,
         reply_to: userEmail || undefined,
