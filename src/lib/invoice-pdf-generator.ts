@@ -544,12 +544,15 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     }
   }
 
-  // Tax-inclusive note
-  if (ratesIncludeTax && taxRate > 0) {
-    y += 2;
+  // Tax-inclusive info (show tax amount + note when inclusive)
+  if (ratesIncludeTax && taxRate > 0 && invoice.tax_amount && invoice.tax_amount > 0) {
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`Incl. Tax (${taxRate}%): ${fmt(invoice.tax_amount)}`, col4X - 3, y, { align: "right" });
+    y += 5;
     doc.setFontSize(8);
     doc.setFont("helvetica", "italic");
-    doc.setTextColor(...MID_GRAY);
     doc.text(`All rates are inclusive of ${taxRate}% tax`, margin, y);
     doc.setFont("helvetica", "normal");
     y += 6;
