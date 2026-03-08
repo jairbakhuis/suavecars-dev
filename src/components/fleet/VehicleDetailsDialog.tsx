@@ -5,12 +5,23 @@ import { useVehicleInspections } from "@/hooks/use-vehicle-inspections";
 import { useVehicleInsurance } from "@/hooks/use-vehicle-insurance";
 import { useVehicleRoadTax } from "@/hooks/use-vehicle-road-tax";
 import { useVehiclePeriodicInspections } from "@/hooks/use-vehicle-periodic-inspections";
+import { useVehicleDamageReports } from "@/hooks/use-damage-reports";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
