@@ -1,0 +1,1 @@
+ALTER TABLE public.tenants ADD COLUMN analytics_enabled boolean NOT NULL DEFAULT false;

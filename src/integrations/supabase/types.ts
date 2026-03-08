@@ -1930,6 +1930,7 @@ export type Database = {
       }
       tenants: {
         Row: {
+          analytics_enabled: boolean
           billing_currency: string
           billing_email: string | null
           created_at: string
@@ -1948,6 +1949,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          analytics_enabled?: boolean
           billing_currency?: string
           billing_email?: string | null
           created_at?: string
@@ -1966,6 +1968,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          analytics_enabled?: boolean
           billing_currency?: string
           billing_email?: string | null
           created_at?: string
