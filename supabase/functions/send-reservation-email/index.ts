@@ -1859,8 +1859,15 @@ serve(async (req) => {
     const grossSubtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal;
     const discountAmount = parseFloat(invoice?.discount_amount || "0");
     const subtotal = grossSubtotal - discountAmount;
-    const taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
-    const totalWithTax = subtotal + taxAmount;
+    let taxAmount: number;
+    let totalWithTax: number;
+    if (ratesIncludeTax) {
+      totalWithTax = subtotal;
+      taxAmount = taxRate > 0 ? subtotal * taxRate / (100 + taxRate) : 0;
+    } else {
+      taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
+      totalWithTax = subtotal + taxAmount;
+    }
 
     // Get contract template from settings (or use default)
     const contractTemplate = getSetting("contract_template", DEFAULT_TERMS_AND_CONDITIONS);
