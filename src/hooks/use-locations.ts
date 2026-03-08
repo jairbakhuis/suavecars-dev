@@ -60,9 +60,9 @@ export function useLocations() {
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
       if (error) throw error;
-      return (data || []).map((d: any) => ({
+      return (data || []).map((d) => ({
         ...d,
-        self_pickup_addresses: (Array.isArray(d.self_pickup_addresses) ? d.self_pickup_addresses : []),
+        self_pickup_addresses: (Array.isArray(d.self_pickup_addresses) ? d.self_pickup_addresses : []) as SelfPickupAddress[],
       })) as unknown as PickupLocation[];
     },
   });
