@@ -590,6 +590,17 @@ function generateInvoicePDF(data: {
     }
   }
 
+  // Tax-inclusive note
+  if (data.ratesIncludeTax && data.taxRate > 0) {
+    y += 2;
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`All rates are inclusive of ${data.taxRate}% tax`, margin, y);
+    doc.setFont("helvetica", "normal");
+    y += 6;
+  }
+
   // Security deposit note
   if (data.depositEnabled && data.depositAmount > 0) {
     y += 4;
