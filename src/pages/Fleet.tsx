@@ -87,6 +87,7 @@ const Fleet = () => {
         { label: t("fleet.status.rented"), value: "rented" },
         { label: t("fleet.status.reserved"), value: "reserved" },
         { label: t("fleet.status.maintenance"), value: "maintenance" },
+        { label: t("fleet.status.sold"), value: "sold" },
       ],
     },
   ];
