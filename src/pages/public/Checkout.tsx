@@ -29,7 +29,7 @@ import { ArrowLeft, ArrowRight, Car, CalendarIcon, MapPin, Building2 } from "luc
 import { Switch } from "@/components/ui/switch";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { calculateRentalDays } from "@/lib/pricing-utils";
+import { calculateRentalDays, calculateTax } from "@/lib/pricing-utils";
 
 export default function Checkout() {
   const { t } = useTranslation();
