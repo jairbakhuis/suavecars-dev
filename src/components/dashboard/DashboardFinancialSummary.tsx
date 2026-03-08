@@ -14,6 +14,7 @@ interface DashboardFinancialSummaryProps {
   activeReservations: number;
   totalReservations: number;
   totalClients: number;
+  totalCouponDiscounts?: number;
   isLoading?: boolean;
 }
 
@@ -27,6 +28,7 @@ export function DashboardFinancialSummary({
   activeReservations,
   totalReservations,
   totalClients,
+  totalCouponDiscounts,
   isLoading,
 }: DashboardFinancialSummaryProps) {
   const { t } = useTranslation();
@@ -35,10 +37,14 @@ export function DashboardFinancialSummary({
 
   const netProfit = totalIncome - totalCosts;
 
+  const couponNote = totalCouponDiscounts && totalCouponDiscounts > 0
+    ? ` · ${formatCurrency(totalCouponDiscounts)} in coupon discounts`
+    : "";
+
   const incomeSubtitle =
     totalIncome > 0 && paidIncome < totalIncome
-      ? `${formatCurrency(paidIncome)} ${t("invoices.totalPaid")} (${paidPercentage}%)`
-      : t("invoices.totalPaid");
+      ? `${formatCurrency(paidIncome)} ${t("invoices.totalPaid")} (${paidPercentage}%)${couponNote}`
+      : `${t("invoices.totalPaid")}${couponNote}`;
 
   const costsSubtitle =
     totalCosts === 0
