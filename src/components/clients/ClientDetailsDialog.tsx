@@ -162,6 +162,7 @@ export function ClientDetailsDialog({
   const companyCrib = settings.find((s) => s.key === "company_crib")?.value;
   const taxRateSetting = settings.find((s) => s.key === "tax_rate")?.value;
   const taxRate = taxRateSetting ? parseFloat(taxRateSetting) : 0;
+  const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
   const currencyCode = settings.find((s) => s.key === "currency")?.value || "EUR";
 
   // Filter reservations for this client
