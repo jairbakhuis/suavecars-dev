@@ -52,7 +52,8 @@ export function useCreateCoupon() {
     mutationFn: async (coupon: CouponInsert) => {
       const { data, error } = await supabase
         .from("coupons")
-        .insert({ ...coupon, tenant_id: tenantId, usage_count: 0 } as Record<string, unknown>)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .insert({ ...coupon, tenant_id: tenantId, usage_count: 0 } as any)
         .select()
         .single();
       if (error) throw error;
