@@ -161,97 +161,91 @@ export function FleetTab() {
         </CardContent>
       </Card>
 
-      {/* Availability Heatmap */}
+      {/* Availability Heatmap — Calendar Style */}
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-base">Availability Heatmap</CardTitle></CardHeader>
         <CardContent>
           {(() => {
-            // Build weeks grid: columns = weeks, rows = days of week (0=Sun..6=Sat)
             const days: any[] = data.heatmap;
             if (days.length === 0) return <p className="text-sm text-muted-foreground py-8 text-center">No heatmap data available.</p>;
 
-            // Group into weeks (Sun-start)
-            const weeks: (any | null)[][] = [];
-            let currentWeek: (any | null)[] = [];
-
-            // Pad first week with nulls for days before the range start
-            const firstDow = new Date(days[0].date).getDay();
-            for (let i = 0; i < firstDow; i++) currentWeek.push(null);
-
+            // Group days by month
+            const monthsMap = new Map<string, any[]>();
             days.forEach((day) => {
-              if (currentWeek.length === 7) {
-                weeks.push(currentWeek);
-                currentWeek = [];
-              }
-              currentWeek.push(day);
+              const key = format(new Date(day.date), "yyyy-MM");
+              if (!monthsMap.has(key)) monthsMap.set(key, []);
+              monthsMap.get(key)!.push(day);
             });
-            // Pad last week
-            while (currentWeek.length < 7) currentWeek.push(null);
-            weeks.push(currentWeek);
 
-            const dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-            // Determine month labels for the top axis
-            const monthLabels: { label: string; colStart: number }[] = [];
-            let lastMonth = "";
-            weeks.forEach((week, wi) => {
-              const firstDay = week.find((d) => d !== null);
-              if (firstDay) {
-                const m = format(new Date(firstDay.date), "MMM yyyy");
-                if (m !== lastMonth) {
-                  monthLabels.push({ label: format(new Date(firstDay.date), "MMM"), colStart: wi });
-                  lastMonth = m;
-                }
-              }
-            });
+            const dayHeaders = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
             return (
-              <div className="overflow-x-auto">
-                <div className="inline-flex flex-col gap-0">
-                  {/* Month labels row */}
-                  <div className="flex ml-8">
-                    {weeks.map((_, wi) => {
-                      const ml = monthLabels.find((m) => m.colStart === wi);
-                      return (
-                        <div key={wi} className="w-[14px] mx-[1px] text-[9px] text-muted-foreground leading-none">
-                          {ml ? ml.label : ""}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  {/* Grid: 7 rows (days of week) × N cols (weeks) */}
-                  {dayLabels.map((label, dow) => (
-                    <div key={dow} className="flex items-center">
-                      <span className="w-8 text-[9px] text-muted-foreground text-right pr-1 shrink-0">
-                        {dow % 2 === 1 ? label : ""}
-                      </span>
-                      <div className="flex gap-[2px]">
-                        {weeks.map((week, wi) => {
-                          const cell = week[dow];
-                          if (!cell) return <div key={wi} className="w-[12px] h-[12px]" />;
-                          const opacity = Math.max(0.06, Math.min(cell.utilization, 100) / 100);
-                          return (
-                            <div
-                              key={wi}
-                              className="w-[12px] h-[12px] rounded-[2px] border border-border/50 relative group cursor-default"
-                              style={{ backgroundColor: `hsl(var(--chart-1) / ${opacity})` }}
-                            >
-                              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block z-10
-                                bg-popover text-popover-foreground text-[10px] px-2 py-1 rounded shadow-md whitespace-nowrap border border-border pointer-events-none">
-                                {format(new Date(cell.date), "MMM d, yyyy")}: {cell.rented}/{cell.total} vehicles ({cell.utilization}%)
-                              </div>
-                            </div>
-                          );
-                        })}
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                  {Array.from(monthsMap.entries()).map(([monthKey, monthDays]) => {
+                    const monthDate = new Date(monthDays[0].date);
+                    const monthLabel = format(monthDate, "MMMM yyyy");
+
+                    // Build a 7-column calendar grid for the month
+                    const firstDow = new Date(monthDays[0].date).getDay();
+                    const cells: (any | null)[] = [];
+                    for (let i = 0; i < firstDow; i++) cells.push(null);
+                    monthDays.forEach((d: any) => cells.push(d));
+                    while (cells.length % 7 !== 0) cells.push(null);
+
+                    const weeks: (any | null)[][] = [];
+                    for (let i = 0; i < cells.length; i += 7) {
+                      weeks.push(cells.slice(i, i + 7));
+                    }
+
+                    return (
+                      <div key={monthKey}>
+                        <p className="text-sm font-medium mb-2">{monthLabel}</p>
+                        <table className="w-full border-collapse">
+                          <thead>
+                            <tr>
+                              {dayHeaders.map((dh) => (
+                                <th key={dh} className="text-[10px] text-muted-foreground font-normal pb-1 text-center w-[14.28%]">{dh}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {weeks.map((week, wi) => (
+                              <tr key={wi}>
+                                {week.map((cell, ci) => (
+                                  <td key={ci} className="p-[2px] text-center">
+                                    {cell ? (() => {
+                                      const opacity = Math.max(0.06, Math.min(cell.utilization, 100) / 100);
+                                      const dayNum = new Date(cell.date).getDate();
+                                      return (
+                                        <div
+                                          className="relative group cursor-default rounded-md aspect-square flex flex-col items-center justify-center"
+                                          style={{ backgroundColor: `hsl(var(--chart-1) / ${opacity})` }}
+                                        >
+                                          <span className="text-[11px] font-medium leading-none">{dayNum}</span>
+                                          <span className="text-[9px] text-muted-foreground leading-none mt-0.5">{cell.utilization}%</span>
+                                          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block z-10
+                                            bg-popover text-popover-foreground text-[10px] px-2 py-1 rounded shadow-md whitespace-nowrap border border-border pointer-events-none">
+                                            {format(new Date(cell.date), "MMM d, yyyy")}: {cell.rented}/{cell.total} vehicles ({cell.utilization}%)
+                                          </div>
+                                        </div>
+                                      );
+                                    })() : <div className="aspect-square" />}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 {/* Legend */}
-                <div className="flex items-center gap-2 mt-3 text-xs text-muted-foreground">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span>Less</span>
                   {[0.06, 0.25, 0.5, 0.75, 1].map((o) => (
-                    <div key={o} className="w-3 h-3 rounded-[2px] border border-border/50" style={{ backgroundColor: `hsl(var(--chart-1) / ${o})` }} />
+                    <div key={o} className="w-4 h-4 rounded-md" style={{ backgroundColor: `hsl(var(--chart-1) / ${o})` }} />
                   ))}
                   <span>More</span>
                 </div>
