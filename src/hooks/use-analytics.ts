@@ -228,9 +228,9 @@ export function useAnalyticsComparison(dateRange: DateRange) {
 
       const reservations = resResult.data || [];
       const invoices = invResult.data || [];
-      const totalRevenue = invoices.reduce((s: number, i: any) => s + (i.total_amount || 0), 0);
+      const totalRevenue = invoices.reduce((s: number, i) => s + (i.total_amount || 0), 0);
       const totalBookings = reservations.length;
-      const activeCount = reservations.filter((r: any) => r.status === "active").length;
+      const activeCount = reservations.filter((r) => r.status === "active").length;
       const vehicleCount = vehicleResult.count || 1;
 
       return {
