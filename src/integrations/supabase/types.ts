@@ -523,6 +523,90 @@ export type Database = {
           },
         ]
       }
+      coupons: {
+        Row: {
+          code: string
+          condition_discount_type: string | null
+          condition_discount_value: number | null
+          condition_threshold: number | null
+          created_at: string
+          description: string | null
+          discount_type: string
+          discount_value: number
+          id: string
+          is_active: boolean
+          max_discount_cap: number | null
+          min_order_value: number | null
+          min_rental_days: number | null
+          tenant_id: string
+          updated_at: string
+          usage_count: number
+          usage_limit: number | null
+          usage_limit_type: string
+          valid_from: string | null
+          valid_until: string | null
+        }
+        Insert: {
+          code: string
+          condition_discount_type?: string | null
+          condition_discount_value?: number | null
+          condition_threshold?: number | null
+          created_at?: string
+          description?: string | null
+          discount_type: string
+          discount_value: number
+          id?: string
+          is_active?: boolean
+          max_discount_cap?: number | null
+          min_order_value?: number | null
+          min_rental_days?: number | null
+          tenant_id: string
+          updated_at?: string
+          usage_count?: number
+          usage_limit?: number | null
+          usage_limit_type: string
+          valid_from?: string | null
+          valid_until?: string | null
+        }
+        Update: {
+          code?: string
+          condition_discount_type?: string | null
+          condition_discount_value?: number | null
+          condition_threshold?: number | null
+          created_at?: string
+          description?: string | null
+          discount_type?: string
+          discount_value?: number
+          id?: string
+          is_active?: boolean
+          max_discount_cap?: number | null
+          min_order_value?: number | null
+          min_rental_days?: number | null
+          tenant_id?: string
+          updated_at?: string
+          usage_count?: number
+          usage_limit?: number | null
+          usage_limit_type?: string
+          valid_from?: string | null
+          valid_until?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coupons_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "coupons_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       damage_reports: {
         Row: {
           created_at: string
@@ -1246,6 +1330,9 @@ export type Database = {
           biller_name: string | null
           client_id: string
           communication_preference: string
+          coupon_code: string | null
+          coupon_discount_amount: number | null
+          coupon_id: string | null
           created_at: string
           daily_rate: number
           deposit_amount: number | null
@@ -1262,6 +1349,7 @@ export type Database = {
           return_location_id: string | null
           start_date: string
           status: Database["public"]["Enums"]["reservation_status"]
+          subtotal_before_discount: number | null
           tenant_id: string | null
           total_amount: number
           updated_at: string
@@ -1274,6 +1362,9 @@ export type Database = {
           biller_name?: string | null
           client_id: string
           communication_preference?: string
+          coupon_code?: string | null
+          coupon_discount_amount?: number | null
+          coupon_id?: string | null
           created_at?: string
           daily_rate: number
           deposit_amount?: number | null
@@ -1290,6 +1381,7 @@ export type Database = {
           return_location_id?: string | null
           start_date: string
           status?: Database["public"]["Enums"]["reservation_status"]
+          subtotal_before_discount?: number | null
           tenant_id?: string | null
           total_amount: number
           updated_at?: string
@@ -1302,6 +1394,9 @@ export type Database = {
           biller_name?: string | null
           client_id?: string
           communication_preference?: string
+          coupon_code?: string | null
+          coupon_discount_amount?: number | null
+          coupon_id?: string | null
           created_at?: string
           daily_rate?: number
           deposit_amount?: number | null
@@ -1318,6 +1413,7 @@ export type Database = {
           return_location_id?: string | null
           start_date?: string
           status?: Database["public"]["Enums"]["reservation_status"]
+          subtotal_before_discount?: number | null
           tenant_id?: string | null
           total_amount?: number
           updated_at?: string
@@ -1336,6 +1432,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "coupons"
             referencedColumns: ["id"]
           },
           {

@@ -21,6 +21,7 @@ import Clients from "./pages/Clients";
 import Contracts from "./pages/Contracts";
 import Invoices from "./pages/Invoices";
 import DamageReports from "./pages/DamageReports";
+import Coupons from "./pages/Coupons";
 import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
 import Auth from "./pages/admin/Auth";
@@ -81,6 +82,7 @@ function AppRoutes() {
           <Route path="admin/contracts" element={<ProtectedRoute><Contracts /></ProtectedRoute>} />
           <Route path="admin/invoices" element={<ProtectedRoute><Invoices /></ProtectedRoute>} />
           <Route path="admin/damage-reports" element={<ProtectedRoute><DamageReports /></ProtectedRoute>} />
+          <Route path="admin/coupons" element={<ProtectedRoute><Coupons /></ProtectedRoute>} />
           <Route path="admin/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
         </Route>
 
@@ -123,6 +125,7 @@ function AppRoutes() {
         <Route path="admin/contracts" element={<ProtectedRoute><Contracts /></ProtectedRoute>} />
         <Route path="admin/invoices" element={<ProtectedRoute><Invoices /></ProtectedRoute>} />
         <Route path="admin/damage-reports" element={<ProtectedRoute><DamageReports /></ProtectedRoute>} />
+        <Route path="admin/coupons" element={<ProtectedRoute><Coupons /></ProtectedRoute>} />
         <Route path="admin/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
       </Route>
 
