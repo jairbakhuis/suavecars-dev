@@ -534,8 +534,8 @@ function generateInvoicePDF(data: {
     doc.setTextColor(...DARK_GRAY);
   }
 
-  // Tax
-  if (data.taxRate > 0 && data.taxAmount > 0) {
+  // Tax — only show as additive line when exclusive
+  if (!data.ratesIncludeTax && data.taxRate > 0 && data.taxAmount > 0) {
     doc.setTextColor(...DARK_GRAY);
     doc.text(`Tax (${data.taxRate}%)`, totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
@@ -590,12 +590,15 @@ function generateInvoicePDF(data: {
     }
   }
 
-  // Tax-inclusive note
-  if (data.ratesIncludeTax && data.taxRate > 0) {
-    y += 2;
+  // Tax-inclusive info (show tax amount + note when inclusive)
+  if (data.ratesIncludeTax && data.taxRate > 0 && data.taxAmount > 0) {
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`Incl. Tax (${data.taxRate}%): ${fmt(data.taxAmount)}`, col4X - 3, y, { align: "right" });
+    y += 5;
     doc.setFontSize(8);
     doc.setFont("helvetica", "italic");
-    doc.setTextColor(...MID_GRAY);
     doc.text(`All rates are inclusive of ${data.taxRate}% tax`, margin, y);
     doc.setFont("helvetica", "normal");
     y += 6;
@@ -1245,7 +1248,7 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     doc.setTextColor(...DARK_GRAY);
   }
 
-  if (invoiceData.taxRate > 0 && invoiceData.taxAmount > 0) {
+  if (!invoiceData.ratesIncludeTax && invoiceData.taxRate > 0 && invoiceData.taxAmount > 0) {
     doc.setTextColor(...DARK_GRAY);
     doc.text(`Tax (${invoiceData.taxRate}%)`, totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
@@ -1298,12 +1301,15 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     }
   }
 
-  // Tax-inclusive note (merged)
-  if (invoiceData.ratesIncludeTax && invoiceData.taxRate > 0) {
-    y += 2;
+  // Tax-inclusive info (merged)
+  if (invoiceData.ratesIncludeTax && invoiceData.taxRate > 0 && invoiceData.taxAmount > 0) {
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`Incl. Tax (${invoiceData.taxRate}%): ${fmt(invoiceData.taxAmount)}`, col4X - 3, y, { align: "right" });
+    y += 5;
     doc.setFontSize(8);
     doc.setFont("helvetica", "italic");
-    doc.setTextColor(...MID_GRAY);
     doc.text(`All rates are inclusive of ${invoiceData.taxRate}% tax`, margin, y);
     doc.setFont("helvetica", "normal");
     y += 6;
