@@ -16,7 +16,7 @@ import { useCreateReservation } from "@/hooks/use-reservations";
 import { useCustomerExceptions } from "@/hooks/use-customer-exceptions";
 import { resolveCustomerPrice } from "@/lib/customer-exception-utils";
 import { useCreateContract } from "@/hooks/use-contracts";
-import { useAddReservationExtra } from "@/hooks/use-rental-extras";
+import { useAddReservationExtra, useRentalExtras } from "@/hooks/use-rental-extras";
 import { useCreateInvoice } from "@/hooks/use-invoices";
 import { useVehicles } from "@/hooks/use-vehicles";
 import { useCarModels } from "@/hooks/use-car-models";
