@@ -357,6 +357,50 @@ const Fleet = () => {
       return;
     }
 
+    // Validate status dates
+    if ((vehicleForm.status === "maintenance" || vehicleForm.status === "reserved") && vehicleForm.status_end_date && vehicleForm.status_start_date) {
+      if (vehicleForm.status_end_date < vehicleForm.status_start_date) {
+        toast.error("End date must be on or after start date");
+        return;
+      }
+    }
+
+    // Check for conflicting bookings when setting maintenance/reserved
+    if (editingVehicle && (vehicleForm.status === "maintenance" || vehicleForm.status === "reserved") && !statusConflictConfirmed) {
+      // Check if currently rented
+      const activeRental = reservations.find(r => 
+        r.vehicle_id === editingVehicle && 
+        r.status === "active"
+      );
+      if (activeRental) {
+        const client = (activeRental as any).clients;
+        const clientName = client ? `${client.first_name} ${client.last_name}` : "a customer";
+        const endDate = format(new Date(activeRental.end_date), "MMM d, yyyy");
+        setRentedBlockMessage(`Vehicle is currently rented to ${clientName} until ${endDate}. Cannot change status.`);
+        return;
+      }
+
+      // Check for overlapping future bookings
+      const startDate = vehicleForm.status_start_date || format(new Date(), "yyyy-MM-dd");
+      const endDate = vehicleForm.status_end_date;
+      const conflicting = reservations.filter(r => {
+        if (r.vehicle_id !== editingVehicle) return false;
+        if (r.status === "cancelled" || r.status === "completed") return false;
+        const resStart = r.start_date.split("T")[0];
+        const resEnd = r.end_date.split("T")[0];
+        if (endDate) {
+          return resStart <= endDate && resEnd >= startDate;
+        }
+        return resEnd >= startDate;
+      });
+
+      if (conflicting.length > 0) {
+        const list = conflicting.map(r => `• ${r.reservation_number} (${format(new Date(r.start_date), "MMM d")} – ${format(new Date(r.end_date), "MMM d")})`).join("\n");
+        setStatusConflictWarning(`${conflicting.length} booking(s) overlap with this period:\n${list}\n\nContinue anyway? Bookings will NOT be cancelled.`);
+        return;
+      }
+    }
+
     try {
       if (editingVehicle) {
         await updateVehicle.mutateAsync({
