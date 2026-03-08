@@ -62,6 +62,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
+import { calculateTax } from "@/lib/pricing-utils";
 
 export type InspectionType = "pickup" | "return";
 
