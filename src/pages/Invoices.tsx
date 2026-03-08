@@ -518,7 +518,7 @@ const Invoices = () => {
       header: "Paid",
       accessorKey: "amount_paid" as const,
       cell: (row: Invoice) => {
-        const paid = row.amount_paid || 0;
+        const paid = Math.max(row.amount_paid || 0, row.deposit_applied || 0);
         return (
           <div>
             <span className="text-emerald-600">{formatCurrency(paid)}</span>
@@ -528,13 +528,16 @@ const Invoices = () => {
       },
       sortable: true,
       sortFn: (a: Invoice, b: Invoice) => {
-        return (a.amount_paid || 0) - (b.amount_paid || 0);
+        const aPaid = Math.max(a.amount_paid || 0, a.deposit_applied || 0);
+        const bPaid = Math.max(b.amount_paid || 0, b.deposit_applied || 0);
+        return aPaid - bPaid;
       },
     },
     {
       header: "Balance",
       cell: (row: Invoice) => {
-        const balance = getInvoiceBalance(row);
+        const effectivePaid = Math.max(row.amount_paid || 0, row.deposit_applied || 0);
+        const balance = Math.max(0, row.total_amount - effectivePaid);
         return (
           <div>
             {balance > 0 ? (
@@ -548,7 +551,9 @@ const Invoices = () => {
       },
       sortable: true,
       sortFn: (a: Invoice, b: Invoice) => {
-        return getInvoiceBalance(a) - getInvoiceBalance(b);
+        const aBalance = Math.max(0, a.total_amount - Math.max(a.amount_paid || 0, a.deposit_applied || 0));
+        const bBalance = Math.max(0, b.total_amount - Math.max(b.amount_paid || 0, b.deposit_applied || 0));
+        return aBalance - bBalance;
       },
     },
     {
