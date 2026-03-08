@@ -534,8 +534,8 @@ function generateInvoicePDF(data: {
     doc.setTextColor(...DARK_GRAY);
   }
 
-  // Tax
-  if (data.taxRate > 0 && data.taxAmount > 0) {
+  // Tax — only show as additive line when exclusive
+  if (!data.ratesIncludeTax && data.taxRate > 0 && data.taxAmount > 0) {
     doc.setTextColor(...DARK_GRAY);
     doc.text(`Tax (${data.taxRate}%)`, totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
