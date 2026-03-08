@@ -1,32 +1,63 @@
 
 
-## Issue Analysis
+## Plan: Add "Rates Include Tax" Toggle Setting
 
-Three problems identified:
+### Overview
+Add a toggle below the tax rate field in Settings that lets the admin specify whether their rates are inclusive or exclusive of tax. This affects how tax is calculated everywhere and adds a message on invoices when rates include tax.
 
-1. **Email not sent to biller**: The `ConfirmationStep` passes `recipientEmail` (client email) to `send-reservation-email`, but the biller routing logic in the edge function correctly reads from `reservation.has_separate_biller`. However, the `recipientEmail` value overrides `client.email` via `targetEmail`, and the biller logic at line ~2091 works correctly. The real issue: `recipientEmail` is set to the editable email field value (which defaults to client email), and this becomes `targetEmail`. The biller logic then sends TO biller and CC's `targetEmail`. This should work — but need to verify the reservation actually has `has_separate_biller=true` stored. The confirmation step should also explicitly pass `billerEmail` for redundancy.
+### How It Works
 
-2. **Edge function Invoice PDF missing biller section**: The `generateInvoicePDF` function (lines 388-415) in the edge function has no biller information at all — just "RENTER INFORMATION".
+**Exclusive (current default):** `subtotal = rates`, `tax = subtotal × rate%`, `total = subtotal + tax`
+**Inclusive (new option):** `total = rates`, `tax = total × rate / (100 + rate)`, `subtotal = total - tax`
 
-3. **Client-side Invoice PDF**: Already has biller info as "BILL TO" above renter (lines 236-260 of `invoice-pdf-generator.ts`), but user wants it as a section **below** renter information, not above.
+### Changes
 
-## Plan
+**1. Settings UI (`GeneralSettingsTab.tsx`)**
+- Add a new `rates_include_tax` business setting (stored as `"true"/"false"`)
+- Render a Switch toggle below the tax rate input: "Rates include tax"
+- Update the preview section to show the correct calculation based on the toggle
+- Auto-save on toggle change
 
-### 1. Fix email sending to include biller explicitly
-- **`src/components/reservations/wizard/ConfirmationStep.tsx`**: Pass `billerEmail` in the function invoke body when `has_separate_biller` is true.
+**2. Tax calculation updates across all consumers**
+Every place that reads `tax_rate` and computes `taxAmount = subtotal * (taxRate / 100)` needs to also read the `rates_include_tax` setting and reverse-calculate when inclusive. Files affected:
+- `ReservationWizard.tsx` — wizard total calculation
+- `ReservationDetailsTab.tsx` — detail view pricing breakdown
+- `VehiclePickupReturn.tsx` — pickup/return settlement invoices
+- `PriceSummary.tsx` — public booking price summary
+- `Checkout.tsx` — public checkout page
+- `DamageInvoiceForm.tsx` — damage invoice creation
+- `InvoiceDetailsDialog.tsx` — invoice detail view
+- `ContractPreviewStep.tsx` — contract preview
+- `ContractTab.tsx` / `ClientDetailsDialog.tsx` — contract/client document generation
 
-### 2. Add biller section to edge function Invoice PDF
-- **`supabase/functions/send-reservation-email/index.ts`**:
-  - Update `generateInvoicePDF` function signature to accept biller fields (`billerName`, `billerEmail`, `billerAddress`, `hasSeparateBiller`).
-  - Add a "BILLER INFORMATION" section below "RENTER INFORMATION" when biller exists, showing Company/Name, Email, and Address.
-  - Update the caller to pass biller data from the reservation record.
+For each, the pattern change is:
+```text
+// Before (exclusive only):
+taxAmount = subtotal * (taxRate / 100)
+total = subtotal + taxAmount
 
-### 3. Move biller section in client-side Invoice PDF
-- **`src/lib/invoice-pdf-generator.ts`**: Move the "BILL TO" section from above renter to **below** renter as "BILLER INFORMATION", showing Company, Email, Address in the same style as renter info.
+// After (with inclusive check):
+if (ratesIncludeTax) {
+  taxAmount = total * taxRate / (100 + taxRate)
+  subtotal = total - taxAmount
+} else {
+  taxAmount = subtotal * (taxRate / 100)
+  total = subtotal + taxAmount
+}
+```
 
-### 4. Add biller section to settlement PDF
-- Same file (`invoice-pdf-generator.ts`): The settlement type uses the same `generateInvoicePdf` function, so the biller section will automatically apply there too.
+A shared utility function `calculateTax(amount, taxRate, inclusive)` will be created in `src/lib/pricing-utils.ts` to avoid duplicating this logic.
 
-### 5. Add biller section to edge function email HTML
-- **`supabase/functions/send-reservation-email/index.ts`**: Add a "Biller" section in the confirmation email HTML body when a separate biller exists.
+**3. Invoice PDF message (`invoice-pdf-generator.ts` + edge functions)**
+- When `rates_include_tax` is true, add a note on the invoice PDF: "All rates are inclusive of {taxRate}% tax"
+- Pass `ratesIncludeTax` flag through `InvoicePDFData` interface
+- Same update in `send-reservation-email` edge function PDF generation
+
+**4. Translations**
+- Add English and Dutch translations for:
+  - `settings.ratesIncludeTax` / `settings.ratesIncludeTaxDescription`
+  - `invoices.ratesIncludeTaxNote`
+
+### No database schema changes needed
+This uses the existing `business_settings` key-value table with a new key `rates_include_tax`.
 
