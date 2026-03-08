@@ -439,10 +439,10 @@ export function useFleetAnalytics(dateRange: DateRange, granularity: "daily" | "
           .eq("status", "active"),
       ]);
 
-      const vehicles = vehicleResult.data || [];
-      const reservations = resResult.data || [];
-      const maintenance = maintenanceResult.data || [];
-      const activeRentals = activeResult.data || [];
+      const vehicles = (vehicleResult.data || []) as unknown as VehicleWithModel[];
+      const reservations = (resResult.data || []) as unknown as ReservationRow[];
+      const maintenance = (maintenanceResult.data || []) as unknown as MaintenanceRow[];
+      const activeRentals = (activeResult.data || []) as unknown as ReservationRow[];
       const nonSoldVehicles = vehicles.filter((v: any) => v.status !== "sold");
       const totalVehicles = nonSoldVehicles.length;
 
