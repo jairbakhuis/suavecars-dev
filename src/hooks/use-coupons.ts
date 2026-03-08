@@ -51,8 +51,8 @@ export function useCreateCoupon() {
   return useMutation({
     mutationFn: async (coupon: CouponInsert) => {
       const { data, error } = await supabase
-        .from("coupons" as any)
-        .insert({ ...coupon, tenant_id: tenantId, usage_count: 0 } as any)
+        .from("coupons")
+        .insert({ ...coupon, tenant_id: tenantId, usage_count: 0 } as Record<string, unknown>)
         .select()
         .single();
       if (error) throw error;
