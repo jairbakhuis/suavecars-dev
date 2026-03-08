@@ -278,6 +278,46 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         });
       }
 
+      // Build changes summary
+      const changes: { label: string; from: string; to: string }[] = [];
+      const fmtDate = (d: string | Date) => format(new Date(d), "PPP p");
+      const fmtCurr = (n: number) => `$${n.toFixed(2)}`;
+
+      if (effectiveStartDate.getTime() !== new Date(reservation.start_date).getTime()) {
+        changes.push({ label: "Pickup Date", from: fmtDate(reservation.start_date), to: fmtDate(effectiveStartDate) });
+      }
+      if (effectiveEndDate.getTime() !== new Date(reservation.end_date).getTime()) {
+        changes.push({ label: "Return Date", from: fmtDate(reservation.end_date), to: fmtDate(effectiveEndDate) });
+      }
+      if (editData.status !== reservation.status) {
+        changes.push({ label: "Status", from: reservation.status, to: editData.status });
+      }
+      if (vehicleChanged) {
+        const oldV = vehicles.find(v => v.id === reservation.vehicle_id);
+        const oldLabel = oldV ? `${oldV.car_models?.brand} ${oldV.car_models?.model} (${oldV.license_plate})` : reservation.vehicle_id;
+        const newLabel = selectedVehicle ? `${selectedModel?.brand} ${selectedModel?.model} (${selectedVehicle.license_plate})` : editData.vehicle_id;
+        changes.push({ label: "Vehicle", from: oldLabel, to: newLabel });
+      }
+      if (dailyRate !== reservation.daily_rate) {
+        changes.push({ label: "Daily Rate", from: fmtCurr(reservation.daily_rate), to: fmtCurr(dailyRate) });
+      }
+      if (totalAmount !== reservation.total_amount) {
+        changes.push({ label: "Total Amount", from: fmtCurr(reservation.total_amount), to: fmtCurr(totalAmount) });
+      }
+      if ((editData.pickup_location_id || "") !== (reservation.pickup_location_id || "")) {
+        const oldLoc = locations.find(l => l.id === reservation.pickup_location_id)?.name || "None";
+        const newLoc = locations.find(l => l.id === editData.pickup_location_id)?.name || "None";
+        changes.push({ label: "Pickup Location", from: oldLoc, to: newLoc });
+      }
+      if ((editData.return_location_id || "") !== (reservation.return_location_id || "")) {
+        const oldLoc = locations.find(l => l.id === reservation.return_location_id)?.name || "None";
+        const newLoc = locations.find(l => l.id === editData.return_location_id)?.name || "None";
+        changes.push({ label: "Return Location", from: oldLoc, to: newLoc });
+      }
+      if ((editData.notes || "") !== (reservation.notes || "")) {
+        changes.push({ label: "Notes", from: reservation.notes || "(empty)", to: editData.notes || "(empty)" });
+      }
+
       // Send cancellation email if status changed to cancelled
       if (editData.status === "cancelled" && reservation.status !== "cancelled") {
         try {
@@ -288,6 +328,10 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         } catch {
           toast.success("Reservation cancelled (email could not be sent)");
         }
+      } else if (changes.length > 0) {
+        // Show changes summary dialog
+        setChangesSummary(changes);
+        setShowChangesSummary(true);
       } else {
         toast.success("Reservation updated successfully");
       }
