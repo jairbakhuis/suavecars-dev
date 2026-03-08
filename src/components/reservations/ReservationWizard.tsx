@@ -21,6 +21,7 @@ import { useCarModels } from "@/hooks/use-car-models";
 import { useLocations } from "@/hooks/use-locations";
 import { useClients } from "@/hooks/use-clients";
 import { useActiveSeasons, getSeasonMultiplier, useBusinessSettings } from "@/hooks/use-settings";
+import { supabase } from "@/integrations/supabase/client";
 import { addDays } from "date-fns";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
