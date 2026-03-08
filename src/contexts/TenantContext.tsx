@@ -9,6 +9,7 @@ interface TenantContextType {
   tenantLogoUrl: string | null;
   tenantCustomDomain: string | null;
   subscriptionStatus: string | null;
+  analyticsEnabled: boolean;
   isLoading: boolean;
   error: string | null;
 }
