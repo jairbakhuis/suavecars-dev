@@ -6,14 +6,35 @@ import { useExtrasAnalytics } from "@/hooks/use-analytics";
 import { useCurrency } from "@/hooks/use-currency";
 import { generateCsvString, downloadCsv } from "@/lib/export/csv-utils";
 import { format } from "date-fns";
-import { Package, DollarSign, Percent, TrendingUp, Star, Gift } from "lucide-react";
+import { Package, DollarSign, Percent, TrendingUp, Star, Gift, LucideIcon } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   AreaChart, Area, Legend,
 } from "recharts";
 import { cn } from "@/lib/utils";
+import type { DynamicRecord } from "@/types/database";
 
 const COLORS = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))"];
+
+interface ExtraPerformance {
+  id: string;
+  name: string;
+  count: number;
+  revenue: number;
+  attachRate: number;
+  avgPerBooking: number;
+  timesWaived: number;
+  valueWaived: number;
+  revenueWithoutExceptions: number;
+  customersWithException: number;
+}
+
+interface KpiItem {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  sub?: string;
+}
 
 function attachRateColor(val: number) {
   if (val >= 50) return "text-green-600 dark:text-green-400";
@@ -38,7 +59,7 @@ export function ExtrasTab() {
     if (!data) { setExportFn(null); return; }
     setExportFn(() => {
       const headers = ["Extra", "Times Added", "Attach Rate %", "Revenue", "Avg Per Booking", "Times Waived", "Value Waived"];
-      const rows = data.extras.map((e: any) => [
+      const rows = data.extras.map((e: ExtraPerformance) => [
         e.name, String(e.count), String(e.attachRate), String(e.revenue),
         String(e.avgPerBooking), String(e.timesWaived), String(e.valueWaived),
       ]);
@@ -50,18 +71,20 @@ export function ExtrasTab() {
   if (isLoading) return <div className="space-y-6">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-64 rounded-xl" />)}</div>;
   if (!data || data.extras.length === 0) return <p className="text-center text-muted-foreground py-20">No extras data for this period. Try expanding the date range.</p>;
 
+  const kpiCards: KpiItem[] = [
+    { icon: DollarSign, label: "Total Extras Revenue", value: fmtCurrency(data.totalRevenue) },
+    { icon: Star, label: "Most Popular Extra", value: data.mostPopular?.name || "N/A", sub: data.mostPopular ? `${data.mostPopular.count} times` : undefined },
+    { icon: TrendingUp, label: "Highest Revenue Extra", value: data.highestRevenue?.name || "N/A", sub: data.highestRevenue ? fmtCurrency(data.highestRevenue.revenue) : undefined },
+    { icon: Percent, label: "Extras Attach Rate", value: `${data.attachRate}%` },
+    { icon: Package, label: "Avg Extras Per Booking", value: String(data.avgExtrasPerBooking) },
+    { icon: Gift, label: "Total Waived Value", value: fmtCurrency(data.totalWaivedValue) },
+  ];
+
   return (
     <div className="space-y-6 animate-fade-in">
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {[
-          { icon: DollarSign, label: "Total Extras Revenue", value: fmtCurrency(data.totalRevenue) },
-          { icon: Star, label: "Most Popular Extra", value: data.mostPopular?.name || "N/A", sub: data.mostPopular ? `${data.mostPopular.count} times` : undefined },
-          { icon: TrendingUp, label: "Highest Revenue Extra", value: data.highestRevenue?.name || "N/A", sub: data.highestRevenue ? fmtCurrency(data.highestRevenue.revenue) : undefined },
-          { icon: Percent, label: "Extras Attach Rate", value: `${data.attachRate}%` },
-          { icon: Package, label: "Avg Extras Per Booking", value: String(data.avgExtrasPerBooking) },
-          { icon: Gift, label: "Total Waived Value", value: fmtCurrency(data.totalWaivedValue) },
-        ].map(({ icon: Icon, label, value, sub }: any) => (
+        {kpiCards.map(({ icon: Icon, label, value, sub }) => (
           <Card key={label}><CardContent className="p-4 flex items-center gap-3">
             <div className="rounded-lg bg-accent/10 p-2"><Icon className="h-5 w-5 text-accent" /></div>
             <div>
@@ -87,7 +110,7 @@ export function ExtrasTab() {
         <CardContent>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data.extras.slice(0, 5).map((e: any) => ({ name: e.name, revenue: e.revenue, count: e.count }))}>
+              <AreaChart data={data.extras.slice(0, 5).map((e: ExtraPerformance) => ({ name: e.name, revenue: e.revenue, count: e.count }))}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                 <XAxis dataKey="name" tick={{ fontSize: 10 }} />
                 <YAxis tick={{ fontSize: 11 }} />
@@ -116,7 +139,7 @@ export function ExtrasTab() {
                 <th className="text-right py-2 font-medium">Value Waived</th>
               </tr></thead>
               <tbody>
-                {data.extras.map((e: any) => (
+                {data.extras.map((e: ExtraPerformance) => (
                   <tr key={e.id} className="border-b last:border-0 hover:bg-muted/50 transition-colors">
                     <td className="py-2 font-medium">{e.name}</td>
                     <td className="py-2 text-right">{e.count}</td>
@@ -143,16 +166,16 @@ export function ExtrasTab() {
               <table className="w-full text-sm">
                 <thead><tr className="border-b text-muted-foreground">
                   <th className="text-left py-2 font-medium">Category</th>
-                  {data.extras.slice(0, 8).map((e: any) => (
+                  {data.extras.slice(0, 8).map((e: ExtraPerformance) => (
                     <th key={e.id} className="text-center py-2 font-medium text-xs px-1">{e.name}</th>
                   ))}
                 </tr></thead>
                 <tbody>
-                  {data.categoryHeatmap.map((row: any) => (
-                    <tr key={row.category} className="border-b last:border-0">
-                      <td className="py-2 font-medium">{row.category}</td>
-                      {data.extras.slice(0, 8).map((e: any) => {
-                        const val = row[e.name] || 0;
+                  {data.categoryHeatmap.map((row: DynamicRecord) => (
+                    <tr key={row.category as string} className="border-b last:border-0">
+                      <td className="py-2 font-medium">{row.category as string}</td>
+                      {data.extras.slice(0, 8).map((e: ExtraPerformance) => {
+                        const val = (row[e.name] as number) || 0;
                         return (
                           <td key={e.id} className={cn("py-2 text-center text-xs font-medium rounded-sm", heatmapBg(val))}>
                             {val}%
@@ -184,7 +207,7 @@ export function ExtrasTab() {
                   <th className="text-right py-2 font-medium">Revenue w/o Exceptions</th>
                 </tr></thead>
                 <tbody>
-                  {data.exceptionsImpact.map((e: any) => (
+                  {data.exceptionsImpact.map((e: ExtraPerformance) => (
                     <tr key={e.id} className="border-b last:border-0 hover:bg-muted/50 transition-colors">
                       <td className="py-2 font-medium">{e.name}</td>
                       <td className="py-2 text-right">{e.customersWithException}</td>
