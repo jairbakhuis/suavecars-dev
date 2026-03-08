@@ -2349,7 +2349,9 @@ serve(async (req) => {
     const emailOptions: any = {
       from: `${emailSenderName} <noreply@suavecars.com>`,
       to: billerEmail ? [billerEmail] : [targetEmail],
-      subject: `Rental Documents - ${reservation.reservation_number}`,
+      subject: emailType === "modification"
+        ? `Reservation Updated — ${reservation.reservation_number}`
+        : `Rental Documents - ${reservation.reservation_number}`,
       html: emailHtml,
       attachments,
     };
