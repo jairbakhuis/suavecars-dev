@@ -20,7 +20,7 @@ interface EmailRequest {
   recipientEmail?: string;
   customEmail?: CustomEmail;
   displayCurrency?: string;
-  emailType?: "confirmation" | "cancellation";
+  emailType?: "confirmation" | "cancellation" | "modification";
   billerEmail?: string;
   generateOnly?: boolean;
   documentType?: "invoice" | "merged" | "contract" | "settlement" | "damage";
