@@ -607,6 +607,84 @@ export type Database = {
           },
         ]
       }
+      customer_exceptions: {
+        Row: {
+          client_id: string
+          created_at: string
+          custom_price: number | null
+          discount_percentage: number | null
+          exception_type: string
+          id: string
+          is_active: boolean
+          notes: string | null
+          rental_extra_id: string
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          custom_price?: number | null
+          discount_percentage?: number | null
+          exception_type: string
+          id?: string
+          is_active?: boolean
+          notes?: string | null
+          rental_extra_id: string
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          custom_price?: number | null
+          discount_percentage?: number | null
+          exception_type?: string
+          id?: string
+          is_active?: boolean
+          notes?: string | null
+          rental_extra_id?: string
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_exceptions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_exceptions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_exceptions_rental_extra_id_fkey"
+            columns: ["rental_extra_id"]
+            isOneToOne: false
+            referencedRelation: "rental_extras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_exceptions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_exceptions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       damage_reports: {
         Row: {
           created_at: string
@@ -1272,33 +1350,55 @@ export type Database = {
       }
       reservation_extras: {
         Row: {
+          applied_price: number | null
           created_at: string
+          exception_id: string | null
+          exception_type: string | null
           id: string
+          original_price: number | null
           quantity: number
           rental_extra_id: string
           reservation_id: string
+          savings_amount: number | null
           total_price: number
           unit_price: number
         }
         Insert: {
+          applied_price?: number | null
           created_at?: string
+          exception_id?: string | null
+          exception_type?: string | null
           id?: string
+          original_price?: number | null
           quantity?: number
           rental_extra_id: string
           reservation_id: string
+          savings_amount?: number | null
           total_price: number
           unit_price: number
         }
         Update: {
+          applied_price?: number | null
           created_at?: string
+          exception_id?: string | null
+          exception_type?: string | null
           id?: string
+          original_price?: number | null
           quantity?: number
           rental_extra_id?: string
           reservation_id?: string
+          savings_amount?: number | null
           total_price?: number
           unit_price?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "reservation_extras_exception_id_fkey"
+            columns: ["exception_id"]
+            isOneToOne: false
+            referencedRelation: "customer_exceptions"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "reservation_extras_rental_extra_id_fkey"
             columns: ["rental_extra_id"]
