@@ -573,6 +573,15 @@ const Dashboard = () => {
         modelFinancials={modelFinancials}
         isLoading={vehiclesLoading}
       />
+
+      {/* Occupancy Breakdown by Car Model */}
+      <div className="mt-6">
+        <DashboardOccupancyBreakdown
+          modelOccupancy={modelOccupancy}
+          isLoading={vehiclesLoading}
+          periodLabel={occupancyPeriodLabel}
+        />
+      </div>
     </AppLayout>
   );
 };
