@@ -11,6 +11,18 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.2",
+    date: "2026-03-08",
+    title: "Customer Fuel Exceptions & Extras Pricing Fixes",
+    changes: [
+      "New Fuel Exception type for customer exceptions — waive fuel charges entirely or set a tolerance threshold (e.g. allow up to 2/8 tank difference without charging)",
+      "Two fuel exception modes: 'Free Fuel' (never charge for any fuel difference) and 'Fuel Tolerance' (only charge when deficit exceeds the configured threshold)",
+      "Fuel exceptions are automatically applied during vehicle return — the return payment step shows savings and special pricing labels",
+      "Fixed extras pricing in reservation wizard — customer exceptions (free, custom price, discount) now correctly apply to the total instead of only showing the label",
+      "Exception details (original price, savings, exception type) are now persisted on reservation extras for audit and reporting",
+    ],
+  },
+  {
     version: "2.1",
     date: "2026-03-08",
     title: "Vehicle Sales, Inclusive Tax PDFs & Invoice Deposit Fixes",
