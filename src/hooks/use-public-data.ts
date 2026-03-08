@@ -235,7 +235,7 @@ export function useCarModelAvailability(
 
       const { bufferHours, closingTime, openingTime } = await fetchBufferSettings(tenantId);
 
-      let vehicleQuery = supabase.from("vehicles_public" as any).select("id").eq("car_model_id", modelId).neq("status", "maintenance");
+      let vehicleQuery = supabase.from("vehicles_public" as any).select("id").eq("car_model_id", modelId).neq("status", "maintenance").neq("status", "reserved");
       if (tenantId) vehicleQuery = vehicleQuery.eq("tenant_id", tenantId);
       const { data: vehicles, error: vehiclesError } = await vehicleQuery;
       if (vehiclesError) throw vehiclesError;
