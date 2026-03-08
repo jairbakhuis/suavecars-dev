@@ -21,6 +21,7 @@ const defaultState: TenantContextType = {
   tenantLogoUrl: null,
   tenantCustomDomain: null,
   subscriptionStatus: null,
+  analyticsEnabled: false,
   isLoading: true,
   error: null,
 };
