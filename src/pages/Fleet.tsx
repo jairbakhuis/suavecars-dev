@@ -995,9 +995,23 @@ const Fleet = () => {
                 <Label>{t("common.status")}</Label>
                 <Select
                   value={vehicleForm.status}
-                  onValueChange={(value) =>
-                    setVehicleForm({ ...vehicleForm, status: value as VehicleStatus })
-                  }
+                  onValueChange={(value) => {
+                    const newStatus = value as VehicleStatus;
+                    const updates: any = { status: newStatus };
+                    if (newStatus === "maintenance" || newStatus === "reserved") {
+                      if (!vehicleForm.status_start_date) {
+                        updates.status_start_date = format(new Date(), "yyyy-MM-dd");
+                      }
+                    } else {
+                      updates.status_start_date = null;
+                      updates.status_end_date = null;
+                      updates.status_notes = null;
+                    }
+                    setVehicleForm({ ...vehicleForm, ...updates });
+                    setStatusConflictConfirmed(false);
+                    setStatusConflictWarning(null);
+                    setRentedBlockMessage(null);
+                  }}
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -1011,6 +1025,102 @@ const Fleet = () => {
                   </SelectContent>
                 </Select>
               </div>
+              {/* Status Date Range - only for maintenance/reserved */}
+              {(vehicleForm.status === "maintenance" || vehicleForm.status === "reserved") && (
+                <div className="space-y-3 rounded-lg border bg-muted/50 p-3">
+                  <p className="text-sm font-medium">
+                    {vehicleForm.status === "maintenance" ? "🔧 Maintenance Period" : "🔒 Reserved Period"}
+                  </p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Start Date</Label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button variant="outline" className={cn("w-full justify-start text-left font-normal text-sm h-9", !vehicleForm.status_start_date && "text-muted-foreground")}>
+                            <CalendarIcon className="mr-2 h-3.5 w-3.5" />
+                            {vehicleForm.status_start_date ? format(parseISO(vehicleForm.status_start_date), "MMM d, yyyy") : "Today"}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={vehicleForm.status_start_date ? parseISO(vehicleForm.status_start_date) : new Date()}
+                            onSelect={(date) => {
+                              if (date) {
+                                setVehicleForm({ ...vehicleForm, status_start_date: format(date, "yyyy-MM-dd") });
+                              }
+                            }}
+                            className="pointer-events-auto"
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">End Date <span className="text-muted-foreground">(optional)</span></Label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button variant="outline" className={cn("w-full justify-start text-left font-normal text-sm h-9", !vehicleForm.status_end_date && "text-muted-foreground")}>
+                            <CalendarIcon className="mr-2 h-3.5 w-3.5" />
+                            {vehicleForm.status_end_date ? format(parseISO(vehicleForm.status_end_date), "MMM d, yyyy") : "No end date"}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={vehicleForm.status_end_date ? parseISO(vehicleForm.status_end_date) : undefined}
+                            onSelect={(date) => {
+                              if (date) {
+                                setVehicleForm({ ...vehicleForm, status_end_date: format(date, "yyyy-MM-dd") });
+                              }
+                            }}
+                            disabled={(date) => vehicleForm.status_start_date ? date < parseISO(vehicleForm.status_start_date) : false}
+                            className="pointer-events-auto"
+                          />
+                        </PopoverContent>
+                      </Popover>
+                      {vehicleForm.status_end_date && (
+                        <button
+                          type="button"
+                          className="text-xs text-muted-foreground hover:text-foreground"
+                          onClick={() => setVehicleForm({ ...vehicleForm, status_end_date: null })}
+                        >
+                          Clear end date
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {/* Validation: end < start */}
+                  {vehicleForm.status_end_date && vehicleForm.status_start_date && vehicleForm.status_end_date < vehicleForm.status_start_date && (
+                    <p className="text-xs text-destructive flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" /> End date must be on or after start date
+                    </p>
+                  )}
+                  {/* Warning: end date in the past */}
+                  {vehicleForm.status_end_date && isBefore(parseISO(vehicleForm.status_end_date), new Date()) && !isToday(parseISO(vehicleForm.status_end_date)) && (
+                    <p className="text-xs text-warning flex items-center gap-1">
+                      <AlertTriangle className="h-3 w-3" /> End date is in the past — vehicle will be marked available immediately.
+                    </p>
+                  )}
+                  <div className="space-y-1">
+                    <Label className="text-xs">Notes <span className="text-muted-foreground">(optional, max 200 chars)</span></Label>
+                    <Input
+                      value={vehicleForm.status_notes || ""}
+                      onChange={(e) => setVehicleForm({ ...vehicleForm, status_notes: e.target.value.slice(0, 200) || null })}
+                      placeholder="e.g., Engine repair at dealer"
+                      maxLength={200}
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Leave end date blank if the duration is unknown.
+                  </p>
+                </div>
+              )}
+              {/* Rented block error */}
+              {rentedBlockMessage && (
+                <div className="rounded-lg border border-destructive bg-destructive/10 p-3">
+                  <p className="text-sm text-destructive">{rentedBlockMessage}</p>
+                </div>
+              )}
               {vehicleForm.status === "sold" && (
                 <div className="space-y-2">
                   <Label>{t("fleet.soldAmount")} *</Label>
