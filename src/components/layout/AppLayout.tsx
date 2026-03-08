@@ -24,6 +24,7 @@ import {
   X as XIcon,
   Loader2,
   Tag,
+  BarChart2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -192,6 +193,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     { titleKey: "nav.clients", href: `${basePath}/clients`, icon: Users },
     { titleKey: "nav.invoices", href: `${basePath}/invoices`, icon: Receipt },
     { titleKey: "Coupons", href: `${basePath}/coupons`, icon: Tag },
+    { titleKey: "Analytics", href: `${basePath}/analytics`, icon: BarChart2 },
     { titleKey: "nav.damageReports", href: `${basePath}/damage-reports`, icon: AlertTriangle },
     { titleKey: "nav.settings", href: `${basePath}/settings`, icon: Settings },
     { titleKey: "nav.website", href: viewWebsiteHref, icon: Globe, external: true },
@@ -302,7 +304,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 
           <nav aria-label={t("nav.adminMenu", "Admin menu")} className="flex flex-col gap-1 p-3">
             {navItems.map((item) => {
-              const isActive = location.pathname === item.href;
+              const isActive = location.pathname === item.href || (item.href !== basePath && location.pathname.startsWith(item.href + '/'));
               const Icon = item.icon;
               if (item.external) {
                 return (
@@ -371,7 +373,7 @@ export function AppLayout({ children }: AppLayoutProps) {
             </DrawerHeader>
             <nav aria-label={t("nav.mobileMenu", "Mobile menu")} className="flex flex-col gap-1 p-4">
               {navItems.map((item) => {
-                const isActive = location.pathname === item.href;
+                const isActive = location.pathname === item.href || (item.href !== basePath && location.pathname.startsWith(item.href + '/'));
                 const Icon = item.icon;
                 if (item.external) {
                   return (
