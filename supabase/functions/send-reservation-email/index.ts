@@ -20,7 +20,7 @@ interface EmailRequest {
   recipientEmail?: string;
   customEmail?: CustomEmail;
   displayCurrency?: string;
-  emailType?: "confirmation" | "cancellation";
+  emailType?: "confirmation" | "cancellation" | "modification";
   billerEmail?: string;
   generateOnly?: boolean;
   documentType?: "invoice" | "merged" | "contract" | "settlement" | "damage";
@@ -2101,9 +2101,21 @@ serve(async (req) => {
     <h1 style="margin: 0; color: #2563eb; font-size: 24px;">${companyName}</h1>
   </div>
 
+  ${emailType === "modification" ? `
+  <div style="background: #dbeafe; border-left: 4px solid #2563eb; padding: 15px 20px; border-radius: 8px; margin: 20px 0;">
+    <p style="margin: 0; font-weight: bold; color: #1e40af; font-size: 16px;">📝 Your reservation has been updated</p>
+    <p style="margin: 8px 0 0 0; color: #1e3a8a; font-size: 14px;">
+      Changes have been made to your reservation. Please review the updated details below and find your updated rental documents attached.
+    </p>
+  </div>
+  ` : ""}
+
   <div style="padding: 20px 0;">
     <p>Dear ${client?.first_name || "Customer"},</p>
-    <p>Thank you for your reservation! Please find your rental documents attached${isMergedMode ? " as a combined PDF document" : " as separate PDF documents"}.</p>
+    <p>${emailType === "modification"
+      ? `Your reservation has been updated. Please find your updated rental documents attached${isMergedMode ? " as a combined PDF document" : " as separate PDF documents"}.`
+      : `Thank you for your reservation! Please find your rental documents attached${isMergedMode ? " as a combined PDF document" : " as separate PDF documents"}.`
+    }</p>
   </div>
 
   <div style="background: #f8fafc; border-radius: 8px; padding: 20px; margin: 20px 0;">
@@ -2337,7 +2349,9 @@ serve(async (req) => {
     const emailOptions: any = {
       from: `${emailSenderName} <noreply@suavecars.com>`,
       to: billerEmail ? [billerEmail] : [targetEmail],
-      subject: `Rental Documents - ${reservation.reservation_number}`,
+      subject: emailType === "modification"
+        ? `Reservation Updated — ${reservation.reservation_number}`
+        : `Rental Documents - ${reservation.reservation_number}`,
       html: emailHtml,
       attachments,
     };
@@ -2388,11 +2402,11 @@ serve(async (req) => {
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
   <div style="text-align: center; padding: 20px 0; border-bottom: 2px solid #2563eb;">
-    <h1 style="margin: 0; color: #2563eb; font-size: 24px;">New Reservation</h1>
+    <h1 style="margin: 0; color: #2563eb; font-size: 24px;">${emailType === "modification" ? "Reservation Updated" : "New Reservation"}</h1>
   </div>
 
   <div style="padding: 20px 0;">
-    <p>A new reservation has been created.</p>
+    <p>${emailType === "modification" ? "A reservation has been updated." : "A new reservation has been created."}</p>
   </div>
 
   <div style="background: #f8fafc; border-radius: 8px; padding: 20px; margin: 20px 0;">
@@ -2451,7 +2465,9 @@ serve(async (req) => {
         await resend.emails.send({
           from: `${emailSenderName} <noreply@suavecars.com>`,
           to: [emailReplyTo],
-          subject: `New Reservation: ${clientName} — ${reservation.reservation_number}`,
+          subject: emailType === "modification"
+            ? `Reservation Updated: ${clientName} — ${reservation.reservation_number}`
+            : `New Reservation: ${clientName} — ${reservation.reservation_number}`,
           html: adminHtml,
         });
         console.log("Admin notification sent to:", emailReplyTo);
