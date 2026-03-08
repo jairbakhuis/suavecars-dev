@@ -302,10 +302,21 @@ const Invoices = () => {
           tax_amount: isDamageInvoice ? 0 : (form.tax_amount || null),
           discount_amount: isDamageInvoice && damageFormValues ? damageFormValues.depositApplied : (form.discount_amount || null),
           total_amount: calculateTotal(),
-          amount_paid: form.payment_status === "paid" ? calculateTotal() : 0,
-          payment_status: form.payment_status,
+          amount_paid: form.payment_status === "paid" 
+            ? calculateTotal() 
+            : ((isDamageInvoice || form.invoice_type === "fuel") && damageFormValues?.depositApplied 
+              ? Math.min(damageFormValues.depositApplied, calculateTotal()) 
+              : 0),
+          payment_status: form.payment_status === "paid" 
+            ? "paid" 
+            : ((isDamageInvoice || form.invoice_type === "fuel") && damageFormValues?.depositApplied && damageFormValues.depositApplied >= calculateTotal() 
+              ? "paid" 
+              : (isDamageInvoice || form.invoice_type === "fuel") && damageFormValues?.depositApplied && damageFormValues.depositApplied > 0 
+                ? "partial" 
+                : form.payment_status),
           due_date: null,
-          paid_at: form.payment_status === "paid" ? new Date().toISOString() : null,
+          paid_at: form.payment_status === "paid" || ((isDamageInvoice || form.invoice_type === "fuel") && damageFormValues?.depositApplied && damageFormValues.depositApplied >= calculateTotal())
+            ? new Date().toISOString() : null,
           payment_method: form.payment_method || null,
           notes: isDamageInvoice && damageFormValues?.refundAmount 
             ? `Damage invoice. Refund due to customer: $${damageFormValues.refundAmount.toFixed(2)}` 
