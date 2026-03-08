@@ -40,7 +40,7 @@ export interface PeriodComparison {
 }
 
 function groupTimeSeries(
-  reservations: any[], invoices: any[],
+  reservations: ReservationRow[], invoices: InvoiceRow[],
   dateRange: DateRange, granularity: "daily" | "weekly" | "monthly"
 ): TimeSeriesPoint[] {
   let intervals: Date[];
