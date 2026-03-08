@@ -2,6 +2,8 @@ import { useRentalExtras } from "@/hooks/use-rental-extras";
 import { useVehicles } from "@/hooks/use-vehicles";
 import { useCarModels } from "@/hooks/use-car-models";
 import { useLocations } from "@/hooks/use-locations";
+import { useCustomerExceptions } from "@/hooks/use-customer-exceptions";
+import { resolveCustomerPrice } from "@/lib/customer-exception-utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +22,7 @@ import { combineDateAndTime } from "@/lib/date-time-utils";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { Minus, Plus, Shield, Wrench, Sparkles, DollarSign, Percent, Tag, Trash2 } from "lucide-react";
 import { StepProps, SelectedExtra, DiscountType, DiscountTarget, DiscountConfig, initialDiscountConfig } from "./types";
+import { useTranslation } from "react-i18next";
 
 const categoryIcons: Record<string, React.ReactNode> = {
   insurance: <Shield className="h-4 w-4" />,
@@ -36,11 +39,13 @@ const categoryLabels: Record<string, string> = {
 };
 
 export function ExtrasSelectionStep({ state, setState }: StepProps) {
+  const { t } = useTranslation();
   const { data: extras = [] } = useRentalExtras();
   const { data: vehicles = [] } = useVehicles();
   const { data: carModels = [] } = useCarModels();
   const { data: locations = [] } = useLocations();
   const { data: settings = [] } = useBusinessSettings();
+  const { data: customerExceptions = [] } = useCustomerExceptions(state.client_id || undefined);
 
   const gracePeriodHours = parseFloat(settings.find(s => s.key === "grace_period_hours")?.value || "0");
   const rentalDays = state.start_date && state.end_date
@@ -214,6 +219,11 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
               const hasDaily = extra.daily_rate > 0;
               const hasFlat = (extra.flat_fee || 0) > 0;
 
+              // Resolve exception pricing
+              const normalUnitPrice = hasDaily ? extra.daily_rate : (extra.flat_fee || 0);
+              const resolved = resolveCustomerPrice(customerExceptions, extra.id, normalUnitPrice);
+              const hasException = resolved.exception !== null;
+
               return (
                 <Card
                   key={extra.id}
@@ -239,18 +249,43 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
                               {extra.description}
                             </CardDescription>
                           )}
+                          {hasException && (
+                            <div className="flex items-center gap-1 mt-1 text-xs text-primary">
+                              <Tag className="h-3 w-3" />
+                              <span>{t("exceptions.specialPricingApplied", "Special pricing applied")}</span>
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div className="text-right">
-                        {hasDaily && (
-                          <Badge variant="secondary" className="text-xs">
-                            ${extra.daily_rate}/day
-                          </Badge>
-                        )}
-                        {hasFlat && (
-                          <Badge variant="outline" className="text-xs ml-1">
-                            ${extra.flat_fee} flat
-                          </Badge>
+                        {hasException ? (
+                          <div>
+                            {resolved.price === 0 ? (
+                              <Badge variant="secondary" className="text-xs bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
+                                FREE
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary" className="text-xs">
+                                ${resolved.price}{hasDaily ? "/day" : " flat"}
+                              </Badge>
+                            )}
+                            <p className="text-xs text-muted-foreground line-through mt-0.5">
+                              ${normalUnitPrice}{hasDaily ? "/day" : " flat"}
+                            </p>
+                          </div>
+                        ) : (
+                          <>
+                            {hasDaily && (
+                              <Badge variant="secondary" className="text-xs">
+                                ${extra.daily_rate}/day
+                              </Badge>
+                            )}
+                            {hasFlat && (
+                              <Badge variant="outline" className="text-xs ml-1">
+                                ${extra.flat_fee} flat
+                              </Badge>
+                            )}
+                          </>
                         )}
                       </div>
                     </div>

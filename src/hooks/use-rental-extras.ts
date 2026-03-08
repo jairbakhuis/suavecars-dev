@@ -24,6 +24,11 @@ export interface ReservationExtra {
   quantity: number;
   unit_price: number;
   total_price: number;
+  original_price?: number | null;
+  applied_price?: number | null;
+  exception_type?: string | null;
+  exception_id?: string | null;
+  savings_amount?: number | null;
   created_at: string;
   rental_extras?: RentalExtra;
 }

@@ -23,14 +23,22 @@ import {
 } from "@/hooks/use-clients";
 import { ClientDetailsDialog } from "@/components/clients/ClientDetailsDialog";
 import { WhatsAppDropdown } from "@/components/clients/WhatsAppDropdown";
-import { Plus, Trash2, Edit, Phone, Mail } from "lucide-react";
+import { useCustomerExceptionCounts } from "@/hooks/use-customer-exceptions";
+import { Plus, Trash2, Edit, Phone, Mail, Tag } from "lucide-react";
 import { toast } from "sonner";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 const Clients = () => {
   const { t } = useTranslation();
   const { data: clients = [], isLoading } = useClients();
   const createClient = useCreateClient();
   const deleteClient = useDeleteClient();
+  const { data: exceptionCounts } = useCustomerExceptionCounts();
 
   const clientFilters: FilterConfig[] = [
     {
@@ -133,11 +141,38 @@ const Clients = () => {
   const columns = [
     {
       header: t("common.name"),
-      cell: (row: Client) => (
-        <div className="font-medium">
-          {row.first_name} {row.last_name}
-        </div>
-      ),
+      cell: (row: Client) => {
+        const count = exceptionCounts?.get(row.id) || 0;
+        return (
+          <div className="flex items-center gap-2">
+            <span className="font-medium">
+              {row.first_name} {row.last_name}
+            </span>
+            {count > 0 && (
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span
+                      className="inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full bg-primary/10 text-primary cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedClient(row);
+                        setDetailsOpen(true);
+                      }}
+                    >
+                      <Tag className="h-3 w-3" />
+                      {count}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>{count} special pricing exception(s)</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            )}
+          </div>
+        );
+      },
       sortable: true,
       sortFn: (a: Client, b: Client) => {
         const aName = `${a.first_name} ${a.last_name}`;

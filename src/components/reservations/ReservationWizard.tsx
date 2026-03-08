@@ -13,8 +13,10 @@ import { ContractPreviewStep } from "./wizard/ContractPreviewStep";
 import { ConfirmationStep } from "./wizard/ConfirmationStep";
 import { WizardState, initialWizardState } from "./wizard/types";
 import { useCreateReservation } from "@/hooks/use-reservations";
+import { useCustomerExceptions } from "@/hooks/use-customer-exceptions";
+import { resolveCustomerPrice } from "@/lib/customer-exception-utils";
 import { useCreateContract } from "@/hooks/use-contracts";
-import { useAddReservationExtra } from "@/hooks/use-rental-extras";
+import { useAddReservationExtra, useRentalExtras } from "@/hooks/use-rental-extras";
 import { useCreateInvoice } from "@/hooks/use-invoices";
 import { useVehicles } from "@/hooks/use-vehicles";
 import { useCarModels } from "@/hooks/use-car-models";
@@ -55,6 +57,8 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
   const { data: clients = [] } = useClients();
   const { data: seasons = [] } = useActiveSeasons();
   const { data: settings = [] } = useBusinessSettings();
+  const { data: customerExceptions = [] } = useCustomerExceptions(state.client_id || undefined);
+  const { data: rentalExtras = [] } = useRentalExtras();
 
   const handleClose = () => {
     setState(initialWizardState);
@@ -249,15 +253,28 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         }
       }
 
-      // 3. Add selected extras
+      // 3. Add selected extras with exception snapshots
       for (const extra of state.selectedExtras) {
+        // Resolve exception for this extra
+        const rentalExtra = rentalExtras.find(re => re.id === extra.extra_id);
+        const normalUnitPrice = rentalExtra
+          ? (rentalExtra.daily_rate > 0 ? rentalExtra.daily_rate : (rentalExtra.flat_fee || 0))
+          : extra.unit_price;
+        const resolved = resolveCustomerPrice(customerExceptions, extra.extra_id, normalUnitPrice);
+        const hasException = resolved.exception !== null;
+
         await addReservationExtra.mutateAsync({
           reservation_id: reservation.id,
           rental_extra_id: extra.extra_id,
           quantity: extra.quantity,
           unit_price: extra.unit_price,
           total_price: extra.total_price,
-        });
+          original_price: hasException ? normalUnitPrice : null,
+          applied_price: hasException ? resolved.price : null,
+          exception_type: hasException ? resolved.exception!.exception_type : null,
+          exception_id: hasException ? resolved.exception!.id : null,
+          savings_amount: hasException ? resolved.savings : null,
+        } as any);
       }
 
       // 4. Create contract (signature will be collected later)

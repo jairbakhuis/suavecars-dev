@@ -29,6 +29,7 @@ import { useDamageReports } from "@/hooks/use-damage-reports";
 import { useCommunicationReminders } from "@/hooks/use-communication-reminders";
 import { ReservationDocumentsCard } from "./ReservationDocumentsCard";
 import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
+import { CustomerExceptionsTab } from "./CustomerExceptionsTab";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -290,11 +291,12 @@ export function ClientDetailsDialog({
         </DialogHeader>
 
         <Tabs defaultValue="details" className="flex-1 overflow-hidden flex flex-col">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="details">Client Details</TabsTrigger>
             <TabsTrigger value="history">
               Reservations ({clientReservations.length})
             </TabsTrigger>
+            <TabsTrigger value="exceptions">Special Pricing</TabsTrigger>
           </TabsList>
 
           <TabsContent value="details" className="flex-1 overflow-y-auto space-y-4 mt-4">
@@ -686,6 +688,13 @@ export function ClientDetailsDialog({
                 );
               })
             )}
+          </TabsContent>
+
+          <TabsContent value="exceptions" className="flex-1 overflow-y-auto mt-4">
+            <CustomerExceptionsTab
+              clientId={client.id}
+              clientName={`${client.first_name} ${client.last_name}`}
+            />
           </TabsContent>
         </Tabs>
 
