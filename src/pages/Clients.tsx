@@ -314,6 +314,16 @@ const Clients = () => {
                     }
                   />
                 </div>
+                <div className="space-y-2">
+                  <Label>{t("clients.dateOfBirth", "Date of Birth")}</Label>
+                  <Input
+                    type="date"
+                    value={form.date_of_birth}
+                    onChange={(e) =>
+                      setForm({ ...form, date_of_birth: e.target.value })
+                    }
+                  />
+                </div>
               <div className="space-y-2">
                 <Label>{t("common.notes")}</Label>
                 <Textarea
