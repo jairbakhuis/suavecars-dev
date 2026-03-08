@@ -98,6 +98,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
     <>
       <DayPicker
         mode="range"
+        defaultMonth={dateRange?.from || new Date()}
         selected={dateRange}
         onSelect={(range) => {
           if (!range?.from) { setDateRange(undefined); return; }
