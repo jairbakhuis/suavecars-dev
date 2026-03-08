@@ -315,7 +315,8 @@ export default function Checkout() {
       const extrasTotal = extrasWithPrices.reduce((sum, e) => sum + e.price, 0);
       const pickupFee = selectedLocation?.pickup_fee || 0;
       const subtotalAmount = rentalTotal + extrasTotal + pickupFee;
-      const taxResult = calculateTax(subtotalAmount, taxRate, ratesIncludeTax);
+      const couponDiscountAmount = appliedCoupon?.valid ? (appliedCoupon.discount_amount || 0) : 0;
+      const taxResult = calculateTax(subtotalAmount - couponDiscountAmount, taxRate, ratesIncludeTax);
       const taxAmount = taxResult.taxAmount;
       const totalAmount = taxResult.total;
 
@@ -330,6 +331,10 @@ export default function Checkout() {
         end_date: returnDate.toISOString(),
         daily_rate: dailyRate,
         total_amount: totalAmount,
+        subtotal_before_discount: subtotalAmount,
+        coupon_id: appliedCoupon?.valid ? appliedCoupon.coupon_id : null,
+        coupon_code: appliedCoupon?.valid ? appliedCoupon.coupon_code : null,
+        coupon_discount_amount: couponDiscountAmount > 0 ? couponDiscountAmount : null,
         deposit_amount: globalDepositAmount,
         pickup_location_id: locationId || null,
         return_location_id: effectiveReturnLocationId || null,
