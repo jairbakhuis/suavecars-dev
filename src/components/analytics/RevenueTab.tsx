@@ -76,7 +76,7 @@ export function RevenueTab() {
                   <XAxis dataKey="date" tick={{ fontSize: 10 }} angle={-30} textAnchor="end" height={50} />
                   <YAxis tick={{ fontSize: 11 }} />
                   <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
-                    formatter={(v: number, name: string) => [fmtCurrency(v), name === "rental" ? "Base Rental" : name === "extras" ? "Extras" : "Discounts"]} />
+                    formatter={(v: number, name: string) => [fmtCurrency(v), name]} />
                   <Legend />
                   <Bar dataKey="rental" stackId="rev" fill="hsl(var(--chart-1))" radius={[0, 0, 0, 0]} animationDuration={400} name="Base Rental" />
                   <Bar dataKey="extras" stackId="rev" fill="hsl(var(--chart-2))" radius={[4, 4, 0, 0]} animationDuration={400} name="Extras" />
