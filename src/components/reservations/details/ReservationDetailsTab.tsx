@@ -796,7 +796,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     setSendingUpdateEmail(true);
     try {
       await supabase.functions.invoke("send-reservation-email", {
-        body: { reservationId: reservation.id },
+        body: { reservationId: reservation.id, emailType: "modification" },
       });
       toast.success("Update confirmation email sent to customer");
     } catch {
