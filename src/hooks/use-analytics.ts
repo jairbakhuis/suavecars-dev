@@ -174,13 +174,13 @@ export function useAnalyticsOverview(dateRange: DateRange, granularity: "daily" 
 
       // Recent activity (last 10 reservations + clients combined)
       const recentActivity: ActivityItem[] = [
-        ...reservations.slice(0, 10).map((r: any) => ({
+        ...reservations.slice(0, 10).map((r) => ({
           type: r.status === "cancelled" ? "cancelled" : r.status === "confirmed" ? "confirmed" : "new_booking",
           description: `Reservation ${r.status}`,
           timestamp: r.created_at,
           id: r.id,
         })),
-        ...clients.slice(0, 5).map((c: any) => ({
+        ...clients.slice(0, 5).map((c) => ({
           type: "new_customer",
           description: `New customer: ${c.first_name} ${c.last_name}`,
           timestamp: c.created_at,
