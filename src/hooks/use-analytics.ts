@@ -272,10 +272,10 @@ export function useRevenueAnalytics(dateRange: DateRange, granularity: "daily" |
           .eq("tenant_id", tenantId!),
       ]);
 
-      const invoices = invResult.data || [];
-      const reservations = resResult.data || [];
-      const allExtras = extrasResult.data || [];
-      const vehicles = vehicleResult.data || [];
+      const invoices = (invResult.data || []) as unknown as InvoiceRow[];
+      const reservations = (resResult.data || []) as unknown as ReservationRow[];
+      const allExtras = (extrasResult.data || []) as unknown as ReservationExtraRow[];
+      const vehicles = (vehicleResult.data || []) as unknown as VehicleWithModel[];
       const resIds = new Set(reservations.map((r: any) => r.id));
       const periodExtras = allExtras.filter((e: any) => resIds.has(e.reservation_id));
 
