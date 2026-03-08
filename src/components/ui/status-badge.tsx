@@ -81,6 +81,7 @@ export function getStatusVariant(status: string): StatusBadgeProps["variant"] {
     minor: "minor",
     moderate: "moderate",
     severe: "severe",
+    sold: "sold",
     trial: "trial",
     suspended: "suspended",
   };

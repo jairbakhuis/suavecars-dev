@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 
-export type VehicleStatus = "available" | "rented" | "maintenance" | "reserved";
+export type VehicleStatus = "available" | "rented" | "maintenance" | "reserved" | "sold";
 
 export interface Vehicle {
   id: string;
@@ -19,6 +19,8 @@ export interface Vehicle {
   tenant_id: string | null;
   created_at: string;
   updated_at: string;
+  sold_amount: number | null;
+  sold_at: string | null;
   car_models?: any;
 }
 
