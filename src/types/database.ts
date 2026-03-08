@@ -29,16 +29,17 @@ export interface ReservationRow {
   id: string;
   status: string;
   total_amount: number;
-  daily_rate: number;
   vehicle_id: string;
   client_id: string;
   created_at: string;
   start_date: string;
   end_date: string;
+  daily_rate?: number;
   coupon_code?: string | null;
   coupon_discount_amount?: number | null;
   subtotal_before_discount?: number | null;
   reservation_number?: string;
+  notes?: string | null;
   vehicles?: VehicleWithModel | null;
 }
 
