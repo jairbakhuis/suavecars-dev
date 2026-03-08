@@ -673,6 +673,7 @@ export function ClientDetailsDialog({
                               companyEmail,
                               customTemplate,
                               taxRate,
+                              ratesIncludeTax,
                               currencyCode,
                               kvk: companyKvk,
                               cribNumber: companyCrib,
