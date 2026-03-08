@@ -589,6 +589,7 @@ const Dashboard = () => {
           activeReservations={activeReservations}
           totalReservations={reservations.length}
           totalClients={clients.length}
+          totalCouponDiscounts={financials.totalCouponDiscounts}
           isLoading={vehiclesLoading || reservationsLoading}
         />
       </div>
