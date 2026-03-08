@@ -527,7 +527,7 @@ export function InvoiceDetailsDialog({
                         id="deposit-received"
                         checked={depositReceived}
                         onCheckedChange={handleDepositToggle}
-                        disabled={updateReservation.isPending || !canEditInvoice}
+                        disabled={updateReservation.isPending || !canRecordPayments}
                       />
                       <Label htmlFor="deposit-received" className="font-medium">
                         Received
