@@ -264,6 +264,7 @@ const Dashboard = () => {
         vehicles: Array<{
           vehicleId: string;
           licensePlate: string;
+          confirmedDays: number;
           rentedDays: number;
           maintenanceDays: number;
           totalDays: number;
@@ -277,18 +278,27 @@ const Dashboard = () => {
       const brand = v.car_models?.brand || "Unknown";
       const model = v.car_models?.model || "Unknown";
 
-      const rented = vehicleRentedDays.get(v.id)?.size || 0;
-      // Exclude days already counted as rented from maintenance
+      const rentedSet = vehicleRentedDays.get(v.id) || new Set<string>();
+      const confirmedSet = vehicleConfirmedDays.get(v.id) || new Set<string>();
+      
+      // Remove confirmed days that overlap with rented days (avoid double counting)
+      const confirmedOnly = new Set<string>();
+      confirmedSet.forEach((d) => {
+        if (!rentedSet.has(d)) confirmedOnly.add(d);
+      });
+
+      const allBookedDays = new Set([...rentedSet, ...confirmedOnly]);
+
+      // Exclude days already booked from maintenance
       const maintenanceSet = vehicleMaintenanceDays.get(v.id);
-      const rentedSet = vehicleRentedDays.get(v.id);
       let maintenanceOnly = 0;
       if (maintenanceSet) {
         maintenanceSet.forEach((d) => {
-          if (!rentedSet?.has(d)) maintenanceOnly++;
+          if (!allBookedDays.has(d)) maintenanceOnly++;
         });
       }
 
-      const occupiedDays = rented + maintenanceOnly;
+      const occupiedDays = rentedSet.size + confirmedOnly.size + maintenanceOnly;
       const occupancy = totalDaysInPeriod > 0 ? (occupiedDays / totalDaysInPeriod) * 100 : 0;
 
       if (!modelMap.has(modelId)) {
@@ -297,7 +307,8 @@ const Dashboard = () => {
       modelMap.get(modelId)!.vehicles.push({
         vehicleId: v.id,
         licensePlate: v.license_plate,
-        rentedDays: rented,
+        confirmedDays: confirmedOnly.size,
+        rentedDays: rentedSet.size,
         maintenanceDays: maintenanceOnly,
         totalDays: totalDaysInPeriod,
         occupancy,
