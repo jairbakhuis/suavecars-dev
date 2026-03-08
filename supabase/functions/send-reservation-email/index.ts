@@ -1298,6 +1298,17 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     }
   }
 
+  // Tax-inclusive note (merged)
+  if (invoiceData.ratesIncludeTax && invoiceData.taxRate > 0) {
+    y += 2;
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`All rates are inclusive of ${invoiceData.taxRate}% tax`, margin, y);
+    doc.setFont("helvetica", "normal");
+    y += 6;
+  }
+
   if (invoiceData.depositEnabled && invoiceData.depositAmount > 0) {
     y += 4;
     doc.setFontSize(8);
