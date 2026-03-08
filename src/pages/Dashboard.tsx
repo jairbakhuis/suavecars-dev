@@ -223,7 +223,7 @@ const Dashboard = () => {
     // Count rented days per vehicle
     const vehicleRentedDays = new Map<string, Set<string>>();
     reservations
-      .filter((r) => r.status !== "cancelled")
+      .filter((r) => r.status === "confirmed")
       .forEach((r) => {
         const rStart = max([new Date(r.start_date), periodStart]);
         const rEnd = min([new Date(r.end_date), periodEnd]);
