@@ -14,19 +14,30 @@ serve(async (req) => {
   }
 
   try {
-    const supabaseClient = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_ANON_KEY")!,
-      { global: { headers: { Authorization: req.headers.get("Authorization")! } } }
-    );
-
-    const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
-    if (userError || !user) {
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
+    const token = authHeader.replace("Bearer ", "");
+
+    const supabaseClient = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+      { global: { headers: { Authorization: authHeader } } }
+    );
+
+    const { data: userData, error: userError } = await supabaseClient.auth.getUser(token);
+    if (userError || !userData.user) {
+      console.error("Auth error:", userError?.message);
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const user = userData.user;
     const userId = user.id;
     const body = await req.json();
     const { tenantId, action, accountId } = body;
@@ -37,20 +48,23 @@ serve(async (req) => {
       });
     }
 
-    // Verify user has access to tenant
+    // Verify user has access to tenant using service role (bypasses RLS)
     const adminClient = createClient(
       Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      { auth: { autoRefreshToken: false, persistSession: false } }
     );
 
-    // Check tenant_users (new RBAC system) OR tenant_memberships (legacy) OR super_admin
-    const { data: tenantUser } = await adminClient
+    // Check tenant_users (new RBAC system)
+    const { data: tenantUser, error: tuError } = await adminClient
       .from("tenant_users")
-      .select("id, role_id, roles(name)")
+      .select("id")
       .eq("user_id", userId)
       .eq("tenant_id", tenantId)
       .eq("is_active", true)
       .maybeSingle();
+
+    console.log("tenant_users check:", { userId, tenantId, found: !!tenantUser, error: tuError?.message });
 
     // Also check legacy tenant_memberships as fallback
     const { data: legacyMembership } = await adminClient
@@ -60,6 +74,8 @@ serve(async (req) => {
       .eq("tenant_id", tenantId)
       .maybeSingle();
 
+    console.log("legacy membership check:", { found: !!legacyMembership, role: legacyMembership?.role });
+
     // Check if user is super_admin
     const { data: superAdmin } = await adminClient
       .from("user_roles")
@@ -68,9 +84,12 @@ serve(async (req) => {
       .eq("role", "super_admin")
       .maybeSingle();
 
+    console.log("super_admin check:", { found: !!superAdmin });
+
     const hasAccess = !!tenantUser || !!legacyMembership || !!superAdmin;
 
     if (!hasAccess) {
+      console.error("Permission denied for user:", userId, "tenant:", tenantId);
       return new Response(JSON.stringify({ error: "Insufficient permissions" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
