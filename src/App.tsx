@@ -22,6 +22,7 @@ import Contracts from "./pages/Contracts";
 import Invoices from "./pages/Invoices";
 import DamageReports from "./pages/DamageReports";
 import Coupons from "./pages/Coupons";
+import Analytics from "./pages/Analytics";
 import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
 import Auth from "./pages/admin/Auth";
