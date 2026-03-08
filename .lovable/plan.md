@@ -1,32 +1,47 @@
 
 
-## Issue Analysis
+## Plan: Add Vehicle Occupancy Report to Dashboard
 
-Three problems identified:
+### Overview
+Add an occupancy percentage breakdown per vehicle (and grouped by car model) to the dashboard, alongside the existing revenue breakdown. The occupancy calculates what percentage of days in the selected period each vehicle was rented or in maintenance vs. total days available.
 
-1. **Email not sent to biller**: The `ConfirmationStep` passes `recipientEmail` (client email) to `send-reservation-email`, but the biller routing logic in the edge function correctly reads from `reservation.has_separate_biller`. However, the `recipientEmail` value overrides `client.email` via `targetEmail`, and the biller logic at line ~2091 works correctly. The real issue: `recipientEmail` is set to the editable email field value (which defaults to client email), and this becomes `targetEmail`. The biller logic then sends TO biller and CC's `targetEmail`. This should work — but need to verify the reservation actually has `has_separate_biller=true` stored. The confirmation step should also explicitly pass `billerEmail` for redundancy.
+### Calculation Logic
+For each vehicle, using the current month as the period:
+- **Rented days**: Count days covered by non-cancelled reservations (overlapping days within the period)
+- **Maintenance days**: Count days the vehicle had status "maintenance" — approximated from maintenance records' service dates, or from reservations where vehicle was unavailable. Since we don't track maintenance date ranges in the DB, we'll use the vehicle's current `status === 'maintenance'` as a flag and count maintenance records' service dates as single-day events
+- **Total days in period**: Days in the current month (up to today if current month)
+- **Occupancy % = (rented days + maintenance days) / total days × 100**
 
-2. **Edge function Invoice PDF missing biller section**: The `generateInvoicePDF` function (lines 388-415) in the edge function has no biller information at all — just "RENTER INFORMATION".
+### Technical Changes
 
-3. **Client-side Invoice PDF**: Already has biller info as "BILL TO" above renter (lines 236-260 of `invoice-pdf-generator.ts`), but user wants it as a section **below** renter information, not above.
+**1. New component: `src/components/dashboard/DashboardOccupancyBreakdown.tsx`**
+- Similar accordion structure to `DashboardRevenueBreakdown`
+- Shows per-model occupancy (average across vehicles) with expand to see per-vehicle
+- Each vehicle row shows: license plate, rented days, maintenance days, occupancy % with a progress bar
+- Color coding: green (>75%), yellow (50-75%), red (<50%)
 
-## Plan
+**2. Update `src/pages/Dashboard.tsx`**
+- Add a `useMemo` block to calculate occupancy data per vehicle:
+  - For each vehicle, iterate through non-cancelled reservations, count overlapping days within the current month
+  - Use maintenance records to count maintenance days (service_date within period)
+  - Calculate occupancy percentage
+- Group by car model (same pattern as `modelFinancials`)
+- Pass data to new `DashboardOccupancyBreakdown` component
+- Render it below the revenue breakdown
 
-### 1. Fix email sending to include biller explicitly
-- **`src/components/reservations/wizard/ConfirmationStep.tsx`**: Pass `billerEmail` in the function invoke body when `has_separate_biller` is true.
+**3. Data structure passed to component:**
+```text
+ModelOccupancy {
+  modelId, brand, model,
+  avgOccupancy: number,
+  vehicles: [{
+    vehicleId, licensePlate,
+    rentedDays, maintenanceDays, totalDays,
+    occupancy: number (percentage)
+  }]
+}
+```
 
-### 2. Add biller section to edge function Invoice PDF
-- **`supabase/functions/send-reservation-email/index.ts`**:
-  - Update `generateInvoicePDF` function signature to accept biller fields (`billerName`, `billerEmail`, `billerAddress`, `hasSeparateBiller`).
-  - Add a "BILLER INFORMATION" section below "RENTER INFORMATION" when biller exists, showing Company/Name, Email, and Address.
-  - Update the caller to pass biller data from the reservation record.
-
-### 3. Move biller section in client-side Invoice PDF
-- **`src/lib/invoice-pdf-generator.ts`**: Move the "BILL TO" section from above renter to **below** renter as "BILLER INFORMATION", showing Company, Email, Address in the same style as renter info.
-
-### 4. Add biller section to settlement PDF
-- Same file (`invoice-pdf-generator.ts`): The settlement type uses the same `generateInvoicePdf` function, so the biller section will automatically apply there too.
-
-### 5. Add biller section to edge function email HTML
-- **`supabase/functions/send-reservation-email/index.ts`**: Add a "Biller" section in the confirmation email HTML body when a separate biller exists.
+### UI Layout
+The new card will appear below the Revenue Breakdown card, with the same accordion expand/collapse pattern. Each model row shows the model name, vehicle count, and average occupancy badge. Expanded view shows per-vehicle bars.
 
