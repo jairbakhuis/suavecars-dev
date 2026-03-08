@@ -30,7 +30,7 @@ import { toast } from "sonner";
 
 interface ClientInfoTabProps {
   client: Client | undefined;
-  reservation?: { id: string; communication_preference?: string; [key: string]: unknown };
+  reservation?: Reservation;
   onUpdate: () => void;
 }
 
