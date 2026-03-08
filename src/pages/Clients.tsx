@@ -38,6 +38,7 @@ const Clients = () => {
   const { data: clients = [], isLoading } = useClients();
   const createClient = useCreateClient();
   const deleteClient = useDeleteClient();
+  const { data: exceptionCounts } = useCustomerExceptionCounts();
 
   const clientFilters: FilterConfig[] = [
     {
