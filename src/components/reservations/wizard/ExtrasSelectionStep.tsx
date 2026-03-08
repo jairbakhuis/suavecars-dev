@@ -39,11 +39,13 @@ const categoryLabels: Record<string, string> = {
 };
 
 export function ExtrasSelectionStep({ state, setState }: StepProps) {
+  const { t } = useTranslation();
   const { data: extras = [] } = useRentalExtras();
   const { data: vehicles = [] } = useVehicles();
   const { data: carModels = [] } = useCarModels();
   const { data: locations = [] } = useLocations();
   const { data: settings = [] } = useBusinessSettings();
+  const { data: customerExceptions = [] } = useCustomerExceptions(state.client_id || undefined);
 
   const gracePeriodHours = parseFloat(settings.find(s => s.key === "grace_period_hours")?.value || "0");
   const rentalDays = state.start_date && state.end_date
