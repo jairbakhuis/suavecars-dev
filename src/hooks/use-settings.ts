@@ -65,11 +65,11 @@ export function useUpdateBusinessSetting() {
         if (error) throw error;
         return data;
       } else {
-        const insertPayload: Record<string, string | boolean> = { key, value, is_public: is_public ?? false, updated_at: new Date().toISOString() };
-        if (tenantId) insertPayload.tenant_id = tenantId;
+        const insertPayload = { key, value, is_public: is_public ?? false, updated_at: new Date().toISOString(), ...(tenantId ? { tenant_id: tenantId } : {}) };
         const { data, error } = await supabase
           .from("business_settings")
-          .insert(insertPayload as Parameters<typeof supabase.from<"business_settings">>[0])
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          .insert(insertPayload as any)
           .select()
           .single();
         if (error) throw error;
