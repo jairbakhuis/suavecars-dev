@@ -191,6 +191,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     { titleKey: "nav.reservations", href: `${basePath}/reservations`, icon: Calendar },
     { titleKey: "nav.clients", href: `${basePath}/clients`, icon: Users },
     { titleKey: "nav.invoices", href: `${basePath}/invoices`, icon: Receipt },
+    { titleKey: "nav.coupons", href: `${basePath}/coupons`, icon: Tag },
     { titleKey: "nav.damageReports", href: `${basePath}/damage-reports`, icon: AlertTriangle },
     { titleKey: "nav.settings", href: `${basePath}/settings`, icon: Settings },
     { titleKey: "nav.website", href: viewWebsiteHref, icon: Globe, external: true },
