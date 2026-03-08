@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useTenant } from "@/contexts/TenantContext";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -35,6 +35,7 @@ import { downloadInvoicePdf, viewInvoicePdf } from "@/lib/invoice-pdf-generator"
 import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { supabase } from "@/integrations/supabase/client";
 import { openWhatsAppWithDocument } from "@/lib/whatsapp-utils";
+import { usePermissions } from "@/hooks/use-permissions";
 import {
   Receipt,
   DollarSign,
@@ -134,6 +135,9 @@ export function InvoiceDetailsDialog({
   const [paymentAmount, setPaymentAmount] = useState(0);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const { hasPermission } = usePermissions();
+
+  // Reset state when invoice changes
 
   // Reset state when invoice changes
   useEffect(() => {
@@ -168,6 +172,12 @@ export function InvoiceDetailsDialog({
   const reservation = invoice.reservations;
   const depositAmount = reservation?.deposit_amount || 0;
   const depositReceived = reservation?.deposit_received || false;
+
+  // Determine if invoice editing is allowed based on booking status + permissions
+  const isCompletedBooking = reservation?.status === "completed";
+  const canEditInvoice = isCompletedBooking
+    ? hasPermission("invoices.edit_completed")
+    : hasPermission("invoices.edit_active");
 
   const companyInfo = {
     name: getSetting("business_name") || tenantName || "Car Rental Company",
@@ -465,7 +475,7 @@ export function InvoiceDetailsDialog({
                       )}
                     </div>
                   </div>
-                  {invoice.payment_status !== "paid" && !isEditing && !isRecordingPayment && (
+                  {invoice.payment_status !== "paid" && !isEditing && !isRecordingPayment && canEditInvoice && (
                     <Button variant="outline" size="sm" onClick={startEditing}>
                       <Edit2 className="h-4 w-4 mr-2" />
                       Update Status
@@ -504,7 +514,7 @@ export function InvoiceDetailsDialog({
                         id="deposit-received"
                         checked={depositReceived}
                         onCheckedChange={handleDepositToggle}
-                        disabled={updateReservation.isPending}
+                        disabled={updateReservation.isPending || !canEditInvoice}
                       />
                       <Label htmlFor="deposit-received" className="font-medium">
                         Received
@@ -516,7 +526,7 @@ export function InvoiceDetailsDialog({
             )}
 
             {/* Record Payment Section */}
-            {(invoice.payment_status === "pending" || invoice.payment_status === "partial") && !isEditing && (
+            {(invoice.payment_status === "pending" || invoice.payment_status === "partial") && !isEditing && canEditInvoice && (
               <Card className="border-primary/50 bg-primary/5">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm flex items-center gap-2">
