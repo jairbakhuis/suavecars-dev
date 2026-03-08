@@ -589,9 +589,21 @@ const Fleet = () => {
     {
       header: t("common.status"),
       accessorKey: "status" as const,
-      cell: (row: typeof vehicles[0]) => (
-        <StatusBadge variant={row.status}>{t(`fleet.status.${row.status}`)}</StatusBadge>
-      ),
+      cell: (row: typeof vehicles[0]) => {
+        const effective = getEffectiveStatus(row);
+        const overdue = isStatusOverdue(row);
+        const label = getStatusBadgeLabel(row);
+        return (
+          <StatusBadge
+            variant={effective as any}
+            className={overdue ? "bg-destructive text-destructive-foreground" : undefined}
+          >
+            {effective === row.status && ["maintenance", "reserved"].includes(row.status)
+              ? label
+              : t(`fleet.status.${effective}`)}
+          </StatusBadge>
+        );
+      },
       sortable: true,
     },
     {
