@@ -9,6 +9,8 @@ import { BookingSteps } from "@/components/booking/BookingSteps";
 import { CustomerForm, CustomerFormData } from "@/components/booking/CustomerForm";
 import { ExtrasSelector } from "@/components/booking/ExtrasSelector";
 import { PriceSummary } from "@/components/booking/PriceSummary";
+import { CouponInput } from "@/components/coupons/CouponInput";
+import { CouponValidationResult } from "@/lib/coupon-utils";
 import { useDisplayCurrency } from "@/contexts/DisplayCurrencyContext";
 import { 
   usePublicVehicle, 
@@ -81,6 +83,7 @@ export default function Checkout() {
   const [billerName, setBillerName] = useState("");
   const [billerEmail, setBillerEmail] = useState("");
   const [billerAddress, setBillerAddress] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponValidationResult | null>(null);
 
   const { data: vehicle, isLoading: vehicleLoading } = usePublicVehicle(vehicleId || undefined);
   const { data: extras, isLoading: extrasLoading } = usePublicExtras();
@@ -312,7 +315,8 @@ export default function Checkout() {
       const extrasTotal = extrasWithPrices.reduce((sum, e) => sum + e.price, 0);
       const pickupFee = selectedLocation?.pickup_fee || 0;
       const subtotalAmount = rentalTotal + extrasTotal + pickupFee;
-      const taxResult = calculateTax(subtotalAmount, taxRate, ratesIncludeTax);
+      const couponDiscountAmount = appliedCoupon?.valid ? (appliedCoupon.discount_amount || 0) : 0;
+      const taxResult = calculateTax(subtotalAmount - couponDiscountAmount, taxRate, ratesIncludeTax);
       const taxAmount = taxResult.taxAmount;
       const totalAmount = taxResult.total;
 
@@ -327,6 +331,10 @@ export default function Checkout() {
         end_date: returnDate.toISOString(),
         daily_rate: dailyRate,
         total_amount: totalAmount,
+        subtotal_before_discount: subtotalAmount,
+        coupon_id: appliedCoupon?.valid ? appliedCoupon.coupon_id : null,
+        coupon_code: appliedCoupon?.valid ? appliedCoupon.coupon_code : null,
+        coupon_discount_amount: couponDiscountAmount > 0 ? couponDiscountAmount : null,
         deposit_amount: globalDepositAmount,
         pickup_location_id: locationId || null,
         return_location_id: effectiveReturnLocationId || null,
@@ -383,12 +391,28 @@ export default function Checkout() {
         invoice_type: "rental",
         subtotal: subtotalAmount,
         tax_amount: taxAmount,
+        discount_amount: couponDiscountAmount > 0 ? couponDiscountAmount : null,
         total_amount: totalAmount,
         payment_status: "pending",
+        notes: appliedCoupon?.valid ? `Coupon ${appliedCoupon.coupon_code}: ${appliedCoupon.discount_label}` : null,
         ...(tenantId ? { tenant_id: tenantId } : {}),
       });
 
       if (invoiceError) throw invoiceError;
+
+      // Increment coupon usage atomically via edge function
+      if (appliedCoupon?.valid && appliedCoupon.coupon_id) {
+        try {
+          await supabase.functions.invoke("validate-coupon", {
+            body: {
+              action: "increment",
+              coupon_id: appliedCoupon.coupon_id,
+            },
+          });
+        } catch (err) {
+          console.warn("Failed to increment coupon usage:", err);
+        }
+      }
 
       try {
         const { error: emailError } = await supabase.functions.invoke("send-reservation-email", {
@@ -736,6 +760,24 @@ export default function Checkout() {
                         </ul>
                       </div>
                     )}
+                  </CardContent>
+                </Card>
+
+                {/* Coupon Input */}
+                <Card>
+                  <CardContent className="pt-6">
+                    <CouponInput
+                      subtotal={(() => {
+                        const dr = vehicle.car_model?.daily_rate || 0;
+                        return dr * days + extrasWithPrices.reduce((s, e) => s + e.price, 0) + (selectedLocation?.pickup_fee || 0);
+                      })()}
+                      rentalDays={days}
+                      appliedCoupon={appliedCoupon}
+                      onApply={setAppliedCoupon}
+                      onRemove={() => setAppliedCoupon(null)}
+                      useEdgeFunction
+                      collapsible
+                    />
                   </CardContent>
                 </Card>
 

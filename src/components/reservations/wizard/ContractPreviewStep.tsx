@@ -15,6 +15,8 @@ import { combineDateAndTime } from "@/lib/date-time-utils";
 import { FileText, User, Car, Calendar, MapPin, DollarSign, Eye, Receipt } from "lucide-react";
 import { StepProps } from "./types";
 import { Button } from "@/components/ui/button";
+import { CouponInput } from "@/components/coupons/CouponInput";
+import { CouponValidationResult } from "@/lib/coupon-utils";
 import {
   Dialog,
   DialogContent,
@@ -370,6 +372,23 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
             </Card>
           </div>
 
+          {/* Coupon Input */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm">Apply Discount Code</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <CouponInput
+                subtotal={subtotal + discountAmount}
+                rentalDays={rentalDays}
+                appliedCoupon={state.appliedCoupon}
+                onApply={(result) => setState((prev) => ({ ...prev, appliedCoupon: result }))}
+                onRemove={() => setState((prev) => ({ ...prev, appliedCoupon: null }))}
+                showBrowseLink
+              />
+            </CardContent>
+          </Card>
+
           {/* Invoice Charges */}
           <Card>
             <CardHeader className="pb-3">
@@ -386,17 +405,20 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
                 </div>
               ))}
               <Separator />
-              {discountAmount > 0 && (
+              {(discountAmount > 0 || state.appliedCoupon?.valid) && (
                 <div className="flex justify-between text-green-600 dark:text-green-400">
-                  <span>Discount</span>
-                  <span>-${discountAmount.toFixed(2)}</span>
+                  <span>
+                    Discount
+                    {state.appliedCoupon?.valid && ` (${state.appliedCoupon.coupon_code})`}
+                  </span>
+                  <span>-${((discountAmount) + (state.appliedCoupon?.discount_amount || 0)).toFixed(2)}</span>
                 </div>
               )}
-              {(taxRate > 0 || discountAmount > 0) ? (
+              {(taxRate > 0 || discountAmount > 0 || state.appliedCoupon?.valid) ? (
                 <>
                   <div className="flex justify-between">
                     <span>Subtotal</span>
-                    <span>${subtotal.toFixed(2)}</span>
+                    <span>${(subtotal - (state.appliedCoupon?.discount_amount || 0)).toFixed(2)}</span>
                   </div>
                   {taxRate > 0 && (
                     <div className="flex justify-between text-muted-foreground">
@@ -406,7 +428,7 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
                   )}
                   <div className="flex justify-between text-lg font-bold">
                     <span>TOTAL</span>
-                    <span>${grandTotal.toFixed(2)}</span>
+                    <span>${(grandTotal - (state.appliedCoupon?.discount_amount || 0)).toFixed(2)}</span>
                   </div>
                 </>
               ) : (

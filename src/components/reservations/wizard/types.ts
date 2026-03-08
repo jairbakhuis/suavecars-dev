@@ -1,4 +1,5 @@
 import { ReservationStatus } from "@/hooks/use-reservations";
+import { CouponValidationResult } from "@/lib/coupon-utils";
 
 export type DiscountType = "fixed" | "percentage";
 export type DiscountTarget = "rental" | "delivery" | "both" | string; // string allows extra_id targeting
@@ -47,6 +48,9 @@ export interface WizardState {
   selectedExtras: SelectedExtra[];
   discounts: DiscountConfig[];
   
+  // Coupon
+  appliedCoupon: CouponValidationResult | null;
+  
   // Step 3: Contract
   signatureUrl: string | null;
   termsAccepted: boolean;
@@ -88,6 +92,7 @@ export const initialWizardState: WizardState = {
   biller_address: "",
   selectedExtras: [],
   discounts: [],
+  appliedCoupon: null,
   signatureUrl: null,
   termsAccepted: false,
   reservationId: null,

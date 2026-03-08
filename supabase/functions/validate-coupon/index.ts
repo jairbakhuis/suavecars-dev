@@ -27,7 +27,61 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { code, tenant_id, subtotal, rental_days } = await req.json();
+    const body = await req.json();
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(supabaseUrl, serviceKey);
+
+    // Handle increment action (called on booking confirmation)
+    if (body.action === "increment" && body.coupon_id) {
+      const { data: coupon, error: fetchErr } = await supabase
+        .from("coupons")
+        .select("id, usage_count, usage_limit_type, usage_limit")
+        .eq("id", body.coupon_id)
+        .maybeSingle();
+
+      if (fetchErr || !coupon) {
+        return new Response(
+          JSON.stringify({ success: false, message: "Coupon not found." }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const newCount = (coupon.usage_count || 0) + 1;
+      const updates: Record<string, unknown> = { usage_count: newCount };
+
+      // Auto-deactivate if limits reached
+      if (coupon.usage_limit_type === "single" && newCount >= 1) {
+        updates.is_active = false;
+      } else if (
+        coupon.usage_limit_type === "limited" &&
+        coupon.usage_limit !== null &&
+        newCount >= coupon.usage_limit
+      ) {
+        updates.is_active = false;
+      }
+
+      const { error: updateErr } = await supabase
+        .from("coupons")
+        .update(updates)
+        .eq("id", body.coupon_id);
+
+      if (updateErr) {
+        console.error("Coupon increment error:", updateErr);
+        return new Response(
+          JSON.stringify({ success: false, message: "Failed to update coupon usage." }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 500 }
+        );
+      }
+
+      return new Response(
+        JSON.stringify({ success: true, new_count: newCount }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Validate action (default)
+    const { code, tenant_id, subtotal, rental_days } = body;
 
     if (!code || !tenant_id) {
       return new Response(
@@ -45,10 +99,6 @@ Deno.serve(async (req) => {
         { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 429 }
       );
     }
-
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabase = createClient(supabaseUrl, serviceKey);
 
     // Look up coupon
     const { data: coupon, error } = await supabase
