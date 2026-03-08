@@ -524,7 +524,7 @@ export function InvoiceDetailsDialog({
             )}
 
             {/* Record Payment Section */}
-            {(invoice.payment_status === "pending" || invoice.payment_status === "partial") && !isEditing && (
+            {(invoice.payment_status === "pending" || invoice.payment_status === "partial") && !isEditing && canEditInvoice && (
               <Card className="border-primary/50 bg-primary/5">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm flex items-center gap-2">
