@@ -62,6 +62,8 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
+import { useCustomerExceptions } from "@/hooks/use-customer-exceptions";
+import { resolveCustomerFuelCharge } from "@/lib/customer-exception-utils";
 import { calculateTax } from "@/lib/pricing-utils";
 
 export type InspectionType = "pickup" | "return";
