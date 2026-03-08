@@ -790,14 +790,89 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     );
   }
 
+  const handleSendUpdateEmail = async () => {
+    setSendingUpdateEmail(true);
+    try {
+      await supabase.functions.invoke("send-reservation-email", {
+        body: { reservationId: reservation.id },
+      });
+      toast.success("Update confirmation email sent to customer");
+    } catch {
+      toast.error("Failed to send update email");
+    } finally {
+      setSendingUpdateEmail(false);
+      setShowChangesSummary(false);
+    }
+  };
+
+  const handleDismissChanges = () => {
+    toast.success("Reservation updated successfully");
+    setShowChangesSummary(false);
+  };
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-end">
-        <Button variant="outline" size="sm" onClick={handleStartEdit}>
-          <Edit2 className="mr-1 h-4 w-4" />
-          Edit
-        </Button>
-      </div>
+    <>
+      {/* Changes Summary Dialog */}
+      <AlertDialog open={showChangesSummary} onOpenChange={setShowChangesSummary}>
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Save className="h-5 w-5 text-primary" />
+              Reservation Updated
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  The following changes were saved:
+                </p>
+                <div className="rounded-md border bg-muted/30 divide-y">
+                  {changesSummary.map((change, i) => (
+                    <div key={i} className="px-3 py-2 space-y-0.5">
+                      <p className="text-xs font-medium text-foreground">{change.label}</p>
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="text-muted-foreground line-through">{change.from}</span>
+                        <span className="text-muted-foreground">→</span>
+                        <span className="font-medium text-foreground">{change.to}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {reservation.clients?.email && (
+                  <p className="text-sm text-muted-foreground">
+                    Would you like to notify <span className="font-medium text-foreground">{reservation.clients.email}</span> about these changes?
+                  </p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={handleDismissChanges}>
+              Don't Send
+            </AlertDialogCancel>
+            {reservation.clients?.email && (
+              <Button
+                onClick={handleSendUpdateEmail}
+                disabled={sendingUpdateEmail}
+              >
+                {sendingUpdateEmail ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Mail className="mr-2 h-4 w-4" />
+                )}
+                Send Email
+              </Button>
+            )}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <div className="space-y-4">
+        <div className="flex items-center justify-end">
+          <Button variant="outline" size="sm" onClick={handleStartEdit}>
+            <Edit2 className="mr-1 h-4 w-4" />
+            Edit
+          </Button>
+        </div>
 
       <div className="grid md:grid-cols-2 gap-4">
         {/* Reservation Info */}
