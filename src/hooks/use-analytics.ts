@@ -103,11 +103,11 @@ export function useAnalyticsOverview(dateRange: DateRange, granularity: "daily" 
           .eq("status", "active"),
       ]);
 
-      const reservations = resResult.data || [];
-      const invoices = invResult.data || [];
-      const clients = clientResult.data || [];
-      const vehicles = vehicleResult.data || [];
-      const activeRentals = activeResult.data || [];
+      const reservations = (resResult.data || []) as unknown as ReservationRow[];
+      const invoices = (invResult.data || []) as unknown as InvoiceRow[];
+      const clients = (clientResult.data || []) as unknown as ClientRow[];
+      const vehicles = (vehicleResult.data || []) as unknown as VehicleWithModel[];
+      const activeRentals = (activeResult.data || []) as unknown as ReservationRow[];
 
       // KPIs
       const paidInvoices = invoices.filter((i: any) => i.payment_status === "paid");
