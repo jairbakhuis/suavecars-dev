@@ -188,7 +188,7 @@ const Dashboard = () => {
       const modelInfo = vehicleModelMap.get(vehicle.id);
       if (!modelInfo) return;
 
-      const income = vehicleIncome.get(vehicle.id) || 0;
+      const income = (vehicleIncome.get(vehicle.id) || 0) + (vehicle.sold_amount || 0);
       const costs = vehicleCosts.get(vehicle.id) || 0;
 
       if (!modelMap.has(modelInfo.modelId)) {

@@ -911,9 +911,26 @@ const Fleet = () => {
                     <SelectItem value="rented">{t("fleet.status.rented")}</SelectItem>
                     <SelectItem value="maintenance">{t("fleet.status.maintenance")}</SelectItem>
                     <SelectItem value="reserved">{t("fleet.status.reserved")}</SelectItem>
+                    <SelectItem value="sold">{t("fleet.status.sold")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
+              {vehicleForm.status === "sold" && (
+                <div className="space-y-2">
+                  <Label>{t("fleet.soldAmount")} *</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={vehicleForm.sold_amount ?? ""}
+                    onChange={(e) =>
+                      setVehicleForm({ ...vehicleForm, sold_amount: e.target.value ? parseFloat(e.target.value) : null })
+                    }
+                    placeholder={t("fleet.enterSoldAmount")}
+                  />
+                  <p className="text-xs text-muted-foreground">{t("fleet.soldAmountHint")}</p>
+                </div>
+              )}
               <div className="space-y-2">
                 <Label>{t("common.notes")}</Label>
                 <Textarea
@@ -925,6 +942,7 @@ const Fleet = () => {
               </div>
               <Button onClick={handleCreateVehicle} disabled={createVehicle.isPending || updateVehicle.isPending}>
                 {editingVehicle ? t("common.update") : t("fleet.addVehicle")}
+              </Button>
               </Button>
             </div>
           </DialogContent>
