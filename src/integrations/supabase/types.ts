@@ -2279,6 +2279,9 @@ export type Database = {
           sold_amount: number | null
           sold_at: string | null
           status: Database["public"]["Enums"]["vehicle_status"]
+          status_end_date: string | null
+          status_notes: string | null
+          status_start_date: string | null
           tenant_id: string | null
           updated_at: string
           vin: string | null
@@ -2297,6 +2300,9 @@ export type Database = {
           sold_amount?: number | null
           sold_at?: string | null
           status?: Database["public"]["Enums"]["vehicle_status"]
+          status_end_date?: string | null
+          status_notes?: string | null
+          status_start_date?: string | null
           tenant_id?: string | null
           updated_at?: string
           vin?: string | null
@@ -2315,6 +2321,9 @@ export type Database = {
           sold_amount?: number | null
           sold_at?: string | null
           status?: Database["public"]["Enums"]["vehicle_status"]
+          status_end_date?: string | null
+          status_notes?: string | null
+          status_start_date?: string | null
           tenant_id?: string | null
           updated_at?: string
           vin?: string | null
@@ -2613,6 +2622,14 @@ export type Database = {
       is_super_admin: { Args: { _user_id: string }; Returns: boolean }
       is_tenant_member: {
         Args: { _tenant_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_vehicle_available: {
+        Args: {
+          _rental_end: string
+          _rental_start: string
+          _vehicle_id: string
+        }
         Returns: boolean
       }
       user_has_tenant_access: { Args: { _tenant_id: string }; Returns: boolean }

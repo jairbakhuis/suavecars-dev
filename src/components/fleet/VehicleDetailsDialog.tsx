@@ -1,15 +1,27 @@
-import { Vehicle } from "@/hooks/use-vehicles";
-import { useVehicleDamageReports } from "@/hooks/use-damage-reports";
+import { useState } from "react";
+import { Vehicle, useUpdateVehicle } from "@/hooks/use-vehicles";
+import { useReservations } from "@/hooks/use-reservations";
 import { useVehicleInspections } from "@/hooks/use-vehicle-inspections";
 import { useVehicleInsurance } from "@/hooks/use-vehicle-insurance";
 import { useVehicleRoadTax } from "@/hooks/use-vehicle-road-tax";
 import { useVehiclePeriodicInspections } from "@/hooks/use-vehicle-periodic-inspections";
+import { useVehicleDamageReports } from "@/hooks/use-damage-reports";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -37,8 +49,11 @@ import {
   Trash2,
   Shield,
   Receipt,
+  AlertTriangleIcon,
 } from "lucide-react";
 import vehicleDiagramImage from "@/assets/vehicle-damage-diagram.png";
+import { getEffectiveStatus, isStatusOverdue } from "@/lib/vehicle-status-utils";
+import { toast } from "sonner";
 
 interface VehicleDetailsDialogProps {
   vehicle: Vehicle | null;
@@ -58,6 +73,9 @@ export function VehicleDetailsDialog({
   const { data: insuranceRecords = [] } = useVehicleInsurance(vehicle?.id || "");
   const { data: roadTaxRecords = [] } = useVehicleRoadTax(vehicle?.id || "");
   const { data: periodicInspections = [] } = useVehiclePeriodicInspections(vehicle?.id || "");
+
+  const updateVehicle = useUpdateVehicle();
+  const [markAvailableOpen, setMarkAvailableOpen] = useState(false);
 
   // Get the latest insurance expiry (records are ordered by end_date desc)
   const latestInsurance = insuranceRecords[0];
@@ -83,6 +101,26 @@ export function VehicleDetailsDialog({
   } = useDamageEditDialog();
 
   if (!vehicle) return null;
+
+  const hasStatusDates = ["maintenance", "reserved"].includes(vehicle.status);
+  const effectiveStatus = getEffectiveStatus(vehicle);
+  const overdue = isStatusOverdue(vehicle);
+
+  const handleMarkAvailable = async () => {
+    try {
+      await updateVehicle.mutateAsync({
+        id: vehicle.id,
+        status: "available",
+        status_start_date: null,
+        status_end_date: null,
+        status_notes: null,
+      } as any);
+      toast.success("Vehicle marked as available");
+      setMarkAvailableOpen(false);
+    } catch (error) {
+      toast.error("Failed to update vehicle status");
+    }
+  };
 
   const vehicleInspections = inspections.filter(
     (i) => i.vehicle_id === vehicle.id
@@ -167,6 +205,34 @@ export function VehicleDetailsDialog({
                 Specs
               </TabsTrigger>
             </TabsList>
+
+          {/* Status Banner for maintenance/reserved */}
+          {hasStatusDates && effectiveStatus !== "available" && (
+            <div className={`rounded-lg border p-3 flex items-center justify-between ${overdue ? "border-destructive bg-destructive/10" : "border-warning bg-warning/10"}`}>
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium">
+                  {vehicle.status === "maintenance" ? "🔧 Maintenance" : "🔒 Reserved"}
+                  {vehicle.status_start_date && vehicle.status_end_date
+                    ? ` · ${format(new Date(vehicle.status_start_date), "MMM d")} — ${format(new Date(vehicle.status_end_date), "MMM d, yyyy")}`
+                    : vehicle.status_start_date
+                    ? ` · from ${format(new Date(vehicle.status_start_date), "MMM d, yyyy")}`
+                    : ""}
+                  {!vehicle.status_end_date && " · no end date"}
+                  {overdue && " · OVERDUE"}
+                </p>
+                {vehicle.status_notes && (
+                  <p className="text-xs text-muted-foreground">{vehicle.status_notes}</p>
+                )}
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setMarkAvailableOpen(true)}
+              >
+                Mark as Available
+              </Button>
+            </div>
+          )}
 
           {/* Details Tab */}
           <TabsContent value="details" className="space-y-4">
@@ -794,6 +860,24 @@ export function VehicleDetailsDialog({
 
     {/* Delete Confirmation Dialog */}
     <DeleteConfirmDialog />
+
+    {/* Mark as Available confirmation */}
+    <AlertDialog open={markAvailableOpen} onOpenChange={setMarkAvailableOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Mark Vehicle as Available</AlertDialogTitle>
+          <AlertDialogDescription>
+            This will clear the {vehicle?.status} status, date range, and notes. The vehicle will become available for bookings immediately.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={handleMarkAvailable}>
+            Confirm
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     </>
   );
 }

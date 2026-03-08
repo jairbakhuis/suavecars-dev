@@ -19,6 +19,16 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -33,6 +43,12 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import {
   useCarModels,
   useCreateCarModel,
@@ -54,11 +70,14 @@ import { checkMaintenanceStatus } from "@/hooks/use-maintenance";
 import { VehicleReturnInspection } from "@/components/fleet/VehicleReturnInspection";
 import { VehicleDetailsDialog } from "@/components/fleet/VehicleDetailsDialog";
 import { useCurrency } from "@/hooks/use-currency";
-import { Plus, Car, Trash2, Edit, ClipboardCheck, AlertTriangle, Eye, Upload, X, Image, Wrench, AlertCircle, CheckCircle2, CalendarDays, Download } from "lucide-react";
+import { getEffectiveStatus, getStatusBadgeLabel, isStatusOverdue } from "@/lib/vehicle-status-utils";
+import { Plus, Car, Trash2, Edit, ClipboardCheck, AlertTriangle, Eye, Upload, X, Image, Wrench, AlertCircle, CheckCircle2, CalendarDays, Download, CalendarIcon } from "lucide-react";
 import { ExportExpensesDialog } from "@/components/fleet/ExportExpensesDialog";
 import { FleetCalendarView } from "@/components/reservations/FleetCalendarView";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { format, parseISO, isBefore, isToday } from "date-fns";
+import { cn } from "@/lib/utils";
 
 const Fleet = () => {
   const { t } = useTranslation();
@@ -184,7 +203,13 @@ const Fleet = () => {
     status: "available" as VehicleStatus,
     notes: "",
     sold_amount: null as number | null,
+    status_start_date: null as string | null,
+    status_end_date: null as string | null,
+    status_notes: null as string | null,
   });
+  const [statusConflictWarning, setStatusConflictWarning] = useState<string | null>(null);
+  const [statusConflictConfirmed, setStatusConflictConfirmed] = useState(false);
+  const [rentedBlockMessage, setRentedBlockMessage] = useState<string | null>(null);
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -332,6 +357,50 @@ const Fleet = () => {
       return;
     }
 
+    // Validate status dates
+    if ((vehicleForm.status === "maintenance" || vehicleForm.status === "reserved") && vehicleForm.status_end_date && vehicleForm.status_start_date) {
+      if (vehicleForm.status_end_date < vehicleForm.status_start_date) {
+        toast.error("End date must be on or after start date");
+        return;
+      }
+    }
+
+    // Check for conflicting bookings when setting maintenance/reserved
+    if (editingVehicle && (vehicleForm.status === "maintenance" || vehicleForm.status === "reserved") && !statusConflictConfirmed) {
+      // Check if currently rented
+      const activeRental = reservations.find(r => 
+        r.vehicle_id === editingVehicle && 
+        r.status === "active"
+      );
+      if (activeRental) {
+        const client = (activeRental as any).clients;
+        const clientName = client ? `${client.first_name} ${client.last_name}` : "a customer";
+        const endDate = format(new Date(activeRental.end_date), "MMM d, yyyy");
+        setRentedBlockMessage(`Vehicle is currently rented to ${clientName} until ${endDate}. Cannot change status.`);
+        return;
+      }
+
+      // Check for overlapping future bookings
+      const startDate = vehicleForm.status_start_date || format(new Date(), "yyyy-MM-dd");
+      const endDate = vehicleForm.status_end_date;
+      const conflicting = reservations.filter(r => {
+        if (r.vehicle_id !== editingVehicle) return false;
+        if (r.status === "cancelled" || r.status === "completed") return false;
+        const resStart = r.start_date.split("T")[0];
+        const resEnd = r.end_date.split("T")[0];
+        if (endDate) {
+          return resStart <= endDate && resEnd >= startDate;
+        }
+        return resEnd >= startDate;
+      });
+
+      if (conflicting.length > 0) {
+        const list = conflicting.map(r => `• ${r.reservation_number} (${format(new Date(r.start_date), "MMM d")} – ${format(new Date(r.end_date), "MMM d")})`).join("\n");
+        setStatusConflictWarning(`${conflicting.length} booking(s) overlap with this period:\n${list}\n\nContinue anyway? Bookings will NOT be cancelled.`);
+        return;
+      }
+    }
+
     try {
       if (editingVehicle) {
         await updateVehicle.mutateAsync({
@@ -361,7 +430,13 @@ const Fleet = () => {
         status: "available",
         notes: "",
         sold_amount: null,
+        status_start_date: null,
+        status_end_date: null,
+        status_notes: null,
       });
+      setStatusConflictConfirmed(false);
+      setStatusConflictWarning(null);
+      setRentedBlockMessage(null);
     } catch (error) {
       toast.error(t("messages.saveFailed"));
     }
@@ -398,6 +473,9 @@ const Fleet = () => {
       status: vehicle.status,
       notes: vehicle.notes || "",
       sold_amount: vehicle.sold_amount || null,
+      status_start_date: vehicle.status_start_date || null,
+      status_end_date: vehicle.status_end_date || null,
+      status_notes: vehicle.status_notes || null,
     });
     setVehicleDialogOpen(true);
   };
@@ -511,9 +589,21 @@ const Fleet = () => {
     {
       header: t("common.status"),
       accessorKey: "status" as const,
-      cell: (row: typeof vehicles[0]) => (
-        <StatusBadge variant={row.status}>{t(`fleet.status.${row.status}`)}</StatusBadge>
-      ),
+      cell: (row: typeof vehicles[0]) => {
+        const effective = getEffectiveStatus(row);
+        const overdue = isStatusOverdue(row);
+        const label = getStatusBadgeLabel(row);
+        return (
+          <StatusBadge
+            variant={effective as any}
+            className={overdue ? "bg-destructive text-destructive-foreground" : undefined}
+          >
+            {effective === row.status && ["maintenance", "reserved"].includes(row.status)
+              ? label
+              : t(`fleet.status.${effective}`)}
+          </StatusBadge>
+        );
+      },
       sortable: true,
     },
     {
@@ -816,7 +906,13 @@ const Fleet = () => {
               status: "available",
               notes: "",
               sold_amount: null,
+              status_start_date: null,
+              status_end_date: null,
+              status_notes: null,
             });
+            setStatusConflictConfirmed(false);
+            setStatusConflictWarning(null);
+            setRentedBlockMessage(null);
           }
         }}>
           <DialogTrigger asChild>
@@ -899,9 +995,23 @@ const Fleet = () => {
                 <Label>{t("common.status")}</Label>
                 <Select
                   value={vehicleForm.status}
-                  onValueChange={(value) =>
-                    setVehicleForm({ ...vehicleForm, status: value as VehicleStatus })
-                  }
+                  onValueChange={(value) => {
+                    const newStatus = value as VehicleStatus;
+                    const updates: any = { status: newStatus };
+                    if (newStatus === "maintenance" || newStatus === "reserved") {
+                      if (!vehicleForm.status_start_date) {
+                        updates.status_start_date = format(new Date(), "yyyy-MM-dd");
+                      }
+                    } else {
+                      updates.status_start_date = null;
+                      updates.status_end_date = null;
+                      updates.status_notes = null;
+                    }
+                    setVehicleForm({ ...vehicleForm, ...updates });
+                    setStatusConflictConfirmed(false);
+                    setStatusConflictWarning(null);
+                    setRentedBlockMessage(null);
+                  }}
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -915,6 +1025,102 @@ const Fleet = () => {
                   </SelectContent>
                 </Select>
               </div>
+              {/* Status Date Range - only for maintenance/reserved */}
+              {(vehicleForm.status === "maintenance" || vehicleForm.status === "reserved") && (
+                <div className="space-y-3 rounded-lg border bg-muted/50 p-3">
+                  <p className="text-sm font-medium">
+                    {vehicleForm.status === "maintenance" ? "🔧 Maintenance Period" : "🔒 Reserved Period"}
+                  </p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Start Date</Label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button variant="outline" className={cn("w-full justify-start text-left font-normal text-sm h-9", !vehicleForm.status_start_date && "text-muted-foreground")}>
+                            <CalendarIcon className="mr-2 h-3.5 w-3.5" />
+                            {vehicleForm.status_start_date ? format(parseISO(vehicleForm.status_start_date), "MMM d, yyyy") : "Today"}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={vehicleForm.status_start_date ? parseISO(vehicleForm.status_start_date) : new Date()}
+                            onSelect={(date) => {
+                              if (date) {
+                                setVehicleForm({ ...vehicleForm, status_start_date: format(date, "yyyy-MM-dd") });
+                              }
+                            }}
+                            className="pointer-events-auto"
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">End Date <span className="text-muted-foreground">(optional)</span></Label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button variant="outline" className={cn("w-full justify-start text-left font-normal text-sm h-9", !vehicleForm.status_end_date && "text-muted-foreground")}>
+                            <CalendarIcon className="mr-2 h-3.5 w-3.5" />
+                            {vehicleForm.status_end_date ? format(parseISO(vehicleForm.status_end_date), "MMM d, yyyy") : "No end date"}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={vehicleForm.status_end_date ? parseISO(vehicleForm.status_end_date) : undefined}
+                            onSelect={(date) => {
+                              if (date) {
+                                setVehicleForm({ ...vehicleForm, status_end_date: format(date, "yyyy-MM-dd") });
+                              }
+                            }}
+                            disabled={(date) => vehicleForm.status_start_date ? date < parseISO(vehicleForm.status_start_date) : false}
+                            className="pointer-events-auto"
+                          />
+                        </PopoverContent>
+                      </Popover>
+                      {vehicleForm.status_end_date && (
+                        <button
+                          type="button"
+                          className="text-xs text-muted-foreground hover:text-foreground"
+                          onClick={() => setVehicleForm({ ...vehicleForm, status_end_date: null })}
+                        >
+                          Clear end date
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {/* Validation: end < start */}
+                  {vehicleForm.status_end_date && vehicleForm.status_start_date && vehicleForm.status_end_date < vehicleForm.status_start_date && (
+                    <p className="text-xs text-destructive flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" /> End date must be on or after start date
+                    </p>
+                  )}
+                  {/* Warning: end date in the past */}
+                  {vehicleForm.status_end_date && isBefore(parseISO(vehicleForm.status_end_date), new Date()) && !isToday(parseISO(vehicleForm.status_end_date)) && (
+                    <p className="text-xs text-warning flex items-center gap-1">
+                      <AlertTriangle className="h-3 w-3" /> End date is in the past — vehicle will be marked available immediately.
+                    </p>
+                  )}
+                  <div className="space-y-1">
+                    <Label className="text-xs">Notes <span className="text-muted-foreground">(optional, max 200 chars)</span></Label>
+                    <Input
+                      value={vehicleForm.status_notes || ""}
+                      onChange={(e) => setVehicleForm({ ...vehicleForm, status_notes: e.target.value.slice(0, 200) || null })}
+                      placeholder="e.g., Engine repair at dealer"
+                      maxLength={200}
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Leave end date blank if the duration is unknown.
+                  </p>
+                </div>
+              )}
+              {/* Rented block error */}
+              {rentedBlockMessage && (
+                <div className="rounded-lg border border-destructive bg-destructive/10 p-3">
+                  <p className="text-sm text-destructive">{rentedBlockMessage}</p>
+                </div>
+              )}
               {vehicleForm.status === "sold" && (
                 <div className="space-y-2">
                   <Label>{t("fleet.soldAmount")} *</Label>
@@ -940,12 +1146,37 @@ const Fleet = () => {
                   }
                 />
               </div>
-              <Button onClick={handleCreateVehicle} disabled={createVehicle.isPending || updateVehicle.isPending}>
+              <Button onClick={handleCreateVehicle} disabled={createVehicle.isPending || updateVehicle.isPending || !!rentedBlockMessage}>
                 {editingVehicle ? t("common.update") : t("fleet.addVehicle")}
               </Button>
             </div>
           </DialogContent>
         </Dialog>
+
+        {/* Conflict confirmation dialog */}
+        <AlertDialog open={!!statusConflictWarning} onOpenChange={(open) => { if (!open) setStatusConflictWarning(null); }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Overlapping Bookings</AlertDialogTitle>
+              <AlertDialogDescription className="whitespace-pre-line">
+                {statusConflictWarning}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={() => {
+                setStatusConflictConfirmed(true);
+                setStatusConflictWarning(null);
+                // Re-trigger save
+                setTimeout(() => {
+                  handleCreateVehicle();
+                }, 0);
+              }}>
+                Continue Anyway
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </PageHeader>
 
       <Tabs defaultValue="models" className="space-y-4">

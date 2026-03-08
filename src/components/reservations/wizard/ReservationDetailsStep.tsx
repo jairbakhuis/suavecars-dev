@@ -85,7 +85,8 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
   // Filter vehicles that are available for the selected date range (including times)
   const getAvailableVehicles = () => {
     if (!state.start_date || !state.end_date) {
-      return vehicles.filter((v) => v.status !== "maintenance");
+      // Without dates, show all non-sold vehicles but mark maintenance/reserved
+      return vehicles.filter((v) => v.status !== "sold");
     }
 
     // Use combined date+time for accurate overlap detection
@@ -93,7 +94,37 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
     const endDateTime = combineDateAndTime(state.end_date, state.return_time);
 
     return vehicles.filter((vehicle) => {
-      if (vehicle.status === "maintenance") return false;
+      if (vehicle.status === "sold") return false;
+
+      // Check status-based blocking (maintenance/reserved with date ranges)
+      if (["maintenance", "reserved"].includes(vehicle.status)) {
+        // If status_end_date is past, treat as available (frontend auto-expiry)
+        if (vehicle.status_end_date) {
+          const endDate = new Date(vehicle.status_end_date);
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+          if (endDate < today) {
+            // Expired, treat as available - still check reservation conflicts
+          } else if (!vehicle.status_end_date) {
+            // No end date = indefinitely blocked
+            return false;
+          } else {
+            // Check overlap with status period
+            const statusStart = vehicle.status_start_date ? new Date(vehicle.status_start_date) : new Date();
+            const statusEnd = new Date(vehicle.status_end_date);
+            const rentalStartDate = new Date(state.start_date);
+            rentalStartDate.setHours(0, 0, 0, 0);
+            const rentalEndDate = new Date(state.end_date);
+            rentalEndDate.setHours(0, 0, 0, 0);
+            if (rentalStartDate <= statusEnd && rentalEndDate >= statusStart) {
+              return false;
+            }
+          }
+        } else {
+          // No end date = indefinitely blocked
+          return false;
+        }
+      }
 
       const hasConflict = reservations.some((reservation) => {
         if (reservation.status === "cancelled" || reservation.status === "completed") {
@@ -112,6 +143,29 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
 
       return !hasConflict;
     });
+  };
+
+  // Get all vehicles (including unavailable) for display in admin wizard
+  const getAllVehiclesWithAvailability = () => {
+    const available = new Set(getAvailableVehicles().map(v => v.id));
+    return vehicles.filter(v => v.status !== "sold").map(v => ({
+      ...v,
+      isAvailable: available.has(v.id),
+      unavailableReason: !available.has(v.id) ? getUnavailableReason(v) : null,
+    }));
+  };
+
+  const getUnavailableReason = (vehicle: typeof vehicles[0]): string | null => {
+    if (["maintenance", "reserved"].includes(vehicle.status)) {
+      if (!vehicle.status_end_date) return "No return date set — contact admin";
+      const endDate = new Date(vehicle.status_end_date);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (endDate >= today) {
+        return `Unavailable until ${format(endDate, "MMM d")}`;
+      }
+    }
+    return "Unavailable for selected dates";
   };
 
   const availableVehicles = getAvailableVehicles();
@@ -350,20 +404,40 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
               />
             </SelectTrigger>
             <SelectContent>
-              {availableVehicles.length === 0 ? (
-                <div className="px-2 py-4 text-center text-sm text-muted-foreground">
-                  No vehicles available for the selected dates
-                </div>
-              ) : (
-                availableVehicles.map((vehicle) => {
+              {(() => {
+                const allVehicles = getAllVehiclesWithAvailability();
+                if (allVehicles.length === 0) {
+                  return (
+                    <div className="px-2 py-4 text-center text-sm text-muted-foreground">
+                      No vehicles available for the selected dates
+                    </div>
+                  );
+                }
+                return allVehicles.map((vehicle) => {
                   const model = carModels.find((m) => m.id === vehicle.car_model_id);
+                  const label = `${model?.brand} ${model?.model} - ${vehicle.license_plate}`;
+                  if (!vehicle.isAvailable) {
+                    return (
+                      <SelectItem key={vehicle.id} value={vehicle.id} disabled>
+                        <span className="text-muted-foreground">
+                          {label}
+                          {["maintenance", "reserved"].includes(vehicle.status) && " · "}
+                          {vehicle.status === "maintenance" && "🔧"}
+                          {vehicle.status === "reserved" && "🔒"}
+                          {vehicle.unavailableReason && (
+                            <span className="text-xs ml-1">{vehicle.unavailableReason}</span>
+                          )}
+                        </span>
+                      </SelectItem>
+                    );
+                  }
                   return (
                     <SelectItem key={vehicle.id} value={vehicle.id}>
-                      {model?.brand} {model?.model} - {vehicle.license_plate}
+                      {label}
                     </SelectItem>
                   );
-                })
-              )}
+                });
+              })()}
             </SelectContent>
           </Select>
           {state.start_date && state.end_date && (

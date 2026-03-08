@@ -74,7 +74,9 @@ export function usePublicVehicles() {
           id, status, car_model_id, tenant_id,
           car_model:car_models(id, brand, model, category, daily_rate, image_url, seats, transmission, fuel_type, features, deposit_amount)
         `)
-        .neq("status", "maintenance");
+        .neq("status", "maintenance")
+        .neq("status", "reserved")
+        .neq("status", "sold");
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
       if (error) throw error;
@@ -233,7 +235,7 @@ export function useCarModelAvailability(
 
       const { bufferHours, closingTime, openingTime } = await fetchBufferSettings(tenantId);
 
-      let vehicleQuery = supabase.from("vehicles_public" as any).select("id").eq("car_model_id", modelId).neq("status", "maintenance");
+      let vehicleQuery = supabase.from("vehicles_public" as any).select("id").eq("car_model_id", modelId).neq("status", "maintenance").neq("status", "reserved");
       if (tenantId) vehicleQuery = vehicleQuery.eq("tenant_id", tenantId);
       const { data: vehicles, error: vehiclesError } = await vehicleQuery;
       if (vehiclesError) throw vehiclesError;
