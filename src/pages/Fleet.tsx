@@ -397,6 +397,7 @@ const Fleet = () => {
       mileage: vehicle.mileage || 0,
       status: vehicle.status,
       notes: vehicle.notes || "",
+      sold_amount: vehicle.sold_amount || null,
     });
     setVehicleDialogOpen(true);
   };
