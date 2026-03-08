@@ -23,6 +23,7 @@ import {
   Send,
   X as XIcon,
   Loader2,
+  Tag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
