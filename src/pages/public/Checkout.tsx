@@ -9,6 +9,8 @@ import { BookingSteps } from "@/components/booking/BookingSteps";
 import { CustomerForm, CustomerFormData } from "@/components/booking/CustomerForm";
 import { ExtrasSelector } from "@/components/booking/ExtrasSelector";
 import { PriceSummary } from "@/components/booking/PriceSummary";
+import { CouponInput } from "@/components/coupons/CouponInput";
+import { CouponValidationResult } from "@/lib/coupon-utils";
 import { useDisplayCurrency } from "@/contexts/DisplayCurrencyContext";
 import { 
   usePublicVehicle, 
