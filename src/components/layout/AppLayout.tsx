@@ -373,7 +373,7 @@ export function AppLayout({ children }: AppLayoutProps) {
             </DrawerHeader>
             <nav aria-label={t("nav.mobileMenu", "Mobile menu")} className="flex flex-col gap-1 p-4">
               {navItems.map((item) => {
-                const isActive = location.pathname === item.href;
+                const isActive = location.pathname === item.href || (item.href !== basePath && location.pathname.startsWith(item.href + '/'));
                 const Icon = item.icon;
                 if (item.external) {
                   return (
