@@ -304,7 +304,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 
           <nav aria-label={t("nav.adminMenu", "Admin menu")} className="flex flex-col gap-1 p-3">
             {navItems.map((item) => {
-              const isActive = location.pathname === item.href;
+              const isActive = location.pathname === item.href || (item.href !== basePath && location.pathname.startsWith(item.href + '/'));
               const Icon = item.icon;
               if (item.external) {
                 return (
