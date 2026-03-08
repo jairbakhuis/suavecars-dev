@@ -486,7 +486,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       if (sendEmail) {
         try {
           await supabase.functions.invoke("send-reservation-email", {
-            body: { reservationId: reservation.id },
+            body: { reservationId: reservation.id, emailType: "modification" },
           });
           toast.success("Discount applied and confirmation email sent!");
         } catch {

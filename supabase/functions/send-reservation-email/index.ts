@@ -2465,7 +2465,9 @@ serve(async (req) => {
         await resend.emails.send({
           from: `${emailSenderName} <noreply@suavecars.com>`,
           to: [emailReplyTo],
-          subject: `New Reservation: ${clientName} — ${reservation.reservation_number}`,
+          subject: emailType === "modification"
+            ? `Reservation Updated: ${clientName} — ${reservation.reservation_number}`
+            : `New Reservation: ${clientName} — ${reservation.reservation_number}`,
           html: adminHtml,
         });
         console.log("Admin notification sent to:", emailReplyTo);
