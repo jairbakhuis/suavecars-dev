@@ -403,7 +403,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
           id: rentalInvoice.id,
           subtotal: subtotalBeforeDiscount,
           discount_amount: newDiscountAmount > 0 ? newDiscountAmount : null,
-          tax_amount: newTaxAmount,
+          tax_amount: newTaxResult.taxAmount,
           total_amount: newGrandTotal,
           notes: discountLabel,
         });
