@@ -113,8 +113,8 @@ export function useUpdateLocation() {
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<PickupLocation> & { id: string }) => {
       const { self_pickup_addresses, ...rest } = updates;
-      const payload: any = { ...rest };
-      if (self_pickup_addresses !== undefined) payload.self_pickup_addresses = self_pickup_addresses;
+      const payload: Record<string, unknown> = { ...rest };
+      if (self_pickup_addresses !== undefined) payload.self_pickup_addresses = JSON.parse(JSON.stringify(self_pickup_addresses));
       const { data, error } = await supabase
         .from("pickup_locations")
         .update(payload)

@@ -24,7 +24,21 @@ export interface Vehicle {
   status_start_date: string | null;
   status_end_date: string | null;
   status_notes: string | null;
-  car_models?: any;
+  car_models?: {
+    brand: string;
+    model: string;
+    year?: number | null;
+    category?: string | null;
+    seats?: number | null;
+    transmission?: string | null;
+    fuel_type?: string | null;
+    daily_rate: number;
+    weekly_rate?: number | null;
+    monthly_rate?: number | null;
+    deposit_amount?: number | null;
+    image_url?: string | null;
+    features?: string[] | null;
+  } | null;
 }
 
 export function useVehicles() {
