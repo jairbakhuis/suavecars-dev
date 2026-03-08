@@ -2402,11 +2402,11 @@ serve(async (req) => {
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
   <div style="text-align: center; padding: 20px 0; border-bottom: 2px solid #2563eb;">
-    <h1 style="margin: 0; color: #2563eb; font-size: 24px;">New Reservation</h1>
+    <h1 style="margin: 0; color: #2563eb; font-size: 24px;">${emailType === "modification" ? "Reservation Updated" : "New Reservation"}</h1>
   </div>
 
   <div style="padding: 20px 0;">
-    <p>A new reservation has been created.</p>
+    <p>${emailType === "modification" ? "A reservation has been updated." : "A new reservation has been created."}</p>
   </div>
 
   <div style="background: #f8fafc; border-radius: 8px; padding: 20px; margin: 20px 0;">
