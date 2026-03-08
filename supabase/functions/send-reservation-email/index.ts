@@ -1248,7 +1248,7 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     doc.setTextColor(...DARK_GRAY);
   }
 
-  if (invoiceData.taxRate > 0 && invoiceData.taxAmount > 0) {
+  if (!invoiceData.ratesIncludeTax && invoiceData.taxRate > 0 && invoiceData.taxAmount > 0) {
     doc.setTextColor(...DARK_GRAY);
     doc.text(`Tax (${invoiceData.taxRate}%)`, totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
