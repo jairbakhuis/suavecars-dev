@@ -21,6 +21,9 @@ export interface Vehicle {
   updated_at: string;
   sold_amount: number | null;
   sold_at: string | null;
+  status_start_date: string | null;
+  status_end_date: string | null;
+  status_notes: string | null;
   car_models?: any;
 }
 
