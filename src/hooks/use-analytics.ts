@@ -144,7 +144,7 @@ export function useAnalyticsOverview(dateRange: DateRange, granularity: "daily" 
 
       // Top 5 customers
       const customerBookings = new Map<string, { count: number; revenue: number }>();
-      reservations.forEach((r: any) => {
+      reservations.forEach((r) => {
         const existing = customerBookings.get(r.client_id) || { count: 0, revenue: 0 };
         existing.count += 1;
         existing.revenue += r.total_amount || 0;
@@ -159,7 +159,7 @@ export function useAnalyticsOverview(dateRange: DateRange, granularity: "daily" 
       if (topClientIds.length > 0) {
         const { data: topClients } = await supabase.from("clients")
           .select("id, first_name, last_name").in("id", topClientIds);
-        (topClients || []).forEach((c: any) => clientNames.set(c.id, `${c.first_name} ${c.last_name}`));
+        (topClients || []).forEach((c) => clientNames.set(c.id, `${c.first_name} ${c.last_name}`));
       }
       const topCustomers: TopCustomer[] = topClientIds.map((cid) => {
         const data = customerBookings.get(cid)!;
