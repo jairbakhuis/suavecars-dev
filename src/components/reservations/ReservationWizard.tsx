@@ -13,6 +13,8 @@ import { ContractPreviewStep } from "./wizard/ContractPreviewStep";
 import { ConfirmationStep } from "./wizard/ConfirmationStep";
 import { WizardState, initialWizardState } from "./wizard/types";
 import { useCreateReservation } from "@/hooks/use-reservations";
+import { useCustomerExceptions } from "@/hooks/use-customer-exceptions";
+import { resolveCustomerPrice } from "@/lib/customer-exception-utils";
 import { useCreateContract } from "@/hooks/use-contracts";
 import { useAddReservationExtra } from "@/hooks/use-rental-extras";
 import { useCreateInvoice } from "@/hooks/use-invoices";
