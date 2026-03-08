@@ -590,12 +590,15 @@ function generateInvoicePDF(data: {
     }
   }
 
-  // Tax-inclusive note
-  if (data.ratesIncludeTax && data.taxRate > 0) {
-    y += 2;
+  // Tax-inclusive info (show tax amount + note when inclusive)
+  if (data.ratesIncludeTax && data.taxRate > 0 && data.taxAmount > 0) {
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`Incl. Tax (${data.taxRate}%): ${fmt(data.taxAmount)}`, col4X - 3, y, { align: "right" });
+    y += 5;
     doc.setFontSize(8);
     doc.setFont("helvetica", "italic");
-    doc.setTextColor(...MID_GRAY);
     doc.text(`All rates are inclusive of ${data.taxRate}% tax`, margin, y);
     doc.setFont("helvetica", "normal");
     y += 6;
