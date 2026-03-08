@@ -19,6 +19,16 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -33,6 +43,12 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import {
   useCarModels,
   useCreateCarModel,
@@ -54,11 +70,14 @@ import { checkMaintenanceStatus } from "@/hooks/use-maintenance";
 import { VehicleReturnInspection } from "@/components/fleet/VehicleReturnInspection";
 import { VehicleDetailsDialog } from "@/components/fleet/VehicleDetailsDialog";
 import { useCurrency } from "@/hooks/use-currency";
-import { Plus, Car, Trash2, Edit, ClipboardCheck, AlertTriangle, Eye, Upload, X, Image, Wrench, AlertCircle, CheckCircle2, CalendarDays, Download } from "lucide-react";
+import { getEffectiveStatus, getStatusBadgeLabel, isStatusOverdue } from "@/lib/vehicle-status-utils";
+import { Plus, Car, Trash2, Edit, ClipboardCheck, AlertTriangle, Eye, Upload, X, Image, Wrench, AlertCircle, CheckCircle2, CalendarDays, Download, CalendarIcon } from "lucide-react";
 import { ExportExpensesDialog } from "@/components/fleet/ExportExpensesDialog";
 import { FleetCalendarView } from "@/components/reservations/FleetCalendarView";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { format, parseISO, isBefore, isToday } from "date-fns";
+import { cn } from "@/lib/utils";
 
 const Fleet = () => {
   const { t } = useTranslation();
