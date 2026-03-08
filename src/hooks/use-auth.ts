@@ -145,9 +145,9 @@ export function useAuth() {
       setAuthState(prev => ({
         ...prev,
         profile: profile as Profile | null,
-        isAdmin,
+        isAdmin: isAdmin || mergedMemberships.length > 0,
         isSuperAdmin,
-        tenantMemberships: memberships || [],
+        tenantMemberships: mergedMemberships,
         isLoading: false,
       }));
     } catch (error) {
