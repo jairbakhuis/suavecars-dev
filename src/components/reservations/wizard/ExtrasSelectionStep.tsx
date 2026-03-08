@@ -2,6 +2,8 @@ import { useRentalExtras } from "@/hooks/use-rental-extras";
 import { useVehicles } from "@/hooks/use-vehicles";
 import { useCarModels } from "@/hooks/use-car-models";
 import { useLocations } from "@/hooks/use-locations";
+import { useCustomerExceptions } from "@/hooks/use-customer-exceptions";
+import { resolveCustomerPrice } from "@/lib/customer-exception-utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
