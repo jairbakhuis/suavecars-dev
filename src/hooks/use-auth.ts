@@ -121,18 +121,33 @@ export function useAuth() {
       const isAdmin = roles?.some(r => r.role === "admin" || r.role === "super_admin") ?? false;
       const isSuperAdmin = roles?.some(r => r.role === "super_admin") ?? false;
 
-      // Fetch tenant memberships
+      // Fetch tenant memberships (legacy table)
       const { data: memberships } = await supabase
         .from("tenant_memberships")
         .select("tenant_id, role")
         .eq("user_id", userId);
 
+      // Also fetch tenant_users (new RBAC system) and merge
+      const { data: tenantUserRecords } = await supabase
+        .from("tenant_users" as any)
+        .select("tenant_id")
+        .eq("user_id", userId)
+        .eq("is_active", true);
+
+      const membershipSet = new Set((memberships || []).map(m => m.tenant_id));
+      const mergedMemberships = [...(memberships || [])];
+      (tenantUserRecords || []).forEach((tu: any) => {
+        if (!membershipSet.has(tu.tenant_id)) {
+          mergedMemberships.push({ tenant_id: tu.tenant_id, role: "staff" });
+        }
+      });
+
       setAuthState(prev => ({
         ...prev,
         profile: profile as Profile | null,
-        isAdmin,
+        isAdmin: isAdmin || mergedMemberships.length > 0,
         isSuperAdmin,
-        tenantMemberships: memberships || [],
+        tenantMemberships: mergedMemberships,
         isLoading: false,
       }));
     } catch (error) {
