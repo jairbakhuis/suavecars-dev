@@ -1219,7 +1219,7 @@ function WebsiteTermsCard({
   getSetting: (key: string) => string; 
   handleUpdateSetting: (key: string, value: string) => Promise<void>;
   settings: { key: string; value: string }[];
-  updateSetting: { mutateAsync: (args: { key: string; value: string; is_public?: boolean }) => Promise<unknown> };
+  updateSetting: { mutateAsync: (args: { key: string; value: string; is_public?: boolean }) => Promise<unknown>; isPending: boolean };
 }) {
   const { t } = useTranslation();
   const source = getSetting("website_terms_source") || "contract";
