@@ -739,10 +739,22 @@ export function VehiclePickupReturn({
                       {isReturn &&
                         pickupInspection &&
                         form.fuel_level !== pickupInspection.fuel_level && (
-                          <p className="text-xs text-warning">
-                            ⚠️ Fuel level differs from pickup (
-                            {pickupInspection.fuel_level.replace("_", " ")})
-                          </p>
+                          <div className="space-y-1">
+                            <p className="text-xs text-warning">
+                              ⚠️ Fuel level differs from pickup (
+                              {pickupInspection.fuel_level.replace("_", " ")})
+                            </p>
+                            {resolvedFuel.exception && resolvedFuel.savings > 0 && (
+                              <p className="text-xs text-green-600 dark:text-green-400">
+                                🏷 {resolvedFuel.label} — Saving {resolvedFuel.savings > 0 ? `(${fuelDifferenceEighths - (fuelDifferenceEighths - resolvedFuel.toleranceApplied)}/${fuelDifferenceEighths} eighths waived)` : ""}
+                              </p>
+                            )}
+                            {resolvedFuel.exception && resolvedFuel.charge === 0 && fuelDifferenceEighths > 0 && (
+                              <p className="text-xs text-green-600 dark:text-green-400">
+                                ✅ No fuel charge — {resolvedFuel.label}
+                              </p>
+                            )}
+                          </div>
                         )}
                     </div>
 
