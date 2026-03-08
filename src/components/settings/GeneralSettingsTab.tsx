@@ -65,6 +65,8 @@ export function GeneralSettingsTab() {
   useEffect(() => {
     const taxSetting = settings?.find((s) => s.key === "tax_rate");
     if (taxSetting) setTaxRate(taxSetting.value);
+    const ratesInclSetting = settings?.find((s) => s.key === "rates_include_tax");
+    if (ratesInclSetting) setRatesIncludeTax(ratesInclSetting.value === "true");
     
     const depositEnabledSetting = settings?.find((s) => s.key === "deposit_enabled");
     if (depositEnabledSetting) setDepositEnabled(depositEnabledSetting.value === "true");
