@@ -95,6 +95,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         tenantLogoUrl: data.logo_url,
         tenantCustomDomain: data.custom_domain || null,
         subscriptionStatus: data.subscription_status,
+        analyticsEnabled: data.analytics_enabled ?? false,
         isLoading: false,
         error: null,
       });
