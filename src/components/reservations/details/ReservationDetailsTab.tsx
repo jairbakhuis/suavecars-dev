@@ -183,7 +183,9 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   };
 
   const handleSave = async () => {
-    const editRentalDays = calculateRentalDays(editData.start_date, editData.end_date, gracePeriodHours);
+    const effectiveStartDate = combineDateAndTime(editData.start_date, editData.start_time);
+    const effectiveEndDate = combineDateAndTime(editData.end_date, editData.end_time);
+    const editRentalDays = calculateRentalDays(effectiveStartDate, effectiveEndDate, gracePeriodHours);
     
     // Get daily rate from selected vehicle (or keep original if swapping vehicle)
     const selectedVehicle = vehicles.find(v => v.id === editData.vehicle_id);
