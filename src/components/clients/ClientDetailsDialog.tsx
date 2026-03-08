@@ -29,6 +29,7 @@ import { useDamageReports } from "@/hooks/use-damage-reports";
 import { useCommunicationReminders } from "@/hooks/use-communication-reminders";
 import { ReservationDocumentsCard } from "./ReservationDocumentsCard";
 import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
+import { CustomerExceptionsTab } from "./CustomerExceptionsTab";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { toast } from "sonner";
