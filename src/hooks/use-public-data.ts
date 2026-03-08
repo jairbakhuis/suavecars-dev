@@ -74,7 +74,9 @@ export function usePublicVehicles() {
           id, status, car_model_id, tenant_id,
           car_model:car_models(id, brand, model, category, daily_rate, image_url, seats, transmission, fuel_type, features, deposit_amount)
         `)
-        .neq("status", "maintenance");
+        .neq("status", "maintenance")
+        .neq("status", "reserved")
+        .neq("status", "sold");
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
       if (error) throw error;
