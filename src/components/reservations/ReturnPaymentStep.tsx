@@ -243,10 +243,20 @@ export function ReturnPaymentStep({
                 <span>{formatCurrency(totalDamageCost)}</span>
               </div>
             )}
-            {hasFuelCharge && (
-              <div className="flex justify-between font-medium text-amber-600">
-                <span>Fuel Charges ({fuelDifferenceEighths} × 1/8 tank)</span>
-                <span>{formatCurrency(fuelCharge)}</span>
+            {(hasFuelCharge || (fuelExceptionLabel && fuelDifferenceEighths > 0)) && (
+              <div>
+                <div className="flex justify-between font-medium text-amber-600">
+                  <span>Fuel Charges ({fuelDifferenceEighths} × 1/8 tank)</span>
+                  <span>{formatCurrency(fuelCharge)}</span>
+                </div>
+                {fuelExceptionLabel && (
+                  <p className="text-xs text-green-600 dark:text-green-400 mt-0.5">
+                    🏷 {fuelExceptionLabel}
+                    {originalFuelCharge && originalFuelCharge > fuelCharge
+                      ? ` — Saved ${formatCurrency(originalFuelCharge - fuelCharge)}`
+                      : ""}
+                  </p>
+                )}
               </div>
             )}
             {hasExtraCharges && (
