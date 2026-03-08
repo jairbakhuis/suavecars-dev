@@ -307,6 +307,17 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
               </Select>
             </div>
           </div>
+          {/* Add-ons */}
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div className="flex items-center gap-2">
+              <BarChart2 className="h-4 w-4 text-muted-foreground" />
+              <div>
+                <p className="text-sm font-medium">Analytics</p>
+                <p className="text-xs text-muted-foreground">Enable advanced analytics dashboard</p>
+              </div>
+            </div>
+            <Switch checked={analyticsEnabled} onCheckedChange={setAnalyticsEnabled} />
+          </div>
         </div>
 
         <Separator />
