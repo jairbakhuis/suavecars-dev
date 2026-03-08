@@ -29,7 +29,7 @@ import { ArrowLeft, ArrowRight, Car, CalendarIcon, MapPin, Building2 } from "luc
 import { Switch } from "@/components/ui/switch";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { calculateRentalDays } from "@/lib/pricing-utils";
+import { calculateRentalDays, calculateTax } from "@/lib/pricing-utils";
 
 export default function Checkout() {
   const { t } = useTranslation();
@@ -94,6 +94,7 @@ export default function Checkout() {
     : 0;
   const downpaymentEnabled = settings.find((s) => s.key === "downpayment_enabled")?.value === "true";
   const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
+  const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
   const displayCtx = useDisplayCurrency();
 
   const gracePeriodHours = parseFloat(settings.find((s) => s.key === "grace_period_hours")?.value || "0");
@@ -311,8 +312,9 @@ export default function Checkout() {
       const extrasTotal = extrasWithPrices.reduce((sum, e) => sum + e.price, 0);
       const pickupFee = selectedLocation?.pickup_fee || 0;
       const subtotalAmount = rentalTotal + extrasTotal + pickupFee;
-      const taxAmount = taxRate > 0 ? subtotalAmount * (taxRate / 100) : 0;
-      const totalAmount = subtotalAmount + taxAmount;
+      const taxResult = calculateTax(subtotalAmount, taxRate, ratesIncludeTax);
+      const taxAmount = taxResult.taxAmount;
+      const totalAmount = taxResult.total;
 
       const reservationId = createId();
       const reservationNumber = generateReservationNumber();

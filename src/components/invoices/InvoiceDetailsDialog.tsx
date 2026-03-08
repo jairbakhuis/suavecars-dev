@@ -187,6 +187,7 @@ export function InvoiceDetailsDialog({
   }));
 
   const taxRate = parseFloat(getSetting("tax_rate") || "0");
+  const ratesIncludeTax = getSetting("rates_include_tax") === "true";
 
   // Downpayment settings
   const dpEnabled = getSetting("downpayment_enabled") === "true";
@@ -206,6 +207,7 @@ export function InvoiceDetailsDialog({
     invoice,
     companyInfo,
     taxRate,
+    ratesIncludeTax,
     currencyCode,
     logoUrl: tenantLogoUrl || undefined,
     extras: extrasLineItems,

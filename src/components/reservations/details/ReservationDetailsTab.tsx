@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { format } from "date-fns";
 import { formatReservationDateTime } from "@/lib/date-time-utils";
-import { calculateRentalDays } from "@/lib/pricing-utils";
+import { calculateRentalDays, calculateTax } from "@/lib/pricing-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -132,11 +132,13 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const currentDiscountAmount = rentalInvoice?.discount_amount || 0;
   const currentDiscountLabel = rentalInvoice?.notes || "";
   const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
+  const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
   
   const subtotalBeforeDiscount = baseRentalCost + pickupFee + dropoffFee + extrasTotal;
   const subtotalAfterDiscount = subtotalBeforeDiscount - currentDiscountAmount;
-  const taxAmount = taxRate > 0 ? subtotalAfterDiscount * (taxRate / 100) : 0;
-  const grandTotal = subtotalAfterDiscount + taxAmount;
+  const taxResult = calculateTax(subtotalAfterDiscount, taxRate, ratesIncludeTax);
+  const taxAmount = taxResult.taxAmount;
+  const grandTotal = taxResult.total;
 
   // Available extras (not already added)
   const addedExtraIds = reservationExtras.map((re) => re.rental_extra_id);
@@ -236,13 +238,13 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
       // Sync rental invoice totals with updated reservation
       if (rentalInvoice && !(vehicleChanged && keepPricing && !datesChanged)) {
-        const newTaxAmount = taxRate > 0 ? (newSubtotalBeforeDiscount - currentDiscountAmount) * (taxRate / 100) : 0;
-        const newGrandTotal = (newSubtotalBeforeDiscount - currentDiscountAmount) + newTaxAmount;
+        const newTaxResult = calculateTax(newSubtotalBeforeDiscount - currentDiscountAmount, taxRate, ratesIncludeTax);
+        const newGrandTotal = newTaxResult.total;
         await updateInvoice.mutateAsync({
           id: rentalInvoice.id,
           subtotal: newSubtotalBeforeDiscount,
           discount_amount: currentDiscountAmount > 0 ? currentDiscountAmount : null,
-          tax_amount: newTaxAmount,
+          tax_amount: newTaxResult.taxAmount,
           total_amount: newGrandTotal,
         });
       }
@@ -386,8 +388,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         : null;
 
       const newSubtotal = subtotalBeforeDiscount - newDiscountAmount;
-      const newTaxAmount = taxRate > 0 ? newSubtotal * (taxRate / 100) : 0;
-      const newGrandTotal = newSubtotal + newTaxAmount;
+      const newTaxResult = calculateTax(newSubtotal, taxRate, ratesIncludeTax);
+      const newGrandTotal = newTaxResult.total;
 
       // Update reservation total
       await updateReservation.mutateAsync({
@@ -401,7 +403,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
           id: rentalInvoice.id,
           subtotal: subtotalBeforeDiscount,
           discount_amount: newDiscountAmount > 0 ? newDiscountAmount : null,
-          tax_amount: newTaxAmount,
+          tax_amount: newTaxResult.taxAmount,
           total_amount: newGrandTotal,
           notes: discountLabel,
         });

@@ -16,6 +16,7 @@ import { useReservationInspections } from "@/hooks/use-vehicle-inspections";
 import { supabase } from "@/integrations/supabase/client";
 import { SignedDocumentUpload } from "@/components/contracts/SignedDocumentUpload";
 import { ContractData } from "@/lib/contract-template";
+import { calculateTax } from "@/lib/pricing-utils";
 import {
   downloadReturnDocument,
   generateReturnDocumentHtml,
@@ -75,6 +76,7 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
   const companyCrib = settings.find((s) => s.key === "company_crib")?.value || settings.find((s) => s.key === "crib_number")?.value;
   const taxRateSetting = settings.find((s) => s.key === "tax_rate")?.value;
   const taxRate = taxRateSetting ? parseFloat(taxRateSetting) : 0;
+  const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
   const currencyCode = settings.find((s) => s.key === "currency")?.value || "EUR";
   const companySignatureUrl = settings.find((s) => s.key === "company_signature_url")?.value || undefined;
   const documentMode = getSetting("document_mode", "separate");
@@ -117,7 +119,8 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
     const rentalSubtotal = reservation.daily_rate * rentalDays;
     const extrasTotal = extras.reduce((sum, item) => sum + item.totalPrice, 0);
     const preTaxSubtotal = rentalSubtotal + extrasTotal + pickupFee + dropoffFee;
-    const taxAmount = preTaxSubtotal * (taxRate / 100);
+    const taxResult = calculateTax(preTaxSubtotal, taxRate, ratesIncludeTax);
+    const taxAmount = taxResult.taxAmount;
 
     return {
       contractNumber: contract?.contract_number || reservation.reservation_number,

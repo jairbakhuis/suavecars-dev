@@ -28,6 +28,7 @@ export function GeneralSettingsTab() {
   const { tenantId } = useTenant();
   const updateSetting = useUpdateBusinessSetting();
   const [taxRate, setTaxRate] = useState("");
+  const [ratesIncludeTax, setRatesIncludeTax] = useState(false);
   const [depositEnabled, setDepositEnabled] = useState(true);
   const [depositAmount, setDepositAmount] = useState("300");
   const [currency, setCurrency] = useState("EUR");
@@ -64,6 +65,8 @@ export function GeneralSettingsTab() {
   useEffect(() => {
     const taxSetting = settings?.find((s) => s.key === "tax_rate");
     if (taxSetting) setTaxRate(taxSetting.value);
+    const ratesInclSetting = settings?.find((s) => s.key === "rates_include_tax");
+    if (ratesInclSetting) setRatesIncludeTax(ratesInclSetting.value === "true");
     
     const depositEnabledSetting = settings?.find((s) => s.key === "deposit_enabled");
     if (depositEnabledSetting) setDepositEnabled(depositEnabledSetting.value === "true");
@@ -656,25 +659,65 @@ export function GeneralSettingsTab() {
                 placeholder="0"
               />
             </div>
+
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label htmlFor="rates-include-tax">{t("settings.ratesIncludeTax", "Rates include tax")}</Label>
+                <p className="text-sm text-muted-foreground">
+                  {t("settings.ratesIncludeTaxDescription", "When enabled, your rates already include tax. Tax will be reverse-calculated from the total.")}
+                </p>
+              </div>
+              <Switch
+                id="rates-include-tax"
+                checked={ratesIncludeTax}
+                onCheckedChange={async (checked) => {
+                  setRatesIncludeTax(checked);
+                  try {
+                    await updateSetting.mutateAsync({ key: "rates_include_tax", value: checked.toString() });
+                    toast.success(t("settings.saved"));
+                  } catch (error) {
+                    toast.error(t("settings.saveFailed"));
+                    setRatesIncludeTax(!checked);
+                  }
+                }}
+              />
+            </div>
           </div>
 
           {parseFloat(taxRate) > 0 && (
             <div className="p-4 bg-muted/50 rounded-lg">
               <p className="text-sm font-medium mb-2">{t("settings.preview")}:</p>
-              <div className="text-sm space-y-1">
-                <div className="flex justify-between max-w-xs">
-                  <span className="text-muted-foreground">{t("common.subtotal")}:</span>
-                  <span>{formatCurrencySimple(100, currency)}</span>
+              {ratesIncludeTax ? (
+                <div className="text-sm space-y-1">
+                  <div className="flex justify-between max-w-xs">
+                    <span className="text-muted-foreground">{t("common.total")} ({t("settings.ratesIncludeTax", "Rates include tax")}):</span>
+                    <span>{formatCurrencySimple(100, currency)}</span>
+                  </div>
+                  <div className="flex justify-between max-w-xs">
+                    <span className="text-muted-foreground">{t("common.tax")} ({taxRate}%):</span>
+                    <span>{formatCurrencySimple(100 * parseFloat(taxRate) / (100 + parseFloat(taxRate)), currency)}</span>
+                  </div>
+                  <div className="flex justify-between max-w-xs font-medium pt-1 border-t">
+                    <span>{t("common.subtotal")}:</span>
+                    <span>{formatCurrencySimple(100 - (100 * parseFloat(taxRate) / (100 + parseFloat(taxRate))), currency)}</span>
+                  </div>
                 </div>
-                <div className="flex justify-between max-w-xs">
-                  <span className="text-muted-foreground">{t("common.tax")} ({taxRate}%):</span>
-                  <span>{formatCurrencySimple(100 * parseFloat(taxRate) / 100, currency)}</span>
+              ) : (
+                <div className="text-sm space-y-1">
+                  <div className="flex justify-between max-w-xs">
+                    <span className="text-muted-foreground">{t("common.subtotal")}:</span>
+                    <span>{formatCurrencySimple(100, currency)}</span>
+                  </div>
+                  <div className="flex justify-between max-w-xs">
+                    <span className="text-muted-foreground">{t("common.tax")} ({taxRate}%):</span>
+                    <span>{formatCurrencySimple(100 * parseFloat(taxRate) / 100, currency)}</span>
+                  </div>
+                  <div className="flex justify-between max-w-xs font-medium pt-1 border-t">
+                    <span>{t("common.total")}:</span>
+                    <span>{formatCurrencySimple(100 * (1 + parseFloat(taxRate) / 100), currency)}</span>
+                  </div>
                 </div>
-                <div className="flex justify-between max-w-xs font-medium pt-1 border-t">
-                  <span>{t("common.total")}:</span>
-                  <span>{formatCurrencySimple(100 * (1 + parseFloat(taxRate) / 100), currency)}</span>
-                </div>
-              </div>
+              )}
             </div>
           )}
         </CardContent>

@@ -129,3 +129,47 @@ export function formatTieredBreakdown(breakdown: TieredPricingBreakdown): string
   }
   return parts.join(" + ") || "0 days";
 }
+
+/**
+ * Tax calculation result
+ */
+export interface TaxCalculation {
+  subtotal: number;
+  taxAmount: number;
+  total: number;
+}
+
+/**
+ * Calculate tax amounts, supporting both exclusive and inclusive modes.
+ *
+ * Exclusive (default): subtotal is pre-tax, tax = subtotal × rate%, total = subtotal + tax
+ * Inclusive: amount already includes tax, tax = amount × rate / (100 + rate), subtotal = amount - tax
+ *
+ * @param amount - The base amount (subtotal if exclusive, total if inclusive)
+ * @param taxRate - Tax rate as a percentage (e.g. 21 for 21%)
+ * @param inclusive - Whether the amount already includes tax
+ */
+export function calculateTax(amount: number, taxRate: number, inclusive: boolean = false): TaxCalculation {
+  if (taxRate <= 0) {
+    return { subtotal: amount, taxAmount: 0, total: amount };
+  }
+
+  if (inclusive) {
+    // amount IS the total (rates include tax)
+    const taxAmount = amount * taxRate / (100 + taxRate);
+    const subtotal = amount - taxAmount;
+    return {
+      subtotal: Math.round(subtotal * 100) / 100,
+      taxAmount: Math.round(taxAmount * 100) / 100,
+      total: amount,
+    };
+  } else {
+    // amount IS the subtotal (rates exclude tax)
+    const taxAmount = amount * (taxRate / 100);
+    return {
+      subtotal: amount,
+      taxAmount: Math.round(taxAmount * 100) / 100,
+      total: Math.round((amount + taxAmount) * 100) / 100,
+    };
+  }
+}

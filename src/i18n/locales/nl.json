@@ -345,6 +345,8 @@
     "companyPhone": "Bedrijfstelefoon",
     "companyEmail": "Bedrijfse-mail",
     "taxRate": "BTW-tarief",
+    "ratesIncludeTax": "Tarieven inclusief BTW",
+    "ratesIncludeTaxDescription": "Indien ingeschakeld bevatten uw tarieven al BTW. De BTW wordt teruggerekend uit het totaal.",
     "depositSettings": "Borg Instellingen",
     "enableDeposit": "Borg Inschakelen",
     "defaultDepositAmount": "Standaard Borgbedrag",

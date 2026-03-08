@@ -10,7 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { processContractTemplate, ContractData } from "@/lib/contract-template";
 import { format, addDays } from "date-fns";
-import { calculateTieredPricing, calculateRentalDays } from "@/lib/pricing-utils";
+import { calculateTieredPricing, calculateRentalDays, calculateTax } from "@/lib/pricing-utils";
 import { combineDateAndTime } from "@/lib/date-time-utils";
 import { FileText, User, Car, Calendar, MapPin, DollarSign, Eye, Receipt } from "lucide-react";
 import { StepProps } from "./types";
@@ -80,6 +80,7 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
   const companyPhone = settings.find((s) => s.key === "business_phone")?.value || settings.find((s) => s.key === "whatsapp_number")?.value || "";
   const companyEmail = settings.find((s) => s.key === "business_email")?.value || "";
   const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
+  const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
   const depositEnabled = settings.find((s) => s.key === "deposit_enabled")?.value === "true";
   const depositAmount = depositEnabled ? parseFloat(settings.find((s) => s.key === "deposit_amount")?.value || "0") : 0;
 
@@ -135,8 +136,9 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
 
   const discountAmount = calculateDiscountAmount();
   const subtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal - discountAmount;
-  const taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
-  const grandTotal = subtotal + taxAmount;
+  const taxResult = calculateTax(subtotal, taxRate, ratesIncludeTax);
+  const taxAmount = taxResult.taxAmount;
+  const grandTotal = taxResult.total;
 
   // Build contract data for template processing
   const buildContractData = (): ContractData => ({

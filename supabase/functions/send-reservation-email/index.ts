@@ -219,6 +219,7 @@ function generateInvoicePDF(data: {
   companyKvk?: string;
   companyCrib?: string;
   taxRate: number;
+  ratesIncludeTax?: boolean;
   taxAmount: number;
   subtotal: number;
   depositEnabled: boolean;
@@ -587,6 +588,17 @@ function generateInvoicePDF(data: {
       doc.text(fmt(remaining), col4X - 3, y, { align: "right" });
       y += 6;
     }
+  }
+
+  // Tax-inclusive note
+  if (data.ratesIncludeTax && data.taxRate > 0) {
+    y += 2;
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`All rates are inclusive of ${data.taxRate}% tax`, margin, y);
+    doc.setFont("helvetica", "normal");
+    y += 6;
   }
 
   // Security deposit note
@@ -1286,6 +1298,17 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     }
   }
 
+  // Tax-inclusive note (merged)
+  if (invoiceData.ratesIncludeTax && invoiceData.taxRate > 0) {
+    y += 2;
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`All rates are inclusive of ${invoiceData.taxRate}% tax`, margin, y);
+    doc.setFont("helvetica", "normal");
+    y += 6;
+  }
+
   if (invoiceData.depositEnabled && invoiceData.depositAmount > 0) {
     y += 4;
     doc.setFontSize(8);
@@ -1775,6 +1798,7 @@ serve(async (req) => {
     const companyKvk = getSetting("company_kvk") || undefined;
     const companyCrib = getSetting("company_crib") || undefined;
     const taxRate = parseFloat(getSetting("tax_rate", "0"));
+    const ratesIncludeTax = getSetting("rates_include_tax") === "true";
     const depositEnabled = getSetting("deposit_enabled") === "true";
     // Use the reservation's deposit_amount (set from car model) first, fall back to global setting
     const reservationDeposit = parseFloat(reservation.deposit_amount || "0");
@@ -1857,8 +1881,15 @@ serve(async (req) => {
     const grossSubtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal;
     const discountAmount = parseFloat(invoice?.discount_amount || "0");
     const subtotal = grossSubtotal - discountAmount;
-    const taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
-    const totalWithTax = subtotal + taxAmount;
+    let taxAmount: number;
+    let totalWithTax: number;
+    if (ratesIncludeTax) {
+      totalWithTax = subtotal;
+      taxAmount = taxRate > 0 ? subtotal * taxRate / (100 + taxRate) : 0;
+    } else {
+      taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
+      totalWithTax = subtotal + taxAmount;
+    }
 
     // Get contract template from settings (or use default)
     const contractTemplate = getSetting("contract_template", DEFAULT_TERMS_AND_CONDITIONS);
@@ -1936,6 +1967,7 @@ serve(async (req) => {
       companyKvk,
       companyCrib,
       taxRate,
+      ratesIncludeTax,
       taxAmount: convert(taxAmount),
       subtotal: convert(grossSubtotal),
       discountAmount: convert(discountAmount),

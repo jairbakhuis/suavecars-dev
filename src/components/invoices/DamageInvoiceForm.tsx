@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { calculateTax } from "@/lib/pricing-utils";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -32,6 +33,7 @@ export function DamageInvoiceForm({
   const { format: formatCurrency } = useCurrency();
   const { data: settings = [] } = useBusinessSettings();
   const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
+  const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
 
   const [damageCosts, setDamageCosts] = useState<{ id: string; repair_cost: number }[]>(
     damages.map((d) => ({ id: d.id, repair_cost: d.repair_cost || 0 }))
@@ -42,13 +44,14 @@ export function DamageInvoiceForm({
   const totalDamages = damageCosts.reduce((sum, d) => sum + d.repair_cost, 0);
   const depositApplied = depositReceived ? Math.min(depositAmount, totalDamages) : 0;
   const subtotalAfterDeposit = Math.max(0, totalDamages - depositApplied);
-  const taxAmount = taxRate > 0 ? subtotalAfterDeposit * (taxRate / 100) : 0;
-  const amountDue = subtotalAfterDeposit + taxAmount;
+  const taxResult = calculateTax(subtotalAfterDeposit, taxRate, ratesIncludeTax);
+  const taxAmount = taxResult.taxAmount;
+  const amountDue = taxResult.total;
   const refundAmount = depositReceived ? Math.max(0, depositAmount - totalDamages) : 0;
 
   const calcAmountDue = (subtotalAfterDep: number) => {
-    const tax = taxRate > 0 ? subtotalAfterDep * (taxRate / 100) : 0;
-    return subtotalAfterDep + tax;
+    const result = calculateTax(subtotalAfterDep, taxRate, ratesIncludeTax);
+    return result.total;
   };
 
   const updateCost = (id: string, cost: number) => {

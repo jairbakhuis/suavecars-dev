@@ -25,6 +25,7 @@ export interface InvoicePDFData {
     cribNumber?: string;
   };
   taxRate?: number;
+  ratesIncludeTax?: boolean;
   currencyCode?: string;
   logoUrl?: string;
   extras?: InvoiceLineItem[];
@@ -51,7 +52,7 @@ const TABLE_HEADER_BG = [240, 240, 240] as const;
 const ROW_ALT_BG = [248, 248, 248] as const;
 
 export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
-  const { invoice, companyInfo, taxRate = 0, currencyCode = "EUR", logoUrl, extras = [], dualCurrencyCode, dualCurrencyRate, pickupFee = 0, dropoffFee = 0, pickupLocationName, dropoffLocationName, downpaymentEnabled, downpaymentAmount, downpaymentBankName, downpaymentBankAccount, downpaymentBankHolder, downpaymentBicSwift } = data;
+  const { invoice, companyInfo, taxRate = 0, ratesIncludeTax = false, currencyCode = "EUR", logoUrl, extras = [], dualCurrencyCode, dualCurrencyRate, pickupFee = 0, dropoffFee = 0, pickupLocationName, dropoffLocationName, downpaymentEnabled, downpaymentAmount, downpaymentBankName, downpaymentBankAccount, downpaymentBankHolder, downpaymentBicSwift } = data;
   const fmt = (amount: number) => formatCurrencySimple(amount, currencyCode);
   const fmtDual = dualCurrencyCode && dualCurrencyRate ? (amount: number) => formatCurrencySimple(amount * dualCurrencyRate, dualCurrencyCode) : null;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -543,7 +544,17 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     }
   }
 
-  // Security deposit note
+  // Tax-inclusive note
+  if (ratesIncludeTax && taxRate > 0) {
+    y += 2;
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`All rates are inclusive of ${taxRate}% tax`, margin, y);
+    doc.setFont("helvetica", "normal");
+    y += 6;
+  }
+
   if (invoice.invoice_type === "rental" && reservation?.deposit_amount && reservation.deposit_amount > 0) {
     y += 4;
     doc.setFontSize(8);

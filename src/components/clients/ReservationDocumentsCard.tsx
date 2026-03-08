@@ -14,6 +14,7 @@ import { DamageReport } from "@/hooks/use-damage-reports";
 import { Invoice } from "@/hooks/use-invoices";
 import { InvoiceDetailsDialog } from "@/components/invoices/InvoiceDetailsDialog";
 import { ContractData } from "@/lib/contract-template";
+import { calculateTax } from "@/lib/pricing-utils";
 import { useCurrency, formatCurrency as formatCurrencyUtil } from "@/hooks/use-currency";
 import {
   downloadReturnDocument,
@@ -68,6 +69,7 @@ interface ReservationDocumentsCardProps {
     companyEmail?: string;
     customTemplate?: string;
     taxRate: number;
+    ratesIncludeTax?: boolean;
     currencyCode?: string;
     kvk?: string;
     cribNumber?: string;
@@ -192,7 +194,8 @@ export function ReservationDocumentsCard({
     const rentalSubtotal = reservation.daily_rate * rentalDays;
     const extrasTotal = extras.reduce((sum, item) => sum + item.totalPrice, 0);
     const preTaxSubtotal = rentalSubtotal + extrasTotal + pickupFee + dropoffFee;
-    const taxAmount = preTaxSubtotal * (settings.taxRate / 100);
+    const taxResult = calculateTax(preTaxSubtotal, settings.taxRate, settings.ratesIncludeTax);
+    const taxAmount = taxResult.taxAmount;
 
     return {
       contractNumber: contract.contract_number,
