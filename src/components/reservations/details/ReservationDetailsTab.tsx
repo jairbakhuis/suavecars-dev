@@ -1448,6 +1448,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         </CardContent>
       </Card>
     </div>
+    </>
   );
 }
 
