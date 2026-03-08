@@ -169,8 +169,13 @@
       "available": "Beschikbaar",
       "rented": "Verhuurd",
       "maintenance": "Onderhoud",
-      "reserved": "Gereserveerd"
+      "reserved": "Gereserveerd",
+      "sold": "Verkocht"
     },
+    "soldAmount": "Verkoopbedrag",
+    "enterSoldAmount": "Voer het verkoopbedrag in",
+    "soldAmountHint": "Dit bedrag wordt toegevoegd aan de inkomsten van het voertuig",
+    "soldAmountRequired": "Voer het verkoopbedrag in",
     "maintenance": "Onderhoud",
     "lastMaintenance": "Laatste Onderhoud",
     "nextMaintenance": "Volgend Onderhoud",

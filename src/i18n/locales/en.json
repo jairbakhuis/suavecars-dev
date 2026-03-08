@@ -169,8 +169,13 @@
       "available": "Available",
       "rented": "Rented",
       "maintenance": "Maintenance",
-      "reserved": "Reserved"
+      "reserved": "Reserved",
+      "sold": "Sold"
     },
+    "soldAmount": "Sold Amount",
+    "enterSoldAmount": "Enter the sold amount",
+    "soldAmountHint": "This amount will be added to the vehicle's income",
+    "soldAmountRequired": "Please enter the sold amount",
     "maintenance": "Maintenance",
     "lastMaintenance": "Last Maintenance",
     "nextMaintenance": "Next Maintenance",
