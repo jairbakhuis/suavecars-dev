@@ -121,23 +121,23 @@ export function useAnalyticsOverview(dateRange: DateRange, granularity: "daily" 
 
       // Bookings by status
       const statusMap = new Map<string, number>();
-      reservations.forEach((r: any) => statusMap.set(r.status, (statusMap.get(r.status) || 0) + 1));
+      reservations.forEach((r) => statusMap.set(r.status, (statusMap.get(r.status) || 0) + 1));
       const bookingsByStatus = Array.from(statusMap.entries()).map(([status, count]) => ({ status, count }));
 
       // Top 5 vehicles
       const vehicleBookings = new Map<string, { count: number; revenue: number }>();
-      reservations.forEach((r: any) => {
+      reservations.forEach((r) => {
         const existing = vehicleBookings.get(r.vehicle_id) || { count: 0, revenue: 0 };
         existing.count += 1;
         existing.revenue += r.total_amount || 0;
         vehicleBookings.set(r.vehicle_id, existing);
       });
-      const vehicleMap = new Map(vehicles.map((v: any) => [v.id, v]));
+      const vehicleMap = new Map(vehicles.map((v) => [v.id, v]));
       const topVehicles: TopVehicle[] = Array.from(vehicleBookings.entries())
         .sort((a, b) => b[1].count - a[1].count)
         .slice(0, 5)
         .map(([vid, data]) => {
-          const v = vehicleMap.get(vid) as any;
+          const v = vehicleMap.get(vid);
           const name = v?.car_models ? `${v.car_models.brand} ${v.car_models.model}` : "Unknown";
           return { name, bookings: data.count, revenue: data.revenue, vehicleId: vid };
         });
