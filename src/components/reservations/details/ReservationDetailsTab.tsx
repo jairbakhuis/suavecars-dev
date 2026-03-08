@@ -668,6 +668,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                     mode="single"
                     selected={editData.start_date}
                     onSelect={(date) => date && setEditData(prev => ({ ...prev, start_date: date }))}
+                    defaultMonth={editData.start_date}
                     initialFocus
                     className="p-3 pointer-events-auto"
                   />
@@ -704,6 +705,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                     selected={editData.end_date}
                     onSelect={(date) => date && setEditData(prev => ({ ...prev, end_date: date }))}
                     disabled={(date) => date < editData.start_date}
+                    defaultMonth={editData.end_date}
                     initialFocus
                     className="p-3 pointer-events-auto"
                   />
