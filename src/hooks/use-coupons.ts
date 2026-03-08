@@ -70,8 +70,8 @@ export function useUpdateCoupon() {
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<Coupon> & { id: string }) => {
       const { data, error } = await supabase
-        .from("coupons" as any)
-        .update(updates as any)
+        .from("coupons")
+        .update(updates as Record<string, unknown>)
         .eq("id", id)
         .select()
         .single();
