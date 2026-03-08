@@ -228,8 +228,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     try {
       await updateReservation.mutateAsync({
         id: reservation.id,
-        start_date: editData.start_date.toISOString(),
-        end_date: editData.end_date.toISOString(),
+        start_date: effectiveStartDate.toISOString(),
+        end_date: effectiveEndDate.toISOString(),
         status: editData.status,
         vehicle_id: editData.vehicle_id,
         pickup_location_id: editData.pickup_location_id || null,
