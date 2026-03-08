@@ -74,6 +74,9 @@ export function VehicleDetailsDialog({
   const { data: roadTaxRecords = [] } = useVehicleRoadTax(vehicle?.id || "");
   const { data: periodicInspections = [] } = useVehiclePeriodicInspections(vehicle?.id || "");
 
+  const updateVehicle = useUpdateVehicle();
+  const [markAvailableOpen, setMarkAvailableOpen] = useState(false);
+
   // Get the latest insurance expiry (records are ordered by end_date desc)
   const latestInsurance = insuranceRecords[0];
   const insuranceExpiry = latestInsurance?.end_date || null;
@@ -98,6 +101,26 @@ export function VehicleDetailsDialog({
   } = useDamageEditDialog();
 
   if (!vehicle) return null;
+
+  const hasStatusDates = ["maintenance", "reserved"].includes(vehicle.status);
+  const effectiveStatus = getEffectiveStatus(vehicle);
+  const overdue = isStatusOverdue(vehicle);
+
+  const handleMarkAvailable = async () => {
+    try {
+      await updateVehicle.mutateAsync({
+        id: vehicle.id,
+        status: "available",
+        status_start_date: null,
+        status_end_date: null,
+        status_notes: null,
+      } as any);
+      toast.success("Vehicle marked as available");
+      setMarkAvailableOpen(false);
+    } catch (error) {
+      toast.error("Failed to update vehicle status");
+    }
+  };
 
   const vehicleInspections = inspections.filter(
     (i) => i.vehicle_id === vehicle.id
