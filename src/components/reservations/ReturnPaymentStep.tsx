@@ -67,6 +67,8 @@ interface ReturnPaymentStepProps {
   fuelPricePerEighth: number;
   pickupFuelLabel: string;
   returnFuelLabel: string;
+  fuelExceptionLabel?: string | null;
+  originalFuelCharge?: number;
   form: ReturnPaymentFormData;
   onChange: (form: ReturnPaymentFormData) => void;
 }
