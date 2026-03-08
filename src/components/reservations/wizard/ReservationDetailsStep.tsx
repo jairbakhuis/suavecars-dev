@@ -404,20 +404,40 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
               />
             </SelectTrigger>
             <SelectContent>
-              {availableVehicles.length === 0 ? (
-                <div className="px-2 py-4 text-center text-sm text-muted-foreground">
-                  No vehicles available for the selected dates
-                </div>
-              ) : (
-                availableVehicles.map((vehicle) => {
+              {(() => {
+                const allVehicles = getAllVehiclesWithAvailability();
+                if (allVehicles.length === 0) {
+                  return (
+                    <div className="px-2 py-4 text-center text-sm text-muted-foreground">
+                      No vehicles available for the selected dates
+                    </div>
+                  );
+                }
+                return allVehicles.map((vehicle) => {
                   const model = carModels.find((m) => m.id === vehicle.car_model_id);
+                  const label = `${model?.brand} ${model?.model} - ${vehicle.license_plate}`;
+                  if (!vehicle.isAvailable) {
+                    return (
+                      <SelectItem key={vehicle.id} value={vehicle.id} disabled>
+                        <span className="text-muted-foreground">
+                          {label}
+                          {["maintenance", "reserved"].includes(vehicle.status) && " · "}
+                          {vehicle.status === "maintenance" && "🔧"}
+                          {vehicle.status === "reserved" && "🔒"}
+                          {vehicle.unavailableReason && (
+                            <span className="text-xs ml-1">{vehicle.unavailableReason}</span>
+                          )}
+                        </span>
+                      </SelectItem>
+                    );
+                  }
                   return (
                     <SelectItem key={vehicle.id} value={vehicle.id}>
-                      {model?.brand} {model?.model} - {vehicle.license_plate}
+                      {label}
                     </SelectItem>
                   );
-                })
-              )}
+                });
+              })()}
             </SelectContent>
           </Select>
           {state.start_date && state.end_date && (
