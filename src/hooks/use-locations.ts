@@ -96,7 +96,7 @@ export function useCreateLocation() {
       const { self_pickup_addresses, ...rest } = location;
       const { data, error } = await supabase
         .from("pickup_locations")
-        .insert({ ...rest, self_pickup_addresses: self_pickup_addresses as any, ...(tenantId ? { tenant_id: tenantId } : {}) })
+        .insert({ ...rest, self_pickup_addresses: JSON.parse(JSON.stringify(self_pickup_addresses || [])), ...(tenantId ? { tenant_id: tenantId } : {}) })
         .select()
         .single();
       if (error) throw error;
