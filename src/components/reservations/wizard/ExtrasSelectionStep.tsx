@@ -22,6 +22,7 @@ import { combineDateAndTime } from "@/lib/date-time-utils";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { Minus, Plus, Shield, Wrench, Sparkles, DollarSign, Percent, Tag, Trash2 } from "lucide-react";
 import { StepProps, SelectedExtra, DiscountType, DiscountTarget, DiscountConfig, initialDiscountConfig } from "./types";
+import { useTranslation } from "react-i18next";
 
 const categoryIcons: Record<string, React.ReactNode> = {
   insurance: <Shield className="h-4 w-4" />,
