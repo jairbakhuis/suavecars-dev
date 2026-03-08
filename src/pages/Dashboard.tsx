@@ -23,7 +23,7 @@ import { useBusinessSettings } from "@/hooks/use-settings";
 import { checkMaintenanceStatus } from "@/hooks/use-maintenance";
 import { useTenant } from "@/contexts/TenantContext";
 import { Wrench, AlertTriangle, Receipt, ClipboardCheck, ExternalLink, CheckCircle2, Calendar } from "lucide-react";
-import { format } from "date-fns";
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, isWithinInterval, min, max } from "date-fns";
 import { toast } from "sonner";
 
 const Dashboard = () => {
