@@ -72,7 +72,8 @@ export function useUpdateCoupon() {
     mutationFn: async ({ id, ...updates }: Partial<Coupon> & { id: string }) => {
       const { data, error } = await supabase
         .from("coupons")
-        .update(updates as Record<string, unknown>)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .update(updates as any)
         .eq("id", id)
         .select()
         .single();
