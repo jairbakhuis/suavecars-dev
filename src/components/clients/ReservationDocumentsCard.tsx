@@ -14,6 +14,7 @@ import { DamageReport } from "@/hooks/use-damage-reports";
 import { Invoice } from "@/hooks/use-invoices";
 import { InvoiceDetailsDialog } from "@/components/invoices/InvoiceDetailsDialog";
 import { ContractData } from "@/lib/contract-template";
+import { calculateTax } from "@/lib/pricing-utils";
 import { useCurrency, formatCurrency as formatCurrencyUtil } from "@/hooks/use-currency";
 import {
   downloadReturnDocument,
