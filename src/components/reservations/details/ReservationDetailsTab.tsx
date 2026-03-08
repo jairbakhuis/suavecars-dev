@@ -1,5 +1,15 @@
 import { useState, useMemo } from "react";
 import { format } from "date-fns";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from "@/components/ui/alert-dialog";
 import { formatReservationDateTime, combineDateAndTime } from "@/lib/date-time-utils";
 import { TimeSelect } from "@/components/booking/TimeSelect";
 import { calculateRentalDays, calculateTax } from "@/lib/pricing-utils";
@@ -87,6 +97,9 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     target: string;
     label: string;
   }>>([]);
+  const [changesSummary, setChangesSummary] = useState<{ label: string; from: string; to: string }[]>([]);
+  const [showChangesSummary, setShowChangesSummary] = useState(false);
+  const [sendingUpdateEmail, setSendingUpdateEmail] = useState(false);
 
   // Extract UTC hours/minutes as "HH:MM" from a stored reservation date
   const extractTimeFromDate = (dateStr: string) => {
@@ -265,6 +278,46 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         });
       }
 
+      // Build changes summary
+      const changes: { label: string; from: string; to: string }[] = [];
+      const fmtDate = (d: string | Date) => format(new Date(d), "PPP p");
+      const fmtCurr = (n: number) => `$${n.toFixed(2)}`;
+
+      if (effectiveStartDate.getTime() !== new Date(reservation.start_date).getTime()) {
+        changes.push({ label: "Pickup Date", from: fmtDate(reservation.start_date), to: fmtDate(effectiveStartDate) });
+      }
+      if (effectiveEndDate.getTime() !== new Date(reservation.end_date).getTime()) {
+        changes.push({ label: "Return Date", from: fmtDate(reservation.end_date), to: fmtDate(effectiveEndDate) });
+      }
+      if (editData.status !== reservation.status) {
+        changes.push({ label: "Status", from: reservation.status, to: editData.status });
+      }
+      if (vehicleChanged) {
+        const oldV = vehicles.find(v => v.id === reservation.vehicle_id);
+        const oldLabel = oldV ? `${oldV.car_models?.brand} ${oldV.car_models?.model} (${oldV.license_plate})` : reservation.vehicle_id;
+        const newLabel = selectedVehicle ? `${selectedModel?.brand} ${selectedModel?.model} (${selectedVehicle.license_plate})` : editData.vehicle_id;
+        changes.push({ label: "Vehicle", from: oldLabel, to: newLabel });
+      }
+      if (dailyRate !== reservation.daily_rate) {
+        changes.push({ label: "Daily Rate", from: fmtCurr(reservation.daily_rate), to: fmtCurr(dailyRate) });
+      }
+      if (totalAmount !== reservation.total_amount) {
+        changes.push({ label: "Total Amount", from: fmtCurr(reservation.total_amount), to: fmtCurr(totalAmount) });
+      }
+      if ((editData.pickup_location_id || "") !== (reservation.pickup_location_id || "")) {
+        const oldLoc = locations.find(l => l.id === reservation.pickup_location_id)?.name || "None";
+        const newLoc = locations.find(l => l.id === editData.pickup_location_id)?.name || "None";
+        changes.push({ label: "Pickup Location", from: oldLoc, to: newLoc });
+      }
+      if ((editData.return_location_id || "") !== (reservation.return_location_id || "")) {
+        const oldLoc = locations.find(l => l.id === reservation.return_location_id)?.name || "None";
+        const newLoc = locations.find(l => l.id === editData.return_location_id)?.name || "None";
+        changes.push({ label: "Return Location", from: oldLoc, to: newLoc });
+      }
+      if ((editData.notes || "") !== (reservation.notes || "")) {
+        changes.push({ label: "Notes", from: reservation.notes || "(empty)", to: editData.notes || "(empty)" });
+      }
+
       // Send cancellation email if status changed to cancelled
       if (editData.status === "cancelled" && reservation.status !== "cancelled") {
         try {
@@ -275,6 +328,10 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         } catch {
           toast.success("Reservation cancelled (email could not be sent)");
         }
+      } else if (changes.length > 0) {
+        // Show changes summary dialog
+        setChangesSummary(changes);
+        setShowChangesSummary(true);
       } else {
         toast.success("Reservation updated successfully");
       }
@@ -733,14 +790,89 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     );
   }
 
+  const handleSendUpdateEmail = async () => {
+    setSendingUpdateEmail(true);
+    try {
+      await supabase.functions.invoke("send-reservation-email", {
+        body: { reservationId: reservation.id },
+      });
+      toast.success("Update confirmation email sent to customer");
+    } catch {
+      toast.error("Failed to send update email");
+    } finally {
+      setSendingUpdateEmail(false);
+      setShowChangesSummary(false);
+    }
+  };
+
+  const handleDismissChanges = () => {
+    toast.success("Reservation updated successfully");
+    setShowChangesSummary(false);
+  };
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-end">
-        <Button variant="outline" size="sm" onClick={handleStartEdit}>
-          <Edit2 className="mr-1 h-4 w-4" />
-          Edit
-        </Button>
-      </div>
+    <>
+      {/* Changes Summary Dialog */}
+      <AlertDialog open={showChangesSummary} onOpenChange={setShowChangesSummary}>
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Save className="h-5 w-5 text-primary" />
+              Reservation Updated
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  The following changes were saved:
+                </p>
+                <div className="rounded-md border bg-muted/30 divide-y">
+                  {changesSummary.map((change, i) => (
+                    <div key={i} className="px-3 py-2 space-y-0.5">
+                      <p className="text-xs font-medium text-foreground">{change.label}</p>
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="text-muted-foreground line-through">{change.from}</span>
+                        <span className="text-muted-foreground">→</span>
+                        <span className="font-medium text-foreground">{change.to}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {reservation.clients?.email && (
+                  <p className="text-sm text-muted-foreground">
+                    Would you like to notify <span className="font-medium text-foreground">{reservation.clients.email}</span> about these changes?
+                  </p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={handleDismissChanges}>
+              Don't Send
+            </AlertDialogCancel>
+            {reservation.clients?.email && (
+              <Button
+                onClick={handleSendUpdateEmail}
+                disabled={sendingUpdateEmail}
+              >
+                {sendingUpdateEmail ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Mail className="mr-2 h-4 w-4" />
+                )}
+                Send Email
+              </Button>
+            )}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <div className="space-y-4">
+        <div className="flex items-center justify-end">
+          <Button variant="outline" size="sm" onClick={handleStartEdit}>
+            <Edit2 className="mr-1 h-4 w-4" />
+            Edit
+          </Button>
+        </div>
 
       <div className="grid md:grid-cols-2 gap-4">
         {/* Reservation Info */}
@@ -1316,6 +1448,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         </CardContent>
       </Card>
     </div>
+    </>
   );
 }
 

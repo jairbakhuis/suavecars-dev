@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Reservation } from "@/hooks/use-reservations";
+import { Reservation, useReservation } from "@/hooks/use-reservations";
 import { useContracts } from "@/hooks/use-contracts";
 import { ReservationDetailsTab } from "./details/ReservationDetailsTab";
 import { ClientInfoTab } from "./details/ClientInfoTab";
@@ -21,12 +21,16 @@ interface ReservationDetailsDialogProps {
 }
 
 export function ReservationDetailsDialog({
-  reservation,
+  reservation: initialReservation,
   open,
   onOpenChange,
 }: ReservationDetailsDialogProps) {
   const queryClient = useQueryClient();
   const { data: contracts = [] } = useContracts();
+
+  // Fetch live reservation data so edits are reflected immediately
+  const { data: liveReservation } = useReservation(initialReservation?.id || "");
+  const reservation = liveReservation || initialReservation;
 
   if (!reservation) return null;
 
@@ -34,11 +38,12 @@ export function ReservationDetailsDialog({
   const client = reservation.clients;
 
   const handleUpdate = () => {
-    // Invalidate queries to refresh data
     queryClient.invalidateQueries({ queryKey: ["reservations"] });
+    queryClient.invalidateQueries({ queryKey: ["reservations", reservation.id] });
     queryClient.invalidateQueries({ queryKey: ["clients"] });
     queryClient.invalidateQueries({ queryKey: ["vehicles"] });
     queryClient.invalidateQueries({ queryKey: ["reservation-extras"] });
+    queryClient.invalidateQueries({ queryKey: ["invoices"] });
   };
 
   return (
