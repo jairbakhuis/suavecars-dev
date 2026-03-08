@@ -43,14 +43,34 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { data: membership } = await adminClient
+    // Check tenant_users (new RBAC system) OR tenant_memberships (legacy) OR super_admin
+    const { data: tenantUser } = await adminClient
+      .from("tenant_users")
+      .select("id, role_id, roles(name)")
+      .eq("user_id", userId)
+      .eq("tenant_id", tenantId)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    // Also check legacy tenant_memberships as fallback
+    const { data: legacyMembership } = await adminClient
       .from("tenant_memberships")
       .select("role")
       .eq("user_id", userId)
       .eq("tenant_id", tenantId)
       .maybeSingle();
 
-    if (!membership || !["owner", "staff"].includes(membership.role)) {
+    // Check if user is super_admin
+    const { data: superAdmin } = await adminClient
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .eq("role", "super_admin")
+      .maybeSingle();
+
+    const hasAccess = !!tenantUser || !!legacyMembership || !!superAdmin;
+
+    if (!hasAccess) {
       return new Response(JSON.stringify({ error: "Insufficient permissions" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
