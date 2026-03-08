@@ -219,6 +219,9 @@ export function ClientInfoTab({ client, reservation, onUpdate }: ClientInfoTabPr
                     setEditData((prev) => ({ ...prev, date_of_birth: date || null }))
                   }
                   disabled={(date) => date > new Date()}
+                  captionLayout="dropdown-buttons"
+                  fromYear={1930}
+                  toYear={new Date().getFullYear()}
                   initialFocus
                   className="p-3 pointer-events-auto"
                 />
