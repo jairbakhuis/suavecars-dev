@@ -13,6 +13,7 @@ import { Car, Percent } from "lucide-react";
 interface VehicleOccupancy {
   vehicleId: string;
   licensePlate: string;
+  confirmedDays: number;
   rentedDays: number;
   maintenanceDays: number;
   totalDays: number;
