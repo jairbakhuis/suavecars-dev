@@ -87,9 +87,20 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     target: string;
     label: string;
   }>>([]);
+
+  // Extract UTC hours/minutes as "HH:MM" from a stored reservation date
+  const extractTimeFromDate = (dateStr: string) => {
+    const d = new Date(dateStr);
+    const h = String(d.getUTCHours()).padStart(2, "0");
+    const m = String(d.getUTCMinutes()).padStart(2, "0");
+    return `${h}:${m}`;
+  };
+
   const [editData, setEditData] = useState({
     start_date: new Date(reservation.start_date),
     end_date: new Date(reservation.end_date),
+    start_time: extractTimeFromDate(reservation.start_date),
+    end_time: extractTimeFromDate(reservation.end_date),
     status: reservation.status,
     vehicle_id: reservation.vehicle_id,
     pickup_location_id: reservation.pickup_location_id || "",
