@@ -1,0 +1,1 @@
+UPDATE tenants SET stripe_account_id = NULL, stripe_onboarding_complete = false WHERE id = 'bf8f9eb7-328d-412b-9a2a-df5dbc7c7f61';
