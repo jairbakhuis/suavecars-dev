@@ -173,6 +173,12 @@ export function InvoiceDetailsDialog({
   const depositAmount = reservation?.deposit_amount || 0;
   const depositReceived = reservation?.deposit_received || false;
 
+  // Determine if invoice editing is allowed based on booking status + permissions
+  const isCompletedBooking = reservation?.status === "completed";
+  const canEditInvoice = isCompletedBooking
+    ? hasPermission("invoices.edit_completed")
+    : hasPermission("invoices.edit_active");
+
   const companyInfo = {
     name: getSetting("business_name") || tenantName || "Car Rental Company",
     address: getSetting("business_address") || undefined,
