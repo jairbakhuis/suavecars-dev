@@ -135,6 +135,13 @@ export function InvoiceDetailsDialog({
   const [paymentAmount, setPaymentAmount] = useState(0);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const { hasPermission } = usePermissions();
+
+  // Determine if invoice editing is allowed based on booking status + permissions
+  const isCompletedBooking = reservation?.status === "completed";
+  const canEditInvoice = isCompletedBooking
+    ? hasPermission("invoices.edit_completed")
+    : hasPermission("invoices.edit_active");
 
   // Reset state when invoice changes
   useEffect(() => {
