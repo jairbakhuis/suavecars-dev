@@ -291,8 +291,8 @@ const Invoices = () => {
       const isDamageInvoice = form.invoice_type === "damage";
         const lineSubtotal = lineItems.reduce((sum, item) => sum + (item.amount || 0), 0);
         const lineNotes = lineItems
-          .filter((item) => item.description)
-          .map((item) => `${item.description}: ${item.amount.toFixed(2)}`)
+          .filter((item) => item.description?.trim())
+          .map((item) => `${item.description.trim()}: ${item.amount.toFixed(2)}`)
           .join("; ");
 
         await createInvoice.mutateAsync({
