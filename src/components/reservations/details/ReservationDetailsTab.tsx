@@ -388,8 +388,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         : null;
 
       const newSubtotal = subtotalBeforeDiscount - newDiscountAmount;
-      const newTaxAmount = taxRate > 0 ? newSubtotal * (taxRate / 100) : 0;
-      const newGrandTotal = newSubtotal + newTaxAmount;
+      const newTaxResult = calculateTax(newSubtotal, taxRate, ratesIncludeTax);
+      const newGrandTotal = newTaxResult.total;
 
       // Update reservation total
       await updateReservation.mutateAsync({
