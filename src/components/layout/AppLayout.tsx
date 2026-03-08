@@ -193,6 +193,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     { titleKey: "nav.clients", href: `${basePath}/clients`, icon: Users },
     { titleKey: "nav.invoices", href: `${basePath}/invoices`, icon: Receipt },
     { titleKey: "Coupons", href: `${basePath}/coupons`, icon: Tag },
+    { titleKey: "Analytics", href: `${basePath}/analytics`, icon: BarChart2 },
     { titleKey: "nav.damageReports", href: `${basePath}/damage-reports`, icon: AlertTriangle },
     { titleKey: "nav.settings", href: `${basePath}/settings`, icon: Settings },
     { titleKey: "nav.website", href: viewWebsiteHref, icon: Globe, external: true },
