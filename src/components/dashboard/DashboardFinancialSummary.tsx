@@ -14,6 +14,7 @@ interface DashboardFinancialSummaryProps {
   activeReservations: number;
   totalReservations: number;
   totalClients: number;
+  totalCouponDiscounts?: number;
   isLoading?: boolean;
 }
 
