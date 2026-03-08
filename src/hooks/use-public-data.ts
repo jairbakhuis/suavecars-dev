@@ -352,7 +352,7 @@ export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
       fetchStart.setDate(fetchStart.getDate() - 2);
 
       let vehiclesQuery = supabase.from("vehicles_public" as any).select("id, car_model_id").eq("status", "available");
-      // Note: Only 'available' status vehicles are shown on public site
+      if (tenantId) vehiclesQuery = vehiclesQuery.eq("tenant_id", tenantId);
       const { data: vehicles, error: vehiclesError } = await vehiclesQuery;
       if (vehiclesError) throw vehiclesError;
       if (!vehicles || vehicles.length === 0) return [];
