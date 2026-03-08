@@ -28,6 +28,7 @@ export function DashboardFinancialSummary({
   activeReservations,
   totalReservations,
   totalClients,
+  totalCouponDiscounts,
   isLoading,
 }: DashboardFinancialSummaryProps) {
   const { t } = useTranslation();
