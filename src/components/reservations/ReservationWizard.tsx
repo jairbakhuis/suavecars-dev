@@ -24,7 +24,7 @@ import { useActiveSeasons, getSeasonMultiplier, useBusinessSettings } from "@/ho
 import { addDays } from "date-fns";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import { calculateTieredPricing, calculateRentalDays } from "@/lib/pricing-utils";
+import { calculateTieredPricing, calculateRentalDays, calculateTax } from "@/lib/pricing-utils";
 import { combineDateAndTime } from "@/lib/date-time-utils";
 
 interface ReservationWizardProps {
