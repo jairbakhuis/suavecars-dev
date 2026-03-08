@@ -25,6 +25,7 @@ export interface InvoicePDFData {
     cribNumber?: string;
   };
   taxRate?: number;
+  ratesIncludeTax?: boolean;
   currencyCode?: string;
   logoUrl?: string;
   extras?: InvoiceLineItem[];

@@ -207,6 +207,7 @@ export function InvoiceDetailsDialog({
     invoice,
     companyInfo,
     taxRate,
+    ratesIncludeTax,
     currencyCode,
     logoUrl: tenantLogoUrl || undefined,
     extras: extrasLineItems,
