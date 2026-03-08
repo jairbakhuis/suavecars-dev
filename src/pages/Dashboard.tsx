@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DashboardFinancialSummary } from "@/components/dashboard/DashboardFinancialSummary";
 import { DashboardRevenueBreakdown } from "@/components/dashboard/DashboardRevenueBreakdown";
+import { DashboardOccupancyBreakdown } from "@/components/dashboard/DashboardOccupancyBreakdown";
 import { DashboardReservations } from "@/components/dashboard/DashboardReservations";
 import { useVehicles } from "@/hooks/use-vehicles";
 import { useUpdateVehicle } from "@/hooks/use-vehicles";
@@ -22,7 +23,7 @@ import { useBusinessSettings } from "@/hooks/use-settings";
 import { checkMaintenanceStatus } from "@/hooks/use-maintenance";
 import { useTenant } from "@/contexts/TenantContext";
 import { Wrench, AlertTriangle, Receipt, ClipboardCheck, ExternalLink, CheckCircle2, Calendar } from "lucide-react";
-import { format } from "date-fns";
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, isWithinInterval, min, max } from "date-fns";
 import { toast } from "sonner";
 
 const Dashboard = () => {
@@ -210,6 +211,109 @@ const Dashboard = () => {
     // Sort by income descending
     return Array.from(modelMap.values()).sort((a, b) => b.income - a.income);
   }, [vehicles, reservations, invoices, maintenance, damageReports, insurances, roadTaxPayments]);
+
+  // Calculate occupancy breakdown by car model for current month
+  const { modelOccupancy, occupancyPeriodLabel } = useMemo(() => {
+    const now = new Date();
+    const periodStart = startOfMonth(now);
+    const periodEnd = min([endOfMonth(now), now]);
+    const totalDaysInPeriod = eachDayOfInterval({ start: periodStart, end: periodEnd }).length;
+    const label = format(periodStart, "MMMM yyyy");
+
+    // Count rented days per vehicle
+    const vehicleRentedDays = new Map<string, Set<string>>();
+    reservations
+      .filter((r) => r.status !== "cancelled")
+      .forEach((r) => {
+        const rStart = max([new Date(r.start_date), periodStart]);
+        const rEnd = min([new Date(r.end_date), periodEnd]);
+        if (rStart > rEnd) return;
+
+        if (!vehicleRentedDays.has(r.vehicle_id)) {
+          vehicleRentedDays.set(r.vehicle_id, new Set());
+        }
+        const days = vehicleRentedDays.get(r.vehicle_id)!;
+        eachDayOfInterval({ start: rStart, end: rEnd }).forEach((d) =>
+          days.add(format(d, "yyyy-MM-dd"))
+        );
+      });
+
+    // Count maintenance days per vehicle (each service_date as 1 day)
+    const vehicleMaintenanceDays = new Map<string, Set<string>>();
+    maintenance.forEach((m) => {
+      const serviceDate = new Date(m.service_date);
+      if (isWithinInterval(serviceDate, { start: periodStart, end: periodEnd })) {
+        if (!vehicleMaintenanceDays.has(m.vehicle_id)) {
+          vehicleMaintenanceDays.set(m.vehicle_id, new Set());
+        }
+        vehicleMaintenanceDays.get(m.vehicle_id)!.add(format(serviceDate, "yyyy-MM-dd"));
+      }
+    });
+
+    // Group by car model
+    const modelMap = new Map<
+      string,
+      {
+        modelId: string;
+        brand: string;
+        model: string;
+        vehicles: Array<{
+          vehicleId: string;
+          licensePlate: string;
+          rentedDays: number;
+          maintenanceDays: number;
+          totalDays: number;
+          occupancy: number;
+        }>;
+      }
+    >();
+
+    vehicles.forEach((v) => {
+      const modelId = v.car_model_id;
+      const brand = v.car_models?.brand || "Unknown";
+      const model = v.car_models?.model || "Unknown";
+
+      const rented = vehicleRentedDays.get(v.id)?.size || 0;
+      // Exclude days already counted as rented from maintenance
+      const maintenanceSet = vehicleMaintenanceDays.get(v.id);
+      const rentedSet = vehicleRentedDays.get(v.id);
+      let maintenanceOnly = 0;
+      if (maintenanceSet) {
+        maintenanceSet.forEach((d) => {
+          if (!rentedSet?.has(d)) maintenanceOnly++;
+        });
+      }
+
+      const occupiedDays = rented + maintenanceOnly;
+      const occupancy = totalDaysInPeriod > 0 ? (occupiedDays / totalDaysInPeriod) * 100 : 0;
+
+      if (!modelMap.has(modelId)) {
+        modelMap.set(modelId, { modelId, brand, model, vehicles: [] });
+      }
+      modelMap.get(modelId)!.vehicles.push({
+        vehicleId: v.id,
+        licensePlate: v.license_plate,
+        rentedDays: rented,
+        maintenanceDays: maintenanceOnly,
+        totalDays: totalDaysInPeriod,
+        occupancy,
+      });
+    });
+
+    const result = Array.from(modelMap.values()).map((m) => ({
+      ...m,
+      avgOccupancy:
+        m.vehicles.length > 0
+          ? m.vehicles.reduce((sum, v) => sum + v.occupancy, 0) / m.vehicles.length
+          : 0,
+    }));
+
+    // Sort by avg occupancy descending
+    result.sort((a, b) => b.avgOccupancy - a.avgOccupancy);
+
+    return { modelOccupancy: result, occupancyPeriodLabel: label };
+  }, [vehicles, reservations, maintenance]);
+
 
   const availableVehicles = vehicles.filter((v) => v.status === "available").length;
   const activeReservations = reservations.filter((r) => r.status === "active").length;
@@ -469,6 +573,15 @@ const Dashboard = () => {
         modelFinancials={modelFinancials}
         isLoading={vehiclesLoading}
       />
+
+      {/* Occupancy Breakdown by Car Model */}
+      <div className="mt-6">
+        <DashboardOccupancyBreakdown
+          modelOccupancy={modelOccupancy}
+          isLoading={vehiclesLoading}
+          periodLabel={occupancyPeriodLabel}
+        />
+      </div>
     </AppLayout>
   );
 };
