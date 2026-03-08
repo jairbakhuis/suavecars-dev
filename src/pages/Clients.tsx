@@ -70,6 +70,7 @@ const Clients = () => {
     country: "",
     driver_license_number: "",
     driver_license_expiry: "",
+    date_of_birth: "",
     notes: "",
   });
 
@@ -86,7 +87,7 @@ const Clients = () => {
         id_number: null,
         driver_license_expiry: form.driver_license_expiry || null,
         driver_license_image_url: null,
-        date_of_birth: null,
+        date_of_birth: form.date_of_birth || null,
         communication_preference: "email",
       });
       toast.success(t("messages.saveSuccess"));
@@ -109,6 +110,7 @@ const Clients = () => {
       country: "",
       driver_license_number: "",
       driver_license_expiry: "",
+      date_of_birth: "",
       notes: "",
     });
   };
@@ -311,6 +313,16 @@ const Clients = () => {
                     value={form.driver_license_expiry}
                     onChange={(e) =>
                       setForm({ ...form, driver_license_expiry: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>{t("clients.dateOfBirth", "Date of Birth")}</Label>
+                  <Input
+                    type="date"
+                    value={form.date_of_birth}
+                    onChange={(e) =>
+                      setForm({ ...form, date_of_birth: e.target.value })
                     }
                   />
                 </div>
