@@ -87,7 +87,7 @@ const Clients = () => {
         id_number: null,
         driver_license_expiry: form.driver_license_expiry || null,
         driver_license_image_url: null,
-        date_of_birth: null,
+        date_of_birth: form.date_of_birth || null,
         communication_preference: "email",
       });
       toast.success(t("messages.saveSuccess"));
