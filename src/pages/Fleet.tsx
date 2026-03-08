@@ -1146,12 +1146,37 @@ const Fleet = () => {
                   }
                 />
               </div>
-              <Button onClick={handleCreateVehicle} disabled={createVehicle.isPending || updateVehicle.isPending}>
+              <Button onClick={handleCreateVehicle} disabled={createVehicle.isPending || updateVehicle.isPending || !!rentedBlockMessage}>
                 {editingVehicle ? t("common.update") : t("fleet.addVehicle")}
               </Button>
             </div>
           </DialogContent>
         </Dialog>
+
+        {/* Conflict confirmation dialog */}
+        <AlertDialog open={!!statusConflictWarning} onOpenChange={(open) => { if (!open) setStatusConflictWarning(null); }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Overlapping Bookings</AlertDialogTitle>
+              <AlertDialogDescription className="whitespace-pre-line">
+                {statusConflictWarning}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={() => {
+                setStatusConflictConfirmed(true);
+                setStatusConflictWarning(null);
+                // Re-trigger save
+                setTimeout(() => {
+                  handleCreateVehicle();
+                }, 0);
+              }}>
+                Continue Anyway
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </PageHeader>
 
       <Tabs defaultValue="models" className="space-y-4">
