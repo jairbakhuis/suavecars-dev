@@ -32,14 +32,16 @@ export function PriceSummary({
   const { data: settings = [] } = useBusinessSettings();
 
   const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
+  const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
 
   const tiered = calculateTieredPricing(days, { dailyRate, weeklyRate, monthlyRate });
   const rentalTotal = tiered.rentalTotal;
   const extrasTotal = extras.reduce((sum, extra) => sum + extra.price, 0);
   const locationFees = pickupFee + dropoffFee;
   const subtotal = rentalTotal + extrasTotal + locationFees;
-  const taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
-  const total = subtotal + taxAmount;
+  const taxResult = calculateTax(subtotal, taxRate, ratesIncludeTax);
+  const taxAmount = taxResult.taxAmount;
+  const total = taxResult.total;
 
   const breakdownLabel = formatTieredBreakdown(tiered);
 
