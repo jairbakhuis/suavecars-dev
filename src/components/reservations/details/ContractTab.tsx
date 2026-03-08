@@ -16,6 +16,7 @@ import { useReservationInspections } from "@/hooks/use-vehicle-inspections";
 import { supabase } from "@/integrations/supabase/client";
 import { SignedDocumentUpload } from "@/components/contracts/SignedDocumentUpload";
 import { ContractData } from "@/lib/contract-template";
+import { calculateTax } from "@/lib/pricing-utils";
 import {
   downloadReturnDocument,
   generateReturnDocumentHtml,

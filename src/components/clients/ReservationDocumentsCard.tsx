@@ -68,6 +68,7 @@ interface ReservationDocumentsCardProps {
     companyEmail?: string;
     customTemplate?: string;
     taxRate: number;
+    ratesIncludeTax?: boolean;
     currencyCode?: string;
     kvk?: string;
     cribNumber?: string;
