@@ -132,11 +132,13 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const currentDiscountAmount = rentalInvoice?.discount_amount || 0;
   const currentDiscountLabel = rentalInvoice?.notes || "";
   const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
+  const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
   
   const subtotalBeforeDiscount = baseRentalCost + pickupFee + dropoffFee + extrasTotal;
   const subtotalAfterDiscount = subtotalBeforeDiscount - currentDiscountAmount;
-  const taxAmount = taxRate > 0 ? subtotalAfterDiscount * (taxRate / 100) : 0;
-  const grandTotal = subtotalAfterDiscount + taxAmount;
+  const taxResult = calculateTax(subtotalAfterDiscount, taxRate, ratesIncludeTax);
+  const taxAmount = taxResult.taxAmount;
+  const grandTotal = taxResult.total;
 
   // Available extras (not already added)
   const addedExtraIds = reservationExtras.map((re) => re.rental_extra_id);
