@@ -1776,6 +1776,7 @@ serve(async (req) => {
     const companyKvk = getSetting("company_kvk") || undefined;
     const companyCrib = getSetting("company_crib") || undefined;
     const taxRate = parseFloat(getSetting("tax_rate", "0"));
+    const ratesIncludeTax = getSetting("rates_include_tax") === "true";
     const depositEnabled = getSetting("deposit_enabled") === "true";
     // Use the reservation's deposit_amount (set from car model) first, fall back to global setting
     const reservationDeposit = parseFloat(reservation.deposit_amount || "0");
