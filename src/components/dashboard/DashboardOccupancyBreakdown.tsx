@@ -139,15 +139,25 @@ export function DashboardOccupancyBreakdown({
                         <span className="font-mono text-sm font-medium">
                           {vehicle.licensePlate}
                         </span>
-                        <div className="flex items-center gap-3 text-sm">
-                          <span className="text-muted-foreground">
-                            {vehicle.rentedDays}d rented
-                          </span>
+                        <div className="flex items-center gap-3 text-xs">
+                          {vehicle.rentedDays > 0 && (
+                            <span className="text-green-600 dark:text-green-400">
+                              {vehicle.rentedDays}d rented
+                            </span>
+                          )}
+                          {vehicle.confirmedDays > 0 && (
+                            <span className="text-blue-600 dark:text-blue-400">
+                              {vehicle.confirmedDays}d confirmed
+                            </span>
+                          )}
                           {vehicle.maintenanceDays > 0 && (
                             <span className="text-muted-foreground">
                               {vehicle.maintenanceDays}d maintenance
                             </span>
                           )}
+                          <span className="text-muted-foreground">
+                            / {vehicle.totalDays}d
+                          </span>
                           <span className={`font-semibold ${getOccupancyColor(vehicle.occupancy)}`}>
                             {Math.round(vehicle.occupancy)}%
                           </span>
