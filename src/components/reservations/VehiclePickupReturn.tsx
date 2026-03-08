@@ -524,10 +524,12 @@ export function VehiclePickupReturn({
         } else {
           // Calculate proper subtotal/tax split for the fallback invoice
           const pickupTaxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
+          const pickupRatesIncludeTax = businessSettings.find((s) => s.key === "rates_include_tax")?.value === "true";
           const pickupTotal = reservation.total_amount;
-          // Reverse-calculate subtotal from total (total = subtotal * (1 + taxRate/100))
-          const pickupSubtotal = pickupTaxRate > 0 ? pickupTotal / (1 + pickupTaxRate / 100) : pickupTotal;
-          const pickupTaxAmount = pickupTotal - pickupSubtotal;
+          // Use calculateTax to properly split subtotal/tax
+          const pickupTaxResult = calculateTax(pickupTotal, pickupTaxRate, pickupRatesIncludeTax);
+          const pickupSubtotal = pickupTaxResult.subtotal;
+          const pickupTaxAmount = pickupTaxResult.taxAmount;
 
           await createInvoice.mutateAsync({
             reservation_id: reservation.id,
