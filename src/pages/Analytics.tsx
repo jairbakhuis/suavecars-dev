@@ -10,38 +10,46 @@ import { CustomersTab } from "@/components/analytics/CustomersTab";
 import { BookingsTab } from "@/components/analytics/BookingsTab";
 import { ExtrasTab } from "@/components/analytics/ExtrasTab";
 import { CouponsTab } from "@/components/analytics/CouponsTab";
+import { AnalyticsPaywall } from "@/components/analytics/AnalyticsPaywall";
+import { useTenant } from "@/contexts/TenantContext";
 
 export default function Analytics() {
+  const { analyticsEnabled } = useTenant();
+
   return (
     <AppLayout>
       <div className="p-4 sm:p-6 space-y-4">
         <PageHeader title="Analytics" description="Insights into your rental business performance" />
 
-        <AnalyticsProvider>
-          <AnalyticsControls />
+        {analyticsEnabled ? (
+          <AnalyticsProvider>
+            <AnalyticsControls />
 
-          <Tabs defaultValue="overview" className="mt-4">
-            <TabsList className="flex-wrap h-auto gap-1">
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="revenue">Revenue</TabsTrigger>
-              <TabsTrigger value="fleet">Fleet</TabsTrigger>
-              <TabsTrigger value="customers">Customers</TabsTrigger>
-              <TabsTrigger value="bookings">Bookings</TabsTrigger>
-              <TabsTrigger value="extras">Extras & Add-ons</TabsTrigger>
-              <TabsTrigger value="coupons">Coupons</TabsTrigger>
-            </TabsList>
+            <Tabs defaultValue="overview" className="mt-4">
+              <TabsList className="flex-wrap h-auto gap-1">
+                <TabsTrigger value="overview">Overview</TabsTrigger>
+                <TabsTrigger value="revenue">Revenue</TabsTrigger>
+                <TabsTrigger value="fleet">Fleet</TabsTrigger>
+                <TabsTrigger value="customers">Customers</TabsTrigger>
+                <TabsTrigger value="bookings">Bookings</TabsTrigger>
+                <TabsTrigger value="extras">Extras & Add-ons</TabsTrigger>
+                <TabsTrigger value="coupons">Coupons</TabsTrigger>
+              </TabsList>
 
-            <div className="mt-6">
-              <TabsContent value="overview"><OverviewTab /></TabsContent>
-              <TabsContent value="revenue"><RevenueTab /></TabsContent>
-              <TabsContent value="fleet"><FleetTab /></TabsContent>
-              <TabsContent value="customers"><CustomersTab /></TabsContent>
-              <TabsContent value="bookings"><BookingsTab /></TabsContent>
-              <TabsContent value="extras"><ExtrasTab /></TabsContent>
-              <TabsContent value="coupons"><CouponsTab /></TabsContent>
-            </div>
-          </Tabs>
-        </AnalyticsProvider>
+              <div className="mt-6">
+                <TabsContent value="overview"><OverviewTab /></TabsContent>
+                <TabsContent value="revenue"><RevenueTab /></TabsContent>
+                <TabsContent value="fleet"><FleetTab /></TabsContent>
+                <TabsContent value="customers"><CustomersTab /></TabsContent>
+                <TabsContent value="bookings"><BookingsTab /></TabsContent>
+                <TabsContent value="extras"><ExtrasTab /></TabsContent>
+                <TabsContent value="coupons"><CouponsTab /></TabsContent>
+              </div>
+            </Tabs>
+          </AnalyticsProvider>
+        ) : (
+          <AnalyticsPaywall />
+        )}
       </div>
     </AppLayout>
   );

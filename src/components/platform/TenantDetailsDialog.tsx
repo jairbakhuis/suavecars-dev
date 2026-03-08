@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { useQuery } from "@tanstack/react-query";
 import { Separator } from "@/components/ui/separator";
 import { useUpdateTenant } from "@/hooks/use-tenants";
-import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn, FileText, Download, Shield, Send, Eye, MailPlus } from "lucide-react";
+import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn, FileText, Download, Shield, Send, Eye, MailPlus, BarChart2 } from "lucide-react";
 import { format } from "date-fns";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useNavigate } from "react-router-dom";
@@ -28,6 +29,7 @@ interface Tenant {
   trial_ends_at?: string | null;
   created_at: string;
   vehicle_count?: number;
+  analytics_enabled?: boolean;
 }
 
 interface TenantDetailsDialogProps {
@@ -48,6 +50,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
   const [billingEmail, setBillingEmail] = useState("");
   const [billingCurrency, setBillingCurrency] = useState("USD");
   const [subscriptionStatus, setSubscriptionStatus] = useState("trial");
+  const [analyticsEnabled, setAnalyticsEnabled] = useState(false);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [isResendingInvite, setIsResendingInvite] = useState(false);
   const [pdfViewerOpen, setPdfViewerOpen] = useState(false);
@@ -138,6 +141,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
       setBillingEmail(tenant.billing_email || "");
       setBillingCurrency(tenant.billing_currency || "USD");
       setSubscriptionStatus(tenant.subscription_status);
+      setAnalyticsEnabled(tenant.analytics_enabled ?? false);
     }
   }, [tenant]);
 
@@ -149,7 +153,8 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
     customDomain !== (tenant.custom_domain || "") ||
     billingEmail !== (tenant.billing_email || "") ||
     billingCurrency !== tenant.billing_currency ||
-    subscriptionStatus !== tenant.subscription_status;
+    subscriptionStatus !== tenant.subscription_status ||
+    analyticsEnabled !== (tenant.analytics_enabled ?? false);
 
   const handleSave = () => {
     updateTenant.mutate(
@@ -161,6 +166,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
         billing_email: billingEmail.trim() || null,
         billing_currency: billingCurrency as "USD" | "XCG",
         subscription_status: subscriptionStatus as any,
+        analytics_enabled: analyticsEnabled,
       },
       { onSuccess: () => onOpenChange(false) }
     );
@@ -300,6 +306,17 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
                 </SelectContent>
               </Select>
             </div>
+          </div>
+          {/* Add-ons */}
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div className="flex items-center gap-2">
+              <BarChart2 className="h-4 w-4 text-muted-foreground" />
+              <div>
+                <p className="text-sm font-medium">Analytics</p>
+                <p className="text-xs text-muted-foreground">Enable advanced analytics dashboard</p>
+              </div>
+            </div>
+            <Switch checked={analyticsEnabled} onCheckedChange={setAnalyticsEnabled} />
           </div>
         </div>
 

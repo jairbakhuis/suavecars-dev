@@ -13,12 +13,14 @@ export const changelog: ChangelogEntry[] = [
   {
     version: "2.3",
     date: "2026-03-08",
-    title: "Stripe Connect Payments Integration",
+    title: "Stripe Connect & Analytics Add-on",
     changes: [
       "New Stripe Connect integration — connect your Stripe account directly from the Payments settings tab to accept online payments",
       "Stripe onboarding flow with automatic account creation, verification, and status tracking",
       "Disconnect and reconnect Stripe at any time from the Payments settings",
       "Real-time Stripe account status display showing charges enabled, payouts enabled, and onboarding completion",
+      "Analytics is now a premium add-on — tenants without analytics enabled see a preview with dummy data and an upgrade prompt",
+      "Platform admins can toggle analytics on/off per tenant from the tenant details dialog",
     ],
   },
   {
