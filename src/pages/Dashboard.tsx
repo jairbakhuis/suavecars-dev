@@ -95,7 +95,12 @@ const Dashboard = () => {
 
     const totalCosts = maintenanceCosts + damageRepairCosts + insuranceCosts + roadTaxCosts;
 
-    return { totalIncome, totalCosts, paidInvoiceIncome, totalBookedRevenue, paidPercentage };
+    // Total coupon discounts given
+    const totalCouponDiscounts = reservations
+      .filter((r) => r.status !== "cancelled" && (r.coupon_discount_amount || 0) > 0)
+      .reduce((sum, r) => sum + (r.coupon_discount_amount || 0), 0);
+
+    return { totalIncome, totalCosts, paidInvoiceIncome, totalBookedRevenue, paidPercentage, totalCouponDiscounts };
   }, [invoices, reservations, maintenance, damageReports, insurances, roadTaxPayments, vehicles]);
 
   // Calculate revenue breakdown by car model
