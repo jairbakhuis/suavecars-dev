@@ -413,7 +413,7 @@ export function InvoiceDetailsDialog({
 
         <div className="space-y-6">
             {/* Locked invoice banner for staff on completed bookings */}
-            {isCompletedBooking && !canEditInvoice && (
+            {isCompletedBooking && !canEditInvoiceDetails && (
               <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-200">
                 <Info className="h-4 w-4 shrink-0" />
                 This invoice is locked. Completed invoices can only be edited by an Admin.
