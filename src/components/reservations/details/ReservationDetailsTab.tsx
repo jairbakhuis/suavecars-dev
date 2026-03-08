@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { format } from "date-fns";
 import { formatReservationDateTime } from "@/lib/date-time-utils";
-import { calculateRentalDays } from "@/lib/pricing-utils";
+import { calculateRentalDays, calculateTax } from "@/lib/pricing-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
