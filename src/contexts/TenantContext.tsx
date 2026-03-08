@@ -52,7 +52,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       // Need subscription_status — query tenants table (public SELECT policy allows this)
       let query = supabase
         .from("tenants")
-        .select("id, name, slug, logo_url, custom_domain, subscription_status");
+        .select("id, name, slug, logo_url, custom_domain, subscription_status, analytics_enabled");
 
       if (slug) {
         query = query.eq("slug", slug);
