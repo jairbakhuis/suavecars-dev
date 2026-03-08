@@ -189,7 +189,12 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
   const handleCreateReservationAndContract = async () => {
     setIsSubmitting(true);
     try {
-      const { dailyRate, grandTotal, pickupFee, dropoffFee, subtotal, taxRate, taxAmount } = calculateTotals();
+      const { dailyRate, grandTotal, pickupFee, dropoffFee, subtotal, taxRate, taxAmount, discountAmount } = calculateTotals();
+
+      // Calculate coupon discount
+      const couponDiscountAmount = state.appliedCoupon?.valid ? (state.appliedCoupon.discount_amount || 0) : 0;
+      const totalDiscount = discountAmount + couponDiscountAmount;
+      const finalTotal = grandTotal - couponDiscountAmount;
 
       // Get deposit settings
       const depositEnabled = settings.find((s) => s.key === "deposit_enabled")?.value === "true";
@@ -200,7 +205,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
       const startDateTime = combineDateAndTime(state.start_date!, state.pickup_time);
       const endDateTime = combineDateAndTime(state.end_date!, state.return_time);
 
-      // 1. Create reservation
+      // 1. Create reservation with coupon info
       const reservation = await createReservation.mutateAsync({
         vehicle_id: state.vehicle_id,
         client_id: state.client_id,
@@ -211,7 +216,11 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         actual_return_date: null,
         status: settings.find((s) => s.key === "downpayment_enabled")?.value === "true" ? "pending" : "confirmed",
         daily_rate: dailyRate,
-        total_amount: grandTotal,
+        total_amount: finalTotal,
+        subtotal_before_discount: subtotal + discountAmount,
+        coupon_id: state.appliedCoupon?.valid ? state.appliedCoupon.coupon_id : null,
+        coupon_code: state.appliedCoupon?.valid ? state.appliedCoupon.coupon_code : null,
+        coupon_discount_amount: couponDiscountAmount > 0 ? couponDiscountAmount : null,
         deposit_amount: depositAmountSetting,
         deposit_received: false,
         deposit_received_at: null,
@@ -225,7 +234,21 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         biller_address: state.has_separate_biller ? state.biller_address || null : null,
       });
 
-      // 2. Add selected extras
+      // 2. Increment coupon usage if applied
+      if (state.appliedCoupon?.valid && state.appliedCoupon.coupon_id) {
+        try {
+          await supabase.functions.invoke("validate-coupon", {
+            body: {
+              action: "increment",
+              coupon_id: state.appliedCoupon.coupon_id,
+            },
+          });
+        } catch (err) {
+          console.warn("Failed to increment coupon usage:", err);
+        }
+      }
+
+      // 3. Add selected extras
       for (const extra of state.selectedExtras) {
         await addReservationExtra.mutateAsync({
           reservation_id: reservation.id,
@@ -236,7 +259,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         });
       }
 
-      // 3. Create contract (signature will be collected later)
+      // 4. Create contract (signature will be collected later)
       const contract = await createContract.mutateAsync({
         reservation_id: reservation.id,
         signed_at: null,
@@ -255,22 +278,28 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         notes: null,
       });
 
-      // 4. Create invoice automatically
-      const { discountAmount } = calculateTotals();
+      // 5. Create invoice automatically
       const activeDiscounts = (state.discounts || []).filter(d => d.enabled && d.value > 0);
-      const discountLabel = activeDiscounts.length > 0
-        ? activeDiscounts.map(d => 
+      const discountLabels: string[] = [];
+      if (activeDiscounts.length > 0) {
+        discountLabels.push(
+          ...activeDiscounts.map(d => 
             `${d.type === "percentage" ? `${d.value}%` : `$${d.value}`} off ${d.target}${d.label ? ` - ${d.label}` : ""}`
-          ).join("; ")
-        : null;
+          )
+        );
+      }
+      if (state.appliedCoupon?.valid) {
+        discountLabels.push(`Coupon ${state.appliedCoupon.coupon_code}: ${state.appliedCoupon.discount_label}`);
+      }
+      const discountLabel = discountLabels.length > 0 ? discountLabels.join("; ") : null;
       
       const invoice = await createInvoice.mutateAsync({
         reservation_id: reservation.id,
         client_id: state.client_id,
         subtotal: subtotal + discountAmount, // Store pre-discount subtotal
         tax_amount: taxAmount,
-        discount_amount: discountAmount > 0 ? discountAmount : null,
-        total_amount: grandTotal,
+        discount_amount: totalDiscount > 0 ? totalDiscount : null,
+        total_amount: finalTotal,
         amount_paid: 0,
         payment_status: "pending",
         due_date: null,
