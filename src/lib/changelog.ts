@@ -11,6 +11,17 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.3",
+    date: "2026-03-08",
+    title: "Stripe Connect Payments Integration",
+    changes: [
+      "New Stripe Connect integration — connect your Stripe account directly from the Payments settings tab to accept online payments",
+      "Stripe onboarding flow with automatic account creation, verification, and status tracking",
+      "Disconnect and reconnect Stripe at any time from the Payments settings",
+      "Real-time Stripe account status display showing charges enabled, payouts enabled, and onboarding completion",
+    ],
+  },
+  {
     version: "2.2",
     date: "2026-03-08",
     title: "Customer Fuel Exceptions & Extras Pricing Fixes",
