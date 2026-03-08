@@ -2101,9 +2101,21 @@ serve(async (req) => {
     <h1 style="margin: 0; color: #2563eb; font-size: 24px;">${companyName}</h1>
   </div>
 
+  ${emailType === "modification" ? `
+  <div style="background: #dbeafe; border-left: 4px solid #2563eb; padding: 15px 20px; border-radius: 8px; margin: 20px 0;">
+    <p style="margin: 0; font-weight: bold; color: #1e40af; font-size: 16px;">📝 Your reservation has been updated</p>
+    <p style="margin: 8px 0 0 0; color: #1e3a8a; font-size: 14px;">
+      Changes have been made to your reservation. Please review the updated details below and find your updated rental documents attached.
+    </p>
+  </div>
+  ` : ""}
+
   <div style="padding: 20px 0;">
     <p>Dear ${client?.first_name || "Customer"},</p>
-    <p>Thank you for your reservation! Please find your rental documents attached${isMergedMode ? " as a combined PDF document" : " as separate PDF documents"}.</p>
+    <p>${emailType === "modification"
+      ? `Your reservation has been updated. Please find your updated rental documents attached${isMergedMode ? " as a combined PDF document" : " as separate PDF documents"}.`
+      : `Thank you for your reservation! Please find your rental documents attached${isMergedMode ? " as a combined PDF document" : " as separate PDF documents"}.`
+    }</p>
   </div>
 
   <div style="background: #f8fafc; border-radius: 8px; padding: 20px; margin: 20px 0;">
