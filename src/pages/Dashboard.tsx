@@ -315,6 +315,7 @@ const Dashboard = () => {
   }, [vehicles, reservations, maintenance]);
 
 
+  const availableVehicles = vehicles.filter((v) => v.status === "available").length;
   const activeReservations = reservations.filter((r) => r.status === "active").length;
   const vehiclesInMaintenance = vehicles.filter((v) => v.status === "maintenance");
 
