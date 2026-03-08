@@ -210,8 +210,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     const newDropoffFee = newReturnLocation?.dropoff_fee || 0;
     
     // If only vehicle changed and keepPricing is on, preserve original total
-    const datesChanged = normalizeDate(editData.start_date) !== normalizeDate(new Date(reservation.start_date))
-      || normalizeDate(editData.end_date) !== normalizeDate(new Date(reservation.end_date));
+    const datesChanged = effectiveStartDate.getTime() !== new Date(reservation.start_date).getTime()
+      || effectiveEndDate.getTime() !== new Date(reservation.end_date).getTime();
     // Use tiered pricing for recalculation
     const { calculateTieredPricing } = await import("@/lib/pricing-utils");
     const selectedModel = selectedVehicle?.car_models;
