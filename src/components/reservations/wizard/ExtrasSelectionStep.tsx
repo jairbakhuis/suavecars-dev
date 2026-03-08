@@ -186,7 +186,10 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
         if (selected.extra_id !== extraId) return selected;
         
         const newQuantity = Math.max(1, selected.quantity + delta);
-        const newTotalPrice = calculateExtraPrice(extra, newQuantity);
+        // Use the stored unit_price (which is already the resolved exception price)
+        const newTotalPrice = selected.is_daily 
+          ? selected.unit_price * rentalDays * newQuantity
+          : selected.unit_price * newQuantity;
         
         return {
           ...selected,
