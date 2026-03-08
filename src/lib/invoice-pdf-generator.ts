@@ -544,7 +544,17 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     }
   }
 
-  // Security deposit note
+  // Tax-inclusive note
+  if (ratesIncludeTax && taxRate > 0) {
+    y += 2;
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`All rates are inclusive of ${taxRate}% tax`, margin, y);
+    doc.setFont("helvetica", "normal");
+    y += 6;
+  }
+
   if (invoice.invoice_type === "rental" && reservation?.deposit_amount && reservation.deposit_amount > 0) {
     y += 4;
     doc.setFontSize(8);
