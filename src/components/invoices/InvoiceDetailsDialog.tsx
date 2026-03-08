@@ -175,10 +175,14 @@ export function InvoiceDetailsDialog({
   const depositReceived = reservation?.deposit_received || false;
 
   // Determine if invoice editing is allowed based on booking status + permissions
+  // Staff can always record payments, update status, toggle deposits — even on completed bookings.
+  // The ONLY restriction: Staff cannot edit invoice details (line items, amounts, void) on completed bookings.
   const isCompletedBooking = reservation?.status === "completed";
-  const canEditInvoice = isCompletedBooking
+  const canEditInvoiceDetails = isCompletedBooking
     ? hasPermission("invoices.edit_completed")
     : hasPermission("invoices.edit_active");
+  // Payment/status controls are always available to anyone with edit_active permission
+  const canRecordPayments = hasPermission("invoices.edit_active");
 
   const companyInfo = {
     name: getSetting("business_name") || tenantName || "Car Rental Company",
