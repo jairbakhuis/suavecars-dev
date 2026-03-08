@@ -244,7 +244,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
           id: rentalInvoice.id,
           subtotal: newSubtotalBeforeDiscount,
           discount_amount: currentDiscountAmount > 0 ? currentDiscountAmount : null,
-          tax_amount: newTaxAmount,
+          tax_amount: newTaxResult.taxAmount,
           total_amount: newGrandTotal,
         });
       }
