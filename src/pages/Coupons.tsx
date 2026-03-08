@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatCard } from "@/components/ui/stat-card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,16 +20,20 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useCoupons, useUpdateCoupon, useDeleteCoupon, Coupon } from "@/hooks/use-coupons";
+import { useCouponStats } from "@/hooks/use-coupon-stats";
 import { CouponFormDialog } from "@/components/coupons/CouponFormDialog";
 import { formatCouponDiscount } from "@/lib/coupon-utils";
+import { useCurrency } from "@/hooks/use-currency";
 import { toast } from "sonner";
-import { Plus, Edit, Trash2, Tag } from "lucide-react";
+import { Plus, Edit, Trash2, Tag, Hash, TrendingDown, BarChart3, Percent } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export default function Coupons() {
   const { data: coupons, isLoading } = useCoupons();
+  const { data: stats, isLoading: statsLoading } = useCouponStats(coupons);
   const updateCoupon = useUpdateCoupon();
   const deleteCoupon = useDeleteCoupon();
+  const { format: formatCurrencyValue } = useCurrency();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
@@ -92,6 +98,13 @@ export default function Coupons() {
     (c.usage_limit_type === "limited" && c.usage_limit !== null && c.usage_count >= c.usage_limit);
 
   const allData = coupons || [];
+
+  // Stats computations
+  const totalCoupons = allData.length;
+  const activeCoupons = allData.filter((c) => c.is_active).length;
+  const totalTimesUsed = allData.reduce((sum, c) => sum + c.usage_count, 0);
+  const totalDiscountGiven = stats?.totalDiscountGiven ?? 0;
+  const avgDiscountPerUse = totalTimesUsed > 0 ? totalDiscountGiven / totalTimesUsed : 0;
 
   const columns = [
     {
@@ -190,6 +203,9 @@ export default function Coupons() {
       <AppLayout>
         <div className="p-4 md:p-6 space-y-6">
           <Skeleton className="h-10 w-48" />
+          <div className="grid gap-4 grid-cols-2 md:grid-cols-4">
+            {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-24" />)}
+          </div>
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-64 w-full" />
         </div>
@@ -211,6 +227,79 @@ export default function Coupons() {
             Create Coupon
           </Button>
         </PageHeader>
+
+        {/* Stats Cards */}
+        <div className="grid gap-4 grid-cols-2 md:grid-cols-4">
+          <StatCard
+            title="Total Coupons"
+            value={totalCoupons}
+            subtitle={`${activeCoupons} active`}
+            icon={Tag}
+          />
+          <StatCard
+            title="Times Used"
+            value={totalTimesUsed}
+            subtitle={`${stats?.reservationsWithCoupons ?? 0} reservations`}
+            icon={Hash}
+          />
+          <StatCard
+            title="Total Discount Given"
+            value={statsLoading ? "..." : formatCurrencyValue(totalDiscountGiven)}
+            icon={TrendingDown}
+            className="bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-800"
+          />
+          <StatCard
+            title="Avg Discount / Use"
+            value={statsLoading ? "..." : formatCurrencyValue(avgDiscountPerUse)}
+            icon={Percent}
+          />
+        </div>
+
+        {/* Coupon Performance Breakdown */}
+        {stats && stats.performance.length > 0 && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <BarChart3 className="h-4 w-4" />
+                Coupon Performance
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {stats.performance.map((p) => {
+                  const maxDiscount = stats.performance[0]?.totalDiscount || 1;
+                  const barWidth = (p.totalDiscount / maxDiscount) * 100;
+                  return (
+                    <div key={p.coupon_code} className="space-y-1">
+                      <div className="flex items-center justify-between text-sm">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-semibold text-xs px-1.5 py-0.5 rounded bg-muted">
+                            {p.coupon_code}
+                          </span>
+                          {!p.is_active && (
+                            <Badge variant="secondary" className="text-xs">Inactive</Badge>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-4 text-muted-foreground">
+                          <span>{p.timesUsed} uses</span>
+                          <span className="font-medium text-foreground">
+                            {formatCurrencyValue(p.totalDiscount)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-destructive/60 transition-all"
+                          style={{ width: `${Math.max(2, barWidth)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {allData.length > 0 && (
           <TableFilters
