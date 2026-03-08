@@ -35,6 +35,7 @@ import { downloadInvoicePdf, viewInvoicePdf } from "@/lib/invoice-pdf-generator"
 import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { supabase } from "@/integrations/supabase/client";
 import { openWhatsAppWithDocument } from "@/lib/whatsapp-utils";
+import { usePermissions } from "@/hooks/use-permissions";
 import {
   Receipt,
   DollarSign,
