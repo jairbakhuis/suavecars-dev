@@ -70,6 +70,7 @@ const Clients = () => {
     country: "",
     driver_license_number: "",
     driver_license_expiry: "",
+    date_of_birth: "",
     notes: "",
   });
 
