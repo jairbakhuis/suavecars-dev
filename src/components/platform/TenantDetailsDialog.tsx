@@ -166,6 +166,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
         billing_email: billingEmail.trim() || null,
         billing_currency: billingCurrency as "USD" | "XCG",
         subscription_status: subscriptionStatus as any,
+        analytics_enabled: analyticsEnabled,
       },
       { onSuccess: () => onOpenChange(false) }
     );
