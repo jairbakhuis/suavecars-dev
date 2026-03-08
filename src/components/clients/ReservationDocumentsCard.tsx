@@ -192,7 +192,8 @@ export function ReservationDocumentsCard({
     const rentalSubtotal = reservation.daily_rate * rentalDays;
     const extrasTotal = extras.reduce((sum, item) => sum + item.totalPrice, 0);
     const preTaxSubtotal = rentalSubtotal + extrasTotal + pickupFee + dropoffFee;
-    const taxAmount = preTaxSubtotal * (settings.taxRate / 100);
+    const taxResult = calculateTax(preTaxSubtotal, settings.taxRate, settings.ratesIncludeTax);
+    const taxAmount = taxResult.taxAmount;
 
     return {
       contractNumber: contract.contract_number,

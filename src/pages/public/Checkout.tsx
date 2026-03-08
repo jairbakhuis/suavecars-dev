@@ -94,6 +94,7 @@ export default function Checkout() {
     : 0;
   const downpaymentEnabled = settings.find((s) => s.key === "downpayment_enabled")?.value === "true";
   const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
+  const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
   const displayCtx = useDisplayCurrency();
 
   const gracePeriodHours = parseFloat(settings.find((s) => s.key === "grace_period_hours")?.value || "0");

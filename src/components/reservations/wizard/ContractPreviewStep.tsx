@@ -80,6 +80,7 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
   const companyPhone = settings.find((s) => s.key === "business_phone")?.value || settings.find((s) => s.key === "whatsapp_number")?.value || "";
   const companyEmail = settings.find((s) => s.key === "business_email")?.value || "";
   const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
+  const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
   const depositEnabled = settings.find((s) => s.key === "deposit_enabled")?.value === "true";
   const depositAmount = depositEnabled ? parseFloat(settings.find((s) => s.key === "deposit_amount")?.value || "0") : 0;
 

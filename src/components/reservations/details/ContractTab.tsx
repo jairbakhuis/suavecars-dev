@@ -117,7 +117,8 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
     const rentalSubtotal = reservation.daily_rate * rentalDays;
     const extrasTotal = extras.reduce((sum, item) => sum + item.totalPrice, 0);
     const preTaxSubtotal = rentalSubtotal + extrasTotal + pickupFee + dropoffFee;
-    const taxAmount = preTaxSubtotal * (taxRate / 100);
+    const taxResult = calculateTax(preTaxSubtotal, taxRate, ratesIncludeTax);
+    const taxAmount = taxResult.taxAmount;
 
     return {
       contractNumber: contract?.contract_number || reservation.reservation_number,
