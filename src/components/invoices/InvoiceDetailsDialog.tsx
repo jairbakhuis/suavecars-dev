@@ -137,11 +137,7 @@ export function InvoiceDetailsDialog({
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const { hasPermission } = usePermissions();
 
-  // Determine if invoice editing is allowed based on booking status + permissions
-  const isCompletedBooking = reservation?.status === "completed";
-  const canEditInvoice = isCompletedBooking
-    ? hasPermission("invoices.edit_completed")
-    : hasPermission("invoices.edit_active");
+  // Reset state when invoice changes
 
   // Reset state when invoice changes
   useEffect(() => {
