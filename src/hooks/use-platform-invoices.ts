@@ -71,7 +71,7 @@ export function useGeneratePlatformInvoice() {
 
       // Try to get peak vehicle count from snapshots for the billing period
       const { data: snapshots } = await supabase
-        .from("tenant_vehicle_snapshots" as any)
+        .from("tenant_vehicle_snapshots")
         .select("vehicle_count")
         .eq("tenant_id", input.tenant_id)
         .gte("snapshot_date", input.billing_period_start)
@@ -80,7 +80,7 @@ export function useGeneratePlatformInvoice() {
       let vehicleCount = 0;
       if (snapshots && snapshots.length > 0) {
         // Use peak (max) vehicle count from the period
-        vehicleCount = Math.max(...(snapshots as any[]).map((s: any) => s.vehicle_count));
+        vehicleCount = Math.max(...snapshots.map((s: { vehicle_count: number }) => s.vehicle_count));
       } else {
         // Fallback to live count if no snapshots exist (first month)
         const { count } = await supabase

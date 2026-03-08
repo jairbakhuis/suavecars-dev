@@ -33,7 +33,7 @@ export function useCoupons() {
     queryKey: ["coupons", tenantId],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("coupons" as any)
+        .from("coupons")
         .select("*")
         .eq("tenant_id", tenantId!)
         .order("created_at", { ascending: false });
@@ -51,7 +51,8 @@ export function useCreateCoupon() {
   return useMutation({
     mutationFn: async (coupon: CouponInsert) => {
       const { data, error } = await supabase
-        .from("coupons" as any)
+        .from("coupons")
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         .insert({ ...coupon, tenant_id: tenantId, usage_count: 0 } as any)
         .select()
         .single();
@@ -70,7 +71,8 @@ export function useUpdateCoupon() {
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<Coupon> & { id: string }) => {
       const { data, error } = await supabase
-        .from("coupons" as any)
+        .from("coupons")
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         .update(updates as any)
         .eq("id", id)
         .select()
@@ -90,7 +92,7 @@ export function useDeleteCoupon() {
   return useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase
-        .from("coupons" as any)
+        .from("coupons")
         .delete()
         .eq("id", id);
       if (error) throw error;

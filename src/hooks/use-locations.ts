@@ -60,9 +60,9 @@ export function useLocations() {
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
       if (error) throw error;
-      return (data || []).map((d: any) => ({
+      return (data || []).map((d) => ({
         ...d,
-        self_pickup_addresses: (Array.isArray(d.self_pickup_addresses) ? d.self_pickup_addresses : []),
+        self_pickup_addresses: (Array.isArray(d.self_pickup_addresses) ? d.self_pickup_addresses : []) as unknown as SelfPickupAddress[],
       })) as unknown as PickupLocation[];
     },
   });
@@ -96,7 +96,7 @@ export function useCreateLocation() {
       const { self_pickup_addresses, ...rest } = location;
       const { data, error } = await supabase
         .from("pickup_locations")
-        .insert({ ...rest, self_pickup_addresses: self_pickup_addresses as any, ...(tenantId ? { tenant_id: tenantId } : {}) })
+        .insert({ ...rest, self_pickup_addresses: JSON.parse(JSON.stringify(self_pickup_addresses || [])), ...(tenantId ? { tenant_id: tenantId } : {}) })
         .select()
         .single();
       if (error) throw error;
@@ -113,8 +113,8 @@ export function useUpdateLocation() {
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<PickupLocation> & { id: string }) => {
       const { self_pickup_addresses, ...rest } = updates;
-      const payload: any = { ...rest };
-      if (self_pickup_addresses !== undefined) payload.self_pickup_addresses = self_pickup_addresses;
+      const payload: Record<string, unknown> = { ...rest };
+      if (self_pickup_addresses !== undefined) payload.self_pickup_addresses = JSON.parse(JSON.stringify(self_pickup_addresses));
       const { data, error } = await supabase
         .from("pickup_locations")
         .update(payload)

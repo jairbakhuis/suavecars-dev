@@ -54,7 +54,7 @@ export function useUpdateBusinessSetting() {
       if (selectError) throw selectError;
 
       if (existing) {
-        const updatePayload: Record<string, any> = { value, updated_at: new Date().toISOString() };
+        const updatePayload: Record<string, string | boolean> = { value, updated_at: new Date().toISOString() };
         if (is_public !== undefined) updatePayload.is_public = is_public;
         const { data, error } = await supabase
           .from("business_settings")
@@ -68,6 +68,7 @@ export function useUpdateBusinessSetting() {
         const insertPayload = { key, value, is_public: is_public ?? false, updated_at: new Date().toISOString(), ...(tenantId ? { tenant_id: tenantId } : {}) };
         const { data, error } = await supabase
           .from("business_settings")
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           .insert(insertPayload as any)
           .select()
           .single();

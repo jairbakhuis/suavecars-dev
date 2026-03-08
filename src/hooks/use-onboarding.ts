@@ -170,9 +170,10 @@ export function useOnboarding() {
 
   const updateProgress = useCallback(async (steps: string[], isDismissed?: boolean) => {
     if (!rowId) return;
-    const update: any = { completed_steps: steps };
+    const update: Record<string, string[] | boolean> = { completed_steps: steps };
     if (isDismissed !== undefined) update.dismissed = isDismissed;
-    await supabase.from("onboarding_progress" as any).update(update).eq("id", rowId);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await supabase.from("onboarding_progress").update(update as any).eq("id", rowId);
   }, [rowId]);
 
   const markStepComplete = useCallback(async (stepId: string) => {

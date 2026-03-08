@@ -3,6 +3,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { DateRange } from "@/contexts/AnalyticsContext";
 import { format, eachDayOfInterval, eachWeekOfInterval, eachMonthOfInterval, startOfWeek, startOfMonth, isSameDay, isSameWeek, isSameMonth } from "date-fns";
+import type {
+  ReservationRow, InvoiceRow, ClientRow, VehicleWithModel,
+  MaintenanceRow, ReservationExtraRow, CustomerExceptionRow, DynamicRecord,
+} from "@/types/database";
 
 const STALE_TIME = 5 * 60 * 1000; // 5 min
 
@@ -36,7 +40,7 @@ export interface PeriodComparison {
 }
 
 function groupTimeSeries(
-  reservations: any[], invoices: any[],
+  reservations: ReservationRow[], invoices: InvoiceRow[],
   dateRange: DateRange, granularity: "daily" | "weekly" | "monthly"
 ): TimeSeriesPoint[] {
   let intervals: Date[];
@@ -60,10 +64,10 @@ function groupTimeSeries(
   return intervals.map((interval) => {
     const label = format(interval, formatStr);
     const periodRevenue = invoices
-      .filter((inv: any) => inv.payment_status === "paid" && inv.paid_at && matchFn(new Date(inv.paid_at), interval))
-      .reduce((sum: number, inv: any) => sum + (inv.total_amount || 0), 0);
+      .filter((inv) => inv.payment_status === "paid" && inv.paid_at && matchFn(new Date(inv.paid_at), interval))
+      .reduce((sum: number, inv) => sum + (inv.total_amount || 0), 0);
     const periodBookings = reservations
-      .filter((r: any) => matchFn(new Date(r.created_at), interval))
+      .filter((r) => matchFn(new Date(r.created_at), interval))
       .length;
     return { date: label, revenue: periodRevenue, bookings: periodBookings };
   });
@@ -99,15 +103,15 @@ export function useAnalyticsOverview(dateRange: DateRange, granularity: "daily" 
           .eq("status", "active"),
       ]);
 
-      const reservations = resResult.data || [];
-      const invoices = invResult.data || [];
-      const clients = clientResult.data || [];
-      const vehicles = vehicleResult.data || [];
-      const activeRentals = activeResult.data || [];
+      const reservations = (resResult.data || []) as unknown as ReservationRow[];
+      const invoices = (invResult.data || []) as unknown as InvoiceRow[];
+      const clients = (clientResult.data || []) as unknown as ClientRow[];
+      const vehicles = (vehicleResult.data || []) as unknown as VehicleWithModel[];
+      const activeRentals = (activeResult.data || []) as unknown as ReservationRow[];
 
       // KPIs
-      const paidInvoices = invoices.filter((i: any) => i.payment_status === "paid");
-      const totalRevenue = paidInvoices.reduce((s: number, i: any) => s + (i.total_amount || 0), 0);
+      const paidInvoices = invoices.filter((i) => i.payment_status === "paid");
+      const totalRevenue = paidInvoices.reduce((s: number, i) => s + (i.total_amount || 0), 0);
       const totalBookings = reservations.length;
       const fleetUtilization = vehicles.length > 0 ? (activeRentals.length / vehicles.length) * 100 : 0;
       const avgBookingValue = totalBookings > 0 ? totalRevenue / totalBookings : 0;
@@ -117,30 +121,30 @@ export function useAnalyticsOverview(dateRange: DateRange, granularity: "daily" 
 
       // Bookings by status
       const statusMap = new Map<string, number>();
-      reservations.forEach((r: any) => statusMap.set(r.status, (statusMap.get(r.status) || 0) + 1));
+      reservations.forEach((r) => statusMap.set(r.status, (statusMap.get(r.status) || 0) + 1));
       const bookingsByStatus = Array.from(statusMap.entries()).map(([status, count]) => ({ status, count }));
 
       // Top 5 vehicles
       const vehicleBookings = new Map<string, { count: number; revenue: number }>();
-      reservations.forEach((r: any) => {
+      reservations.forEach((r) => {
         const existing = vehicleBookings.get(r.vehicle_id) || { count: 0, revenue: 0 };
         existing.count += 1;
         existing.revenue += r.total_amount || 0;
         vehicleBookings.set(r.vehicle_id, existing);
       });
-      const vehicleMap = new Map(vehicles.map((v: any) => [v.id, v]));
+      const vehicleMap = new Map(vehicles.map((v) => [v.id, v]));
       const topVehicles: TopVehicle[] = Array.from(vehicleBookings.entries())
         .sort((a, b) => b[1].count - a[1].count)
         .slice(0, 5)
         .map(([vid, data]) => {
-          const v = vehicleMap.get(vid) as any;
+          const v = vehicleMap.get(vid);
           const name = v?.car_models ? `${v.car_models.brand} ${v.car_models.model}` : "Unknown";
           return { name, bookings: data.count, revenue: data.revenue, vehicleId: vid };
         });
 
       // Top 5 customers
       const customerBookings = new Map<string, { count: number; revenue: number }>();
-      reservations.forEach((r: any) => {
+      reservations.forEach((r) => {
         const existing = customerBookings.get(r.client_id) || { count: 0, revenue: 0 };
         existing.count += 1;
         existing.revenue += r.total_amount || 0;
@@ -155,7 +159,7 @@ export function useAnalyticsOverview(dateRange: DateRange, granularity: "daily" 
       if (topClientIds.length > 0) {
         const { data: topClients } = await supabase.from("clients")
           .select("id, first_name, last_name").in("id", topClientIds);
-        (topClients || []).forEach((c: any) => clientNames.set(c.id, `${c.first_name} ${c.last_name}`));
+        (topClients || []).forEach((c) => clientNames.set(c.id, `${c.first_name} ${c.last_name}`));
       }
       const topCustomers: TopCustomer[] = topClientIds.map((cid) => {
         const data = customerBookings.get(cid)!;
@@ -170,13 +174,13 @@ export function useAnalyticsOverview(dateRange: DateRange, granularity: "daily" 
 
       // Recent activity (last 10 reservations + clients combined)
       const recentActivity: ActivityItem[] = [
-        ...reservations.slice(0, 10).map((r: any) => ({
+        ...reservations.slice(0, 10).map((r) => ({
           type: r.status === "cancelled" ? "cancelled" : r.status === "confirmed" ? "confirmed" : "new_booking",
           description: `Reservation ${r.status}`,
           timestamp: r.created_at,
           id: r.id,
         })),
-        ...clients.slice(0, 5).map((c: any) => ({
+        ...clients.slice(0, 5).map((c) => ({
           type: "new_customer",
           description: `New customer: ${c.first_name} ${c.last_name}`,
           timestamp: c.created_at,
@@ -224,9 +228,9 @@ export function useAnalyticsComparison(dateRange: DateRange) {
 
       const reservations = resResult.data || [];
       const invoices = invResult.data || [];
-      const totalRevenue = invoices.reduce((s: number, i: any) => s + (i.total_amount || 0), 0);
+      const totalRevenue = invoices.reduce((s: number, i) => s + (i.total_amount || 0), 0);
       const totalBookings = reservations.length;
-      const activeCount = reservations.filter((r: any) => r.status === "active").length;
+      const activeCount = reservations.filter((r) => r.status === "active").length;
       const vehicleCount = vehicleResult.count || 1;
 
       return {
@@ -268,10 +272,10 @@ export function useRevenueAnalytics(dateRange: DateRange, granularity: "daily" |
           .eq("tenant_id", tenantId!),
       ]);
 
-      const invoices = invResult.data || [];
-      const reservations = resResult.data || [];
-      const allExtras = extrasResult.data || [];
-      const vehicles = vehicleResult.data || [];
+      const invoices = (invResult.data || []) as unknown as InvoiceRow[];
+      const reservations = (resResult.data || []) as unknown as ReservationRow[];
+      const allExtras = (extrasResult.data || []) as unknown as ReservationExtraRow[];
+      const vehicles = (vehicleResult.data || []) as unknown as VehicleWithModel[];
       const resIds = new Set(reservations.map((r: any) => r.id));
       const periodExtras = allExtras.filter((e: any) => resIds.has(e.reservation_id));
 
@@ -435,10 +439,10 @@ export function useFleetAnalytics(dateRange: DateRange, granularity: "daily" | "
           .eq("status", "active"),
       ]);
 
-      const vehicles = vehicleResult.data || [];
-      const reservations = resResult.data || [];
-      const maintenance = maintenanceResult.data || [];
-      const activeRentals = activeResult.data || [];
+      const vehicles = (vehicleResult.data || []) as unknown as VehicleWithModel[];
+      const reservations = (resResult.data || []) as unknown as ReservationRow[];
+      const maintenance = (maintenanceResult.data || []) as unknown as MaintenanceRow[];
+      const activeRentals = (activeResult.data || []) as unknown as ReservationRow[];
       const nonSoldVehicles = vehicles.filter((v: any) => v.status !== "sold");
       const totalVehicles = nonSoldVehicles.length;
 

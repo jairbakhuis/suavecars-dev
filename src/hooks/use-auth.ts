@@ -129,16 +129,16 @@ export function useAuth() {
 
       // Also fetch tenant_users (new RBAC system) and merge
       const { data: tenantUserRecords } = await supabase
-        .from("tenant_users" as any)
+        .from("tenant_users")
         .select("tenant_id")
         .eq("user_id", userId)
         .eq("is_active", true);
 
       const membershipSet = new Set((memberships || []).map(m => m.tenant_id));
       const mergedMemberships = [...(memberships || [])];
-      (tenantUserRecords || []).forEach((tu: any) => {
+      (tenantUserRecords || []).forEach((tu) => {
         if (!membershipSet.has(tu.tenant_id)) {
-          mergedMemberships.push({ tenant_id: tu.tenant_id, role: "staff" });
+          mergedMemberships.push({ tenant_id: tu.tenant_id, role: "staff" as const });
         }
       });
 
