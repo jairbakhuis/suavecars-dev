@@ -219,6 +219,7 @@ function generateInvoicePDF(data: {
   companyKvk?: string;
   companyCrib?: string;
   taxRate: number;
+  ratesIncludeTax?: boolean;
   taxAmount: number;
   subtotal: number;
   depositEnabled: boolean;
