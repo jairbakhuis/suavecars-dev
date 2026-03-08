@@ -304,18 +304,16 @@ const Invoices = () => {
           total_amount: calculateTotal(),
           amount_paid: form.payment_status === "paid" 
             ? calculateTotal() 
-            : ((isDamageInvoice || form.invoice_type === "fuel") && damageFormValues?.depositApplied 
-              ? Math.min(damageFormValues.depositApplied, calculateTotal()) 
+            : ((isDamageInvoice || form.invoice_type === "fuel") && damageFormValues?.depositApplied && damageFormValues.depositApplied >= (damageFormValues?.amountDue ?? calculateTotal())
+              ? calculateTotal()
               : 0),
           payment_status: form.payment_status === "paid" 
             ? "paid" 
-            : ((isDamageInvoice || form.invoice_type === "fuel") && damageFormValues?.depositApplied && damageFormValues.depositApplied >= calculateTotal() 
+            : ((isDamageInvoice || form.invoice_type === "fuel") && damageFormValues?.depositApplied && damageFormValues.depositApplied >= (damageFormValues?.amountDue ?? calculateTotal())
               ? "paid" 
-              : (isDamageInvoice || form.invoice_type === "fuel") && damageFormValues?.depositApplied && damageFormValues.depositApplied > 0 
-                ? "partial" 
-                : form.payment_status),
+              : form.payment_status),
           due_date: null,
-          paid_at: form.payment_status === "paid" || ((isDamageInvoice || form.invoice_type === "fuel") && damageFormValues?.depositApplied && damageFormValues.depositApplied >= calculateTotal())
+          paid_at: form.payment_status === "paid" || ((isDamageInvoice || form.invoice_type === "fuel") && damageFormValues?.depositApplied && damageFormValues.depositApplied >= (damageFormValues?.amountDue ?? calculateTotal()))
             ? new Date().toISOString() : null,
           payment_method: form.payment_method || null,
           notes: isDamageInvoice && damageFormValues?.refundAmount 
