@@ -15,6 +15,8 @@ import { combineDateAndTime } from "@/lib/date-time-utils";
 import { FileText, User, Car, Calendar, MapPin, DollarSign, Eye, Receipt } from "lucide-react";
 import { StepProps } from "./types";
 import { Button } from "@/components/ui/button";
+import { CouponInput } from "@/components/coupons/CouponInput";
+import { CouponValidationResult } from "@/lib/coupon-utils";
 import {
   Dialog,
   DialogContent,
