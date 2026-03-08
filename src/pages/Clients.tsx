@@ -23,8 +23,15 @@ import {
 } from "@/hooks/use-clients";
 import { ClientDetailsDialog } from "@/components/clients/ClientDetailsDialog";
 import { WhatsAppDropdown } from "@/components/clients/WhatsAppDropdown";
-import { Plus, Trash2, Edit, Phone, Mail } from "lucide-react";
+import { useCustomerExceptionCounts } from "@/hooks/use-customer-exceptions";
+import { Plus, Trash2, Edit, Phone, Mail, Tag } from "lucide-react";
 import { toast } from "sonner";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 const Clients = () => {
   const { t } = useTranslation();
