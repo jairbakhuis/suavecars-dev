@@ -326,11 +326,19 @@ const Fleet = () => {
       return;
     }
 
+    // Validate sold amount when status is sold
+    if (vehicleForm.status === "sold" && (vehicleForm.sold_amount === null || vehicleForm.sold_amount <= 0)) {
+      toast.error(t("fleet.soldAmountRequired", "Please enter the sold amount"));
+      return;
+    }
+
     try {
       if (editingVehicle) {
         await updateVehicle.mutateAsync({
           id: editingVehicle,
           ...vehicleForm,
+          sold_amount: vehicleForm.status === "sold" ? vehicleForm.sold_amount : null,
+          sold_at: vehicleForm.status === "sold" ? new Date().toISOString() : null,
         });
         toast.success(t("messages.updateSuccess"));
       } else {
@@ -352,6 +360,7 @@ const Fleet = () => {
         mileage: 0,
         status: "available",
         notes: "",
+        sold_amount: null,
       });
     } catch (error) {
       toast.error(t("messages.saveFailed"));
