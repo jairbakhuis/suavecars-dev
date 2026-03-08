@@ -345,6 +345,8 @@
     "companyPhone": "Company Phone",
     "companyEmail": "Company Email",
     "taxRate": "Tax Rate",
+    "ratesIncludeTax": "Rates include tax",
+    "ratesIncludeTaxDescription": "When enabled, your rates already include tax. Tax will be reverse-calculated from the total.",
     "depositSettings": "Deposit Settings",
     "enableDeposit": "Enable Security Deposit",
     "defaultDepositAmount": "Default Deposit Amount",
