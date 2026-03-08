@@ -141,6 +141,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
       setBillingEmail(tenant.billing_email || "");
       setBillingCurrency(tenant.billing_currency || "USD");
       setSubscriptionStatus(tenant.subscription_status);
+      setAnalyticsEnabled(tenant.analytics_enabled ?? false);
     }
   }, [tenant]);
 
