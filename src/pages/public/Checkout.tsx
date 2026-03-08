@@ -391,12 +391,28 @@ export default function Checkout() {
         invoice_type: "rental",
         subtotal: subtotalAmount,
         tax_amount: taxAmount,
+        discount_amount: couponDiscountAmount > 0 ? couponDiscountAmount : null,
         total_amount: totalAmount,
         payment_status: "pending",
+        notes: appliedCoupon?.valid ? `Coupon ${appliedCoupon.coupon_code}: ${appliedCoupon.discount_label}` : null,
         ...(tenantId ? { tenant_id: tenantId } : {}),
       });
 
       if (invoiceError) throw invoiceError;
+
+      // Increment coupon usage atomically via edge function
+      if (appliedCoupon?.valid && appliedCoupon.coupon_id) {
+        try {
+          await supabase.functions.invoke("validate-coupon", {
+            body: {
+              action: "increment",
+              coupon_id: appliedCoupon.coupon_id,
+            },
+          });
+        } catch (err) {
+          console.warn("Failed to increment coupon usage:", err);
+        }
+      }
 
       try {
         const { error: emailError } = await supabase.functions.invoke("send-reservation-email", {
