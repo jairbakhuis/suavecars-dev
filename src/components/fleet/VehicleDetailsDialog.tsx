@@ -860,6 +860,24 @@ export function VehicleDetailsDialog({
 
     {/* Delete Confirmation Dialog */}
     <DeleteConfirmDialog />
+
+    {/* Mark as Available confirmation */}
+    <AlertDialog open={markAvailableOpen} onOpenChange={setMarkAvailableOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Mark Vehicle as Available</AlertDialogTitle>
+          <AlertDialogDescription>
+            This will clear the {vehicle?.status} status, date range, and notes. The vehicle will become available for bookings immediately.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={handleMarkAvailable}>
+            Confirm
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     </>
   );
 }
