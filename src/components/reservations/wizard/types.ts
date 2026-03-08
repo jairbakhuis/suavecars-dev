@@ -19,6 +19,11 @@ export interface SelectedExtra {
   unit_price: number;
   total_price: number;
   is_daily: boolean;
+  // Exception tracking fields
+  original_price?: number;
+  exception_type?: string;
+  exception_id?: string;
+  savings_amount?: number;
 }
 
 export interface WizardState {

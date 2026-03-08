@@ -123,7 +123,16 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
     return state.selectedExtras.find((e) => e.extra_id === extraId);
   };
 
-  const calculateExtraPrice = (extra: typeof extras[0], quantity: number): number => {
+  const calculateExtraPrice = (extra: typeof extras[0], quantity: number, resolvedUnitPrice?: number): number => {
+    const hasDaily = extra.daily_rate > 0;
+    if (resolvedUnitPrice !== undefined) {
+      // Use the resolved (exception) price
+      if (hasDaily) {
+        return resolvedUnitPrice * rentalDays * quantity;
+      }
+      return resolvedUnitPrice * quantity;
+    }
+    // Fallback to original price
     const flatFee = extra.flat_fee || 0;
     const dailyTotal = extra.daily_rate * rentalDays;
     return (flatFee + dailyTotal) * quantity;
@@ -140,14 +149,25 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
         discounts: prev.discounts.filter((d) => d.target !== extra.id),
       }));
     } else {
-      const totalPrice = calculateExtraPrice(extra, 1);
+      // Resolve exception pricing
+      const hasDaily = extra.daily_rate > 0;
+      const normalUnitPrice = hasDaily ? extra.daily_rate : (extra.flat_fee || 0);
+      const resolved = resolveCustomerPrice(customerExceptions, extra.id, normalUnitPrice);
+      const effectiveUnitPrice = resolved.price;
+      const totalPrice = calculateExtraPrice(extra, 1, effectiveUnitPrice);
+      
       const newExtra: SelectedExtra = {
         extra_id: extra.id,
         name: extra.name,
         quantity: 1,
-        unit_price: extra.daily_rate > 0 ? extra.daily_rate : (extra.flat_fee || 0),
+        unit_price: effectiveUnitPrice,
         total_price: totalPrice,
-        is_daily: extra.daily_rate > 0,
+        is_daily: hasDaily,
+        // Store exception info for persistence
+        original_price: resolved.exception ? normalUnitPrice : undefined,
+        exception_type: resolved.exception?.exception_type,
+        exception_id: resolved.exception?.id,
+        savings_amount: resolved.savings > 0 ? resolved.savings : undefined,
       };
       setState((prev) => ({
         ...prev,
@@ -166,7 +186,10 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
         if (selected.extra_id !== extraId) return selected;
         
         const newQuantity = Math.max(1, selected.quantity + delta);
-        const newTotalPrice = calculateExtraPrice(extra, newQuantity);
+        // Use the stored unit_price (which is already the resolved exception price)
+        const newTotalPrice = selected.is_daily 
+          ? selected.unit_price * rentalDays * newQuantity
+          : selected.unit_price * newQuantity;
         
         return {
           ...selected,
