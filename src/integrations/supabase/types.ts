@@ -614,10 +614,12 @@ export type Database = {
           custom_price: number | null
           discount_percentage: number | null
           exception_type: string
+          fuel_tolerance_eighths: number | null
           id: string
           is_active: boolean
           notes: string | null
-          rental_extra_id: string
+          rental_extra_id: string | null
+          target_type: string
           tenant_id: string
           updated_at: string
         }
@@ -627,10 +629,12 @@ export type Database = {
           custom_price?: number | null
           discount_percentage?: number | null
           exception_type: string
+          fuel_tolerance_eighths?: number | null
           id?: string
           is_active?: boolean
           notes?: string | null
-          rental_extra_id: string
+          rental_extra_id?: string | null
+          target_type?: string
           tenant_id: string
           updated_at?: string
         }
@@ -640,10 +644,12 @@ export type Database = {
           custom_price?: number | null
           discount_percentage?: number | null
           exception_type?: string
+          fuel_tolerance_eighths?: number | null
           id?: string
           is_active?: boolean
           notes?: string | null
-          rental_extra_id?: string
+          rental_extra_id?: string | null
+          target_type?: string
           tenant_id?: string
           updated_at?: string
         }

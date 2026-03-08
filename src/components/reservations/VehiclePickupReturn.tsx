@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -62,6 +62,8 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
+import { useCustomerExceptions } from "@/hooks/use-customer-exceptions";
+import { resolveCustomerFuelCharge } from "@/lib/customer-exception-utils";
 import { calculateTax } from "@/lib/pricing-utils";
 
 export type InspectionType = "pickup" | "return";
@@ -163,12 +165,22 @@ export function VehiclePickupReturn({
     inspected_by: "",
   });
 
+  // Customer exceptions for fuel
+  const { data: customerExceptions = [] } = useCustomerExceptions(reservation.client_id);
+
   // Calculate fuel difference (after form state)
   const pickupFuelLevel = pickupInspection?.fuel_level || "full";
   const pickupEighths = FUEL_LEVEL_TO_EIGHTHS[pickupFuelLevel] ?? 8;
   const returnEighths = FUEL_LEVEL_TO_EIGHTHS[form.fuel_level] ?? 8;
   const fuelDifferenceEighths = Math.max(0, pickupEighths - returnEighths);
-  const fuelCharge = isReturn ? fuelDifferenceEighths * fuelPricePerEighth : 0;
+  const rawFuelCharge = isReturn ? fuelDifferenceEighths * fuelPricePerEighth : 0;
+
+  // Apply fuel exception if exists
+  const resolvedFuel = useMemo(
+    () => resolveCustomerFuelCharge(customerExceptions, fuelDifferenceEighths, fuelPricePerEighth),
+    [customerExceptions, fuelDifferenceEighths, fuelPricePerEighth]
+  );
+  const fuelCharge = isReturn ? resolvedFuel.charge : 0;
 
   const pickupFuelLabel = FUEL_LEVELS.find((l) => l.value === pickupFuelLevel)?.label || pickupFuelLevel;
   const returnFuelLabel = FUEL_LEVELS.find((l) => l.value === form.fuel_level)?.label || form.fuel_level;
@@ -727,10 +739,22 @@ export function VehiclePickupReturn({
                       {isReturn &&
                         pickupInspection &&
                         form.fuel_level !== pickupInspection.fuel_level && (
-                          <p className="text-xs text-warning">
-                            ⚠️ Fuel level differs from pickup (
-                            {pickupInspection.fuel_level.replace("_", " ")})
-                          </p>
+                          <div className="space-y-1">
+                            <p className="text-xs text-warning">
+                              ⚠️ Fuel level differs from pickup (
+                              {pickupInspection.fuel_level.replace("_", " ")})
+                            </p>
+                            {resolvedFuel.exception && resolvedFuel.savings > 0 && (
+                              <p className="text-xs text-green-600 dark:text-green-400">
+                                🏷 {resolvedFuel.label} — Saving {resolvedFuel.savings > 0 ? `(${fuelDifferenceEighths - (fuelDifferenceEighths - resolvedFuel.toleranceApplied)}/${fuelDifferenceEighths} eighths waived)` : ""}
+                              </p>
+                            )}
+                            {resolvedFuel.exception && resolvedFuel.charge === 0 && fuelDifferenceEighths > 0 && (
+                              <p className="text-xs text-green-600 dark:text-green-400">
+                                ✅ No fuel charge — {resolvedFuel.label}
+                              </p>
+                            )}
+                          </div>
                         )}
                     </div>
 
@@ -1010,6 +1034,8 @@ export function VehiclePickupReturn({
                     fuelPricePerEighth={fuelPricePerEighth}
                     pickupFuelLabel={pickupFuelLabel}
                     returnFuelLabel={returnFuelLabel}
+                    fuelExceptionLabel={resolvedFuel.label}
+                    originalFuelCharge={resolvedFuel.originalCharge}
                     form={returnPaymentForm}
                     onChange={setReturnPaymentForm}
                   />

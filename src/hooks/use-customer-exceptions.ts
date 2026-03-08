@@ -14,7 +14,7 @@ export function useCustomerExceptions(clientId: string | undefined) {
         .eq("client_id", clientId!)
         .eq("tenant_id", tenantId!);
       if (error) throw error;
-      return data as CustomerException[];
+      return data as unknown as CustomerException[];
     },
     enabled: !!clientId && !!tenantId,
   });
@@ -74,7 +74,7 @@ export function useUpdateCustomerException() {
     }: Partial<CustomerException> & { id: string }) => {
       const { data, error } = await supabase
         .from("customer_exceptions")
-        .update(updates)
+        .update(updates as any)
         .eq("id", id)
         .select()
         .single();

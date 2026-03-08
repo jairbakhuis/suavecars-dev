@@ -67,6 +67,8 @@ interface ReturnPaymentStepProps {
   fuelPricePerEighth: number;
   pickupFuelLabel: string;
   returnFuelLabel: string;
+  fuelExceptionLabel?: string | null;
+  originalFuelCharge?: number;
   form: ReturnPaymentFormData;
   onChange: (form: ReturnPaymentFormData) => void;
 }
@@ -81,6 +83,8 @@ export function ReturnPaymentStep({
   fuelPricePerEighth,
   pickupFuelLabel,
   returnFuelLabel,
+  fuelExceptionLabel,
+  originalFuelCharge,
   form,
   onChange,
 }: ReturnPaymentStepProps) {
@@ -239,10 +243,20 @@ export function ReturnPaymentStep({
                 <span>{formatCurrency(totalDamageCost)}</span>
               </div>
             )}
-            {hasFuelCharge && (
-              <div className="flex justify-between font-medium text-amber-600">
-                <span>Fuel Charges ({fuelDifferenceEighths} × 1/8 tank)</span>
-                <span>{formatCurrency(fuelCharge)}</span>
+            {(hasFuelCharge || (fuelExceptionLabel && fuelDifferenceEighths > 0)) && (
+              <div>
+                <div className="flex justify-between font-medium text-amber-600">
+                  <span>Fuel Charges ({fuelDifferenceEighths} × 1/8 tank)</span>
+                  <span>{formatCurrency(fuelCharge)}</span>
+                </div>
+                {fuelExceptionLabel && (
+                  <p className="text-xs text-green-600 dark:text-green-400 mt-0.5">
+                    🏷 {fuelExceptionLabel}
+                    {originalFuelCharge && originalFuelCharge > fuelCharge
+                      ? ` — Saved ${formatCurrency(originalFuelCharge - fuelCharge)}`
+                      : ""}
+                  </p>
+                )}
               </div>
             )}
             {hasExtraCharges && (
