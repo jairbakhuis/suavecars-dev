@@ -71,8 +71,13 @@ const Dashboard = () => {
       .filter((r) => r.status !== "cancelled")
       .reduce((sum, r) => sum + r.total_amount, 0);
 
-    // Use the higher of paid invoices or booked revenue as income indicator
-    const totalIncome = Math.max(paidInvoiceIncome, totalBookedRevenue);
+    // Income from sold vehicles
+    const soldVehicleIncome = vehicles
+      .filter((v) => v.status === "sold" && v.sold_amount)
+      .reduce((sum, v) => sum + (v.sold_amount || 0), 0);
+
+    // Use the higher of paid invoices or booked revenue as income indicator, plus sold vehicle income
+    const totalIncome = Math.max(paidInvoiceIncome, totalBookedRevenue) + soldVehicleIncome;
     const paidPercentage = totalIncome > 0 ? Math.round((paidInvoiceIncome / totalIncome) * 100) : 0;
 
     // Total maintenance costs
@@ -91,7 +96,7 @@ const Dashboard = () => {
     const totalCosts = maintenanceCosts + damageRepairCosts + insuranceCosts + roadTaxCosts;
 
     return { totalIncome, totalCosts, paidInvoiceIncome, totalBookedRevenue, paidPercentage };
-  }, [invoices, reservations, maintenance, damageReports, insurances, roadTaxPayments]);
+  }, [invoices, reservations, maintenance, damageReports, insurances, roadTaxPayments, vehicles]);
 
   // Calculate revenue breakdown by car model
   const modelFinancials = useMemo(() => {
