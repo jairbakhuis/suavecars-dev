@@ -467,8 +467,8 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   doc.text(fmt(invoice.subtotal), col4X - 3, y, { align: "right" });
   y += 6;
 
-  // Tax
-  if (invoice.tax_amount && invoice.tax_amount > 0) {
+  // Tax — only show as additive line when exclusive
+  if (!ratesIncludeTax && invoice.tax_amount && invoice.tax_amount > 0) {
     doc.setTextColor(...DARK_GRAY);
     doc.text(`Tax${taxRate ? ` (${taxRate}%)` : ""}`, totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
