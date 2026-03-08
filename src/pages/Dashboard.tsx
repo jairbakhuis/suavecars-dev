@@ -216,23 +216,27 @@ const Dashboard = () => {
   const { modelOccupancy, occupancyPeriodLabel } = useMemo(() => {
     const now = new Date();
     const periodStart = startOfMonth(now);
-    const periodEnd = min([endOfMonth(now), now]);
+    const periodEnd = endOfMonth(now);
     const totalDaysInPeriod = eachDayOfInterval({ start: periodStart, end: periodEnd }).length;
     const label = format(periodStart, "MMMM yyyy");
 
-    // Count rented days per vehicle
+    // Count days per vehicle, split by confirmed vs active/completed (rented)
+    const vehicleConfirmedDays = new Map<string, Set<string>>();
     const vehicleRentedDays = new Map<string, Set<string>>();
     reservations
-      .filter((r) => r.status === "confirmed")
+      .filter((r) => ["confirmed", "active", "completed"].includes(r.status))
       .forEach((r) => {
         const rStart = max([new Date(r.start_date), periodStart]);
         const rEnd = min([new Date(r.end_date), periodEnd]);
         if (rStart > rEnd) return;
 
-        if (!vehicleRentedDays.has(r.vehicle_id)) {
-          vehicleRentedDays.set(r.vehicle_id, new Set());
+        const isRented = r.status === "active" || r.status === "completed";
+        const targetMap = isRented ? vehicleRentedDays : vehicleConfirmedDays;
+
+        if (!targetMap.has(r.vehicle_id)) {
+          targetMap.set(r.vehicle_id, new Set());
         }
-        const days = vehicleRentedDays.get(r.vehicle_id)!;
+        const days = targetMap.get(r.vehicle_id)!;
         eachDayOfInterval({ start: rStart, end: rEnd }).forEach((d) =>
           days.add(format(d, "yyyy-MM-dd"))
         );
