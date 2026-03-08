@@ -630,62 +630,201 @@ export function useFleetAnalytics(dateRange: DateRange, granularity: "daily" | "
   });
 }
 
-export function useCustomerAnalytics(dateRange: DateRange) {
+export function useCustomerAnalytics(dateRange: DateRange, granularity: "daily" | "weekly" | "monthly" = "daily") {
   const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["analytics-customers", tenantId, dateRange.from.toISOString(), dateRange.to.toISOString()],
+    queryKey: ["analytics-customers", tenantId, dateRange.from.toISOString(), dateRange.to.toISOString(), granularity],
     queryFn: async () => {
-      const [clientResult, resResult] = await Promise.all([
+      const fromISO = dateRange.from.toISOString();
+      const toISO = dateRange.to.toISOString();
+
+      // Fetch all clients (for total, inactive, CLV), period reservations, and all reservations for lifetime stats
+      const [allClientsResult, periodClientsResult, periodResResult, allResResult, exceptionsResult] = await Promise.all([
+        supabase.from("clients").select("id, first_name, last_name, created_at")
+          .eq("tenant_id", tenantId!).order("created_at", { ascending: true }),
         supabase.from("clients").select("id, first_name, last_name, created_at")
           .eq("tenant_id", tenantId!)
-          .gte("created_at", dateRange.from.toISOString()).lte("created_at", dateRange.to.toISOString())
-          .order("created_at", { ascending: false }),
+          .gte("created_at", fromISO).lte("created_at", toISO),
         supabase.from("reservations")
           .select("id, client_id, total_amount, status, created_at")
           .eq("tenant_id", tenantId!).neq("status", "cancelled")
-          .gte("created_at", dateRange.from.toISOString()).lte("created_at", dateRange.to.toISOString()),
+          .gte("created_at", fromISO).lte("created_at", toISO),
+        supabase.from("reservations")
+          .select("id, client_id, total_amount, status, created_at, end_date")
+          .eq("tenant_id", tenantId!).neq("status", "cancelled"),
+        supabase.from("customer_exceptions")
+          .select("id, client_id")
+          .eq("tenant_id", tenantId!).eq("is_active", true),
       ]);
-      const clients = clientResult.data || [];
-      const reservations = resResult.data || [];
 
-      // Customer booking aggregation
-      const customerStats = new Map<string, { bookings: number; revenue: number }>();
-      reservations.forEach((r: any) => {
-        const existing = customerStats.get(r.client_id) || { bookings: 0, revenue: 0 };
+      const allClients = allClientsResult.data || [];
+      const periodClients = periodClientsResult.data || [];
+      const periodRes = periodResResult.data || [];
+      const allRes = allResResult.data || [];
+      const exceptions = exceptionsResult.data || [];
+
+      // Total customers (all time)
+      const totalCustomers = allClients.length;
+
+      // New customers (in period)
+      const newClients = periodClients.length;
+      const newClientIds = new Set(periodClients.map((c: any) => c.id));
+
+      // Customer stats for period
+      const periodCustomerStats = new Map<string, { bookings: number; revenue: number }>();
+      periodRes.forEach((r: any) => {
+        const existing = periodCustomerStats.get(r.client_id) || { bookings: 0, revenue: 0 };
         existing.bookings += 1;
         existing.revenue += r.total_amount || 0;
-        customerStats.set(r.client_id, existing);
+        periodCustomerStats.set(r.client_id, existing);
       });
 
-      // New vs returning: clients created in period vs before
-      const newClientIds = new Set(clients.map((c: any) => c.id));
-      const returningBookings = reservations.filter((r: any) => !newClientIds.has(r.client_id)).length;
-      const newBookings = reservations.filter((r: any) => newClientIds.has(r.client_id)).length;
+      // Returning customers (2+ bookings in period)
+      const returningCustomers = Array.from(periodCustomerStats.entries())
+        .filter(([, data]) => data.bookings >= 2).length;
 
-      // Top customers
-      const allClientIds = Array.from(customerStats.keys()).slice(0, 20);
-      let clientNameMap = new Map<string, string>();
-      if (allClientIds.length > 0) {
-        const { data: names } = await supabase.from("clients").select("id, first_name, last_name").in("id", allClientIds);
-        (names || []).forEach((c: any) => clientNameMap.set(c.id, `${c.first_name} ${c.last_name}`));
+      // All-time customer stats for CLV and at-risk
+      const allTimeStats = new Map<string, { bookings: number; revenue: number; lastBooking: string | null }>();
+      allRes.forEach((r: any) => {
+        const existing = allTimeStats.get(r.client_id) || { bookings: 0, revenue: 0, lastBooking: null };
+        existing.bookings += 1;
+        existing.revenue += r.total_amount || 0;
+        const endDate = r.end_date || r.created_at;
+        if (!existing.lastBooking || new Date(endDate) > new Date(existing.lastBooking)) {
+          existing.lastBooking = endDate;
+        }
+        allTimeStats.set(r.client_id, existing);
+      });
+
+      // Inactive customers (no booking in 90+ days)
+      const now = new Date();
+      const inactiveThreshold = 90;
+      const inactiveCustomers = allClients.filter((c: any) => {
+        const stats = allTimeStats.get(c.id);
+        if (!stats || !stats.lastBooking) return true;
+        const daysSince = Math.ceil((now.getTime() - new Date(stats.lastBooking).getTime()) / (1000 * 60 * 60 * 24));
+        return daysSince >= inactiveThreshold;
+      }).length;
+
+      // Avg Customer Lifetime Value
+      const ltvValues = Array.from(allTimeStats.values()).map(s => s.revenue);
+      const avgLTV = ltvValues.length > 0 ? ltvValues.reduce((a, b) => a + b, 0) / ltvValues.length : 0;
+
+      // Avg Bookings Per Customer
+      const bookingCounts = Array.from(allTimeStats.values()).map(s => s.bookings);
+      const avgBookingsPerCustomer = bookingCounts.length > 0
+        ? bookingCounts.reduce((a, b) => a + b, 0) / bookingCounts.length : 0;
+
+      // New vs Returning over time (grouped bar)
+      let intervals: Date[];
+      let matchFn: (d1: Date, d2: Date) => boolean;
+      let fmtStr: string;
+      if (granularity === "daily") {
+        intervals = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
+        matchFn = isSameDay; fmtStr = "MMM dd";
+      } else if (granularity === "weekly") {
+        intervals = eachWeekOfInterval({ start: dateRange.from, end: dateRange.to }, { weekStartsOn: 1 });
+        matchFn = (d1, d2) => isSameWeek(d1, d2, { weekStartsOn: 1 }); fmtStr = "MMM dd";
+      } else {
+        intervals = eachMonthOfInterval({ start: dateRange.from, end: dateRange.to });
+        matchFn = isSameMonth; fmtStr = "MMM yyyy";
       }
-      const topCustomers = Array.from(customerStats.entries())
+
+      const newVsReturningOverTime = intervals.map((interval) => {
+        const label = format(interval, fmtStr);
+        const periodBookings = periodRes.filter((r: any) => matchFn(new Date(r.created_at), interval));
+        const newCount = periodBookings.filter((r: any) => newClientIds.has(r.client_id)).length;
+        const returningCount = periodBookings.filter((r: any) => !newClientIds.has(r.client_id)).length;
+        return { date: label, new: newCount, returning: returningCount };
+      });
+
+      // LTV distribution histogram
+      const ltvBuckets = [
+        { label: "$0–100", min: 0, max: 100, count: 0 },
+        { label: "$100–500", min: 100, max: 500, count: 0 },
+        { label: "$500–1k", min: 500, max: 1000, count: 0 },
+        { label: "$1k+", min: 1000, max: Infinity, count: 0 },
+      ];
+      ltvValues.forEach(v => {
+        const bucket = ltvBuckets.find(b => v >= b.min && v < b.max);
+        if (bucket) bucket.count += 1;
+      });
+
+      // Customer acquisition over time (cumulative)
+      const acquisitionOverTime = intervals.map((interval) => {
+        const label = format(interval, fmtStr);
+        const cumulative = allClients.filter((c: any) => new Date(c.created_at) <= interval).length;
+        const newInPeriod = periodClients.filter((c: any) => matchFn(new Date(c.created_at), interval)).length;
+        return { date: label, cumulative, new: newInPeriod };
+      });
+
+      // Exceptions set for badge
+      const exceptionsClientIds = new Set(exceptions.map((e: any) => e.client_id));
+
+      // Top customers table (enhanced)
+      const allClientIds = Array.from(periodCustomerStats.keys()).slice(0, 30);
+      let clientNameMap = new Map<string, { name: string; since: string }>();
+      if (allClientIds.length > 0) {
+        const { data: names } = await supabase.from("clients").select("id, first_name, last_name, created_at").in("id", allClientIds);
+        (names || []).forEach((c: any) => clientNameMap.set(c.id, { name: `${c.first_name} ${c.last_name}`, since: c.created_at }));
+      }
+      const topCustomers = Array.from(periodCustomerStats.entries())
         .sort((a, b) => b[1].revenue - a[1].revenue)
-        .slice(0, 10)
-        .map(([cid, data]) => ({
-          clientId: cid,
-          name: clientNameMap.get(cid) || "Unknown",
-          bookings: data.bookings,
-          totalSpent: data.revenue,
-          avgValue: data.bookings > 0 ? data.revenue / data.bookings : 0,
-        }));
+        .slice(0, 15)
+        .map(([cid, data]) => {
+          const info = clientNameMap.get(cid);
+          const allTime = allTimeStats.get(cid);
+          return {
+            clientId: cid,
+            name: info?.name || "Unknown",
+            since: info?.since || null,
+            bookings: data.bookings,
+            totalSpent: data.revenue,
+            avgValue: data.bookings > 0 ? data.revenue / data.bookings : 0,
+            lastBooking: allTime?.lastBooking || null,
+            hasExceptions: exceptionsClientIds.has(cid),
+          };
+        });
+
+      // At-risk customers (booked regularly but not in 60+ days)
+      const atRiskThreshold = 60;
+      const atRiskCustomers = allClients
+        .filter((c: any) => {
+          const stats = allTimeStats.get(c.id);
+          if (!stats || stats.bookings < 2 || !stats.lastBooking) return false;
+          const daysSince = Math.ceil((now.getTime() - new Date(stats.lastBooking).getTime()) / (1000 * 60 * 60 * 24));
+          return daysSince >= atRiskThreshold;
+        })
+        .map((c: any) => {
+          const stats = allTimeStats.get(c.id)!;
+          const daysSince = Math.ceil((now.getTime() - new Date(stats.lastBooking!).getTime()) / (1000 * 60 * 60 * 24));
+          return {
+            clientId: c.id,
+            name: `${c.first_name} ${c.last_name}`,
+            lastBooking: stats.lastBooking,
+            daysSince,
+            historicalSpend: stats.revenue,
+          };
+        })
+        .sort((a, b) => b.daysSince - a.daysSince)
+        .slice(0, 20);
 
       return {
-        newClients: clients.length,
-        newBookings,
-        returningBookings,
+        totalCustomers,
+        newClients,
+        returningCustomers,
+        inactiveCustomers,
+        avgLTV,
+        avgBookingsPerCustomer: Math.round(avgBookingsPerCustomer * 10) / 10,
+        newVsReturningOverTime,
+        ltvDistribution: ltvBuckets,
         topCustomers,
-        uniqueCustomers: customerStats.size,
+        acquisitionOverTime,
+        atRiskCustomers,
+        // Keep backward compat
+        newBookings: periodRes.filter((r: any) => newClientIds.has(r.client_id)).length,
+        returningBookings: periodRes.filter((r: any) => !newClientIds.has(r.client_id)).length,
+        uniqueCustomers: periodCustomerStats.size,
       };
     },
     staleTime: STALE_TIME,
@@ -693,56 +832,200 @@ export function useCustomerAnalytics(dateRange: DateRange) {
   });
 }
 
-export function useBookingAnalytics(dateRange: DateRange) {
+export function useBookingAnalytics(dateRange: DateRange, granularity: "daily" | "weekly" | "monthly" = "daily") {
   const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["analytics-bookings", tenantId, dateRange.from.toISOString(), dateRange.to.toISOString()],
+    queryKey: ["analytics-bookings", tenantId, dateRange.from.toISOString(), dateRange.to.toISOString(), granularity],
     queryFn: async () => {
-      const { data: reservations } = await supabase.from("reservations")
-        .select("id, status, total_amount, daily_rate, start_date, end_date, created_at")
-        .eq("tenant_id", tenantId!)
-        .gte("created_at", dateRange.from.toISOString()).lte("created_at", dateRange.to.toISOString());
-      const rows = reservations || [];
+      const fromISO = dateRange.from.toISOString();
+      const toISO = dateRange.to.toISOString();
+
+      const [resResult, extrasResult, vehicleResult, clientResult] = await Promise.all([
+        supabase.from("reservations")
+          .select("id, status, total_amount, daily_rate, start_date, end_date, created_at, vehicle_id, client_id, coupon_discount_amount, reservation_number, vehicles(license_plate, car_models(brand, model, category))")
+          .eq("tenant_id", tenantId!)
+          .gte("created_at", fromISO).lte("created_at", toISO)
+          .order("created_at", { ascending: false }),
+        supabase.from("reservation_extras")
+          .select("id, reservation_id, total_price"),
+        supabase.from("vehicles")
+          .select("id, license_plate, car_models(brand, model, category)")
+          .eq("tenant_id", tenantId!),
+        supabase.from("clients")
+          .select("id, first_name, last_name")
+          .eq("tenant_id", tenantId!),
+      ]);
+
+      const rows = resResult.data || [];
+      const allExtras = extrasResult.data || [];
+      const vehicles = vehicleResult.data || [];
+      const clients = clientResult.data || [];
+      const resIds = new Set(rows.map((r: any) => r.id));
+      const clientMap = new Map(clients.map((c: any) => [c.id, `${c.first_name} ${c.last_name}`]));
+
+      // Extras per reservation
+      const extrasPerRes = new Map<string, number>();
+      allExtras.filter((e: any) => resIds.has(e.reservation_id)).forEach((e: any) => {
+        extrasPerRes.set(e.reservation_id, (extrasPerRes.get(e.reservation_id) || 0) + (e.total_price || 0));
+      });
+
+      // KPIs
+      const totalBookings = rows.length;
+      const completedBookings = rows.filter((r: any) => r.status === "completed").length;
+      const cancelledBookings = rows.filter((r: any) => r.status === "cancelled").length;
+      const cancellationRate = totalBookings > 0 ? (cancelledBookings / totalBookings) * 100 : 0;
 
       // Status breakdown
       const statusMap = new Map<string, number>();
       rows.forEach((r: any) => statusMap.set(r.status, (statusMap.get(r.status) || 0) + 1));
 
-      // Avg duration
-      const durations = rows.filter((r: any) => r.start_date && r.end_date).map((r: any) => {
-        const days = Math.max(1, Math.ceil((new Date(r.end_date).getTime() - new Date(r.start_date).getTime()) / (1000 * 60 * 60 * 24)));
-        return days;
-      });
+      // Durations
+      const nonCancelled = rows.filter((r: any) => r.status !== "cancelled");
+      const durations = nonCancelled.filter((r: any) => r.start_date && r.end_date).map((r: any) =>
+        Math.max(1, Math.ceil((new Date(r.end_date).getTime() - new Date(r.start_date).getTime()) / (1000 * 60 * 60 * 24)))
+      );
       const avgDuration = durations.length > 0 ? durations.reduce((a, b) => a + b, 0) / durations.length : 0;
 
-      // Lead time (days between created_at and start_date)
-      const leadTimes = rows.filter((r: any) => r.created_at && r.start_date).map((r: any) => {
-        const days = Math.max(0, Math.ceil((new Date(r.start_date).getTime() - new Date(r.created_at).getTime()) / (1000 * 60 * 60 * 24)));
-        return days;
-      });
+      // Lead times
+      const leadTimes = rows.filter((r: any) => r.created_at && r.start_date).map((r: any) =>
+        Math.max(0, Math.ceil((new Date(r.start_date).getTime() - new Date(r.created_at).getTime()) / (1000 * 60 * 60 * 24)))
+      );
       const avgLeadTime = leadTimes.length > 0 ? leadTimes.reduce((a, b) => a + b, 0) / leadTimes.length : 0;
 
-      // Cancellation rate
-      const cancelled = rows.filter((r: any) => r.status === "cancelled").length;
-      const cancellationRate = rows.length > 0 ? (cancelled / rows.length) * 100 : 0;
-
-      // By day of week
-      const dayOfWeek = new Map<string, number>();
+      // Day of week
       const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const dayOfWeek = new Map<string, number>();
       dayNames.forEach(d => dayOfWeek.set(d, 0));
       rows.forEach((r: any) => {
         const day = dayNames[new Date(r.created_at).getDay()];
         dayOfWeek.set(day, (dayOfWeek.get(day) || 0) + 1);
       });
 
+      // Intervals for time-series
+      let intervals: Date[];
+      let matchFn: (d1: Date, d2: Date) => boolean;
+      let fmtStr: string;
+      if (granularity === "daily") {
+        intervals = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
+        matchFn = isSameDay; fmtStr = "MMM dd";
+      } else if (granularity === "weekly") {
+        intervals = eachWeekOfInterval({ start: dateRange.from, end: dateRange.to }, { weekStartsOn: 1 });
+        matchFn = (d1, d2) => isSameWeek(d1, d2, { weekStartsOn: 1 }); fmtStr = "MMM dd";
+      } else {
+        intervals = eachMonthOfInterval({ start: dateRange.from, end: dateRange.to });
+        matchFn = isSameMonth; fmtStr = "MMM yyyy";
+      }
+
+      // Bookings over time (stacked by status)
+      const bookingsOverTime = intervals.map((interval) => {
+        const label = format(interval, fmtStr);
+        const periodRows = rows.filter((r: any) => matchFn(new Date(r.created_at), interval));
+        return {
+          date: label,
+          confirmed: periodRows.filter((r: any) => r.status === "confirmed").length,
+          completed: periodRows.filter((r: any) => r.status === "completed").length,
+          cancelled: periodRows.filter((r: any) => r.status === "cancelled").length,
+          pending: periodRows.filter((r: any) => r.status === "pending").length,
+          active: periodRows.filter((r: any) => r.status === "active").length,
+          revenue: periodRows.reduce((s: number, r: any) => s + (r.total_amount || 0), 0),
+        };
+      });
+
+      // Duration distribution histogram
+      const durationBuckets = [
+        { label: "1 day", min: 1, max: 1, count: 0 },
+        { label: "2 days", min: 2, max: 2, count: 0 },
+        { label: "3 days", min: 3, max: 3, count: 0 },
+        { label: "4 days", min: 4, max: 4, count: 0 },
+        { label: "5 days", min: 5, max: 5, count: 0 },
+        { label: "6 days", min: 6, max: 6, count: 0 },
+        { label: "7 days", min: 7, max: 7, count: 0 },
+        { label: "7+ days", min: 8, max: Infinity, count: 0 },
+      ];
+      durations.forEach(d => {
+        const bucket = durationBuckets.find(b => d >= b.min && d <= b.max);
+        if (bucket) bucket.count += 1;
+      });
+
+      // Lead time distribution histogram
+      const leadTimeBuckets = [
+        { label: "Same day", min: 0, max: 0, count: 0 },
+        { label: "1 day", min: 1, max: 1, count: 0 },
+        { label: "2–3 days", min: 2, max: 3, count: 0 },
+        { label: "1 week", min: 4, max: 7, count: 0 },
+        { label: "2 weeks", min: 8, max: 14, count: 0 },
+        { label: "1 month+", min: 15, max: Infinity, count: 0 },
+      ];
+      leadTimes.forEach(lt => {
+        const bucket = leadTimeBuckets.find(b => lt >= b.min && lt <= b.max);
+        if (bucket) bucket.count += 1;
+      });
+
+      // Cancellation over time
+      const cancellationOverTime = intervals.map((interval) => {
+        const label = format(interval, fmtStr);
+        const periodRows = rows.filter((r: any) => matchFn(new Date(r.created_at), interval));
+        const periodCancelled = periodRows.filter((r: any) => r.status === "cancelled").length;
+        const rate = periodRows.length > 0 ? (periodCancelled / periodRows.length) * 100 : 0;
+        return { date: label, rate: Math.round(rate * 10) / 10, count: periodCancelled };
+      });
+
+      // Cancellations by vehicle category
+      const cancelledByCategory = new Map<string, { count: number; lostRevenue: number }>();
+      rows.filter((r: any) => r.status === "cancelled").forEach((r: any) => {
+        const cat = (r.vehicles as any)?.car_models?.category || "Uncategorized";
+        const existing = cancelledByCategory.get(cat) || { count: 0, lostRevenue: 0 };
+        existing.count += 1;
+        existing.lostRevenue += r.total_amount || 0;
+        cancelledByCategory.set(cat, existing);
+      });
+
+      // Full bookings table data
+      const bookingsTable = rows.map((r: any) => {
+        const v = r.vehicles as any;
+        const vehicleName = v?.car_models ? `${v.car_models.brand} ${v.car_models.model}` : "Unknown";
+        const duration = r.start_date && r.end_date
+          ? Math.max(1, Math.ceil((new Date(r.end_date).getTime() - new Date(r.start_date).getTime()) / (1000 * 60 * 60 * 24)))
+          : 0;
+        const extras = extrasPerRes.get(r.id) || 0;
+        return {
+          id: r.id,
+          reservationNumber: r.reservation_number,
+          customer: clientMap.get(r.client_id) || "Unknown",
+          clientId: r.client_id,
+          vehicle: vehicleName,
+          plate: v?.license_plate || "",
+          startDate: r.start_date,
+          endDate: r.end_date,
+          duration,
+          status: r.status,
+          basePrice: r.total_amount - extras,
+          extras,
+          discount: r.coupon_discount_amount || 0,
+          total: r.total_amount,
+          createdAt: r.created_at,
+        };
+      });
+
       return {
-        totalBookings: rows.length,
-        statusBreakdown: Array.from(statusMap.entries()).map(([status, count]) => ({ status, count })),
+        totalBookings,
+        completedBookings,
+        cancelledBookings,
+        cancellationRate: Math.round(cancellationRate * 10) / 10,
         avgDuration: Math.round(avgDuration * 10) / 10,
         avgLeadTime: Math.round(avgLeadTime * 10) / 10,
-        cancellationRate: Math.round(cancellationRate * 10) / 10,
-        avgDailyRate: rows.length > 0 ? rows.reduce((s: number, r: any) => s + (r.daily_rate || 0), 0) / rows.length : 0,
+        avgDailyRate: nonCancelled.length > 0
+          ? nonCancelled.reduce((s: number, r: any) => s + (r.daily_rate || 0), 0) / nonCancelled.length : 0,
+        statusBreakdown: Array.from(statusMap.entries()).map(([status, count]) => ({ status, count })),
         bookingsByDayOfWeek: dayNames.map(d => ({ day: d, count: dayOfWeek.get(d) || 0 })),
+        bookingsOverTime,
+        durationDistribution: durationBuckets,
+        leadTimeDistribution: leadTimeBuckets,
+        cancellationOverTime,
+        cancellationsByCategory: Array.from(cancelledByCategory.entries())
+          .map(([category, data]) => ({ category, ...data }))
+          .sort((a, b) => b.count - a.count),
+        bookingsTable,
       };
     },
     staleTime: STALE_TIME,
