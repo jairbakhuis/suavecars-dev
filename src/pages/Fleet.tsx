@@ -473,6 +473,9 @@ const Fleet = () => {
       status: vehicle.status,
       notes: vehicle.notes || "",
       sold_amount: vehicle.sold_amount || null,
+      status_start_date: vehicle.status_start_date || null,
+      status_end_date: vehicle.status_end_date || null,
+      status_notes: vehicle.status_notes || null,
     });
     setVehicleDialogOpen(true);
   };
