@@ -14,6 +14,7 @@ import {
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 import { Client, useUpdateClient } from "@/hooks/use-clients";
+import { Reservation } from "@/hooks/use-reservations";
 import {
   Calendar as CalendarIcon,
   CreditCard,

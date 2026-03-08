@@ -62,7 +62,7 @@ export function useLocations() {
       if (error) throw error;
       return (data || []).map((d) => ({
         ...d,
-        self_pickup_addresses: (Array.isArray(d.self_pickup_addresses) ? d.self_pickup_addresses : []) as SelfPickupAddress[],
+        self_pickup_addresses: (Array.isArray(d.self_pickup_addresses) ? d.self_pickup_addresses : []) as unknown as SelfPickupAddress[],
       })) as unknown as PickupLocation[];
     },
   });
