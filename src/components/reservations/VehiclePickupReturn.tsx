@@ -1034,6 +1034,8 @@ export function VehiclePickupReturn({
                     fuelPricePerEighth={fuelPricePerEighth}
                     pickupFuelLabel={pickupFuelLabel}
                     returnFuelLabel={returnFuelLabel}
+                    fuelExceptionLabel={resolvedFuel.label}
+                    originalFuelCharge={resolvedFuel.originalCharge}
                     form={returnPaymentForm}
                     onChange={setReturnPaymentForm}
                   />
