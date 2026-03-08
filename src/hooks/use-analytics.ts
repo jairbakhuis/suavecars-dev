@@ -110,8 +110,8 @@ export function useAnalyticsOverview(dateRange: DateRange, granularity: "daily" 
       const activeRentals = (activeResult.data || []) as unknown as ReservationRow[];
 
       // KPIs
-      const paidInvoices = invoices.filter((i: any) => i.payment_status === "paid");
-      const totalRevenue = paidInvoices.reduce((s: number, i: any) => s + (i.total_amount || 0), 0);
+      const paidInvoices = invoices.filter((i) => i.payment_status === "paid");
+      const totalRevenue = paidInvoices.reduce((s: number, i) => s + (i.total_amount || 0), 0);
       const totalBookings = reservations.length;
       const fleetUtilization = vehicles.length > 0 ? (activeRentals.length / vehicles.length) * 100 : 0;
       const avgBookingValue = totalBookings > 0 ? totalRevenue / totalBookings : 0;
