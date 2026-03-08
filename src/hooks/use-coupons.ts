@@ -33,7 +33,7 @@ export function useCoupons() {
     queryKey: ["coupons", tenantId],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("coupons" as any)
+        .from("coupons")
         .select("*")
         .eq("tenant_id", tenantId!)
         .order("created_at", { ascending: false });
