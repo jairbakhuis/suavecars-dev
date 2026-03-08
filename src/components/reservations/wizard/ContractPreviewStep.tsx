@@ -10,7 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { processContractTemplate, ContractData } from "@/lib/contract-template";
 import { format, addDays } from "date-fns";
-import { calculateTieredPricing, calculateRentalDays } from "@/lib/pricing-utils";
+import { calculateTieredPricing, calculateRentalDays, calculateTax } from "@/lib/pricing-utils";
 import { combineDateAndTime } from "@/lib/date-time-utils";
 import { FileText, User, Car, Calendar, MapPin, DollarSign, Eye, Receipt } from "lucide-react";
 import { StepProps } from "./types";
