@@ -25,9 +25,9 @@ import {
   useCreateCustomerException,
   useUpdateCustomerException,
 } from "@/hooks/use-customer-exceptions";
-import { CustomerException } from "@/lib/customer-exception-utils";
+import { CustomerException, ExceptionTargetType } from "@/lib/customer-exception-utils";
 import { toast } from "sonner";
-import { Loader2, Gift, DollarSign, Percent } from "lucide-react";
+import { Loader2, Gift, DollarSign, Percent, Fuel, Gauge } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 interface ExceptionFormDialogProps {
@@ -37,9 +37,11 @@ interface ExceptionFormDialogProps {
   clientName: string;
   existingException?: CustomerException | null;
   existingExtraIds: string[];
+  hasFuelException: boolean;
 }
 
-type ExceptionType = "free" | "fixed_price" | "percentage_off";
+type ExtraExceptionType = "free" | "fixed_price" | "percentage_off";
+type FuelExceptionType = "free" | "fuel_tolerance";
 
 export function ExceptionFormDialog({
   open,
@@ -48,6 +50,7 @@ export function ExceptionFormDialog({
   clientName,
   existingException,
   existingExtraIds,
+  hasFuelException,
 }: ExceptionFormDialogProps) {
   const { t } = useTranslation();
   const { format } = useCurrency();
@@ -55,29 +58,42 @@ export function ExceptionFormDialog({
   const createException = useCreateCustomerException();
   const updateException = useUpdateCustomerException();
 
+  const [targetType, setTargetType] = useState<ExceptionTargetType>("extra");
   const [selectedExtraId, setSelectedExtraId] = useState("");
-  const [exceptionType, setExceptionType] = useState<ExceptionType>("free");
+  const [exceptionType, setExceptionType] = useState<string>("free");
   const [customPrice, setCustomPrice] = useState("");
   const [discountPercentage, setDiscountPercentage] = useState("");
+  const [fuelToleranceEighths, setFuelToleranceEighths] = useState("2");
   const [notes, setNotes] = useState("");
 
   const isEditing = !!existingException;
 
   useEffect(() => {
     if (existingException) {
-      setSelectedExtraId(existingException.rental_extra_id);
+      setTargetType(existingException.target_type);
+      setSelectedExtraId(existingException.rental_extra_id || "");
       setExceptionType(existingException.exception_type);
       setCustomPrice(existingException.custom_price?.toString() || "");
       setDiscountPercentage(existingException.discount_percentage?.toString() || "");
+      setFuelToleranceEighths(existingException.fuel_tolerance_eighths?.toString() || "2");
       setNotes(existingException.notes || "");
     } else {
+      setTargetType("extra");
       setSelectedExtraId("");
       setExceptionType("free");
       setCustomPrice("");
       setDiscountPercentage("");
+      setFuelToleranceEighths("2");
       setNotes("");
     }
   }, [existingException, open]);
+
+  // Reset exception type when target type changes
+  useEffect(() => {
+    if (!isEditing) {
+      setExceptionType("free");
+    }
+  }, [targetType, isEditing]);
 
   const availableExtras = allExtras.filter(
     (e) => isEditing || !existingExtraIds.includes(e.id)
@@ -93,6 +109,7 @@ export function ExceptionFormDialog({
   const suffix = isDaily ? "/day" : " flat";
 
   const getResolvedPrice = (): number => {
+    if (targetType === "fuel") return 0;
     switch (exceptionType) {
       case "free":
         return 0;
@@ -110,16 +127,26 @@ export function ExceptionFormDialog({
   const savings = normalPrice - resolvedPrice;
 
   const isValid = () => {
-    if (!selectedExtraId) return false;
-    if (exceptionType === "fixed_price") {
-      const val = parseFloat(customPrice);
-      return !isNaN(val) && val >= 0;
+    if (targetType === "extra") {
+      if (!selectedExtraId) return false;
+      if (exceptionType === "fixed_price") {
+        const val = parseFloat(customPrice);
+        return !isNaN(val) && val >= 0;
+      }
+      if (exceptionType === "percentage_off") {
+        const val = parseFloat(discountPercentage);
+        return !isNaN(val) && val >= 1 && val <= 100;
+      }
+      return true;
     }
-    if (exceptionType === "percentage_off") {
-      const val = parseFloat(discountPercentage);
-      return !isNaN(val) && val >= 1 && val <= 100;
+    if (targetType === "fuel") {
+      if (exceptionType === "fuel_tolerance") {
+        const val = parseInt(fuelToleranceEighths);
+        return !isNaN(val) && val >= 1 && val <= 8;
+      }
+      return exceptionType === "free";
     }
-    return true;
+    return false;
   };
 
   const handleSave = async () => {
@@ -127,26 +154,31 @@ export function ExceptionFormDialog({
       if (isEditing && existingException) {
         await updateException.mutateAsync({
           id: existingException.id,
-          exception_type: exceptionType,
-          custom_price: exceptionType === "fixed_price" ? parseFloat(customPrice) : null,
-          discount_percentage: exceptionType === "percentage_off" ? parseFloat(discountPercentage) : null,
+          target_type: targetType,
+          exception_type: exceptionType as any,
+          rental_extra_id: targetType === "extra" ? selectedExtraId : null,
+          custom_price: targetType === "extra" && exceptionType === "fixed_price" ? parseFloat(customPrice) : null,
+          discount_percentage: targetType === "extra" && exceptionType === "percentage_off" ? parseFloat(discountPercentage) : null,
+          fuel_tolerance_eighths: targetType === "fuel" && exceptionType === "fuel_tolerance" ? parseInt(fuelToleranceEighths) : null,
           notes: notes || null,
         });
         toast.success(t("exceptions.updated", "Exception updated"));
       } else {
         await createException.mutateAsync({
           client_id: clientId,
-          rental_extra_id: selectedExtraId,
-          exception_type: exceptionType,
-          custom_price: exceptionType === "fixed_price" ? parseFloat(customPrice) : null,
-          discount_percentage: exceptionType === "percentage_off" ? parseFloat(discountPercentage) : null,
+          target_type: targetType,
+          rental_extra_id: targetType === "extra" ? selectedExtraId : null,
+          exception_type: exceptionType as any,
+          custom_price: targetType === "extra" && exceptionType === "fixed_price" ? parseFloat(customPrice) : null,
+          discount_percentage: targetType === "extra" && exceptionType === "percentage_off" ? parseFloat(discountPercentage) : null,
+          fuel_tolerance_eighths: targetType === "fuel" && exceptionType === "fuel_tolerance" ? parseInt(fuelToleranceEighths) : null,
           notes: notes || null,
           is_active: true,
         });
         toast.success(
-          t("exceptions.added", "Exception added for {{name}}", {
-            name: selectedExtra?.name,
-          })
+          targetType === "fuel"
+            ? t("exceptions.fuelAdded", "Fuel exception added")
+            : t("exceptions.added", "Exception added for {{name}}", { name: selectedExtra?.name })
         );
       }
       onOpenChange(false);
@@ -157,9 +189,12 @@ export function ExceptionFormDialog({
 
   const isPending = createException.isPending || updateException.isPending;
   const priceWarning =
+    targetType === "extra" &&
     exceptionType === "fixed_price" &&
     parseFloat(customPrice) >= normalPrice &&
     normalPrice > 0;
+
+  const showFuelOption = !hasFuelException || (isEditing && existingException?.target_type === "fuel");
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -176,82 +211,167 @@ export function ExceptionFormDialog({
         </DialogHeader>
 
         <div className="space-y-4">
-          {/* Extra selector */}
-          <div className="space-y-2">
-            <Label>{t("exceptions.selectExtra", "Extra or Add-On")}</Label>
-            <Select
-              value={selectedExtraId}
-              onValueChange={setSelectedExtraId}
-              disabled={isEditing}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder={t("exceptions.selectExtraPlaceholder", "Select an extra...")} />
-              </SelectTrigger>
-              <SelectContent>
-                {availableExtras.map((extra) => (
-                  <SelectItem key={extra.id} value={extra.id}>
-                    {extra.name} — {format(extra.daily_rate > 0 ? extra.daily_rate : extra.flat_fee || 0)}
-                    {extra.daily_rate > 0 ? "/day" : " flat"}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {!isEditing && existingExtraIds.length > 0 && (
-              <p className="text-xs text-muted-foreground">
-                {t("exceptions.alreadyExcepted", "{{count}} extra(s) already have exceptions set.", {
-                  count: existingExtraIds.length,
-                })}
-              </p>
-            )}
-          </div>
-
-          {/* Exception type cards */}
-          <div className="space-y-2">
-            <Label>{t("exceptions.exceptionType", "Exception Type")}</Label>
-            <div className="grid gap-2">
-              {[
-                {
-                  type: "free" as ExceptionType,
-                  icon: Gift,
-                  title: t("exceptions.freeWaived", "Free / Waived"),
-                  desc: t("exceptions.freeDesc", "This extra is completely free for this customer. $0 charged."),
-                },
-                {
-                  type: "fixed_price" as ExceptionType,
-                  icon: DollarSign,
-                  title: t("exceptions.customFixedPrice", "Custom Fixed Price"),
-                  desc: t("exceptions.fixedDesc", "Charge a specific flat or per-day price instead of the normal price."),
-                },
-                {
-                  type: "percentage_off" as ExceptionType,
-                  icon: Percent,
-                  title: t("exceptions.percentageDiscount", "Percentage Discount"),
-                  desc: t("exceptions.percentageDesc", "Charge a percentage less than the normal price."),
-                },
-              ].map(({ type, icon: Icon, title, desc }) => (
+          {/* Target type selector */}
+          {!isEditing && (
+            <div className="space-y-2">
+              <Label>{t("exceptions.targetType", "What to configure")}</Label>
+              <div className="grid grid-cols-2 gap-2">
                 <Card
-                  key={type}
                   className={`cursor-pointer transition-colors ${
-                    exceptionType === type
+                    targetType === "extra"
                       ? "border-primary bg-primary/5"
                       : "hover:border-primary/50"
                   }`}
-                  onClick={() => setExceptionType(type)}
+                  onClick={() => setTargetType("extra")}
                 >
-                  <CardContent className="p-3 flex items-start gap-3">
-                    <Icon className="h-5 w-5 mt-0.5 text-muted-foreground" />
+                  <CardContent className="p-3 flex items-center gap-2">
+                    <DollarSign className="h-4 w-4 text-muted-foreground" />
                     <div>
-                      <p className="font-medium text-sm">{title}</p>
-                      <p className="text-xs text-muted-foreground">{desc}</p>
+                      <p className="font-medium text-sm">{t("exceptions.extraAddon", "Extra / Add-On")}</p>
                     </div>
                   </CardContent>
                 </Card>
-              ))}
+                <Card
+                  className={`cursor-pointer transition-colors ${
+                    targetType === "fuel"
+                      ? "border-primary bg-primary/5"
+                      : showFuelOption
+                      ? "hover:border-primary/50"
+                      : "opacity-50 cursor-not-allowed"
+                  }`}
+                  onClick={() => showFuelOption && setTargetType("fuel")}
+                >
+                  <CardContent className="p-3 flex items-center gap-2">
+                    <Fuel className="h-4 w-4 text-muted-foreground" />
+                    <div>
+                      <p className="font-medium text-sm">{t("exceptions.fuelCharges", "Fuel Charges")}</p>
+                      {!showFuelOption && (
+                        <p className="text-xs text-muted-foreground">Already set</p>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          )}
+
+          {/* Extra selector - only for extra target type */}
+          {targetType === "extra" && (
+            <div className="space-y-2">
+              <Label>{t("exceptions.selectExtra", "Extra or Add-On")}</Label>
+              <Select
+                value={selectedExtraId}
+                onValueChange={setSelectedExtraId}
+                disabled={isEditing}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder={t("exceptions.selectExtraPlaceholder", "Select an extra...")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableExtras.map((extra) => (
+                    <SelectItem key={extra.id} value={extra.id}>
+                      {extra.name} — {format(extra.daily_rate > 0 ? extra.daily_rate : extra.flat_fee || 0)}
+                      {extra.daily_rate > 0 ? "/day" : " flat"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {!isEditing && existingExtraIds.length > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {t("exceptions.alreadyExcepted", "{{count}} extra(s) already have exceptions set.", {
+                    count: existingExtraIds.length,
+                  })}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Exception type cards - different for extra vs fuel */}
+          <div className="space-y-2">
+            <Label>{t("exceptions.exceptionType", "Exception Type")}</Label>
+            <div className="grid gap-2">
+              {targetType === "extra" ? (
+                <>
+                  {[
+                    {
+                      type: "free",
+                      icon: Gift,
+                      title: t("exceptions.freeWaived", "Free / Waived"),
+                      desc: t("exceptions.freeDesc", "This extra is completely free for this customer. $0 charged."),
+                    },
+                    {
+                      type: "fixed_price",
+                      icon: DollarSign,
+                      title: t("exceptions.customFixedPrice", "Custom Fixed Price"),
+                      desc: t("exceptions.fixedDesc", "Charge a specific flat or per-day price instead of the normal price."),
+                    },
+                    {
+                      type: "percentage_off",
+                      icon: Percent,
+                      title: t("exceptions.percentageDiscount", "Percentage Discount"),
+                      desc: t("exceptions.percentageDesc", "Charge a percentage less than the normal price."),
+                    },
+                  ].map(({ type, icon: Icon, title, desc }) => (
+                    <Card
+                      key={type}
+                      className={`cursor-pointer transition-colors ${
+                        exceptionType === type
+                          ? "border-primary bg-primary/5"
+                          : "hover:border-primary/50"
+                      }`}
+                      onClick={() => setExceptionType(type)}
+                    >
+                      <CardContent className="p-3 flex items-start gap-3">
+                        <Icon className="h-5 w-5 mt-0.5 text-muted-foreground" />
+                        <div>
+                          <p className="font-medium text-sm">{title}</p>
+                          <p className="text-xs text-muted-foreground">{desc}</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </>
+              ) : (
+                <>
+                  {[
+                    {
+                      type: "free",
+                      icon: Gift,
+                      title: t("exceptions.fuelFreeTitle", "Fuel Waived"),
+                      desc: t("exceptions.fuelFreeDesc", "Never charge this customer for any fuel difference, regardless of amount."),
+                    },
+                    {
+                      type: "fuel_tolerance",
+                      icon: Gauge,
+                      title: t("exceptions.fuelToleranceTitle", "Fuel Tolerance"),
+                      desc: t("exceptions.fuelToleranceDesc", "Allow up to X/8 fuel difference without charging. Only charge for excess beyond the tolerance."),
+                    },
+                  ].map(({ type, icon: Icon, title, desc }) => (
+                    <Card
+                      key={type}
+                      className={`cursor-pointer transition-colors ${
+                        exceptionType === type
+                          ? "border-primary bg-primary/5"
+                          : "hover:border-primary/50"
+                      }`}
+                      onClick={() => setExceptionType(type)}
+                    >
+                      <CardContent className="p-3 flex items-start gap-3">
+                        <Icon className="h-5 w-5 mt-0.5 text-muted-foreground" />
+                        <div>
+                          <p className="font-medium text-sm">{title}</p>
+                          <p className="text-xs text-muted-foreground">{desc}</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </>
+              )}
             </div>
           </div>
 
-          {/* Conditional fields */}
-          {exceptionType === "fixed_price" && (
+          {/* Conditional fields for extra types */}
+          {targetType === "extra" && exceptionType === "fixed_price" && (
             <div className="space-y-2">
               <Label>{t("exceptions.customPriceLabel", "Custom Price")}</Label>
               <Input
@@ -274,7 +394,7 @@ export function ExceptionFormDialog({
             </div>
           )}
 
-          {exceptionType === "percentage_off" && (
+          {targetType === "extra" && exceptionType === "percentage_off" && (
             <div className="space-y-2">
               <Label>{t("exceptions.discountLabel", "Discount (%)")}</Label>
               <Input
@@ -298,6 +418,35 @@ export function ExceptionFormDialog({
             </div>
           )}
 
+          {/* Fuel tolerance field */}
+          {targetType === "fuel" && exceptionType === "fuel_tolerance" && (
+            <div className="space-y-2">
+              <Label>{t("exceptions.fuelToleranceLabel", "Tolerance (1/8 increments)")}</Label>
+              <Select
+                value={fuelToleranceEighths}
+                onValueChange={setFuelToleranceEighths}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                    <SelectItem key={n} value={n.toString()}>
+                      {n}/8 tank {n === 8 ? "(full tank)" : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  "exceptions.fuelToleranceHint",
+                  "If the fuel difference is up to {{n}}/8, no fuel charge will apply. Only the excess beyond {{n}}/8 will be charged.",
+                  { n: fuelToleranceEighths }
+                )}
+              </p>
+            </div>
+          )}
+
           {/* Notes */}
           <div className="space-y-2">
             <Label>{t("common.notes")} ({t("exceptions.optional", "optional")})</Label>
@@ -316,7 +465,7 @@ export function ExceptionFormDialog({
           </div>
 
           {/* Live preview */}
-          {selectedExtra && (
+          {targetType === "extra" && selectedExtra && (
             <Card className="bg-muted/50">
               <CardContent className="p-4 space-y-1">
                 <p className="font-semibold text-sm">{selectedExtra.name}</p>
@@ -352,6 +501,40 @@ export function ExceptionFormDialog({
                     </span>
                   </div>
                 )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Fuel preview */}
+          {targetType === "fuel" && (
+            <Card className="bg-muted/50">
+              <CardContent className="p-4 space-y-1">
+                <p className="font-semibold text-sm flex items-center gap-2">
+                  <Fuel className="h-4 w-4" />
+                  {t("exceptions.fuelException", "Fuel Exception")}
+                </p>
+                {exceptionType === "free" ? (
+                  <p className="text-sm text-green-600 dark:text-green-400">
+                    {t("exceptions.fuelFreePreview", "This customer will never be charged for fuel differences, regardless of how much fuel is missing at return.")}
+                  </p>
+                ) : exceptionType === "fuel_tolerance" ? (
+                  <div className="space-y-1 text-sm">
+                    <p className="text-muted-foreground">
+                      {t(
+                        "exceptions.fuelTolerancePreview",
+                        "Up to {{n}}/8 tank difference will be tolerated at no charge.",
+                        { n: fuelToleranceEighths }
+                      )}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {t(
+                        "exceptions.fuelToleranceExample",
+                        "Example: If pickup is Full (8/8) and return is {{returnLevel}}, no charge. If return is lower, only the excess is charged.",
+                        { returnLevel: `${8 - parseInt(fuelToleranceEighths)}/8` }
+                      )}
+                    </p>
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
           )}
