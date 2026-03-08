@@ -183,6 +183,7 @@ const Fleet = () => {
     mileage: 0,
     status: "available" as VehicleStatus,
     notes: "",
+    sold_amount: null as number | null,
   });
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
