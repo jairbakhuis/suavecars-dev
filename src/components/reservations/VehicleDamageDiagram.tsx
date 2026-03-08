@@ -105,13 +105,19 @@ export function VehicleDamageDiagram({
   const exteriorMarkers = markers.filter((m) => m.location === "exterior");
   const interiorMarkers = markers.filter((m) => m.location === "interior");
 
-  // Split existing damages into exterior (has marker_x/y) and interior
-  const existingExteriorDamages = existingDamages.filter(
-    (d) => d.marker_x !== null && d.marker_y !== null
-  );
-  const existingInteriorDamages = existingDamages.filter(
-    (d) => d.marker_x === null || d.marker_y === null
-  );
+  // Split existing damages into exterior and interior
+  // A damage is interior if its location starts with "Interior" OR if it has no marker coords AND no location text
+  const isInteriorDamage = (d: ExistingDamage) => {
+    if (d.location_on_vehicle?.startsWith("Interior")) return true;
+    // If it has diagram coordinates, it's exterior
+    if (d.marker_x !== null && d.marker_y !== null) return false;
+    // If it has a named location that's not interior, it's exterior
+    if (d.location_on_vehicle && !d.location_on_vehicle.startsWith("Interior")) return false;
+    // No location info and no coords — treat as exterior (unknown)
+    return false;
+  };
+  const existingExteriorDamages = existingDamages.filter((d) => !isInteriorDamage(d));
+  const existingInteriorDamages = existingDamages.filter((d) => isInteriorDamage(d));
 
   const handleDiagramClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (readOnly) return;
