@@ -206,6 +206,34 @@ export function VehicleDetailsDialog({
               </TabsTrigger>
             </TabsList>
 
+          {/* Status Banner for maintenance/reserved */}
+          {hasStatusDates && effectiveStatus !== "available" && (
+            <div className={`rounded-lg border p-3 flex items-center justify-between ${overdue ? "border-destructive bg-destructive/10" : "border-warning bg-warning/10"}`}>
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium">
+                  {vehicle.status === "maintenance" ? "🔧 Maintenance" : "🔒 Reserved"}
+                  {vehicle.status_start_date && vehicle.status_end_date
+                    ? ` · ${format(new Date(vehicle.status_start_date), "MMM d")} — ${format(new Date(vehicle.status_end_date), "MMM d, yyyy")}`
+                    : vehicle.status_start_date
+                    ? ` · from ${format(new Date(vehicle.status_start_date), "MMM d, yyyy")}`
+                    : ""}
+                  {!vehicle.status_end_date && " · no end date"}
+                  {overdue && " · OVERDUE"}
+                </p>
+                {vehicle.status_notes && (
+                  <p className="text-xs text-muted-foreground">{vehicle.status_notes}</p>
+                )}
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setMarkAvailableOpen(true)}
+              >
+                Mark as Available
+              </Button>
+            </div>
+          )}
+
           {/* Details Tab */}
           <TabsContent value="details" className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
