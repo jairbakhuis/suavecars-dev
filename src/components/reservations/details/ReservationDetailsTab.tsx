@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { format } from "date-fns";
-import { formatReservationDateTime } from "@/lib/date-time-utils";
+import { formatReservationDateTime, combineDateAndTime } from "@/lib/date-time-utils";
+import { TimeSelect } from "@/components/booking/TimeSelect";
 import { calculateRentalDays, calculateTax } from "@/lib/pricing-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -86,9 +87,20 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     target: string;
     label: string;
   }>>([]);
+
+  // Extract UTC hours/minutes as "HH:MM" from a stored reservation date
+  const extractTimeFromDate = (dateStr: string) => {
+    const d = new Date(dateStr);
+    const h = String(d.getUTCHours()).padStart(2, "0");
+    const m = String(d.getUTCMinutes()).padStart(2, "0");
+    return `${h}:${m}`;
+  };
+
   const [editData, setEditData] = useState({
     start_date: new Date(reservation.start_date),
     end_date: new Date(reservation.end_date),
+    start_time: extractTimeFromDate(reservation.start_date),
+    end_time: extractTimeFromDate(reservation.end_date),
     status: reservation.status,
     vehicle_id: reservation.vehicle_id,
     pickup_location_id: reservation.pickup_location_id || "",
@@ -154,6 +166,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     setEditData({
       start_date: new Date(reservation.start_date),
       end_date: new Date(reservation.end_date),
+      start_time: extractTimeFromDate(reservation.start_date),
+      end_time: extractTimeFromDate(reservation.end_date),
       status: reservation.status,
       vehicle_id: reservation.vehicle_id,
       pickup_location_id: reservation.pickup_location_id || "",
@@ -169,7 +183,9 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   };
 
   const handleSave = async () => {
-    const editRentalDays = calculateRentalDays(editData.start_date, editData.end_date, gracePeriodHours);
+    const effectiveStartDate = combineDateAndTime(editData.start_date, editData.start_time);
+    const effectiveEndDate = combineDateAndTime(editData.end_date, editData.end_time);
+    const editRentalDays = calculateRentalDays(effectiveStartDate, effectiveEndDate, gracePeriodHours);
     
     // Get daily rate from selected vehicle (or keep original if swapping vehicle)
     const selectedVehicle = vehicles.find(v => v.id === editData.vehicle_id);
@@ -194,8 +210,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     const newDropoffFee = newReturnLocation?.dropoff_fee || 0;
     
     // If only vehicle changed and keepPricing is on, preserve original total
-    const datesChanged = normalizeDate(editData.start_date) !== normalizeDate(new Date(reservation.start_date))
-      || normalizeDate(editData.end_date) !== normalizeDate(new Date(reservation.end_date));
+    const datesChanged = effectiveStartDate.getTime() !== new Date(reservation.start_date).getTime()
+      || effectiveEndDate.getTime() !== new Date(reservation.end_date).getTime();
     // Use tiered pricing for recalculation
     const { calculateTieredPricing } = await import("@/lib/pricing-utils");
     const selectedModel = selectedVehicle?.car_models;
@@ -212,8 +228,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     try {
       await updateReservation.mutateAsync({
         id: reservation.id,
-        start_date: editData.start_date.toISOString(),
-        end_date: editData.end_date.toISOString(),
+        start_date: effectiveStartDate.toISOString(),
+        end_date: effectiveEndDate.toISOString(),
         status: editData.status,
         vehicle_id: editData.vehicle_id,
         pickup_location_id: editData.pickup_location_id || null,
@@ -573,61 +589,75 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
             )}
           </div>
 
-          {/* Pickup Date */}
+          {/* Pickup Date & Time */}
           <div className="space-y-2">
-            <Label>Pickup Date</Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(
-                    "w-full justify-start text-left font-normal",
-                    !editData.start_date && "text-muted-foreground"
-                  )}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {editData.start_date ? format(editData.start_date, "PPP") : "Pick a date"}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={editData.start_date}
-                  onSelect={(date) => date && setEditData(prev => ({ ...prev, start_date: date }))}
-                  initialFocus
-                  className="p-3 pointer-events-auto"
-                />
-              </PopoverContent>
-            </Popover>
+            <Label>Pickup Date & Time</Label>
+            <div className="flex gap-2">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      "flex-1 justify-start text-left font-normal",
+                      !editData.start_date && "text-muted-foreground"
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {editData.start_date ? format(editData.start_date, "PPP") : "Pick a date"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={editData.start_date}
+                    onSelect={(date) => date && setEditData(prev => ({ ...prev, start_date: date }))}
+                    initialFocus
+                    className="p-3 pointer-events-auto"
+                  />
+                </PopoverContent>
+              </Popover>
+              <TimeSelect
+                value={editData.start_time}
+                onChange={(time) => setEditData(prev => ({ ...prev, start_time: time }))}
+                className="w-[110px]"
+              />
+            </div>
           </div>
 
-          {/* Return Date */}
+          {/* Return Date & Time */}
           <div className="space-y-2">
-            <Label>Return Date</Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(
-                    "w-full justify-start text-left font-normal",
-                    !editData.end_date && "text-muted-foreground"
-                  )}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {editData.end_date ? format(editData.end_date, "PPP") : "Pick a date"}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={editData.end_date}
-                  onSelect={(date) => date && setEditData(prev => ({ ...prev, end_date: date }))}
-                  disabled={(date) => date < editData.start_date}
-                  initialFocus
-                  className="p-3 pointer-events-auto"
-                />
-              </PopoverContent>
-            </Popover>
+            <Label>Return Date & Time</Label>
+            <div className="flex gap-2">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      "flex-1 justify-start text-left font-normal",
+                      !editData.end_date && "text-muted-foreground"
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {editData.end_date ? format(editData.end_date, "PPP") : "Pick a date"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={editData.end_date}
+                    onSelect={(date) => date && setEditData(prev => ({ ...prev, end_date: date }))}
+                    disabled={(date) => date < editData.start_date}
+                    initialFocus
+                    className="p-3 pointer-events-auto"
+                  />
+                </PopoverContent>
+              </Popover>
+              <TimeSelect
+                value={editData.end_time}
+                onChange={(time) => setEditData(prev => ({ ...prev, end_time: time }))}
+                className="w-[110px]"
+              />
+            </div>
           </div>
 
           {/* Pickup Location */}
