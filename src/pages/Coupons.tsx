@@ -6,7 +6,6 @@ import { TableFilters, FilterConfig } from "@/components/ui/table-filters";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   AlertDialog,
@@ -21,7 +20,6 @@ import {
 import { useCoupons, useUpdateCoupon, useDeleteCoupon, Coupon } from "@/hooks/use-coupons";
 import { CouponFormDialog } from "@/components/coupons/CouponFormDialog";
 import { formatCouponDiscount } from "@/lib/coupon-utils";
-import { useCurrency } from "@/hooks/use-currency";
 import { toast } from "sonner";
 import { Plus, Edit, Trash2, Tag } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -30,12 +28,11 @@ export default function Coupons() {
   const { data: coupons, isLoading } = useCoupons();
   const updateCoupon = useUpdateCoupon();
   const deleteCoupon = useDeleteCoupon();
-  const { format: formatMoney } = useCurrency();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Coupon | null>(null);
-  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [filteredData, setFilteredData] = useState<Coupon[]>([]);
 
   const filterConfig: FilterConfig[] = [
     {
@@ -54,16 +51,6 @@ export default function Coupons() {
         { label: "Percentage", value: "percentage" },
         { label: "Fixed", value: "fixed" },
         { label: "Conditional", value: "conditional" },
-      ],
-    },
-    {
-      id: "status",
-      label: "Status",
-      type: "select",
-      options: [
-        { label: "All Status", value: "all" },
-        { label: "Active", value: "active" },
-        { label: "Inactive", value: "inactive" },
       ],
     },
     {
@@ -104,20 +91,7 @@ export default function Coupons() {
     (c.usage_limit_type === "single" && c.usage_count >= 1) ||
     (c.usage_limit_type === "limited" && c.usage_limit !== null && c.usage_count >= c.usage_limit);
 
-  // Apply filters
-  const filtered = (coupons || []).filter((c) => {
-    if (filters.search) {
-      const q = filters.search.toLowerCase();
-      if (!c.code.toLowerCase().includes(q) && !(c.description || "").toLowerCase().includes(q)) return false;
-    }
-    if (filters.discount_type && filters.discount_type !== "all" && c.discount_type !== filters.discount_type) return false;
-    if (filters.status && filters.status !== "all") {
-      if (filters.status === "active" && !c.is_active) return false;
-      if (filters.status === "inactive" && c.is_active) return false;
-    }
-    if (filters.usage_limit_type && filters.usage_limit_type !== "all" && c.usage_limit_type !== filters.usage_limit_type) return false;
-    return true;
-  });
+  const allData = coupons || [];
 
   const columns = [
     {
@@ -152,12 +126,12 @@ export default function Coupons() {
         }
         if (row.usage_limit_type === "limited" && row.usage_limit) {
           const pct = (row.usage_count / row.usage_limit) * 100;
-          const color = pct > 80 ? "bg-destructive" : pct > 50 ? "bg-yellow-500" : "bg-green-500";
+          const colorClass = pct > 80 ? "bg-destructive" : pct > 50 ? "bg-yellow-500" : "bg-primary";
           return (
             <div className="space-y-1 min-w-[100px]">
               <span className="text-sm">{row.usage_count} / {row.usage_limit} uses</span>
               <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
-                <div className={cn("h-full rounded-full transition-all", color)} style={{ width: `${Math.min(100, pct)}%` }} />
+                <div className={cn("h-full rounded-full transition-all", colorClass)} style={{ width: `${Math.min(100, pct)}%` }} />
               </div>
             </div>
           );
@@ -223,6 +197,8 @@ export default function Coupons() {
     );
   }
 
+  const displayData = filteredData.length > 0 || allData.length === 0 ? filteredData : allData;
+
   return (
     <AppLayout>
       <div className="p-4 md:p-6 space-y-6">
@@ -236,13 +212,15 @@ export default function Coupons() {
           </Button>
         </PageHeader>
 
-        <TableFilters
-          filters={filterConfig}
-          values={filters}
-          onChange={setFilters}
-        />
+        {allData.length > 0 && (
+          <TableFilters
+            filters={filterConfig}
+            data={allData}
+            onFilteredDataChange={setFilteredData}
+          />
+        )}
 
-        {filtered.length === 0 && !Object.values(filters).some((v) => v && v !== "all") ? (
+        {allData.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <div className="rounded-full bg-muted p-6 mb-4">
               <Tag className="h-10 w-10 text-muted-foreground" />
@@ -254,26 +232,14 @@ export default function Coupons() {
               Create Coupon
             </Button>
           </div>
-        ) : filtered.length === 0 ? (
+        ) : displayData.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <p className="text-muted-foreground mb-2">No coupons match your search</p>
-            <button
-              onClick={() => setFilters({})}
-              className="text-sm text-primary hover:underline"
-            >
-              Clear filters
-            </button>
           </div>
         ) : (
           <DataTable
             columns={columns}
-            data={filtered}
-            rowClassName={(row) =>
-              cn(
-                (isExpired(row) || isFullyUsed(row)) && "opacity-60",
-                !row.is_active && !isExpired(row) && "opacity-75"
-              )
-            }
+            data={displayData}
           />
         )}
 
