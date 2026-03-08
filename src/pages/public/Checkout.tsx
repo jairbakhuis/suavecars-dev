@@ -312,8 +312,9 @@ export default function Checkout() {
       const extrasTotal = extrasWithPrices.reduce((sum, e) => sum + e.price, 0);
       const pickupFee = selectedLocation?.pickup_fee || 0;
       const subtotalAmount = rentalTotal + extrasTotal + pickupFee;
-      const taxAmount = taxRate > 0 ? subtotalAmount * (taxRate / 100) : 0;
-      const totalAmount = subtotalAmount + taxAmount;
+      const taxResult = calculateTax(subtotalAmount, taxRate, ratesIncludeTax);
+      const taxAmount = taxResult.taxAmount;
+      const totalAmount = taxResult.total;
 
       const reservationId = createId();
       const reservationNumber = generateReservationNumber();
