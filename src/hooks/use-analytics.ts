@@ -243,36 +243,140 @@ export function useAnalyticsComparison(dateRange: DateRange) {
   });
 }
 
-export function useRevenueAnalytics(dateRange: DateRange) {
+export function useRevenueAnalytics(dateRange: DateRange, granularity: "daily" | "weekly" | "monthly" = "daily") {
   const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["analytics-revenue", tenantId, dateRange.from.toISOString(), dateRange.to.toISOString()],
+    queryKey: ["analytics-revenue", tenantId, dateRange.from.toISOString(), dateRange.to.toISOString(), granularity],
     queryFn: async () => {
-      const [invResult, resResult] = await Promise.all([
+      const fromISO = dateRange.from.toISOString();
+      const toISO = dateRange.to.toISOString();
+
+      const [invResult, resResult, extrasResult, vehicleResult] = await Promise.all([
         supabase.from("invoices")
-          .select("id, total_amount, amount_paid, payment_status, paid_at, invoice_type, created_at")
+          .select("id, total_amount, amount_paid, payment_status, paid_at, invoice_type, payment_method, created_at, discount_amount, reservation_id")
           .eq("tenant_id", tenantId!)
-          .gte("created_at", dateRange.from.toISOString()).lte("created_at", dateRange.to.toISOString()),
+          .gte("created_at", fromISO).lte("created_at", toISO),
         supabase.from("reservations")
-          .select("id, total_amount, daily_rate, vehicle_id, created_at, vehicles(car_models(brand, model))")
+          .select("id, total_amount, daily_rate, start_date, end_date, vehicle_id, created_at, coupon_code, coupon_discount_amount, subtotal_before_discount, status, vehicles(car_models(brand, model, category))")
           .eq("tenant_id", tenantId!)
           .neq("status", "cancelled")
-          .gte("created_at", dateRange.from.toISOString()).lte("created_at", dateRange.to.toISOString()),
+          .gte("created_at", fromISO).lte("created_at", toISO),
+        supabase.from("reservation_extras")
+          .select("id, total_price, reservation_id"),
+        supabase.from("vehicles")
+          .select("id, status")
+          .eq("tenant_id", tenantId!),
       ]);
+
       const invoices = invResult.data || [];
       const reservations = resResult.data || [];
+      const allExtras = extrasResult.data || [];
+      const vehicles = vehicleResult.data || [];
+      const resIds = new Set(reservations.map((r: any) => r.id));
+      const periodExtras = allExtras.filter((e: any) => resIds.has(e.reservation_id));
 
-      // Revenue by invoice type
-      const byType = new Map<string, number>();
-      invoices.filter((i: any) => i.payment_status === "paid").forEach((i: any) => {
-        byType.set(i.invoice_type || "rental", (byType.get(i.invoice_type || "rental") || 0) + (i.total_amount || 0));
+      const paidInvoices = invoices.filter((i: any) => i.payment_status === "paid");
+      const totalRevenue = paidInvoices.reduce((s: number, i: any) => s + (i.total_amount || 0), 0);
+
+      // Rental revenue (base charges) vs extras revenue
+      const extrasRevenue = periodExtras.reduce((s: number, e: any) => s + (e.total_price || 0), 0);
+      const rentalRevenue = totalRevenue - extrasRevenue;
+
+      // Total discounts given
+      const totalDiscounts = reservations.reduce((s: number, r: any) => s + (r.coupon_discount_amount || 0), 0);
+
+      // Total rental days
+      const totalRentalDays = reservations.reduce((s: number, r: any) => {
+        if (!r.start_date || !r.end_date) return s;
+        return s + Math.max(1, Math.ceil((new Date(r.end_date).getTime() - new Date(r.start_date).getTime()) / (1000 * 60 * 60 * 24)));
+      }, 0);
+      const avgDailyRate = totalRentalDays > 0 ? totalRevenue / totalRentalDays : 0;
+
+      // Revenue per vehicle
+      const activeVehicles = vehicles.filter((v: any) => v.status !== "sold").length;
+      const revenuePerVehicle = activeVehicles > 0 ? totalRevenue / activeVehicles : 0;
+
+      // Revenue breakdown over time (stacked)
+      let intervals: Date[];
+      let matchFn: (d1: Date, d2: Date) => boolean;
+      let formatStr: string;
+      if (granularity === "daily") {
+        intervals = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
+        matchFn = isSameDay; formatStr = "MMM dd";
+      } else if (granularity === "weekly") {
+        intervals = eachWeekOfInterval({ start: dateRange.from, end: dateRange.to }, { weekStartsOn: 1 });
+        matchFn = (d1, d2) => isSameWeek(d1, d2, { weekStartsOn: 1 }); formatStr = "MMM dd";
+      } else {
+        intervals = eachMonthOfInterval({ start: dateRange.from, end: dateRange.to });
+        matchFn = isSameMonth; formatStr = "MMM yyyy";
+      }
+
+      // Build extras-per-reservation lookup
+      const extrasPerRes = new Map<string, number>();
+      periodExtras.forEach((e: any) => {
+        extrasPerRes.set(e.reservation_id, (extrasPerRes.get(e.reservation_id) || 0) + (e.total_price || 0));
       });
 
-      // Revenue by vehicle model
-      const byModel = new Map<string, number>();
+      const revenueTimeSeries = intervals.map((interval) => {
+        const label = format(interval, formatStr);
+        const periodPaid = paidInvoices.filter((inv: any) => inv.paid_at && matchFn(new Date(inv.paid_at), interval));
+        const periodRes = reservations.filter((r: any) => matchFn(new Date(r.created_at), interval));
+        const periodExtrasRev = periodRes.reduce((s: number, r: any) => s + (extrasPerRes.get(r.id) || 0), 0);
+        const periodTotal = periodPaid.reduce((s: number, inv: any) => s + (inv.total_amount || 0), 0);
+        const periodDiscount = periodRes.reduce((s: number, r: any) => s + (r.coupon_discount_amount || 0), 0);
+        return {
+          date: label,
+          rental: Math.max(0, periodTotal - periodExtrasRev),
+          extras: periodExtrasRev,
+          discounts: periodDiscount,
+          bookings: periodRes.length,
+        };
+      });
+
+      // Revenue by vehicle category (donut)
+      const byCategory = new Map<string, number>();
       reservations.forEach((r: any) => {
-        const name = r.vehicles?.car_models ? `${r.vehicles.car_models.brand} ${r.vehicles.car_models.model}` : "Unknown";
-        byModel.set(name, (byModel.get(name) || 0) + (r.total_amount || 0));
+        const cat = (r.vehicles as any)?.car_models?.category || "Uncategorized";
+        byCategory.set(cat, (byCategory.get(cat) || 0) + (r.total_amount || 0));
+      });
+
+      // Revenue by payment method
+      const byPayMethod = new Map<string, { count: number; revenue: number }>();
+      paidInvoices.forEach((i: any) => {
+        const method = i.payment_method || "Unknown";
+        const existing = byPayMethod.get(method) || { count: 0, revenue: 0 };
+        existing.count += 1;
+        existing.revenue += i.total_amount || 0;
+        byPayMethod.set(method, existing);
+      });
+
+      // Discount & coupon impact
+      const couponMap = new Map<string, { uses: number; discount: number; revenue: number }>();
+      reservations.filter((r: any) => r.coupon_code).forEach((r: any) => {
+        const existing = couponMap.get(r.coupon_code) || { uses: 0, discount: 0, revenue: 0 };
+        existing.uses += 1;
+        existing.discount += r.coupon_discount_amount || 0;
+        existing.revenue += r.total_amount || 0;
+        couponMap.set(r.coupon_code, existing);
+      });
+      const revenueBeforeDiscounts = reservations.reduce((s: number, r: any) => s + (r.subtotal_before_discount || r.total_amount || 0), 0);
+
+      // Granular data table
+      const dataTable = intervals.map((interval) => {
+        const label = format(interval, formatStr);
+        const periodRes = reservations.filter((r: any) => matchFn(new Date(r.created_at), interval));
+        const periodPaid = paidInvoices.filter((inv: any) => inv.paid_at && matchFn(new Date(inv.paid_at), interval));
+        const periodExtrasRev = periodRes.reduce((s: number, r: any) => s + (extrasPerRes.get(r.id) || 0), 0);
+        const periodTotal = periodPaid.reduce((s: number, inv: any) => s + (inv.total_amount || 0), 0);
+        const periodDiscount = periodRes.reduce((s: number, r: any) => s + (r.coupon_discount_amount || 0), 0);
+        return {
+          date: label,
+          bookings: periodRes.length,
+          rentalRevenue: Math.max(0, periodTotal - periodExtrasRev),
+          extrasRevenue: periodExtrasRev,
+          discounts: periodDiscount,
+          netRevenue: periodTotal,
+        };
       });
 
       // Payment status distribution
@@ -281,9 +385,25 @@ export function useRevenueAnalytics(dateRange: DateRange) {
 
       return {
         invoices,
-        revenueByType: Array.from(byType.entries()).map(([type, amount]) => ({ type, amount })),
-        revenueByModel: Array.from(byModel.entries()).map(([model, amount]) => ({ model, amount })).sort((a, b) => b.amount - a.amount).slice(0, 10),
+        totalRevenue,
+        rentalRevenue,
+        extrasRevenue,
+        totalDiscounts,
+        avgDailyRate,
+        revenuePerVehicle,
+        revenueTimeSeries,
+        revenueByCategory: Array.from(byCategory.entries()).map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount),
+        revenueByPaymentMethod: Array.from(byPayMethod.entries()).map(([method, data]) => ({ method, ...data })).sort((a, b) => b.revenue - a.revenue),
+        couponImpact: {
+          revenueBeforeDiscounts,
+          revenueAfterDiscounts: totalRevenue,
+          totalDiscounts,
+          coupons: Array.from(couponMap.entries()).map(([code, data]) => ({ code, ...data })).sort((a, b) => b.uses - a.uses),
+        },
+        dataTable,
         paymentStatusDist: Array.from(byPayStatus.entries()).map(([status, count]) => ({ status, count })),
+        revenueByType: [],
+        revenueByModel: [],
       };
     },
     staleTime: STALE_TIME,
