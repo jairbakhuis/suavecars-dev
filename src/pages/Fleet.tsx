@@ -943,7 +943,6 @@ const Fleet = () => {
               <Button onClick={handleCreateVehicle} disabled={createVehicle.isPending || updateVehicle.isPending}>
                 {editingVehicle ? t("common.update") : t("fleet.addVehicle")}
               </Button>
-              </Button>
             </div>
           </DialogContent>
         </Dialog>
