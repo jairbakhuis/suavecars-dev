@@ -11,6 +11,19 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.1",
+    date: "2026-03-08",
+    title: "Vehicle Sales, Inclusive Tax PDFs & Invoice Deposit Fixes",
+    changes: [
+      "New 'Sold' vehicle status — mark vehicles as sold with a sale amount that counts toward vehicle income on the dashboard",
+      "Sold vehicles are automatically excluded from availability and bookings",
+      "Invoice PDFs now correctly handle inclusive tax — totals no longer double-count tax when 'Rates include tax' is enabled",
+      "Inclusive tax PDFs show an informational 'Incl. Tax' line instead of adding tax to the subtotal",
+      "Damage and fuel invoices now correctly set the amount paid to the deposit-applied amount when the deposit covers the charges",
+      "Payment status is automatically set to 'Paid' or 'Partial' based on how much of the deposit was applied",
+    ],
+  },
+  {
     version: "2.0",
     date: "2026-03-04",
     title: "Pickup & Drop-off Times Everywhere + Availability Refinements",
