@@ -1,32 +1,45 @@
 
 
-## Issue Analysis
+# Coupon Reporting & Analytics
 
-Three problems identified:
-
-1. **Email not sent to biller**: The `ConfirmationStep` passes `recipientEmail` (client email) to `send-reservation-email`, but the biller routing logic in the edge function correctly reads from `reservation.has_separate_biller`. However, the `recipientEmail` value overrides `client.email` via `targetEmail`, and the biller logic at line ~2091 works correctly. The real issue: `recipientEmail` is set to the editable email field value (which defaults to client email), and this becomes `targetEmail`. The biller logic then sends TO biller and CC's `targetEmail`. This should work — but need to verify the reservation actually has `has_separate_biller=true` stored. The confirmation step should also explicitly pass `billerEmail` for redundancy.
-
-2. **Edge function Invoice PDF missing biller section**: The `generateInvoicePDF` function (lines 388-415) in the edge function has no biller information at all — just "RENTER INFORMATION".
-
-3. **Client-side Invoice PDF**: Already has biller info as "BILL TO" above renter (lines 236-260 of `invoice-pdf-generator.ts`), but user wants it as a section **below** renter information, not above.
+## What we have now
+- `reservations` table already has `coupon_id`, `coupon_code`, `coupon_discount_amount`, `subtotal_before_discount` columns
+- `coupons` table has `usage_count` per coupon
+- The Coupons page is a flat list with no summary stats
 
 ## Plan
 
-### 1. Fix email sending to include biller explicitly
-- **`src/components/reservations/wizard/ConfirmationStep.tsx`**: Pass `billerEmail` in the function invoke body when `has_separate_biller` is true.
+### 1. Add summary stat cards to the Coupons page
+Add a row of stat cards at the top of `/coupons` (using the existing `StatCard` component), showing:
+- **Total Coupons** — count of all coupons (active count as subtitle)
+- **Times Used** — sum of all `usage_count` across coupons
+- **Total Discount Given** — sum of `coupon_discount_amount` from all non-cancelled reservations that have a coupon applied (queried from reservations)
+- **Avg Discount per Use** — total discount / times used
 
-### 2. Add biller section to edge function Invoice PDF
-- **`supabase/functions/send-reservation-email/index.ts`**:
-  - Update `generateInvoicePDF` function signature to accept biller fields (`billerName`, `billerEmail`, `billerAddress`, `hasSeparateBiller`).
-  - Add a "BILLER INFORMATION" section below "RENTER INFORMATION" when biller exists, showing Company/Name, Email, and Address.
-  - Update the caller to pass biller data from the reservation record.
+### 2. Create a `use-coupon-stats` hook
+A new hook that queries reservations with coupon data to compute:
+- Total discount amount given (sum of `coupon_discount_amount` where coupon is applied, non-cancelled)
+- Number of reservations with coupons
+- Breakdown per coupon code (code, times used, total discount amount)
+- This uses the existing `useReservations` data already loaded, or a dedicated lightweight query
 
-### 3. Move biller section in client-side Invoice PDF
-- **`src/lib/invoice-pdf-generator.ts`**: Move the "BILL TO" section from above renter to **below** renter as "BILLER INFORMATION", showing Company, Email, Address in the same style as renter info.
+### 3. Add a "Coupon Performance" table/card below the stats
+A card showing per-coupon performance ranked by total discount given:
+- Columns: Code, Times Used, Total Discount, Avg Discount, Status
+- Sorted by total discount descending
+- This is derived by joining coupon list data with reservation coupon data
 
-### 4. Add biller section to settlement PDF
-- Same file (`invoice-pdf-generator.ts`): The settlement type uses the same `generateInvoicePdf` function, so the biller section will automatically apply there too.
+### 4. Optionally add a coupon discount stat to the Dashboard
+Add `totalCouponDiscounts` to the dashboard financials computation (from reservations with `coupon_discount_amount > 0`). This could appear as a subtitle on the income card or as an additional insight.
 
-### 5. Add biller section to edge function email HTML
-- **`supabase/functions/send-reservation-email/index.ts`**: Add a "Biller" section in the confirmation email HTML body when a separate biller exists.
+## Files to change
+- **New**: `src/hooks/use-coupon-stats.ts` — hook querying reservation coupon aggregates
+- **Edit**: `src/pages/Coupons.tsx` — add stat cards row and performance breakdown card
+- **Edit**: `src/pages/Dashboard.tsx` — optionally surface coupon discount total in financials
+- **Edit**: `src/i18n/locales/en.json` + `nl.json` — add translation keys for coupon stats labels
+
+## Technical notes
+- Stats are computed client-side from existing reservation data (already fetched with coupon fields) plus the coupons list — no new DB tables or migrations needed
+- The hook will query reservations filtered to `coupon_discount_amount > 0` and aggregate by `coupon_code`
+- Uses `useCurrency` for formatting, matching dashboard patterns
 
