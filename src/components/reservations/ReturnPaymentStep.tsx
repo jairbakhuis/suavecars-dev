@@ -83,6 +83,8 @@ export function ReturnPaymentStep({
   fuelPricePerEighth,
   pickupFuelLabel,
   returnFuelLabel,
+  fuelExceptionLabel,
+  originalFuelCharge,
   form,
   onChange,
 }: ReturnPaymentStepProps) {
