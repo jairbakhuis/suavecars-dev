@@ -430,7 +430,13 @@ const Fleet = () => {
         status: "available",
         notes: "",
         sold_amount: null,
+        status_start_date: null,
+        status_end_date: null,
+        status_notes: null,
       });
+      setStatusConflictConfirmed(false);
+      setStatusConflictWarning(null);
+      setRentedBlockMessage(null);
     } catch (error) {
       toast.error(t("messages.saveFailed"));
     }
