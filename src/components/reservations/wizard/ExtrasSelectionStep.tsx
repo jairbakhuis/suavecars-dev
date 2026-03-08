@@ -219,6 +219,11 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
               const hasDaily = extra.daily_rate > 0;
               const hasFlat = (extra.flat_fee || 0) > 0;
 
+              // Resolve exception pricing
+              const normalUnitPrice = hasDaily ? extra.daily_rate : (extra.flat_fee || 0);
+              const resolved = resolveCustomerPrice(customerExceptions, extra.id, normalUnitPrice);
+              const hasException = resolved.exception !== null;
+
               return (
                 <Card
                   key={extra.id}
@@ -244,18 +249,43 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
                               {extra.description}
                             </CardDescription>
                           )}
+                          {hasException && (
+                            <div className="flex items-center gap-1 mt-1 text-xs text-primary">
+                              <Tag className="h-3 w-3" />
+                              <span>{t("exceptions.specialPricingApplied", "Special pricing applied")}</span>
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div className="text-right">
-                        {hasDaily && (
-                          <Badge variant="secondary" className="text-xs">
-                            ${extra.daily_rate}/day
-                          </Badge>
-                        )}
-                        {hasFlat && (
-                          <Badge variant="outline" className="text-xs ml-1">
-                            ${extra.flat_fee} flat
-                          </Badge>
+                        {hasException ? (
+                          <div>
+                            {resolved.price === 0 ? (
+                              <Badge variant="secondary" className="text-xs bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
+                                FREE
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary" className="text-xs">
+                                ${resolved.price}{hasDaily ? "/day" : " flat"}
+                              </Badge>
+                            )}
+                            <p className="text-xs text-muted-foreground line-through mt-0.5">
+                              ${normalUnitPrice}{hasDaily ? "/day" : " flat"}
+                            </p>
+                          </div>
+                        ) : (
+                          <>
+                            {hasDaily && (
+                              <Badge variant="secondary" className="text-xs">
+                                ${extra.daily_rate}/day
+                              </Badge>
+                            )}
+                            {hasFlat && (
+                              <Badge variant="outline" className="text-xs ml-1">
+                                ${extra.flat_fee} flat
+                              </Badge>
+                            )}
+                          </>
                         )}
                       </div>
                     </div>
