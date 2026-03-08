@@ -504,25 +504,6 @@ const Invoices = () => {
     {
       header: "Total",
       accessorKey: "total_amount" as const,
-      cell: (row: Invoice) => {
-        const hasDeposit = (row.deposit_applied || 0) > 0;
-        return (
-          <div>
-            <span className="font-medium">{formatCurrency(row.subtotal)}</span>
-            {showDual && <div className="text-xs text-muted-foreground/70">{formatDual(row.subtotal)}</div>}
-            {hasDeposit && (
-              <div className="text-xs text-muted-foreground">
-                Deposit: -{formatCurrency(row.deposit_applied || 0)}
-              </div>
-            )}
-          </div>
-        );
-      },
-      sortable: true,
-      sortFn: (a: Invoice, b: Invoice) => a.subtotal - b.subtotal,
-    },
-    {
-      header: "Due",
       cell: (row: Invoice) => (
         <div>
           <span className="font-medium">{formatCurrency(row.total_amount)}</span>
@@ -530,7 +511,6 @@ const Invoices = () => {
         </div>
       ),
       sortable: true,
-      sortFn: (a: Invoice, b: Invoice) => a.total_amount - b.total_amount,
     },
     {
       header: "Paid",
