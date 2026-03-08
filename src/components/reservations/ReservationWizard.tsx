@@ -136,9 +136,11 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
     
     // Get tax rate from settings
     const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
+    const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
     const subtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal - discountAmount;
-    const taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
-    const grandTotal = subtotal + taxAmount;
+    const taxResult = calculateTax(subtotal, taxRate, ratesIncludeTax);
+    const taxAmount = taxResult.taxAmount;
+    const grandTotal = taxResult.total;
 
     return { 
       dailyRate: baseRate, 
