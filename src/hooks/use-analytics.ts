@@ -3,6 +3,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { DateRange } from "@/contexts/AnalyticsContext";
 import { format, eachDayOfInterval, eachWeekOfInterval, eachMonthOfInterval, startOfWeek, startOfMonth, isSameDay, isSameWeek, isSameMonth } from "date-fns";
+import type {
+  ReservationRow, InvoiceRow, ClientRow, VehicleWithModel,
+  MaintenanceRow, ReservationExtraRow, CustomerExceptionRow, DynamicRecord,
+} from "@/types/database";
 
 const STALE_TIME = 5 * 60 * 1000; // 5 min
 
