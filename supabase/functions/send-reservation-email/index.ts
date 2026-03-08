@@ -1945,6 +1945,7 @@ serve(async (req) => {
       companyKvk,
       companyCrib,
       taxRate,
+      ratesIncludeTax,
       taxAmount: convert(taxAmount),
       subtotal: convert(grossSubtotal),
       discountAmount: convert(discountAmount),
