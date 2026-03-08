@@ -815,6 +815,7 @@ const Fleet = () => {
               mileage: 0,
               status: "available",
               notes: "",
+              sold_amount: null,
             });
           }
         }}>
