@@ -153,7 +153,8 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
     customDomain !== (tenant.custom_domain || "") ||
     billingEmail !== (tenant.billing_email || "") ||
     billingCurrency !== tenant.billing_currency ||
-    subscriptionStatus !== tenant.subscription_status;
+    subscriptionStatus !== tenant.subscription_status ||
+    analyticsEnabled !== (tenant.analytics_enabled ?? false);
 
   const handleSave = () => {
     updateTenant.mutate(
