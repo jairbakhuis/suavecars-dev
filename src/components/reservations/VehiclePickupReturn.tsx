@@ -165,12 +165,22 @@ export function VehiclePickupReturn({
     inspected_by: "",
   });
 
+  // Customer exceptions for fuel
+  const { data: customerExceptions = [] } = useCustomerExceptions(reservation.client_id);
+
   // Calculate fuel difference (after form state)
   const pickupFuelLevel = pickupInspection?.fuel_level || "full";
   const pickupEighths = FUEL_LEVEL_TO_EIGHTHS[pickupFuelLevel] ?? 8;
   const returnEighths = FUEL_LEVEL_TO_EIGHTHS[form.fuel_level] ?? 8;
   const fuelDifferenceEighths = Math.max(0, pickupEighths - returnEighths);
-  const fuelCharge = isReturn ? fuelDifferenceEighths * fuelPricePerEighth : 0;
+  const rawFuelCharge = isReturn ? fuelDifferenceEighths * fuelPricePerEighth : 0;
+
+  // Apply fuel exception if exists
+  const resolvedFuel = useMemo(
+    () => resolveCustomerFuelCharge(customerExceptions, fuelDifferenceEighths, fuelPricePerEighth),
+    [customerExceptions, fuelDifferenceEighths, fuelPricePerEighth]
+  );
+  const fuelCharge = isReturn ? resolvedFuel.charge : 0;
 
   const pickupFuelLabel = FUEL_LEVELS.find((l) => l.value === pickupFuelLevel)?.label || pickupFuelLevel;
   const returnFuelLabel = FUEL_LEVELS.find((l) => l.value === form.fuel_level)?.label || form.fuel_level;
