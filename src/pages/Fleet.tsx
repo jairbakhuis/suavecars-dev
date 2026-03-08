@@ -203,7 +203,13 @@ const Fleet = () => {
     status: "available" as VehicleStatus,
     notes: "",
     sold_amount: null as number | null,
+    status_start_date: null as string | null,
+    status_end_date: null as string | null,
+    status_notes: null as string | null,
   });
+  const [statusConflictWarning, setStatusConflictWarning] = useState<string | null>(null);
+  const [statusConflictConfirmed, setStatusConflictConfirmed] = useState(false);
+  const [rentedBlockMessage, setRentedBlockMessage] = useState<string | null>(null);
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
