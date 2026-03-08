@@ -90,7 +90,7 @@ export function useDeleteCoupon() {
   return useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase
-        .from("coupons" as any)
+        .from("coupons")
         .delete()
         .eq("id", id);
       if (error) throw error;
