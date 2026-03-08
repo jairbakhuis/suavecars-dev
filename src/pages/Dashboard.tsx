@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DashboardFinancialSummary } from "@/components/dashboard/DashboardFinancialSummary";
 import { DashboardRevenueBreakdown } from "@/components/dashboard/DashboardRevenueBreakdown";
+import { DashboardOccupancyBreakdown } from "@/components/dashboard/DashboardOccupancyBreakdown";
 import { DashboardReservations } from "@/components/dashboard/DashboardReservations";
 import { useVehicles } from "@/hooks/use-vehicles";
 import { useUpdateVehicle } from "@/hooks/use-vehicles";
