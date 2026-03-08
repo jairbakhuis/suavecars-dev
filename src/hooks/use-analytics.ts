@@ -64,10 +64,10 @@ function groupTimeSeries(
   return intervals.map((interval) => {
     const label = format(interval, formatStr);
     const periodRevenue = invoices
-      .filter((inv: any) => inv.payment_status === "paid" && inv.paid_at && matchFn(new Date(inv.paid_at), interval))
-      .reduce((sum: number, inv: any) => sum + (inv.total_amount || 0), 0);
+      .filter((inv) => inv.payment_status === "paid" && inv.paid_at && matchFn(new Date(inv.paid_at), interval))
+      .reduce((sum: number, inv) => sum + (inv.total_amount || 0), 0);
     const periodBookings = reservations
-      .filter((r: any) => matchFn(new Date(r.created_at), interval))
+      .filter((r) => matchFn(new Date(r.created_at), interval))
       .length;
     return { date: label, revenue: periodRevenue, bookings: periodBookings };
   });
