@@ -57,6 +57,8 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
   const { data: clients = [] } = useClients();
   const { data: seasons = [] } = useActiveSeasons();
   const { data: settings = [] } = useBusinessSettings();
+  const { data: customerExceptions = [] } = useCustomerExceptions(state.client_id || undefined);
+  const { data: rentalExtras = [] } = useRentalExtras();
 
   const handleClose = () => {
     setState(initialWizardState);
