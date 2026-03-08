@@ -589,61 +589,75 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
             )}
           </div>
 
-          {/* Pickup Date */}
+          {/* Pickup Date & Time */}
           <div className="space-y-2">
-            <Label>Pickup Date</Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(
-                    "w-full justify-start text-left font-normal",
-                    !editData.start_date && "text-muted-foreground"
-                  )}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {editData.start_date ? format(editData.start_date, "PPP") : "Pick a date"}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={editData.start_date}
-                  onSelect={(date) => date && setEditData(prev => ({ ...prev, start_date: date }))}
-                  initialFocus
-                  className="p-3 pointer-events-auto"
-                />
-              </PopoverContent>
-            </Popover>
+            <Label>Pickup Date & Time</Label>
+            <div className="flex gap-2">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      "flex-1 justify-start text-left font-normal",
+                      !editData.start_date && "text-muted-foreground"
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {editData.start_date ? format(editData.start_date, "PPP") : "Pick a date"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={editData.start_date}
+                    onSelect={(date) => date && setEditData(prev => ({ ...prev, start_date: date }))}
+                    initialFocus
+                    className="p-3 pointer-events-auto"
+                  />
+                </PopoverContent>
+              </Popover>
+              <TimeSelect
+                value={editData.start_time}
+                onChange={(time) => setEditData(prev => ({ ...prev, start_time: time }))}
+                className="w-[110px]"
+              />
+            </div>
           </div>
 
-          {/* Return Date */}
+          {/* Return Date & Time */}
           <div className="space-y-2">
-            <Label>Return Date</Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(
-                    "w-full justify-start text-left font-normal",
-                    !editData.end_date && "text-muted-foreground"
-                  )}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {editData.end_date ? format(editData.end_date, "PPP") : "Pick a date"}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={editData.end_date}
-                  onSelect={(date) => date && setEditData(prev => ({ ...prev, end_date: date }))}
-                  disabled={(date) => date < editData.start_date}
-                  initialFocus
-                  className="p-3 pointer-events-auto"
-                />
-              </PopoverContent>
-            </Popover>
+            <Label>Return Date & Time</Label>
+            <div className="flex gap-2">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      "flex-1 justify-start text-left font-normal",
+                      !editData.end_date && "text-muted-foreground"
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {editData.end_date ? format(editData.end_date, "PPP") : "Pick a date"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={editData.end_date}
+                    onSelect={(date) => date && setEditData(prev => ({ ...prev, end_date: date }))}
+                    disabled={(date) => date < editData.start_date}
+                    initialFocus
+                    className="p-3 pointer-events-auto"
+                  />
+                </PopoverContent>
+              </Popover>
+              <TimeSelect
+                value={editData.end_time}
+                onChange={(time) => setEditData(prev => ({ ...prev, end_time: time }))}
+                className="w-[110px]"
+              />
+            </div>
           </div>
 
           {/* Pickup Location */}
