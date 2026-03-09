@@ -174,6 +174,10 @@ export function useUpdateReservation() {
       queryClient.invalidateQueries({ queryKey: ["reservations"] });
       queryClient.invalidateQueries({ queryKey: ["vehicles"] });
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-overview"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-revenue"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-comparison"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-bookings"] });
     },
   });
 }
@@ -191,6 +195,10 @@ export function useDeleteReservation() {
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
       queryClient.invalidateQueries({ queryKey: ["contracts"] });
       queryClient.invalidateQueries({ queryKey: ["damage-reports"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-overview"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-revenue"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-comparison"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-bookings"] });
     },
   });
 }
