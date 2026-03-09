@@ -11,6 +11,15 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.3.2",
+    date: "2026-03-09",
+    title: "Reservation Deletion Cache Fix",
+    changes: [
+      "Deleting or updating reservations now immediately refreshes all dashboard and analytics data, including revenue, bookings, and overview tabs",
+      "Fixed issue where deleted reservations still showed revenue on the dashboard due to stale cached data",
+    ],
+  },
+  {
     version: "2.3.1",
     date: "2026-03-09",
     title: "Revenue & Analytics Cache Fixes",
