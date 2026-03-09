@@ -11,6 +11,15 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.3.1",
+    date: "2026-03-09",
+    title: "Revenue & Analytics Cache Fixes",
+    changes: [
+      "Dashboard and analytics revenue figures now update immediately when invoices are created, edited, or deleted — no more stale totals after removing test invoices",
+      "Invoice mutations (create, update, delete) now invalidate all related analytics caches so overview, revenue, comparison, and bookings tabs reflect the latest data",
+    ],
+  },
+  {
     version: "2.3",
     date: "2026-03-08",
     title: "Stripe Connect & Analytics Add-on",
