@@ -1,0 +1,1 @@
+UPDATE tenants SET analytics_enabled = true WHERE slug = 'kubusrentals';
