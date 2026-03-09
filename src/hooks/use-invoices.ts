@@ -93,6 +93,10 @@ export function useCreateInvoice() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-overview"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-revenue"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-comparison"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-bookings"] });
     },
   });
 }
@@ -108,6 +112,10 @@ export function useUpdateInvoice() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
       if (data?.id) queryClient.invalidateQueries({ queryKey: ["invoices", data.id] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-overview"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-revenue"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-comparison"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-bookings"] });
     },
   });
 }
@@ -121,6 +129,10 @@ export function useDeleteInvoice() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-overview"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-revenue"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-comparison"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-bookings"] });
     },
   });
 }
