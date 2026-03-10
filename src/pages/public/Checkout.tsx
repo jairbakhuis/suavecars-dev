@@ -91,6 +91,7 @@ export default function Checkout() {
   const { data: locations } = usePublicLocations();
   const { data: isAvailable } = useVehicleAvailability(vehicleId || undefined, pickupDate, returnDate);
   const { data: settings = [] } = useBusinessSettings();
+  const minimumAge = parseInt(settings.find((s) => s.key === "minimum_age")?.value || "0") || null;
   const [isPayNowLoading, setIsPayNowLoading] = useState(false);
 
   const depositEnabled = settings.find((s) => s.key === "deposit_enabled")?.value === "true";
