@@ -317,6 +317,9 @@ export default function Checkout() {
 
     const reservationId = createId();
     const reservationNumber = generateReservationNumber();
+    const dobValue = customerData.dateOfBirth
+      ? (customerData.dateOfBirth instanceof Date ? customerData.dateOfBirth.toISOString().split("T")[0] : customerData.dateOfBirth)
+      : null;
     const { error: reservationError } = await supabase.from("reservations").insert({
       id: reservationId,
       reservation_number: reservationNumber,
@@ -341,6 +344,7 @@ export default function Checkout() {
       biller_name: hasSeparateBiller ? billerName || null : null,
       biller_email: hasSeparateBiller ? billerEmail || null : null,
       biller_address: hasSeparateBiller ? billerAddress || null : null,
+      date_of_birth: dobValue,
       ...(tenantId ? { tenant_id: tenantId } : {}),
     });
 
