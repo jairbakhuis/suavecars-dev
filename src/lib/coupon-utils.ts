@@ -173,6 +173,7 @@ export function validateCoupon(
     discount_amount: discountAmount,
     discount_label: discountLabel,
     final_total: finalTotal,
+    free_days_applied: freeDaysApplied > 0 ? freeDaysApplied : undefined,
     message: "Coupon applied!",
   };
 }
