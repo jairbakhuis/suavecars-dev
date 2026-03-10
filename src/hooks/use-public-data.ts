@@ -192,11 +192,11 @@ export function useVehicleAvailability(
         .or(`and(start_date.lte.${end.toISOString()},end_date.gte.${fetchStart.toISOString()})`);
 
       if (error) throw error;
-      
-      if (!reservations || reservations.length === 0) return true;
+      const rows = (reservations || []) as unknown as AvailabilityRow[];
+      if (rows.length === 0) return true;
       
       // Check with buffer applied
-      return !reservations.some(res => {
+      return !rows.some(res => {
         const resStart = new Date(res.start_date);
         const resEnd = new Date(res.end_date);
         const bufferedEnd = getBufferedEndTime(resEnd, bufferHours, closingTime, openingTime);
