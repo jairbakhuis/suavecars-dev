@@ -7,7 +7,7 @@ export interface Coupon {
   tenant_id: string;
   code: string;
   description: string | null;
-  discount_type: "percentage" | "fixed" | "conditional";
+  discount_type: "percentage" | "fixed" | "conditional" | "free_day";
   discount_value: number;
   max_discount_cap: number | null;
   condition_threshold: number | null;
@@ -23,6 +23,8 @@ export interface Coupon {
   is_active: boolean;
   created_at: string;
   updated_at: string;
+  free_day_mode: "one_time" | "recurring" | null;
+  free_day_minimum_days: number | null;
 }
 
 export type CouponInsert = Omit<Coupon, "id" | "created_at" | "updated_at" | "usage_count" | "tenant_id">;

@@ -6,7 +6,7 @@
 export interface CouponRecord {
   id: string;
   code: string;
-  discount_type: "percentage" | "fixed" | "conditional";
+  discount_type: "percentage" | "fixed" | "conditional" | "free_day";
   discount_value: number;
   max_discount_cap: number | null;
   condition_threshold: number | null;
@@ -20,6 +20,8 @@ export interface CouponRecord {
   min_rental_days: number | null;
   min_order_value: number | null;
   is_active: boolean;
+  free_day_mode: "one_time" | "recurring" | null;
+  free_day_minimum_days: number | null;
 }
 
 export interface OrderDetails {
