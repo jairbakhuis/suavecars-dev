@@ -1512,6 +1512,7 @@ export type Database = {
           coupon_id: string | null
           created_at: string
           daily_rate: number
+          date_of_birth: string | null
           deposit_amount: number | null
           deposit_received: boolean
           deposit_received_at: string | null
@@ -1544,6 +1545,7 @@ export type Database = {
           coupon_id?: string | null
           created_at?: string
           daily_rate: number
+          date_of_birth?: string | null
           deposit_amount?: number | null
           deposit_received?: boolean
           deposit_received_at?: string | null
@@ -1576,6 +1578,7 @@ export type Database = {
           coupon_id?: string | null
           created_at?: string
           daily_rate?: number
+          date_of_birth?: string | null
           deposit_amount?: number | null
           deposit_received?: boolean
           deposit_received_at?: string | null

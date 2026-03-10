@@ -57,6 +57,7 @@ export function GeneralSettingsTab() {
   const [documentModeMerged, setDocumentModeMerged] = useState(false);
   const [kvkNumber, setKvkNumber] = useState("");
   const [cribNumber, setCribNumber] = useState("");
+  const [minimumAge, setMinimumAge] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Track initial values to avoid saving on first render
@@ -144,6 +145,8 @@ export function GeneralSettingsTab() {
     const cribSetting = settings?.find((s) => s.key === "company_crib");
     if (cribSetting) setCribNumber(cribSetting.value);
 
+    const minAgeSetting = settings?.find((s) => s.key === "minimum_age");
+    if (minAgeSetting) setMinimumAge(minAgeSetting.value);
 
     const langSetting = settings?.find((s) => s.key === "website_language");
     if (langSetting?.value && langSetting.value !== i18n.language) {
@@ -474,6 +477,46 @@ export function GeneralSettingsTab() {
                 onBlur={() => autoSave("company_crib", cribNumber)}
                 placeholder={t("settings.cribPlaceholder", "e.g. 987654")}
               />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Rental Requirements */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <CalendarIcon className="h-5 w-5" />
+            {t("settings.rentalRequirements", "Rental Requirements")}
+          </CardTitle>
+          <CardDescription>
+            {t("settings.rentalRequirementsDescription", "Set age and other requirements for rentals.")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 max-w-sm">
+            <div className="space-y-2">
+              <Label htmlFor="minimum-age">{t("settings.minimumDriverAge", "Minimum driver age")}</Label>
+              <Input
+                id="minimum-age"
+                type="number"
+                min="0"
+                max="99"
+                value={minimumAge}
+                onChange={(e) => setMinimumAge(e.target.value)}
+                onBlur={() => {
+                  const val = minimumAge.trim();
+                  if (val && (isNaN(parseInt(val)) || parseInt(val) < 0)) {
+                    toast.error(t("settings.minimumAgeInvalid", "Please enter a valid age"));
+                    return;
+                  }
+                  autoSave("minimum_age", val, { is_public: true });
+                }}
+                placeholder={t("settings.minimumAgePlaceholder", "e.g. 21")}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t("settings.minimumAgeHelper", "Leave empty to disable age verification. Customers will need to provide their date of birth during booking.")}
+              </p>
             </div>
           </div>
         </CardContent>

@@ -4,6 +4,7 @@ import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
 import { DayPicker } from "react-day-picker";
 import { TimeSelect } from "@/components/booking/TimeSelect";
 import {
@@ -34,7 +35,8 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
+import { calculateAge, validateMinimumAge } from "@/lib/age-utils";
 import { countries } from "@/lib/countries";
 import { format, addDays, addMonths } from "date-fns";
 import { calculateRentalDays } from "@/lib/pricing-utils";
@@ -81,6 +83,20 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
       setCalendarMonth(state.start_date ?? new Date());
     }
   }, [calendarOpen, state.start_date]);
+
+  // Pre-fill DOB from selected client
+  useEffect(() => {
+    if (state.client_id && !state.date_of_birth) {
+      const selectedClient = clients.find(c => c.id === state.client_id);
+      if (selectedClient?.date_of_birth) {
+        setState(prev => ({ ...prev, date_of_birth: selectedClient.date_of_birth! }));
+      }
+    }
+  }, [state.client_id, clients]);
+
+  const minimumAge = parseInt(settings.find(s => s.key === "minimum_age")?.value || "0") || null;
+  const dobError = validateMinimumAge(state.date_of_birth || null, minimumAge);
+  const [dobOverrideConfirmed, setDobOverrideConfirmed] = useState(false);
 
   // Filter vehicles that are available for the selected date range (including times)
   const getAvailableVehicles = () => {
@@ -447,6 +463,51 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
           )}
         </div>
       </div>
+
+      {/* Date of Birth */}
+      {state.client_id && (
+        <div className="space-y-2">
+          <Label>Date of Birth{minimumAge ? " *" : ""}</Label>
+          <Input
+            type="date"
+            value={state.date_of_birth}
+            onChange={(e) => {
+              setState(prev => ({ ...prev, date_of_birth: e.target.value }));
+              setDobOverrideConfirmed(false);
+            }}
+            max={new Date().toISOString().split("T")[0]}
+          />
+          {dobError && state.date_of_birth && (
+            <div className="flex items-start gap-2 text-sm">
+              <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="text-destructive">{dobError}</p>
+                {!dobOverrideConfirmed && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="text-xs"
+                    onClick={() => setDobOverrideConfirmed(true)}
+                  >
+                    Override — I confirm this is an exception
+                  </Button>
+                )}
+                {dobOverrideConfirmed && (
+                  <Badge variant="outline" className="text-xs bg-yellow-500/10 text-yellow-600 border-yellow-500/20">
+                    Age override confirmed
+                  </Badge>
+                )}
+              </div>
+            </div>
+          )}
+          {!dobError && state.date_of_birth && (
+            <p className="text-xs text-muted-foreground">
+              Age: {calculateAge(state.date_of_birth)} years old
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Date & Time Selection - Collapsible Range Calendar */}
       <div className="space-y-3">

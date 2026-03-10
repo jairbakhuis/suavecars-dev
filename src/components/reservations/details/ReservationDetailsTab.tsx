@@ -69,6 +69,7 @@ import { toast } from "sonner";
 import { useInvoices, useUpdateInvoice } from "@/hooks/use-invoices";
 import { supabase } from "@/integrations/supabase/client";
 import { useBusinessSettings } from "@/hooks/use-settings";
+import { calculateAge } from "@/lib/age-utils";
 
 interface ReservationDetailsTabProps {
   reservation: Reservation;
@@ -898,6 +899,27 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
               <span className="text-muted-foreground">Duration</span>
               <span className="font-medium">{rentalDays} days</span>
             </div>
+            {(() => {
+              const resDob = (reservation as any).date_of_birth;
+              const clientDob = reservation.clients?.date_of_birth;
+              const dob = resDob || clientDob;
+              const minAge = parseInt(settings.find(s => s.key === "minimum_age")?.value || "0") || null;
+              if (!dob) return null;
+              const age = calculateAge(dob);
+              const underAge = minAge && age < minAge;
+              return (
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground">Customer DOB / Age</span>
+                  <span className="font-medium flex items-center gap-2">
+                    {new Date(dob + "T00:00:00").toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}
+                    {" "}({age} yrs)
+                    {underAge && (
+                      <Badge variant="destructive" className="text-xs">Under {minAge}</Badge>
+                    )}
+                  </span>
+                </div>
+              );
+            })()}
             {reservation.pickup_location && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Pickup Location</span>

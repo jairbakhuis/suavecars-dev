@@ -41,6 +41,7 @@ export interface WizardState {
   pickup_location_details: string;
   return_location_details: string;
   notes: string;
+  date_of_birth: string; // YYYY-MM-DD or empty
   
   // Biller
   has_separate_biller: boolean;
@@ -90,6 +91,7 @@ export const initialWizardState: WizardState = {
   pickup_location_details: "",
   return_location_details: "",
   notes: "",
+  date_of_birth: "",
   communication_preference: "email",
   has_separate_biller: false,
   biller_name: "",

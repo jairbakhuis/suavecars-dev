@@ -91,6 +91,7 @@ export default function Checkout() {
   const { data: locations } = usePublicLocations();
   const { data: isAvailable } = useVehicleAvailability(vehicleId || undefined, pickupDate, returnDate);
   const { data: settings = [] } = useBusinessSettings();
+  const minimumAge = parseInt(settings.find((s) => s.key === "minimum_age")?.value || "0") || null;
   const [isPayNowLoading, setIsPayNowLoading] = useState(false);
 
   const depositEnabled = settings.find((s) => s.key === "deposit_enabled")?.value === "true";
@@ -270,6 +271,9 @@ export default function Checkout() {
           ? customerData.driverLicenseExpiry.toISOString().split("T")[0]
           : null,
         driver_license_image_url: driverLicenseImageUrl,
+        date_of_birth: customerData.dateOfBirth
+          ? (customerData.dateOfBirth instanceof Date ? customerData.dateOfBirth.toISOString().split("T")[0] : customerData.dateOfBirth)
+          : null,
         ...(tenantId ? { tenant_id: tenantId } : {}),
       });
 
@@ -313,6 +317,9 @@ export default function Checkout() {
 
     const reservationId = createId();
     const reservationNumber = generateReservationNumber();
+    const dobValue = customerData.dateOfBirth
+      ? (customerData.dateOfBirth instanceof Date ? customerData.dateOfBirth.toISOString().split("T")[0] : customerData.dateOfBirth)
+      : null;
     const { error: reservationError } = await supabase.from("reservations").insert({
       id: reservationId,
       reservation_number: reservationNumber,
@@ -337,6 +344,7 @@ export default function Checkout() {
       biller_name: hasSeparateBiller ? billerName || null : null,
       biller_email: hasSeparateBiller ? billerEmail || null : null,
       biller_address: hasSeparateBiller ? billerAddress || null : null,
+      date_of_birth: dobValue,
       ...(tenantId ? { tenant_id: tenantId } : {}),
     });
 
@@ -630,6 +638,7 @@ export default function Checkout() {
                   <CustomerForm 
                     onSubmit={handleCustomerSubmit}
                     defaultValues={customerData || undefined}
+                    minimumAge={minimumAge}
                   >
                     {/* Biller section inside the customer form */}
                     <div className="space-y-3 border rounded-lg p-4">
