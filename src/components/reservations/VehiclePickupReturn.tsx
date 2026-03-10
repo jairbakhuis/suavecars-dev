@@ -383,15 +383,29 @@ export function VehiclePickupReturn({
 
       // 4. Update reservation and vehicle status
       if (isReturn) {
-        // Return: reservation -> completed, vehicle -> available
+        // Return: reservation -> completed, vehicle -> available (unless other active reservations exist)
         await updateReservation.mutateAsync({
           id: reservation.id,
           status: "completed",
           actual_return_date: new Date().toISOString(),
         });
+
+        // Check if vehicle has other active/confirmed reservations overlapping today before resetting to available
+        const now = new Date().toISOString();
+        const { data: otherActiveRes } = await supabase
+          .from("reservations")
+          .select("id")
+          .eq("vehicle_id", vehicle.id)
+          .neq("id", reservation.id)
+          .in("status", ["active", "confirmed"])
+          .lte("start_date", now)
+          .gte("end_date", now)
+          .limit(1);
+
+        const newVehicleStatus = (otherActiveRes && otherActiveRes.length > 0) ? "rented" : "available";
         await updateVehicle.mutateAsync({
           id: vehicle.id,
-          status: "available",
+          status: newVehicleStatus,
           mileage: form.mileage,
         });
 
