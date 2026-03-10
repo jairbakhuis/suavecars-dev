@@ -263,6 +263,7 @@ Deno.serve(async (req) => {
         discount_amount: discountAmount,
         discount_label: discountLabel,
         final_total: Math.max(0, orderSubtotal - discountAmount),
+        free_days_applied: freeDaysApplied > 0 ? freeDaysApplied : undefined,
         message: "Coupon applied!",
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
