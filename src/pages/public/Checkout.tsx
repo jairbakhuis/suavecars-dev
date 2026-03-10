@@ -504,8 +504,6 @@ export default function Checkout() {
       setIsPayNowLoading(false);
     }
   };
-    }
-  };
 
   // Validation checks
   if (!vehicleId || !pickupDate || !returnDate) {
