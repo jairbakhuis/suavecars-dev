@@ -321,7 +321,7 @@ export function usePublicReservations(startDate?: Date, endDate?: Date) {
         .or(`and(start_date.lte.${end.toISOString()},end_date.gte.${start.toISOString()})`);
 
       if (error) throw error;
-      return data || [];
+      return (data || []) as unknown as AvailabilityRow[];
     },
     enabled: !!startDate && !!endDate,
   });
