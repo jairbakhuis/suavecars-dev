@@ -217,19 +217,20 @@ export default function Checkout() {
 
       let clientId: string | null = null;
 
-      // Look up existing client by email within the same tenant
+      // Look up existing client by email within the same tenant using secure RPC
       {
-        let lookupQuery = supabase
-          .from("clients")
-          .select("id")
-          .eq("email", customerData.email);
-        if (tenantId) lookupQuery = lookupQuery.eq("tenant_id", tenantId);
-        const { data: clients, error: findClientError } = await lookupQuery.limit(1);
+        if (customerData.email && tenantId) {
+          const { data: existingId, error: findClientError } = await supabase
+            .rpc("lookup_client_id", {
+              _email: customerData.email,
+              _tenant_id: tenantId,
+            });
 
-        if (findClientError) {
-          console.warn("Client lookup failed (will create new client):", findClientError);
-        } else {
-          clientId = clients?.[0]?.id ?? null;
+          if (findClientError) {
+            console.warn("Client lookup failed (will create new client):", findClientError);
+          } else {
+            clientId = existingId ?? null;
+          }
         }
       }
 
@@ -275,31 +276,23 @@ export default function Checkout() {
 
         if (clientError) throw clientError;
       } else {
-        // Update existing client with latest info from this booking
-        const updatePayload: Record<string, unknown> = {
-          first_name: customerData.firstName,
-          last_name: customerData.lastName,
-          phone: customerData.phone,
-          address: customerData.address || null,
-          city: customerData.city || null,
-          country: customerData.country || null,
-          communication_preference: customerData.communicationPreference || "email",
-        };
-
-        if (customerData.driverLicenseNumber) {
-          updatePayload.driver_license_number = customerData.driverLicenseNumber;
-        }
-        if (customerData.driverLicenseExpiry) {
-          updatePayload.driver_license_expiry = customerData.driverLicenseExpiry.toISOString().split("T")[0];
-        }
-        if (driverLicenseImageUrl) {
-          updatePayload.driver_license_image_url = driverLicenseImageUrl;
-        }
-
-        const { error: updateError } = await supabase
-          .from("clients")
-          .update(updatePayload)
-          .eq("id", clientId);
+        // Update existing client with latest info from this booking using secure RPC
+        const { error: updateError } = await supabase.rpc("public_update_client_booking", {
+          _client_id: clientId,
+          _tenant_id: tenantId!,
+          _first_name: customerData.firstName,
+          _last_name: customerData.lastName,
+          _phone: customerData.phone,
+          _address: customerData.address || null,
+          _city: customerData.city || null,
+          _country: customerData.country || null,
+          _communication_preference: customerData.communicationPreference || "email",
+          _driver_license_number: customerData.driverLicenseNumber || null,
+          _driver_license_expiry: customerData.driverLicenseExpiry
+            ? customerData.driverLicenseExpiry.toISOString().split("T")[0]
+            : null,
+          _driver_license_image_url: driverLicenseImageUrl,
+        });
 
         if (updateError) {
           console.warn("Failed to update existing client:", updateError);
