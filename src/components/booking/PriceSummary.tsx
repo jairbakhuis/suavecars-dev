@@ -14,6 +14,9 @@ interface PriceSummaryProps {
   showDeposit?: boolean;
   weeklyRate?: number | null;
   monthlyRate?: number | null;
+  couponDiscount?: number;
+  couponLabel?: string;
+  freeDaysApplied?: number;
 }
 
 export function PriceSummary({
