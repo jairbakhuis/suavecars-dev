@@ -91,7 +91,6 @@ export default function Checkout() {
   const { data: locations } = usePublicLocations();
   const { data: isAvailable } = useVehicleAvailability(vehicleId || undefined, pickupDate, returnDate);
   const { data: settings = [] } = useBusinessSettings();
-  const { data: tenantPublicInfo } = useTenantPublicInfo();
   const [isPayNowLoading, setIsPayNowLoading] = useState(false);
 
   const depositEnabled = settings.find((s) => s.key === "deposit_enabled")?.value === "true";
