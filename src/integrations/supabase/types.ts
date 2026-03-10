@@ -547,6 +547,8 @@ export type Database = {
           max_discount_cap: number | null
           min_order_value: number | null
           min_rental_days: number | null
+          rental_period_end: string | null
+          rental_period_start: string | null
           tenant_id: string
           updated_at: string
           usage_count: number
@@ -571,6 +573,8 @@ export type Database = {
           max_discount_cap?: number | null
           min_order_value?: number | null
           min_rental_days?: number | null
+          rental_period_end?: string | null
+          rental_period_start?: string | null
           tenant_id: string
           updated_at?: string
           usage_count?: number
@@ -595,6 +599,8 @@ export type Database = {
           max_discount_cap?: number | null
           min_order_value?: number | null
           min_rental_days?: number | null
+          rental_period_end?: string | null
+          rental_period_start?: string | null
           tenant_id?: string
           updated_at?: string
           usage_count?: number

@@ -57,6 +57,9 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
   const [codeError, setCodeError] = useState("");
   const [freeDayMode, setFreeDayMode] = useState<FreeDayMode>("one_time");
   const [freeDayMinimumDays, setFreeDayMinimumDays] = useState("3");
+  const [hasRentalPeriod, setHasRentalPeriod] = useState(false);
+  const [rentalPeriodStart, setRentalPeriodStart] = useState("");
+  const [rentalPeriodEnd, setRentalPeriodEnd] = useState("");
 
   // Populate form when editing
   useEffect(() => {
@@ -78,6 +81,9 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
       setMinOrderValue(coupon.min_order_value ? String(coupon.min_order_value) : "");
       setFreeDayMode(coupon.free_day_mode || "one_time");
       setFreeDayMinimumDays(coupon.free_day_minimum_days ? String(coupon.free_day_minimum_days) : "3");
+      setHasRentalPeriod(!!(coupon.rental_period_start || coupon.rental_period_end));
+      setRentalPeriodStart(coupon.rental_period_start || "");
+      setRentalPeriodEnd(coupon.rental_period_end || "");
       if (coupon.min_rental_days || coupon.min_order_value) setAdvancedOpen(true);
     } else {
       resetForm();
@@ -104,6 +110,9 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
     setCodeError("");
     setFreeDayMode("one_time");
     setFreeDayMinimumDays("3");
+    setHasRentalPeriod(false);
+    setRentalPeriodStart("");
+    setRentalPeriodEnd("");
   };
 
   const handleCodeChange = (val: string) => {
@@ -136,8 +145,9 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
       if (isEditing && coupon && v < coupon.usage_count) return false;
     }
     if (hasExpiry && validFrom && validUntil && validUntil <= validFrom) return false;
+    if (hasRentalPeriod && rentalPeriodStart && rentalPeriodEnd && rentalPeriodEnd <= rentalPeriodStart) return false;
     return true;
-  }, [code, discountType, discountValue, conditionThreshold, conditionDiscountType, conditionDiscountValue, usageLimitType, usageLimit, hasExpiry, validFrom, validUntil, isEditing, coupon, freeDayMinimumDays]);
+  }, [code, discountType, discountValue, conditionThreshold, conditionDiscountType, conditionDiscountValue, usageLimitType, usageLimit, hasExpiry, validFrom, validUntil, isEditing, coupon, freeDayMinimumDays, hasRentalPeriod, rentalPeriodStart, rentalPeriodEnd]);
 
   const handleSubmit = async () => {
     const payload: CouponInsert = {
@@ -158,6 +168,8 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
       is_active: true,
       free_day_mode: discountType === "free_day" ? freeDayMode : null,
       free_day_minimum_days: discountType === "free_day" ? parseInt(freeDayMinimumDays) || 3 : null,
+      rental_period_start: hasRentalPeriod && rentalPeriodStart ? rentalPeriodStart : null,
+      rental_period_end: hasRentalPeriod && rentalPeriodEnd ? rentalPeriodEnd : null,
     };
 
     try {
@@ -567,6 +579,40 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
             )}
           </div>
 
+          <Separator />
+
+          {/* Section D2: Rental Period Restriction */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label className="text-base font-semibold">Applicable Rental Period</Label>
+                <p className="text-xs text-muted-foreground mt-0.5">Restrict coupon to rentals within specific dates</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">Restrict by rental dates</span>
+                <Switch checked={hasRentalPeriod} onCheckedChange={setHasRentalPeriod} />
+              </div>
+            </div>
+            {hasRentalPeriod && (
+              <div className="grid gap-3 sm:grid-cols-2 pl-1">
+                <div className="space-y-1.5">
+                  <Label>Rentals Starting From</Label>
+                  <Input type="date" value={rentalPeriodStart} onChange={(e) => setRentalPeriodStart(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Rentals Ending By</Label>
+                  <Input type="date" value={rentalPeriodEnd} onChange={(e) => setRentalPeriodEnd(e.target.value)} />
+                </div>
+                {rentalPeriodStart && rentalPeriodEnd && rentalPeriodEnd <= rentalPeriodStart && (
+                  <p className="text-sm text-destructive sm:col-span-2">End date must be after start date</p>
+                )}
+                <p className="text-xs text-muted-foreground sm:col-span-2">
+                  Only rentals whose dates fall within this window can use this coupon. This is separate from the coupon's own validity period above.
+                </p>
+              </div>
+            )}
+          </div>
+
           {/* Section E: Advanced Restrictions */}
           <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
             <CollapsibleTrigger asChild>
@@ -621,6 +667,11 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
             </div>
             <p className="text-sm font-medium">{previewDiscount}</p>
             <p className="text-xs text-muted-foreground">{previewValidity}</p>
+            {hasRentalPeriod && (rentalPeriodStart || rentalPeriodEnd) && (
+              <p className="text-xs text-muted-foreground">
+                Rentals: {rentalPeriodStart && rentalPeriodEnd ? `${rentalPeriodStart} – ${rentalPeriodEnd}` : rentalPeriodStart ? `From ${rentalPeriodStart}` : `Until ${rentalPeriodEnd}`}
+              </p>
+            )}
             <p className="text-xs text-muted-foreground">
               {previewUsage}
               {previewRestrictions && ` · ${previewRestrictions}`}

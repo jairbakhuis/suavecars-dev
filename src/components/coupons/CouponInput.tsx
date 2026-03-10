@@ -13,6 +13,8 @@ interface CouponInputProps {
   subtotal: number;
   rentalDays: number;
   dailyRate?: number;
+  rentalStartDate?: string;
+  rentalEndDate?: string;
   onApply: (result: CouponValidationResult) => void;
   onRemove: () => void;
   appliedCoupon: CouponValidationResult | null;
@@ -28,6 +30,8 @@ export function CouponInput({
   subtotal,
   rentalDays,
   dailyRate = 0,
+  rentalStartDate,
+  rentalEndDate,
   onApply,
   onRemove,
   appliedCoupon,
@@ -57,6 +61,8 @@ export function CouponInput({
             subtotal,
             rental_days: rentalDays,
             daily_rate: dailyRate,
+            rental_start_date: rentalStartDate,
+            rental_end_date: rentalEndDate,
           },
         });
         if (fnError) throw fnError;
@@ -80,7 +86,7 @@ export function CouponInput({
 
         const result = validateCoupon(
           couponData as unknown as CouponRecord | null,
-          { subtotal, rental_days: rentalDays, daily_rate: dailyRate }
+          { subtotal, rental_days: rentalDays, daily_rate: dailyRate, rental_start_date: rentalStartDate, rental_end_date: rentalEndDate }
         );
 
         if (result.valid) {
