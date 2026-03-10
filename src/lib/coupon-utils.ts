@@ -30,6 +30,8 @@ export interface OrderDetails {
   subtotal: number;
   rental_days: number;
   daily_rate?: number;
+  rental_start_date?: string;
+  rental_end_date?: string;
 }
 
 export interface CouponValidationResult {
