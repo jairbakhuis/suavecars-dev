@@ -382,6 +382,8 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
                 subtotal={subtotal + discountAmount}
                 rentalDays={rentalDays}
                 dailyRate={dailyRate}
+                rentalStartDate={state.start_date ? format(state.start_date, "yyyy-MM-dd") : undefined}
+                rentalEndDate={state.end_date ? format(state.end_date, "yyyy-MM-dd") : undefined}
                 appliedCoupon={state.appliedCoupon}
                 onApply={(result) => setState((prev) => ({ ...prev, appliedCoupon: result }))}
                 onRemove={() => setState((prev) => ({ ...prev, appliedCoupon: null }))}

@@ -837,6 +837,8 @@ export default function Checkout() {
                       })()}
                       rentalDays={days}
                       dailyRate={vehicle.car_model?.daily_rate || 0}
+                      rentalStartDate={pickupDate ? pickupDate.toISOString().split("T")[0] : undefined}
+                      rentalEndDate={returnDate ? returnDate.toISOString().split("T")[0] : undefined}
                       appliedCoupon={appliedCoupon}
                       onApply={setAppliedCoupon}
                       onRemove={() => setAppliedCoupon(null)}
