@@ -102,6 +102,8 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
     setMinOrderValue("");
     setAdvancedOpen(false);
     setCodeError("");
+    setFreeDayMode("one_time");
+    setFreeDayMinimumDays("3");
   };
 
   const handleCodeChange = (val: string) => {
