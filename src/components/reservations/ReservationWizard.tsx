@@ -239,6 +239,17 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         biller_address: state.has_separate_biller ? state.biller_address || null : null,
       });
 
+      // Save DOB to reservation and update client if needed
+      if (state.date_of_birth) {
+        await supabase.from("reservations").update({ date_of_birth: state.date_of_birth }).eq("id", reservation.id);
+        
+        // Update client DOB if not already set
+        const client = clients.find(c => c.id === state.client_id);
+        if (client && !client.date_of_birth) {
+          await supabase.from("clients").update({ date_of_birth: state.date_of_birth }).eq("id", client.id);
+        }
+      }
+
       // 2. Increment coupon usage if applied
       if (state.appliedCoupon?.valid && state.appliedCoupon.coupon_id) {
         try {
