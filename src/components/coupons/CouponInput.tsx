@@ -56,6 +56,7 @@ export function CouponInput({
             tenant_id: tenantId,
             subtotal,
             rental_days: rentalDays,
+            daily_rate: dailyRate,
           },
         });
         if (fnError) throw fnError;
