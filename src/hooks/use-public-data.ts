@@ -4,6 +4,8 @@ import { useTenant } from "@/contexts/TenantContext";
 import type { Tables } from "@/integrations/supabase/types";
 import { getBufferedEndTime } from "@/lib/buffer-utils";
 
+type AvailabilityRow = { id?: string; vehicle_id?: string; start_date: string; end_date: string };
+
 // Type for vehicle with joined car model (used by public views)
 type PublicVehicle = {
   id: string;
