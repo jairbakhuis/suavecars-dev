@@ -416,6 +416,67 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
                   )}
                 </>
               )}
+
+              {discountType === "free_day" && (
+                <>
+                  <div className="space-y-3">
+                    <Label>Free Day Mode</Label>
+                    <div className="grid gap-2">
+                      {([
+                        { value: "one_time" as const, title: "One free day (once per booking)", desc: "Customer gets exactly 1 free day regardless of duration" },
+                        { value: "recurring" as const, title: "Recurring free day", desc: "One free day for every X days booked" },
+                      ]).map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setFreeDayMode(opt.value)}
+                          className={cn(
+                            "flex flex-col items-start gap-0.5 rounded-lg border p-3 text-left transition-colors",
+                            freeDayMode === opt.value
+                              ? "border-primary bg-primary/5 ring-1 ring-primary"
+                              : "hover:bg-muted/50"
+                          )}
+                        >
+                          <span className="font-medium text-sm">{opt.title}</span>
+                          <span className="text-xs text-muted-foreground">{opt.desc}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Minimum Days Required</Label>
+                    <Input
+                      type="number"
+                      min={2}
+                      value={freeDayMinimumDays}
+                      onChange={(e) => setFreeDayMinimumDays(e.target.value)}
+                      placeholder="3"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {freeDayMode === "recurring"
+                        ? `For every ${freeDayMinimumDays || "X"} days booked, 1 day is free`
+                        : `Customer must book at least ${freeDayMinimumDays || "X"} days to get 1 free day`}
+                    </p>
+                  </div>
+                  {freeDayMinimumDays && parseInt(freeDayMinimumDays) >= 2 && (
+                    <div className="rounded-lg bg-primary/5 border border-primary/20 p-3 space-y-1">
+                      <p className="text-sm font-medium text-primary">Preview Examples:</p>
+                      {freeDayMode === "one_time" ? (
+                        <>
+                          <p className="text-xs text-muted-foreground">Book {freeDayMinimumDays} days → pay for {parseInt(freeDayMinimumDays) - 1}</p>
+                          <p className="text-xs text-muted-foreground">Book {parseInt(freeDayMinimumDays) * 2} days → pay for {parseInt(freeDayMinimumDays) * 2 - 1}</p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-xs text-muted-foreground">Book {freeDayMinimumDays} days → pay for {parseInt(freeDayMinimumDays) - 1} (1 free)</p>
+                          <p className="text-xs text-muted-foreground">Book {parseInt(freeDayMinimumDays) * 2} days → pay for {parseInt(freeDayMinimumDays) * 2 - 2} (2 free)</p>
+                          <p className="text-xs text-muted-foreground">Book {parseInt(freeDayMinimumDays) * 3} days → pay for {parseInt(freeDayMinimumDays) * 3 - 3} (3 free)</p>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           </div>
 
