@@ -45,7 +45,8 @@ export function PriceSummary({
   const extrasTotal = extras.reduce((sum, extra) => sum + extra.price, 0);
   const locationFees = pickupFee + dropoffFee;
   const subtotal = rentalTotal + extrasTotal + locationFees;
-  const taxResult = calculateTax(subtotal, taxRate, ratesIncludeTax);
+  const subtotalAfterDiscount = subtotal - couponDiscount;
+  const taxResult = calculateTax(subtotalAfterDiscount, taxRate, ratesIncludeTax);
   const taxAmount = taxResult.taxAmount;
   const total = taxResult.total;
 
