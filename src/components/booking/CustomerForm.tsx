@@ -296,49 +296,56 @@ export function CustomerForm({ onSubmit, defaultValues, children, minimumAge = n
           <FormField
             control={form.control}
             name="dateOfBirth"
-            render={({ field }) => (
-              <FormItem className="flex flex-col">
-                <FormLabel>
-                  {t("booking.customerForm.dateOfBirth", "Date of Birth")}
-                  {minimumAge && minimumAge > 0 ? " *" : ""}
-                </FormLabel>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <FormControl>
-                      <Button
-                        variant="outline"
-                        className={cn(
-                          "w-full md:w-[280px] pl-3 text-left font-normal",
-                          !field.value && "text-muted-foreground"
-                        )}
-                      >
-                        {field.value ? (
-                          format(field.value, "PPP")
-                        ) : (
-                          <span>{t("booking.customerForm.pickDateOfBirth", "Select your date of birth")}</span>
-                        )}
-                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                      </Button>
-                    </FormControl>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={field.value ?? undefined}
-                      onSelect={field.onChange}
-                      disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
-                      initialFocus
-                      defaultMonth={field.value ?? new Date(new Date().getFullYear() - 25, 0, 1)}
-                      className={cn("p-3 pointer-events-auto")}
-                      captionLayout="dropdown-buttons"
-                      fromYear={1930}
-                      toYear={new Date().getFullYear()}
-                    />
-                  </PopoverContent>
-                </Popover>
-                <FormMessage />
-              </FormItem>
-            )}
+            render={({ field }) => {
+              const inlineAgeError = field.value ? validateMinimumAge(field.value, minimumAge) : null;
+              return (
+                <FormItem className="flex flex-col">
+                  <FormLabel>
+                    {t("booking.customerForm.dateOfBirth", "Date of Birth")}
+                    {minimumAge && minimumAge > 0 ? " *" : ""}
+                  </FormLabel>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <FormControl>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            "w-full md:w-[280px] pl-3 text-left font-normal",
+                            !field.value && "text-muted-foreground",
+                            inlineAgeError && "border-destructive"
+                          )}
+                        >
+                          {field.value ? (
+                            format(field.value, "PPP")
+                          ) : (
+                            <span>{t("booking.customerForm.pickDateOfBirth", "Select your date of birth")}</span>
+                          )}
+                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                        </Button>
+                      </FormControl>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={field.value ?? undefined}
+                        onSelect={field.onChange}
+                        disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
+                        initialFocus
+                        defaultMonth={field.value ?? new Date(new Date().getFullYear() - 25, 0, 1)}
+                        className={cn("p-3 pointer-events-auto")}
+                        captionLayout="dropdown-buttons"
+                        fromYear={1930}
+                        toYear={new Date().getFullYear()}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  {inlineAgeError && (
+                    <p className="text-sm font-medium text-destructive">{inlineAgeError}</p>
+                  )}
+                  <FormMessage />
+                </FormItem>
+              );
+            }}
           />
         </div>
 
