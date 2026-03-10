@@ -667,6 +667,11 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
             </div>
             <p className="text-sm font-medium">{previewDiscount}</p>
             <p className="text-xs text-muted-foreground">{previewValidity}</p>
+            {hasRentalPeriod && (rentalPeriodStart || rentalPeriodEnd) && (
+              <p className="text-xs text-muted-foreground">
+                Rentals: {rentalPeriodStart && rentalPeriodEnd ? `${rentalPeriodStart} – ${rentalPeriodEnd}` : rentalPeriodStart ? `From ${rentalPeriodStart}` : `Until ${rentalPeriodEnd}`}
+              </p>
+            )}
             <p className="text-xs text-muted-foreground">
               {previewUsage}
               {previewRestrictions && ` · ${previewRestrictions}`}
