@@ -184,10 +184,9 @@ export function useVehicleAvailability(
       fetchStart.setDate(fetchStart.getDate() - 2); // 2 days before to catch buffered reservations
 
       const { data: reservations, error } = await supabase
-        .from("reservations")
+        .from("reservations_availability" as any)
         .select("id, start_date, end_date")
         .eq("vehicle_id", vehicleId)
-        .not("status", "in", '("cancelled","completed")')
         .or(`and(start_date.lte.${end.toISOString()},end_date.gte.${fetchStart.toISOString()})`);
 
       if (error) throw error;
