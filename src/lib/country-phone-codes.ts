@@ -13,6 +13,7 @@ export const countryPhoneCodes: CountryPhoneCode[] = [
   { country: "Antigua and Barbuda", code: "+1268", flag: "🇦🇬" },
   { country: "Argentina", code: "+54", flag: "🇦🇷" },
   { country: "Armenia", code: "+374", flag: "🇦🇲" },
+  { country: "Aruba", code: "+297", flag: "🇦🇼" },
   { country: "Australia", code: "+61", flag: "🇦🇺" },
   { country: "Austria", code: "+43", flag: "🇦🇹" },
   { country: "Azerbaijan", code: "+994", flag: "🇦🇿" },
