@@ -206,6 +206,7 @@ Deno.serve(async (req) => {
     // Calculate discount
     let discountAmount = 0;
     let discountLabel = "";
+    let freeDaysApplied = 0;
 
     if (coupon.discount_type === "percentage") {
       discountAmount = orderSubtotal * (coupon.discount_value / 100);
@@ -226,6 +227,28 @@ Deno.serve(async (req) => {
       } else {
         discountAmount = coupon.condition_discount_value;
         discountLabel = `$${coupon.condition_discount_value} off`;
+      }
+    } else if (coupon.discount_type === "free_day") {
+      const minDays = coupon.free_day_minimum_days || 3;
+
+      if (days < minDays) {
+        return new Response(
+          JSON.stringify({
+            valid: false,
+            message: `This coupon requires a minimum of ${minDays} days.`,
+          }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (coupon.free_day_mode === "recurring") {
+        freeDaysApplied = Math.floor(days / minDays);
+        discountAmount = freeDaysApplied * dayRate;
+        discountLabel = `${freeDaysApplied} free day${freeDaysApplied !== 1 ? "s" : ""} applied`;
+      } else {
+        freeDaysApplied = 1;
+        discountAmount = dayRate;
+        discountLabel = "1 free day applied";
       }
     }
 
