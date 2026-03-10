@@ -57,6 +57,9 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
   const [codeError, setCodeError] = useState("");
   const [freeDayMode, setFreeDayMode] = useState<FreeDayMode>("one_time");
   const [freeDayMinimumDays, setFreeDayMinimumDays] = useState("3");
+  const [hasRentalPeriod, setHasRentalPeriod] = useState(false);
+  const [rentalPeriodStart, setRentalPeriodStart] = useState("");
+  const [rentalPeriodEnd, setRentalPeriodEnd] = useState("");
 
   // Populate form when editing
   useEffect(() => {
