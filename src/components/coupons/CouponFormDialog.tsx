@@ -110,6 +110,9 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
     setCodeError("");
     setFreeDayMode("one_time");
     setFreeDayMinimumDays("3");
+    setHasRentalPeriod(false);
+    setRentalPeriodStart("");
+    setRentalPeriodEnd("");
   };
 
   const handleCodeChange = (val: string) => {
