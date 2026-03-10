@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
     }
 
     // Validate action (default)
-    const { code, tenant_id, subtotal, rental_days } = body;
+    const { code, tenant_id, subtotal, rental_days, daily_rate } = body;
 
     if (!code || !tenant_id) {
       return new Response(
