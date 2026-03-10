@@ -257,11 +257,12 @@ export function useCarModelAvailability(
         .in("vehicle_id", vehicleIds)
         .or(`and(start_date.lte.${end.toISOString()},end_date.gte.${fetchStart.toISOString()})`);
       if (resError) throw resError;
+      const resRows = (reservations || []) as unknown as AvailabilityRow[];
 
       // For each vehicle, check if any reservation (with buffer) conflicts
       const unavailableVehicleIds = new Set<string>();
       for (const vehicle of (vehicles as any[])) {
-        const vehicleReservations = (reservations || []).filter(r => r.vehicle_id === vehicle.id);
+        const vehicleReservations = resRows.filter(r => r.vehicle_id === vehicle.id);
         const hasConflict = vehicleReservations.some(res => {
           const resStart = new Date(res.start_date);
           const resEnd = new Date(res.end_date);
