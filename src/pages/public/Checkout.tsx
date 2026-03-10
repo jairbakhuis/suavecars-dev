@@ -271,6 +271,9 @@ export default function Checkout() {
           ? customerData.driverLicenseExpiry.toISOString().split("T")[0]
           : null,
         driver_license_image_url: driverLicenseImageUrl,
+        date_of_birth: customerData.dateOfBirth
+          ? (customerData.dateOfBirth instanceof Date ? customerData.dateOfBirth.toISOString().split("T")[0] : customerData.dateOfBirth)
+          : null,
         ...(tenantId ? { tenant_id: tenantId } : {}),
       });
 
