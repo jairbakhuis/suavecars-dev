@@ -145,6 +145,8 @@ export function GeneralSettingsTab() {
     const cribSetting = settings?.find((s) => s.key === "company_crib");
     if (cribSetting) setCribNumber(cribSetting.value);
 
+    const minAgeSetting = settings?.find((s) => s.key === "minimum_age");
+    if (minAgeSetting) setMinimumAge(minAgeSetting.value);
 
     const langSetting = settings?.find((s) => s.key === "website_language");
     if (langSetting?.value && langSetting.value !== i18n.language) {
