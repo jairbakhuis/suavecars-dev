@@ -167,6 +167,7 @@ Deno.serve(async (req) => {
 
     const orderSubtotal = subtotal || 0;
     const days = rental_days || 0;
+    const dayRate = daily_rate || 0;
 
     if (coupon.min_order_value !== null && orderSubtotal < coupon.min_order_value) {
       return new Response(
