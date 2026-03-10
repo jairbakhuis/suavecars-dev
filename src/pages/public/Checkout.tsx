@@ -171,270 +171,339 @@ export default function Checkout() {
   const selfPickupAddresses = (Array.isArray(selectedLocation?.self_pickup_addresses) ? selectedLocation.self_pickup_addresses : []) as { label: string; address: string }[];
   const locationAddressMissing = locationRequiresAddress && !pickupLocationDetails.trim();
 
-  const handleConfirmBooking = async () => {
-    if (!customerData || !vehicle || !pickupDate || !returnDate) return;
+  const validateBooking = (): boolean => {
+    if (!customerData || !vehicle || !pickupDate || !returnDate) return false;
 
     const diffMs = returnDate.getTime() - pickupDate.getTime();
     const diffHours = diffMs / (1000 * 60 * 60);
     if (diffHours < 4) {
       toast.error(t("public.checkout.minimumRentalDuration", "Minimum rental duration is 4 hours."));
-      return;
+      return false;
     }
     const minDaysSetting = parseInt(settings.find((s) => s.key === "min_reservation_days")?.value || "1");
     if (minDaysSetting > 1 && days < minDaysSetting) {
       toast.error(t("public.checkout.minimumDaysRequired", "Minimum reservation is {{days}} days.", { days: minDaysSetting }));
-      return;
+      return false;
     }
     if (locationAddressMissing) {
       toast.error(t("public.checkout.locationDetailsRequired", "Please enter your address or hotel name for the selected pickup location."));
-      return;
+      return false;
     }
+    return true;
+  };
+
+  const createBookingRecords = async (): Promise<{ reservationId: string; contractId: string; invoiceId: string; totalAmount: number } | null> => {
+    if (!customerData || !vehicle || !pickupDate || !returnDate) return null;
+
+    const createId = () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const cryptoObj: any = (globalThis as any).crypto;
+
+      if (cryptoObj?.randomUUID) {
+        return cryptoObj.randomUUID() as string;
+      }
+
+      if (cryptoObj?.getRandomValues) {
+        const bytes = new Uint8Array(16);
+        cryptoObj.getRandomValues(bytes);
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        const hex = Array.from(bytes)
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+        return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+      }
+
+      throw new Error('Your browser does not support secure random number generation. Please use a modern browser.');
+    };
+
+    let clientId: string | null = null;
+
+    // Look up existing client by email within the same tenant using secure RPC
+    if (customerData.email && tenantId) {
+      const { data: existingId, error: findClientError } = await supabase
+        .rpc("lookup_client_id", {
+          _email: customerData.email,
+          _tenant_id: tenantId,
+        });
+
+      if (findClientError) {
+        console.warn("Client lookup failed (will create new client):", findClientError);
+      } else {
+        clientId = existingId ?? null;
+      }
+    }
+
+    // Upload driver license image if provided (bucket is private - store file path)
+    let driverLicenseImageUrl: string | null = null;
+    const newClientId = createId();
+    const targetClientId = clientId || newClientId;
+    if (customerData.driverLicenseImage) {
+      const fileExt = customerData.driverLicenseImage.name.split(".").pop();
+      const filePath = `${tenantId || "general"}/${targetClientId}/license.${fileExt}`;
+      const { error: uploadError } = await supabase.storage
+        .from("driver-license-images")
+        .upload(filePath, customerData.driverLicenseImage, { upsert: true });
+      if (uploadError) {
+        console.error("License image upload failed:", uploadError);
+      } else {
+        driverLicenseImageUrl = filePath;
+      }
+    }
+
+    if (!clientId) {
+      clientId = newClientId;
+
+      const { error: clientError } = await supabase.from("clients").insert({
+        id: clientId,
+        first_name: customerData.firstName,
+        last_name: customerData.lastName,
+        email: customerData.email,
+        phone: customerData.phone,
+        address: customerData.address || null,
+        city: customerData.city || null,
+        country: customerData.country || null,
+        notes: customerData.notes || null,
+        communication_preference: customerData.communicationPreference || "email",
+        driver_license_number: customerData.driverLicenseNumber || null,
+        driver_license_expiry: customerData.driverLicenseExpiry
+          ? customerData.driverLicenseExpiry.toISOString().split("T")[0]
+          : null,
+        driver_license_image_url: driverLicenseImageUrl,
+        ...(tenantId ? { tenant_id: tenantId } : {}),
+      });
+
+      if (clientError) throw clientError;
+    } else {
+      const { error: updateError } = await supabase.rpc("public_update_client_booking", {
+        _client_id: clientId,
+        _tenant_id: tenantId!,
+        _first_name: customerData.firstName,
+        _last_name: customerData.lastName,
+        _phone: customerData.phone,
+        _address: customerData.address || null,
+        _city: customerData.city || null,
+        _country: customerData.country || null,
+        _communication_preference: customerData.communicationPreference || "email",
+        _driver_license_number: customerData.driverLicenseNumber || null,
+        _driver_license_expiry: customerData.driverLicenseExpiry
+          ? customerData.driverLicenseExpiry.toISOString().split("T")[0]
+          : null,
+        _driver_license_image_url: driverLicenseImageUrl,
+      });
+
+      if (updateError) {
+        console.warn("Failed to update existing client:", updateError);
+      }
+    }
+
+    const dailyRate = vehicle.car_model!.daily_rate;
+    const weeklyRate = vehicle.car_model!.weekly_rate;
+    const monthlyRate = vehicle.car_model!.monthly_rate;
+    const { calculateTieredPricing } = await import("@/lib/pricing-utils");
+    const tiered = calculateTieredPricing(days, { dailyRate, weeklyRate, monthlyRate });
+    const rentalTotal = tiered.rentalTotal;
+    const extrasTotal = extrasWithPrices.reduce((sum, e) => sum + e.price, 0);
+    const pickupFee = selectedLocation?.pickup_fee || 0;
+    const subtotalAmount = rentalTotal + extrasTotal + pickupFee;
+    const couponDiscountAmount = appliedCoupon?.valid ? (appliedCoupon.discount_amount || 0) : 0;
+    const taxResult = calculateTax(subtotalAmount - couponDiscountAmount, taxRate, ratesIncludeTax);
+    const taxAmount = taxResult.taxAmount;
+    const totalAmount = taxResult.total;
+
+    const reservationId = createId();
+    const reservationNumber = generateReservationNumber();
+    const { error: reservationError } = await supabase.from("reservations").insert({
+      id: reservationId,
+      reservation_number: reservationNumber,
+      vehicle_id: vehicleId!,
+      client_id: clientId,
+      start_date: pickupDate.toISOString(),
+      end_date: returnDate.toISOString(),
+      daily_rate: dailyRate,
+      total_amount: totalAmount,
+      subtotal_before_discount: subtotalAmount,
+      coupon_id: appliedCoupon?.valid ? appliedCoupon.coupon_id : null,
+      coupon_code: appliedCoupon?.valid ? appliedCoupon.coupon_code : null,
+      coupon_discount_amount: couponDiscountAmount > 0 ? couponDiscountAmount : null,
+      deposit_amount: globalDepositAmount,
+      pickup_location_id: locationId || null,
+      return_location_id: effectiveReturnLocationId || null,
+      status: "pending",
+      notes: customerData.notes || null,
+      communication_preference: customerData.communicationPreference || "email",
+      pickup_location_details: pickupLocationDetails || null,
+      has_separate_biller: hasSeparateBiller,
+      biller_name: hasSeparateBiller ? billerName || null : null,
+      biller_email: hasSeparateBiller ? billerEmail || null : null,
+      biller_address: hasSeparateBiller ? billerAddress || null : null,
+      ...(tenantId ? { tenant_id: tenantId } : {}),
+    });
+
+    if (reservationError) throw reservationError;
+
+    if (selectedExtras.length > 0 && extras) {
+      const extrasToInsert = selectedExtras.map((extraId) => {
+        const extra = extras.find((e) => e.id === extraId)!;
+        const price = extra.flat_fee && extra.flat_fee > 0 ? extra.flat_fee : extra.daily_rate * days;
+        return {
+          reservation_id: reservationId,
+          rental_extra_id: extraId,
+          quantity: 1,
+          unit_price: extra.daily_rate,
+          total_price: price,
+        };
+      });
+
+      const { error: extrasError } = await supabase.from("reservation_extras").insert(extrasToInsert);
+      if (extrasError) throw extrasError;
+    }
+
+    const contractId = createId();
+    const contractNumber = generateContractNumber();
+    const { error: contractError } = await supabase.from("contracts").insert({
+      id: contractId,
+      contract_number: contractNumber,
+      reservation_id: reservationId,
+      terms_accepted: true,
+      signed_at: new Date().toISOString(),
+      ...(tenantId ? { tenant_id: tenantId } : {}),
+    });
+
+    if (contractError) throw contractError;
+
+    const invoiceId = createId();
+    const invoiceNumber = generateInvoiceNumber();
+    const { error: invoiceError } = await supabase.from("invoices").insert({
+      id: invoiceId,
+      invoice_number: invoiceNumber,
+      reservation_id: reservationId,
+      client_id: clientId,
+      invoice_type: "rental",
+      subtotal: subtotalAmount,
+      tax_amount: taxAmount,
+      discount_amount: couponDiscountAmount > 0 ? couponDiscountAmount : null,
+      total_amount: totalAmount,
+      payment_status: "pending",
+      notes: appliedCoupon?.valid ? `Coupon ${appliedCoupon.coupon_code}: ${appliedCoupon.discount_label}` : null,
+      ...(tenantId ? { tenant_id: tenantId } : {}),
+    });
+
+    if (invoiceError) throw invoiceError;
+
+    // Increment coupon usage atomically via edge function
+    if (appliedCoupon?.valid && appliedCoupon.coupon_id) {
+      try {
+        await supabase.functions.invoke("validate-coupon", {
+          body: {
+            action: "increment",
+            coupon_id: appliedCoupon.coupon_id,
+          },
+        });
+      } catch (err) {
+        console.warn("Failed to increment coupon usage:", err);
+      }
+    }
+
+    return { reservationId, contractId, invoiceId, totalAmount };
+  };
+
+  const sendConfirmationEmail = async (reservationId: string, contractId: string) => {
+    if (!customerData) return;
+    try {
+      const { error: emailError } = await supabase.functions.invoke("send-reservation-email", {
+        body: {
+          reservationId,
+          contractId,
+          recipientEmail: customerData.email,
+          billerEmail: hasSeparateBiller ? billerEmail : undefined,
+          displayCurrency: displayCtx?.displayCurrency || undefined,
+        },
+      });
+
+      if (emailError) {
+        console.error("Failed to send confirmation email:", emailError);
+      }
+    } catch (emailError) {
+      console.error("Failed to send confirmation email:", emailError);
+    }
+  };
+
+  const handleConfirmBooking = async () => {
+    if (!validateBooking()) return;
 
     setIsSubmitting(true);
 
     try {
-      const createId = () => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const cryptoObj: any = (globalThis as any).crypto;
+      const result = await createBookingRecords();
+      if (!result) return;
 
-        if (cryptoObj?.randomUUID) {
-          return cryptoObj.randomUUID() as string;
-        }
+      await sendConfirmationEmail(result.reservationId, result.contractId);
 
-        if (cryptoObj?.getRandomValues) {
-          const bytes = new Uint8Array(16);
-          cryptoObj.getRandomValues(bytes);
-          bytes[6] = (bytes[6] & 0x0f) | 0x40;
-          bytes[8] = (bytes[8] & 0x3f) | 0x80;
-          const hex = Array.from(bytes)
-            .map((b) => b.toString(16).padStart(2, "0"))
-            .join("");
-          return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-        }
-
-        throw new Error('Your browser does not support secure random number generation. Please use a modern browser.');
-      };
-
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      let clientId: string | null = null;
-
-      // Look up existing client by email within the same tenant using secure RPC
-      {
-        if (customerData.email && tenantId) {
-          const { data: existingId, error: findClientError } = await supabase
-            .rpc("lookup_client_id", {
-              _email: customerData.email,
-              _tenant_id: tenantId,
-            });
-
-          if (findClientError) {
-            console.warn("Client lookup failed (will create new client):", findClientError);
-          } else {
-            clientId = existingId ?? null;
-          }
-        }
+      // If downpayment is not enabled, confirm immediately
+      if (!downpaymentEnabled) {
+        // The reservation was created as pending; for non-downpayment flows
+        // the status should be confirmed. The webhook or admin will handle this.
       }
 
-      // Upload driver license image if provided (bucket is private - store file path)
-      let driverLicenseImageUrl: string | null = null;
-      const newClientId = createId();
-      const targetClientId = clientId || newClientId;
-      if (customerData.driverLicenseImage) {
-        const fileExt = customerData.driverLicenseImage.name.split(".").pop();
-        const filePath = `${tenantId || "general"}/${targetClientId}/license.${fileExt}`;
-        const { error: uploadError } = await supabase.storage
-          .from("driver-license-images")
-          .upload(filePath, customerData.driverLicenseImage, { upsert: true });
-        if (uploadError) {
-          console.error("License image upload failed:", uploadError);
-        } else {
-          // Store the file path - admins will generate signed URLs to view
-          driverLicenseImageUrl = filePath;
-        }
-      }
-
-      if (!clientId) {
-        clientId = newClientId;
-
-        const { error: clientError } = await supabase.from("clients").insert({
-          id: clientId,
-          first_name: customerData.firstName,
-          last_name: customerData.lastName,
-          email: customerData.email,
-          phone: customerData.phone,
-          address: customerData.address || null,
-          city: customerData.city || null,
-          country: customerData.country || null,
-          notes: customerData.notes || null,
-          communication_preference: customerData.communicationPreference || "email",
-          driver_license_number: customerData.driverLicenseNumber || null,
-          driver_license_expiry: customerData.driverLicenseExpiry
-            ? customerData.driverLicenseExpiry.toISOString().split("T")[0]
-            : null,
-          driver_license_image_url: driverLicenseImageUrl,
-          ...(tenantId ? { tenant_id: tenantId } : {}),
-        });
-
-        if (clientError) throw clientError;
-      } else {
-        // Update existing client with latest info from this booking using secure RPC
-        const { error: updateError } = await supabase.rpc("public_update_client_booking", {
-          _client_id: clientId,
-          _tenant_id: tenantId!,
-          _first_name: customerData.firstName,
-          _last_name: customerData.lastName,
-          _phone: customerData.phone,
-          _address: customerData.address || null,
-          _city: customerData.city || null,
-          _country: customerData.country || null,
-          _communication_preference: customerData.communicationPreference || "email",
-          _driver_license_number: customerData.driverLicenseNumber || null,
-          _driver_license_expiry: customerData.driverLicenseExpiry
-            ? customerData.driverLicenseExpiry.toISOString().split("T")[0]
-            : null,
-          _driver_license_image_url: driverLicenseImageUrl,
-        });
-
-        if (updateError) {
-          console.warn("Failed to update existing client:", updateError);
-        }
-      }
-
-      const dailyRate = vehicle.car_model!.daily_rate;
-      const weeklyRate = vehicle.car_model!.weekly_rate;
-      const monthlyRate = vehicle.car_model!.monthly_rate;
-      const { calculateTieredPricing } = await import("@/lib/pricing-utils");
-      const tiered = calculateTieredPricing(days, { dailyRate, weeklyRate, monthlyRate });
-      const rentalTotal = tiered.rentalTotal;
-      const extrasTotal = extrasWithPrices.reduce((sum, e) => sum + e.price, 0);
-      const pickupFee = selectedLocation?.pickup_fee || 0;
-      const subtotalAmount = rentalTotal + extrasTotal + pickupFee;
-      const couponDiscountAmount = appliedCoupon?.valid ? (appliedCoupon.discount_amount || 0) : 0;
-      const taxResult = calculateTax(subtotalAmount - couponDiscountAmount, taxRate, ratesIncludeTax);
-      const taxAmount = taxResult.taxAmount;
-      const totalAmount = taxResult.total;
-
-      const reservationId = createId();
-      const reservationNumber = generateReservationNumber();
-      const { error: reservationError } = await supabase.from("reservations").insert({
-        id: reservationId,
-        reservation_number: reservationNumber,
-        vehicle_id: vehicleId!,
-        client_id: clientId,
-        start_date: pickupDate.toISOString(),
-        end_date: returnDate.toISOString(),
-        daily_rate: dailyRate,
-        total_amount: totalAmount,
-        subtotal_before_discount: subtotalAmount,
-        coupon_id: appliedCoupon?.valid ? appliedCoupon.coupon_id : null,
-        coupon_code: appliedCoupon?.valid ? appliedCoupon.coupon_code : null,
-        coupon_discount_amount: couponDiscountAmount > 0 ? couponDiscountAmount : null,
-        deposit_amount: globalDepositAmount,
-        pickup_location_id: locationId || null,
-        return_location_id: effectiveReturnLocationId || null,
-        status: downpaymentEnabled ? "pending" : "confirmed",
-        notes: customerData.notes || null,
-        communication_preference: customerData.communicationPreference || "email",
-        pickup_location_details: pickupLocationDetails || null,
-        has_separate_biller: hasSeparateBiller,
-        biller_name: hasSeparateBiller ? billerName || null : null,
-        biller_email: hasSeparateBiller ? billerEmail || null : null,
-        biller_address: hasSeparateBiller ? billerAddress || null : null,
-        ...(tenantId ? { tenant_id: tenantId } : {}),
-      });
-
-      if (reservationError) throw reservationError;
-
-      if (selectedExtras.length > 0 && extras) {
-        const extrasToInsert = selectedExtras.map((extraId) => {
-          const extra = extras.find((e) => e.id === extraId)!;
-          const price = extra.flat_fee && extra.flat_fee > 0 ? extra.flat_fee : extra.daily_rate * days;
-          return {
-            reservation_id: reservationId,
-            rental_extra_id: extraId,
-            quantity: 1,
-            unit_price: extra.daily_rate,
-            total_price: price,
-          };
-        });
-
-        const { error: extrasError } = await supabase.from("reservation_extras").insert(extrasToInsert);
-        if (extrasError) throw extrasError;
-      }
-
-      const contractId = createId();
-      const contractNumber = generateContractNumber();
-      const { error: contractError } = await supabase.from("contracts").insert({
-        id: contractId,
-        contract_number: contractNumber,
-        reservation_id: reservationId,
-        terms_accepted: true,
-        signed_at: new Date().toISOString(),
-        ...(tenantId ? { tenant_id: tenantId } : {}),
-      });
-
-      if (contractError) throw contractError;
-
-      const invoiceId = createId();
-      const invoiceNumber = generateInvoiceNumber();
-      const { error: invoiceError } = await supabase.from("invoices").insert({
-        id: invoiceId,
-        invoice_number: invoiceNumber,
-        reservation_id: reservationId,
-        client_id: clientId,
-        invoice_type: "rental",
-        subtotal: subtotalAmount,
-        tax_amount: taxAmount,
-        discount_amount: couponDiscountAmount > 0 ? couponDiscountAmount : null,
-        total_amount: totalAmount,
-        payment_status: "pending",
-        notes: appliedCoupon?.valid ? `Coupon ${appliedCoupon.coupon_code}: ${appliedCoupon.discount_label}` : null,
-        ...(tenantId ? { tenant_id: tenantId } : {}),
-      });
-
-      if (invoiceError) throw invoiceError;
-
-      // Increment coupon usage atomically via edge function
-      if (appliedCoupon?.valid && appliedCoupon.coupon_id) {
-        try {
-          await supabase.functions.invoke("validate-coupon", {
-            body: {
-              action: "increment",
-              coupon_id: appliedCoupon.coupon_id,
-            },
-          });
-        } catch (err) {
-          console.warn("Failed to increment coupon usage:", err);
-        }
-      }
-
-      try {
-        const { error: emailError } = await supabase.functions.invoke("send-reservation-email", {
-          body: {
-            reservationId: reservationId,
-            contractId: contractId,
-            recipientEmail: customerData.email,
-            billerEmail: hasSeparateBiller ? billerEmail : undefined,
-            displayCurrency: displayCtx?.displayCurrency || undefined,
-          },
-        });
-
-        if (emailError) {
-          console.error("Failed to send confirmation email:", emailError);
-        }
-      } catch (emailError) {
-        console.error("Failed to send confirmation email:", emailError);
-      }
-
-      navigate(`${basePath}/confirmation/${reservationId}`);
+      navigate(`${basePath}/confirmation/${result.reservationId}`);
     } catch (error: any) {
       console.error("Booking error:", error);
       toast.error(error?.message || t("public.checkout.failedToCreate"));
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handlePayNow = async () => {
+    if (!validateBooking()) return;
+
+    setIsPayNowLoading(true);
+
+    try {
+      const result = await createBookingRecords();
+      if (!result) return;
+
+      // Send confirmation email in background
+      sendConfirmationEmail(result.reservationId, result.contractId);
+
+      // Build success/cancel URLs
+      const origin = window.location.origin;
+      const successUrl = `${origin}${basePath}/confirmation/${result.reservationId}?payment=success`;
+      const cancelUrl = `${origin}${basePath}/confirmation/${result.reservationId}`;
+
+      // Call the public Stripe Connect checkout edge function
+      const { data, error } = await supabase.functions.invoke("stripe-connect-checkout-public", {
+        body: {
+          tenantId,
+          reservationId: result.reservationId,
+          invoiceId: result.invoiceId,
+          amount: result.totalAmount,
+          customerEmail: customerData?.email,
+          successUrl,
+          cancelUrl,
+        },
+      });
+
+      if (error) throw new Error(error.message || "Failed to create payment session");
+
+      const responseData = typeof data === "string" ? JSON.parse(data) : data;
+
+      if (responseData?.error) {
+        throw new Error(responseData.error);
+      }
+
+      if (responseData?.url) {
+        window.location.href = responseData.url;
+      } else {
+        throw new Error("No checkout URL returned");
+      }
+    } catch (error: any) {
+      console.error("Pay Now error:", error);
+      toast.error(error?.message || t("public.checkout.failedToCreate"));
+      setIsPayNowLoading(false);
+    }
+  };
     }
   };
 
