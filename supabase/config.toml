@@ -17,3 +17,9 @@ verify_jwt = false
 
 [functions.stripe-connect-checkout]
 verify_jwt = false
+
+[functions.create-platform-checkout-public]
+verify_jwt = false
+
+[functions.stripe-connect-webhook]
+verify_jwt = false
