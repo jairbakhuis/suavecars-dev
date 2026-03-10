@@ -504,6 +504,13 @@ export type Database = {
             foreignKeyName: "contracts_reservation_id_fkey"
             columns: ["reservation_id"]
             isOneToOne: false
+            referencedRelation: "reservations_availability"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contracts_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
             referencedRelation: "reservations_public"
             referencedColumns: ["id"]
           },
@@ -761,6 +768,13 @@ export type Database = {
             foreignKeyName: "damage_reports_reservation_id_fkey"
             columns: ["reservation_id"]
             isOneToOne: false
+            referencedRelation: "reservations_availability"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "damage_reports_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
             referencedRelation: "reservations_public"
             referencedColumns: ["id"]
           },
@@ -965,6 +979,13 @@ export type Database = {
             columns: ["reservation_id"]
             isOneToOne: false
             referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations_availability"
             referencedColumns: ["id"]
           },
           {
@@ -1316,6 +1337,13 @@ export type Database = {
             foreignKeyName: "reminder_logs_reservation_id_fkey"
             columns: ["reservation_id"]
             isOneToOne: false
+            referencedRelation: "reservations_availability"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reminder_logs_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
             referencedRelation: "reservations_public"
             referencedColumns: ["id"]
           },
@@ -1441,6 +1469,13 @@ export type Database = {
             columns: ["reservation_id"]
             isOneToOne: false
             referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_extras_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations_availability"
             referencedColumns: ["id"]
           },
           {
@@ -2079,6 +2114,13 @@ export type Database = {
             foreignKeyName: "vehicle_inspections_reservation_id_fkey"
             columns: ["reservation_id"]
             isOneToOne: false
+            referencedRelation: "reservations_availability"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_inspections_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
             referencedRelation: "reservations_public"
             referencedColumns: ["id"]
           },
@@ -2574,6 +2616,62 @@ export type Database = {
           },
         ]
       }
+      reservations_availability: {
+        Row: {
+          end_date: string | null
+          id: string | null
+          start_date: string | null
+          status: Database["public"]["Enums"]["reservation_status"] | null
+          tenant_id: string | null
+          vehicle_id: string | null
+        }
+        Insert: {
+          end_date?: string | null
+          id?: string | null
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["reservation_status"] | null
+          tenant_id?: string | null
+          vehicle_id?: string | null
+        }
+        Update: {
+          end_date?: string | null
+          id?: string | null
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["reservation_status"] | null
+          tenant_id?: string | null
+          vehicle_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservations_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reservations_public: {
         Row: {
           client_id: string | null
@@ -2683,6 +2781,7 @@ export type Database = {
       }
       tenants_public: {
         Row: {
+          analytics_enabled: boolean | null
           custom_domain: string | null
           id: string | null
           logo_url: string | null
@@ -2690,8 +2789,12 @@ export type Database = {
           primary_color: string | null
           secondary_color: string | null
           slug: string | null
+          subscription_status:
+            | Database["public"]["Enums"]["subscription_status"]
+            | null
         }
         Insert: {
+          analytics_enabled?: boolean | null
           custom_domain?: string | null
           id?: string | null
           logo_url?: string | null
@@ -2699,8 +2802,12 @@ export type Database = {
           primary_color?: string | null
           secondary_color?: string | null
           slug?: string | null
+          subscription_status?:
+            | Database["public"]["Enums"]["subscription_status"]
+            | null
         }
         Update: {
+          analytics_enabled?: boolean | null
           custom_domain?: string | null
           id?: string | null
           logo_url?: string | null
@@ -2708,6 +2815,9 @@ export type Database = {
           primary_color?: string | null
           secondary_color?: string | null
           slug?: string | null
+          subscription_status?:
+            | Database["public"]["Enums"]["subscription_status"]
+            | null
         }
         Relationships: []
       }
@@ -2796,6 +2906,10 @@ export type Database = {
         Args: { _tenant_id: string; _user_id: string }
         Returns: boolean
       }
+      is_tenant_staff: {
+        Args: { _tenant_id: string; _user_id: string }
+        Returns: boolean
+      }
       is_vehicle_available: {
         Args: {
           _rental_end: string
@@ -2803,6 +2917,27 @@ export type Database = {
           _vehicle_id: string
         }
         Returns: boolean
+      }
+      lookup_client_id: {
+        Args: { _email: string; _tenant_id: string }
+        Returns: string
+      }
+      public_update_client_booking: {
+        Args: {
+          _address?: string
+          _city?: string
+          _client_id: string
+          _communication_preference?: string
+          _country?: string
+          _driver_license_expiry?: string
+          _driver_license_image_url?: string
+          _driver_license_number?: string
+          _first_name: string
+          _last_name: string
+          _phone: string
+          _tenant_id: string
+        }
+        Returns: undefined
       }
       user_has_tenant_access: { Args: { _tenant_id: string }; Returns: boolean }
     }

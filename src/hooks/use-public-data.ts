@@ -4,6 +4,8 @@ import { useTenant } from "@/contexts/TenantContext";
 import type { Tables } from "@/integrations/supabase/types";
 import { getBufferedEndTime } from "@/lib/buffer-utils";
 
+type AvailabilityRow = { id?: string; vehicle_id?: string; start_date: string; end_date: string };
+
 // Type for vehicle with joined car model (used by public views)
 type PublicVehicle = {
   id: string;
@@ -184,18 +186,17 @@ export function useVehicleAvailability(
       fetchStart.setDate(fetchStart.getDate() - 2); // 2 days before to catch buffered reservations
 
       const { data: reservations, error } = await supabase
-        .from("reservations")
+        .from("reservations_availability" as any)
         .select("id, start_date, end_date")
         .eq("vehicle_id", vehicleId)
-        .not("status", "in", '("cancelled","completed")')
         .or(`and(start_date.lte.${end.toISOString()},end_date.gte.${fetchStart.toISOString()})`);
 
       if (error) throw error;
-      
-      if (!reservations || reservations.length === 0) return true;
+      const rows = (reservations || []) as unknown as AvailabilityRow[];
+      if (rows.length === 0) return true;
       
       // Check with buffer applied
-      return !reservations.some(res => {
+      return !rows.some(res => {
         const resStart = new Date(res.start_date);
         const resEnd = new Date(res.end_date);
         const bufferedEnd = getBufferedEndTime(resEnd, bufferHours, closingTime, openingTime);
@@ -251,18 +252,17 @@ export function useCarModelAvailability(
 
       const vehicleIds = (vehicles as any[]).map(v => v.id);
       const { data: reservations, error: resError } = await supabase
-        .from("reservations")
+        .from("reservations_availability" as any)
         .select("vehicle_id, start_date, end_date")
         .in("vehicle_id", vehicleIds)
-        .not("status", "in", '("cancelled","completed")')
         .or(`and(start_date.lte.${end.toISOString()},end_date.gte.${fetchStart.toISOString()})`);
-
       if (resError) throw resError;
+      const resRows = (reservations || []) as unknown as AvailabilityRow[];
 
       // For each vehicle, check if any reservation (with buffer) conflicts
       const unavailableVehicleIds = new Set<string>();
       for (const vehicle of (vehicles as any[])) {
-        const vehicleReservations = (reservations || []).filter(r => r.vehicle_id === vehicle.id);
+        const vehicleReservations = resRows.filter(r => r.vehicle_id === vehicle.id);
         const hasConflict = vehicleReservations.some(res => {
           const resStart = new Date(res.start_date);
           const resEnd = new Date(res.end_date);
@@ -316,13 +316,12 @@ export function usePublicReservations(startDate?: Date, endDate?: Date) {
       end.setHours(23, 59, 59, 999);
 
       const { data, error } = await supabase
-        .from("reservations")
+        .from("reservations_availability" as any)
         .select("vehicle_id, start_date, end_date")
-        .not("status", "in", '("cancelled","completed")')
         .or(`and(start_date.lte.${end.toISOString()},end_date.gte.${start.toISOString()})`);
 
       if (error) throw error;
-      return data || [];
+      return (data || []) as unknown as AvailabilityRow[];
     },
     enabled: !!startDate && !!endDate,
   });
@@ -359,17 +358,17 @@ export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
 
       const vehicleIds = (vehicles as any[]).map(v => v.id);
       const { data: reservations, error: resError } = await supabase
-        .from("reservations")
+        .from("reservations_availability" as any)
         .select("vehicle_id, start_date, end_date")
         .in("vehicle_id", vehicleIds)
-        .not("status", "in", '("cancelled","completed")')
         .or(`and(start_date.lte.${end.toISOString()},end_date.gte.${fetchStart.toISOString()})`);
 
       if (resError) throw resError;
+      const resRows = (reservations || []) as unknown as AvailabilityRow[];
 
       const unavailableVehicleIds = new Set<string>();
       for (const vehicle of (vehicles as any[])) {
-        const vehicleReservations = (reservations || []).filter(r => r.vehicle_id === vehicle.id);
+        const vehicleReservations = resRows.filter(r => r.vehicle_id === vehicle.id);
         const hasConflict = vehicleReservations.some(res => {
           const resStart = new Date(res.start_date);
           const resEnd = new Date(res.end_date);

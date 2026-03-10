@@ -49,9 +49,9 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, isLoading: true, error: null }));
 
     try {
-      // Need subscription_status — query tenants table (public SELECT policy allows this)
+      // Use tenants_public view (safe column subset, no sensitive data exposed)
       let query = supabase
-        .from("tenants")
+        .from("tenants_public" as any)
         .select("id, name, slug, logo_url, custom_domain, subscription_status, analytics_enabled");
 
       if (slug) {
@@ -84,18 +84,20 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      if (data.name) {
-        document.title = `${data.name} — Admin`;
+      const tenant = data as any;
+
+      if (tenant.name) {
+        document.title = `${tenant.name} — Admin`;
       }
 
       setState({
-        tenantId: data.id,
-        tenantSlug: data.slug,
-        tenantName: data.name,
-        tenantLogoUrl: data.logo_url,
-        tenantCustomDomain: data.custom_domain || null,
-        subscriptionStatus: data.subscription_status,
-        analyticsEnabled: data.analytics_enabled ?? false,
+        tenantId: tenant.id,
+        tenantSlug: tenant.slug,
+        tenantName: tenant.name,
+        tenantLogoUrl: tenant.logo_url,
+        tenantCustomDomain: tenant.custom_domain || null,
+        subscriptionStatus: tenant.subscription_status,
+        analyticsEnabled: tenant.analytics_enabled ?? false,
         isLoading: false,
         error: null,
       });
