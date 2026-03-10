@@ -57,6 +57,7 @@ export function GeneralSettingsTab() {
   const [documentModeMerged, setDocumentModeMerged] = useState(false);
   const [kvkNumber, setKvkNumber] = useState("");
   const [cribNumber, setCribNumber] = useState("");
+  const [minimumAge, setMinimumAge] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Track initial values to avoid saving on first render
