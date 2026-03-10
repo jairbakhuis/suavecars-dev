@@ -1,32 +1,77 @@
 
 
-## Issue Analysis
+## Stripe Connect Client Payment Flow
 
-Three problems identified:
+### Overview
 
-1. **Email not sent to biller**: The `ConfirmationStep` passes `recipientEmail` (client email) to `send-reservation-email`, but the biller routing logic in the edge function correctly reads from `reservation.has_separate_biller`. However, the `recipientEmail` value overrides `client.email` via `targetEmail`, and the biller logic at line ~2091 works correctly. The real issue: `recipientEmail` is set to the editable email field value (which defaults to client email), and this becomes `targetEmail`. The biller logic then sends TO biller and CC's `targetEmail`. This should work — but need to verify the reservation actually has `has_separate_biller=true` stored. The confirmation step should also explicitly pass `billerEmail` for redundancy.
+Implement a public-facing Stripe Connect checkout so customers can pay tenants directly during booking. The webhook is the **primary reconciliation path**; the confirmation page only shows cosmetic payment status based on URL params.
 
-2. **Edge function Invoice PDF missing biller section**: The `generateInvoicePDF` function (lines 388-415) in the edge function has no biller information at all — just "RENTER INFORMATION".
+### Components
 
-3. **Client-side Invoice PDF**: Already has biller info as "BILL TO" above renter (lines 236-260 of `invoice-pdf-generator.ts`), but user wants it as a section **below** renter information, not above.
+#### 1. Edge Function: `stripe-connect-checkout-public` (new)
+- No auth required (`verify_jwt = false`).
+- Accepts: `tenantId`, `reservationId`, `invoiceId`, `amount`, `customerEmail`, `successUrl`, `cancelUrl`.
+- Uses service role to validate reservation exists and belongs to tenant.
+- Fetches tenant's `stripe_account_id` and `billing_currency`.
+- Creates Stripe Checkout session on tenant's connected account with metadata: `tenant_id`, `reservation_id`, `invoice_id`, `payment_type: "rental"`.
+- Returns `{ url, sessionId }`.
 
-## Plan
+#### 2. Edge Function: `stripe-connect-webhook` (new)
+- No auth, validates via `stripe-signature` header using a new secret `STRIPE_CONNECT_WEBHOOK_SECRET`.
+- Handles `checkout.session.completed` events.
+- Reads metadata (`reservation_id`, `invoice_id`, `tenant_id`).
+- **Primary reconciliation**: Updates `invoices` table → `payment_status = 'paid'`, `paid_at`, `amount_paid`, `payment_method = 'stripe'`.
+- Updates `reservations` table → `status = 'confirmed'` (if pending).
+- Idempotent: skips if already paid.
+- **Secret needed**: Will need to request `STRIPE_CONNECT_WEBHOOK_SECRET` from user.
 
-### 1. Fix email sending to include biller explicitly
-- **`src/components/reservations/wizard/ConfirmationStep.tsx`**: Pass `billerEmail` in the function invoke body when `has_separate_biller` is true.
+#### 3. Update `supabase/config.toml`
+- Add `stripe-connect-checkout-public` with `verify_jwt = false`.
+- Add `stripe-connect-webhook` with `verify_jwt = false`.
 
-### 2. Add biller section to edge function Invoice PDF
-- **`supabase/functions/send-reservation-email/index.ts`**:
-  - Update `generateInvoicePDF` function signature to accept biller fields (`billerName`, `billerEmail`, `billerAddress`, `hasSeparateBiller`).
-  - Add a "BILLER INFORMATION" section below "RENTER INFORMATION" when biller exists, showing Company/Name, Email, and Address.
-  - Update the caller to pass biller data from the reservation record.
+#### 4. Update `Checkout.tsx` — Review step
+- Check if tenant has Stripe enabled: look for `enabled_payment_methods` business setting containing `"stripe"`.
+- On step 3 (Review), show two buttons:
+  - "Book Now" (existing flow — creates reservation, redirects to confirmation)
+  - "Pay Now" (creates reservation/invoice first, then calls `stripe-connect-checkout-public`, redirects to Stripe)
+- The "Pay Now" button reuses `handleConfirmBooking` logic but after creating the records, invokes the edge function and redirects to `session.url`.
+- Success URL: `{origin}/{basePath}/confirmation/{reservationId}?payment=success`
+- Cancel URL: `{origin}/{basePath}/checkout?...` (same params to return to review)
 
-### 3. Move biller section in client-side Invoice PDF
-- **`src/lib/invoice-pdf-generator.ts`**: Move the "BILL TO" section from above renter to **below** renter as "BILLER INFORMATION", showing Company, Email, Address in the same style as renter info.
+#### 5. Update `Confirmation.tsx` — Cosmetic payment badge
+- Detect `?payment=success` query param.
+- Show a green "Payment Successful" badge alongside the existing confirmation. This is **cosmetic only** — the webhook handles the actual DB update.
+- No verification API call needed.
 
-### 4. Add biller section to settlement PDF
-- Same file (`invoice-pdf-generator.ts`): The settlement type uses the same `generateInvoicePdf` function, so the biller section will automatically apply there too.
+#### 6. `PaymentSettingsTab.tsx` — No changes needed
+- Stripe is already a toggleable payment method. When `stripe` is in `enabled_payment_methods` and `stripe_onboarding_complete` is true, the public checkout will show the Pay Now option.
 
-### 5. Add biller section to edge function email HTML
-- **`supabase/functions/send-reservation-email/index.ts`**: Add a "Biller" section in the confirmation email HTML body when a separate biller exists.
+### Data Flow
+
+```text
+Customer clicks "Pay Now"
+  → Checkout.tsx creates reservation + invoice (status: pending)
+  → Calls stripe-connect-checkout-public edge function
+  → Redirects to Stripe hosted checkout
+  → Customer pays
+  → Stripe fires webhook → stripe-connect-webhook
+     → invoice.payment_status = 'paid'    ← PRIMARY
+     → reservation.status = 'confirmed'
+  → Customer redirected to /confirmation/{id}?payment=success
+     → Shows cosmetic "Paid" badge         ← SECONDARY
+```
+
+### Files to Create/Modify
+
+| File | Action |
+|---|---|
+| `supabase/functions/stripe-connect-checkout-public/index.ts` | Create |
+| `supabase/functions/stripe-connect-webhook/index.ts` | Create |
+| `supabase/config.toml` | Add 2 function entries |
+| `src/pages/public/Checkout.tsx` | Add "Pay Now" button + Stripe redirect logic |
+| `src/pages/public/Confirmation.tsx` | Add cosmetic payment success badge |
+| `.lovable/plan.md` | Update with this plan |
+
+### Secret Required
+- `STRIPE_CONNECT_WEBHOOK_SECRET` — will request from user before implementing the webhook.
 
