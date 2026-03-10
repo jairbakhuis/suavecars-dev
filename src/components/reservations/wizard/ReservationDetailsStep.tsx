@@ -464,6 +464,51 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
         </div>
       </div>
 
+      {/* Date of Birth */}
+      {state.client_id && (
+        <div className="space-y-2">
+          <Label>Date of Birth{minimumAge ? " *" : ""}</Label>
+          <Input
+            type="date"
+            value={state.date_of_birth}
+            onChange={(e) => {
+              setState(prev => ({ ...prev, date_of_birth: e.target.value }));
+              setDobOverrideConfirmed(false);
+            }}
+            max={new Date().toISOString().split("T")[0]}
+          />
+          {dobError && state.date_of_birth && (
+            <div className="flex items-start gap-2 text-sm">
+              <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="text-destructive">{dobError}</p>
+                {!dobOverrideConfirmed && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="text-xs"
+                    onClick={() => setDobOverrideConfirmed(true)}
+                  >
+                    Override — I confirm this is an exception
+                  </Button>
+                )}
+                {dobOverrideConfirmed && (
+                  <Badge variant="outline" className="text-xs bg-yellow-500/10 text-yellow-600 border-yellow-500/20">
+                    Age override confirmed
+                  </Badge>
+                )}
+              </div>
+            </div>
+          )}
+          {!dobError && state.date_of_birth && (
+            <p className="text-xs text-muted-foreground">
+              Age: {calculateAge(state.date_of_birth)} years old
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Date & Time Selection - Collapsible Range Calendar */}
       <div className="space-y-3">
         <Label>Pickup & Return Dates *</Label>
