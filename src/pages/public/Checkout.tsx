@@ -27,11 +27,12 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, Car, CalendarIcon, MapPin, Building2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Car, CalendarIcon, MapPin, Building2, CreditCard } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { calculateRentalDays, calculateTax } from "@/lib/pricing-utils";
+import { useTenantPublicInfo } from "@/hooks/use-public-data";
 
 export default function Checkout() {
   const { t } = useTranslation();
