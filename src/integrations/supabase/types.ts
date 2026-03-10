@@ -540,6 +540,8 @@ export type Database = {
           description: string | null
           discount_type: string
           discount_value: number
+          free_day_minimum_days: number | null
+          free_day_mode: string | null
           id: string
           is_active: boolean
           max_discount_cap: number | null
@@ -562,6 +564,8 @@ export type Database = {
           description?: string | null
           discount_type: string
           discount_value: number
+          free_day_minimum_days?: number | null
+          free_day_mode?: string | null
           id?: string
           is_active?: boolean
           max_discount_cap?: number | null
@@ -584,6 +588,8 @@ export type Database = {
           description?: string | null
           discount_type?: string
           discount_value?: number
+          free_day_minimum_days?: number | null
+          free_day_mode?: string | null
           id?: string
           is_active?: boolean
           max_discount_cap?: number | null

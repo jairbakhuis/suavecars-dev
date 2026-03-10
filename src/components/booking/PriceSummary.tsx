@@ -14,6 +14,9 @@ interface PriceSummaryProps {
   showDeposit?: boolean;
   weeklyRate?: number | null;
   monthlyRate?: number | null;
+  couponDiscount?: number;
+  couponLabel?: string;
+  freeDaysApplied?: number;
 }
 
 export function PriceSummary({
@@ -26,6 +29,9 @@ export function PriceSummary({
   showDeposit = true,
   weeklyRate,
   monthlyRate,
+  couponDiscount = 0,
+  couponLabel,
+  freeDaysApplied,
 }: PriceSummaryProps) {
   const { format } = useCurrency();
   const { t } = useTranslation();
@@ -39,7 +45,8 @@ export function PriceSummary({
   const extrasTotal = extras.reduce((sum, extra) => sum + extra.price, 0);
   const locationFees = pickupFee + dropoffFee;
   const subtotal = rentalTotal + extrasTotal + locationFees;
-  const taxResult = calculateTax(subtotal, taxRate, ratesIncludeTax);
+  const subtotalAfterDiscount = subtotal - couponDiscount;
+  const taxResult = calculateTax(subtotalAfterDiscount, taxRate, ratesIncludeTax);
   const taxAmount = taxResult.taxAmount;
   const total = taxResult.total;
 
@@ -95,6 +102,17 @@ export function PriceSummary({
           </div>
         )}
       </div>
+
+      {couponDiscount > 0 && (
+        <div className="space-y-1 text-sm">
+          <div className="flex justify-between text-green-600 dark:text-green-400">
+            <span className="flex items-center gap-1">
+              🎉 {freeDaysApplied ? `${freeDaysApplied} Free Day${freeDaysApplied !== 1 ? "s" : ""} Applied` : (couponLabel || "Coupon Discount")}
+            </span>
+            <span>-{format(couponDiscount)}</span>
+          </div>
+        </div>
+      )}
 
       {taxRate > 0 && (
         <>

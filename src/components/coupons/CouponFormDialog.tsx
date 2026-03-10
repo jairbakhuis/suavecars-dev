@@ -28,8 +28,9 @@ interface CouponFormDialogProps {
   coupon?: Coupon | null;
 }
 
-type DiscountType = "percentage" | "fixed" | "conditional";
+type DiscountType = "percentage" | "fixed" | "conditional" | "free_day";
 type UsageLimitType = "single" | "limited" | "unlimited";
+type FreeDayMode = "one_time" | "recurring";
 
 export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialogProps) {
   const createCoupon = useCreateCoupon();
@@ -54,6 +55,8 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
   const [minOrderValue, setMinOrderValue] = useState("");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [codeError, setCodeError] = useState("");
+  const [freeDayMode, setFreeDayMode] = useState<FreeDayMode>("one_time");
+  const [freeDayMinimumDays, setFreeDayMinimumDays] = useState("3");
 
   // Populate form when editing
   useEffect(() => {
@@ -73,6 +76,8 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
       setValidUntil(coupon.valid_until || "");
       setMinRentalDays(coupon.min_rental_days ? String(coupon.min_rental_days) : "");
       setMinOrderValue(coupon.min_order_value ? String(coupon.min_order_value) : "");
+      setFreeDayMode(coupon.free_day_mode || "one_time");
+      setFreeDayMinimumDays(coupon.free_day_minimum_days ? String(coupon.free_day_minimum_days) : "3");
       if (coupon.min_rental_days || coupon.min_order_value) setAdvancedOpen(true);
     } else {
       resetForm();
@@ -97,6 +102,8 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
     setMinOrderValue("");
     setAdvancedOpen(false);
     setCodeError("");
+    setFreeDayMode("one_time");
+    setFreeDayMinimumDays("3");
   };
 
   const handleCodeChange = (val: string) => {
@@ -119,6 +126,9 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
         const v = parseFloat(conditionDiscountValue);
         if (v < 1 || v > 100) return false;
       }
+    } else if (discountType === "free_day") {
+      const minDays = parseInt(freeDayMinimumDays);
+      if (!minDays || minDays < 2) return false;
     }
     if (usageLimitType === "limited") {
       const v = parseInt(usageLimit);
@@ -127,14 +137,14 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
     }
     if (hasExpiry && validFrom && validUntil && validUntil <= validFrom) return false;
     return true;
-  }, [code, discountType, discountValue, conditionThreshold, conditionDiscountType, conditionDiscountValue, usageLimitType, usageLimit, hasExpiry, validFrom, validUntil, isEditing, coupon]);
+  }, [code, discountType, discountValue, conditionThreshold, conditionDiscountType, conditionDiscountValue, usageLimitType, usageLimit, hasExpiry, validFrom, validUntil, isEditing, coupon, freeDayMinimumDays]);
 
   const handleSubmit = async () => {
     const payload: CouponInsert = {
       code: code.toUpperCase(),
       description: description || null,
       discount_type: discountType,
-      discount_value: parseFloat(discountValue) || 0,
+      discount_value: discountType === "free_day" ? 0 : (parseFloat(discountValue) || 0),
       max_discount_cap: discountType === "percentage" && maxDiscountCap ? parseFloat(maxDiscountCap) : null,
       condition_threshold: discountType === "conditional" ? parseFloat(conditionThreshold) || null : null,
       condition_discount_type: discountType === "conditional" ? conditionDiscountType : null,
@@ -143,9 +153,11 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
       usage_limit: usageLimitType === "limited" ? parseInt(usageLimit) || null : null,
       valid_from: hasExpiry && validFrom ? validFrom : null,
       valid_until: hasExpiry && validUntil ? validUntil : null,
-      min_rental_days: minRentalDays ? parseInt(minRentalDays) || null : null,
-      min_order_value: discountType !== "conditional" && minOrderValue ? parseFloat(minOrderValue) || null : null,
+      min_rental_days: discountType === "free_day" ? parseInt(freeDayMinimumDays) || 3 : (minRentalDays ? parseInt(minRentalDays) || null : null),
+      min_order_value: discountType !== "conditional" && discountType !== "free_day" && minOrderValue ? parseFloat(minOrderValue) || null : null,
       is_active: true,
+      free_day_mode: discountType === "free_day" ? freeDayMode : null,
+      free_day_minimum_days: discountType === "free_day" ? parseInt(freeDayMinimumDays) || 3 : null,
     };
 
     try {
@@ -182,8 +194,15 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
       const type = conditionDiscountType === "percentage" ? `${val}%` : `$${val}`;
       return `${type} off when order is above $${conditionThreshold || "—"}`;
     }
+    if (discountType === "free_day") {
+      const minDays = freeDayMinimumDays || "3";
+      if (freeDayMode === "recurring") {
+        return `1 free day per ${minDays} days booked`;
+      }
+      return `1 free day (min. ${minDays} days)`;
+    }
     return "—";
-  }, [discountType, discountValue, maxDiscountCap, conditionThreshold, conditionDiscountType, conditionDiscountValue]);
+  }, [discountType, discountValue, maxDiscountCap, conditionThreshold, conditionDiscountType, conditionDiscountValue, freeDayMode, freeDayMinimumDays]);
 
   const previewValidity = useMemo(() => {
     if (!hasExpiry) return "Always valid";
@@ -263,6 +282,7 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
                 { value: "percentage", title: "Percentage Discount", desc: "e.g. 20% off the total" },
                 { value: "fixed", title: "Fixed Amount Off", desc: "e.g. $15 off the total" },
                 { value: "conditional", title: "Conditional Discount", desc: "e.g. 10% off if order is over $50" },
+                { value: "free_day", title: "Free Day Promotion", desc: "e.g. Book 3 days, pay for 2" },
               ] as const).map((opt) => (
                 <button
                   key={opt.value}
@@ -400,6 +420,67 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
                     <p className="text-sm text-primary font-medium">
                       → {conditionDiscountType === "percentage" ? `${conditionDiscountValue}%` : `$${conditionDiscountValue}`} off when order is above ${conditionThreshold}
                     </p>
+                  )}
+                </>
+              )}
+
+              {discountType === "free_day" && (
+                <>
+                  <div className="space-y-3">
+                    <Label>Free Day Mode</Label>
+                    <div className="grid gap-2">
+                      {([
+                        { value: "one_time" as const, title: "One free day (once per booking)", desc: "Customer gets exactly 1 free day regardless of duration" },
+                        { value: "recurring" as const, title: "Recurring free day", desc: "One free day for every X days booked" },
+                      ]).map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setFreeDayMode(opt.value)}
+                          className={cn(
+                            "flex flex-col items-start gap-0.5 rounded-lg border p-3 text-left transition-colors",
+                            freeDayMode === opt.value
+                              ? "border-primary bg-primary/5 ring-1 ring-primary"
+                              : "hover:bg-muted/50"
+                          )}
+                        >
+                          <span className="font-medium text-sm">{opt.title}</span>
+                          <span className="text-xs text-muted-foreground">{opt.desc}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Minimum Days Required</Label>
+                    <Input
+                      type="number"
+                      min={2}
+                      value={freeDayMinimumDays}
+                      onChange={(e) => setFreeDayMinimumDays(e.target.value)}
+                      placeholder="3"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {freeDayMode === "recurring"
+                        ? `For every ${freeDayMinimumDays || "X"} days booked, 1 day is free`
+                        : `Customer must book at least ${freeDayMinimumDays || "X"} days to get 1 free day`}
+                    </p>
+                  </div>
+                  {freeDayMinimumDays && parseInt(freeDayMinimumDays) >= 2 && (
+                    <div className="rounded-lg bg-primary/5 border border-primary/20 p-3 space-y-1">
+                      <p className="text-sm font-medium text-primary">Preview Examples:</p>
+                      {freeDayMode === "one_time" ? (
+                        <>
+                          <p className="text-xs text-muted-foreground">Book {freeDayMinimumDays} days → pay for {parseInt(freeDayMinimumDays) - 1}</p>
+                          <p className="text-xs text-muted-foreground">Book {parseInt(freeDayMinimumDays) * 2} days → pay for {parseInt(freeDayMinimumDays) * 2 - 1}</p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-xs text-muted-foreground">Book {freeDayMinimumDays} days → pay for {parseInt(freeDayMinimumDays) - 1} (1 free)</p>
+                          <p className="text-xs text-muted-foreground">Book {parseInt(freeDayMinimumDays) * 2} days → pay for {parseInt(freeDayMinimumDays) * 2 - 2} (2 free)</p>
+                          <p className="text-xs text-muted-foreground">Book {parseInt(freeDayMinimumDays) * 3} days → pay for {parseInt(freeDayMinimumDays) * 3 - 3} (3 free)</p>
+                        </>
+                      )}
+                    </div>
                   )}
                 </>
               )}

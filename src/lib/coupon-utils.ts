@@ -6,7 +6,7 @@
 export interface CouponRecord {
   id: string;
   code: string;
-  discount_type: "percentage" | "fixed" | "conditional";
+  discount_type: "percentage" | "fixed" | "conditional" | "free_day";
   discount_value: number;
   max_discount_cap: number | null;
   condition_threshold: number | null;
@@ -20,11 +20,14 @@ export interface CouponRecord {
   min_rental_days: number | null;
   min_order_value: number | null;
   is_active: boolean;
+  free_day_mode: "one_time" | "recurring" | null;
+  free_day_minimum_days: number | null;
 }
 
 export interface OrderDetails {
   subtotal: number;
   rental_days: number;
+  daily_rate?: number;
 }
 
 export interface CouponValidationResult {
@@ -34,6 +37,7 @@ export interface CouponValidationResult {
   discount_amount?: number;
   discount_label?: string;
   final_total?: number;
+  free_days_applied?: number;
   message: string;
 }
 
@@ -107,6 +111,7 @@ export function validateCoupon(
   // 9. Calculate discount
   let discountAmount = 0;
   let discountLabel = "";
+  let freeDaysApplied = 0;
 
   if (coupon.discount_type === "percentage") {
     discountAmount = orderDetails.subtotal * (coupon.discount_value / 100);
@@ -131,6 +136,28 @@ export function validateCoupon(
       discountAmount = coupon.condition_discount_value;
       discountLabel = `$${coupon.condition_discount_value.toFixed(2)} off orders over $${coupon.condition_threshold?.toFixed(2)}`;
     }
+  } else if (coupon.discount_type === "free_day") {
+    const minDays = coupon.free_day_minimum_days || 3;
+    const dailyRate = orderDetails.daily_rate || 0;
+    const totalDays = orderDetails.rental_days;
+
+    if (totalDays < minDays) {
+      return {
+        valid: false,
+        message: `This coupon requires a minimum of ${minDays} days.`,
+      };
+    }
+
+    if (coupon.free_day_mode === "recurring") {
+      freeDaysApplied = Math.floor(totalDays / minDays);
+      discountAmount = freeDaysApplied * dailyRate;
+      discountLabel = `${freeDaysApplied} free day${freeDaysApplied !== 1 ? "s" : ""} applied`;
+    } else {
+      // one_time (default)
+      freeDaysApplied = 1;
+      discountAmount = dailyRate;
+      discountLabel = "1 free day applied";
+    }
   }
 
   // 10. Safety cap
@@ -146,6 +173,7 @@ export function validateCoupon(
     discount_amount: discountAmount,
     discount_label: discountLabel,
     final_total: finalTotal,
+    free_days_applied: freeDaysApplied > 0 ? freeDaysApplied : undefined,
     message: "Coupon applied!",
   };
 }
@@ -160,6 +188,8 @@ export function formatCouponDiscount(coupon: {
   condition_threshold?: number | null;
   condition_discount_type?: string | null;
   condition_discount_value?: number | null;
+  free_day_mode?: string | null;
+  free_day_minimum_days?: number | null;
 }): string {
   if (coupon.discount_type === "percentage") {
     let label = `${coupon.discount_value}% off`;
@@ -173,6 +203,13 @@ export function formatCouponDiscount(coupon: {
     const val = coupon.condition_discount_value ?? 0;
     const type = coupon.condition_discount_type === "percentage" ? `${val}%` : `$${val}`;
     return `${type} off orders over $${coupon.condition_threshold ?? 0}`;
+  }
+  if (coupon.discount_type === "free_day") {
+    const minDays = coupon.free_day_minimum_days || 3;
+    if (coupon.free_day_mode === "recurring") {
+      return `1 free day per ${minDays} days booked`;
+    }
+    return `1 free day (min. ${minDays} days)`;
   }
   return "";
 }

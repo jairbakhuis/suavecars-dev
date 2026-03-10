@@ -836,6 +836,7 @@ export default function Checkout() {
                         return dr * days + extrasWithPrices.reduce((s, e) => s + e.price, 0) + (selectedLocation?.pickup_fee || 0);
                       })()}
                       rentalDays={days}
+                      dailyRate={vehicle.car_model?.daily_rate || 0}
                       appliedCoupon={appliedCoupon}
                       onApply={setAppliedCoupon}
                       onRemove={() => setAppliedCoupon(null)}
@@ -909,6 +910,9 @@ export default function Checkout() {
                 extras={extrasWithPrices}
                 pickupFee={selectedLocation?.pickup_fee || 0}
                 deposit={globalDepositAmount}
+                couponDiscount={appliedCoupon?.valid ? (appliedCoupon.discount_amount || 0) : 0}
+                couponLabel={appliedCoupon?.valid ? appliedCoupon.discount_label : undefined}
+                freeDaysApplied={appliedCoupon?.valid ? appliedCoupon.free_days_applied : undefined}
               />
             </div>
           </div>

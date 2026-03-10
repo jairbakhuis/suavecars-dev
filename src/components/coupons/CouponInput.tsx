@@ -12,6 +12,7 @@ import { useAdminBasePath } from "@/hooks/use-base-path";
 interface CouponInputProps {
   subtotal: number;
   rentalDays: number;
+  dailyRate?: number;
   onApply: (result: CouponValidationResult) => void;
   onRemove: () => void;
   appliedCoupon: CouponValidationResult | null;
@@ -26,6 +27,7 @@ interface CouponInputProps {
 export function CouponInput({
   subtotal,
   rentalDays,
+  dailyRate = 0,
   onApply,
   onRemove,
   appliedCoupon,
@@ -54,6 +56,7 @@ export function CouponInput({
             tenant_id: tenantId,
             subtotal,
             rental_days: rentalDays,
+            daily_rate: dailyRate,
           },
         });
         if (fnError) throw fnError;
@@ -77,7 +80,7 @@ export function CouponInput({
 
         const result = validateCoupon(
           couponData as unknown as CouponRecord | null,
-          { subtotal, rental_days: rentalDays }
+          { subtotal, rental_days: rentalDays, daily_rate: dailyRate }
         );
 
         if (result.valid) {

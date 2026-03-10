@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
     }
 
     // Validate action (default)
-    const { code, tenant_id, subtotal, rental_days } = body;
+    const { code, tenant_id, subtotal, rental_days, daily_rate } = body;
 
     if (!code || !tenant_id) {
       return new Response(
@@ -167,6 +167,7 @@ Deno.serve(async (req) => {
 
     const orderSubtotal = subtotal || 0;
     const days = rental_days || 0;
+    const dayRate = daily_rate || 0;
 
     if (coupon.min_order_value !== null && orderSubtotal < coupon.min_order_value) {
       return new Response(
@@ -205,6 +206,7 @@ Deno.serve(async (req) => {
     // Calculate discount
     let discountAmount = 0;
     let discountLabel = "";
+    let freeDaysApplied = 0;
 
     if (coupon.discount_type === "percentage") {
       discountAmount = orderSubtotal * (coupon.discount_value / 100);
@@ -226,6 +228,28 @@ Deno.serve(async (req) => {
         discountAmount = coupon.condition_discount_value;
         discountLabel = `$${coupon.condition_discount_value} off`;
       }
+    } else if (coupon.discount_type === "free_day") {
+      const minDays = coupon.free_day_minimum_days || 3;
+
+      if (days < minDays) {
+        return new Response(
+          JSON.stringify({
+            valid: false,
+            message: `This coupon requires a minimum of ${minDays} days.`,
+          }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (coupon.free_day_mode === "recurring") {
+        freeDaysApplied = Math.floor(days / minDays);
+        discountAmount = freeDaysApplied * dayRate;
+        discountLabel = `${freeDaysApplied} free day${freeDaysApplied !== 1 ? "s" : ""} applied`;
+      } else {
+        freeDaysApplied = 1;
+        discountAmount = dayRate;
+        discountLabel = "1 free day applied";
+      }
     }
 
     discountAmount = Math.min(discountAmount, orderSubtotal);
@@ -239,6 +263,7 @@ Deno.serve(async (req) => {
         discount_amount: discountAmount,
         discount_label: discountLabel,
         final_total: Math.max(0, orderSubtotal - discountAmount),
+        free_days_applied: freeDaysApplied > 0 ? freeDaysApplied : undefined,
         message: "Coupon applied!",
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
