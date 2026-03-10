@@ -55,6 +55,8 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
   const [minOrderValue, setMinOrderValue] = useState("");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [codeError, setCodeError] = useState("");
+  const [freeDayMode, setFreeDayMode] = useState<FreeDayMode>("one_time");
+  const [freeDayMinimumDays, setFreeDayMinimumDays] = useState("3");
 
   // Populate form when editing
   useEffect(() => {
