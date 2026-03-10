@@ -82,6 +82,12 @@ export default function Confirmation() {
             </div>
             <h1 className="text-3xl font-bold mb-2">{t("public.confirmation.bookingConfirmed")}</h1>
             <p className="text-muted-foreground">{t("public.confirmation.reservationCreated")}</p>
+            {paymentSuccess && (
+              <Badge className="mt-3 bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 border-green-200 dark:border-green-800">
+                <CreditCard className="h-3 w-3 mr-1" />
+                {t("public.confirmation.paymentSuccessful", "Payment Successful")}
+              </Badge>
+            )}
           </div>
 
           <Card className="mb-6">
