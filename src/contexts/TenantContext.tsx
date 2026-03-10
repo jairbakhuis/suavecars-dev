@@ -49,9 +49,9 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, isLoading: true, error: null }));
 
     try {
-      // Need subscription_status — query tenants table (public SELECT policy allows this)
+      // Use tenants_public view (safe column subset, no sensitive data exposed)
       let query = supabase
-        .from("tenants")
+        .from("tenants_public" as any)
         .select("id, name, slug, logo_url, custom_domain, subscription_status, analytics_enabled");
 
       if (slug) {
