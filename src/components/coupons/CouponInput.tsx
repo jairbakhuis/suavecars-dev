@@ -27,6 +27,7 @@ interface CouponInputProps {
 export function CouponInput({
   subtotal,
   rentalDays,
+  dailyRate = 0,
   onApply,
   onRemove,
   appliedCoupon,
