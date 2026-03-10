@@ -33,22 +33,49 @@ import {
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import { countries } from "@/lib/countries";
+import { validateMinimumAge } from "@/lib/age-utils";
 
-const customerSchema = z.object({
-  firstName: z.string().min(2, "booking.customerForm.firstNameMin"),
-  lastName: z.string().min(2, "booking.customerForm.lastNameMin"),
-  email: z.string().email("booking.customerForm.invalidEmail"),
-  phone: z.string().min(10, "booking.customerForm.invalidPhone"),
-  address: z.string().optional(),
-  city: z.string().optional(),
-  country: z.string().optional(),
-  notes: z.string().optional(),
-  communicationPreference: z.enum(["email", "whatsapp", "both"]).default("email"),
-  driverLicenseNumber: z.string().min(1, "booking.customerForm.licenseNumberRequired"),
-  driverLicenseExpiry: z.date({ required_error: "booking.customerForm.licenseExpiryRequired" }),
-});
+function createCustomerSchema(minimumAge: number | null) {
+  return z.object({
+    firstName: z.string().min(2, "booking.customerForm.firstNameMin"),
+    lastName: z.string().min(2, "booking.customerForm.lastNameMin"),
+    email: z.string().email("booking.customerForm.invalidEmail"),
+    phone: z.string().min(10, "booking.customerForm.invalidPhone"),
+    address: z.string().optional(),
+    city: z.string().optional(),
+    country: z.string().optional(),
+    notes: z.string().optional(),
+    communicationPreference: z.enum(["email", "whatsapp", "both"]).default("email"),
+    driverLicenseNumber: z.string().min(1, "booking.customerForm.licenseNumberRequired"),
+    driverLicenseExpiry: z.date({ required_error: "booking.customerForm.licenseExpiryRequired" }),
+    dateOfBirth: minimumAge && minimumAge > 0
+      ? z.date({ required_error: "Date of birth is required" })
+      : z.date().optional().nullable(),
+  }).refine((data) => {
+    if (minimumAge && minimumAge > 0 && data.dateOfBirth) {
+      const error = validateMinimumAge(data.dateOfBirth, minimumAge);
+      return !error;
+    }
+    return true;
+  }, {
+    message: minimumAge ? `You must be at least ${minimumAge} years old to rent a vehicle.` : "",
+    path: ["dateOfBirth"],
+  });
+}
 
-export type CustomerFormData = z.infer<typeof customerSchema> & {
+export type CustomerFormData = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  address?: string;
+  city?: string;
+  country?: string;
+  notes?: string;
+  communicationPreference: "email" | "whatsapp" | "both";
+  driverLicenseNumber: string;
+  driverLicenseExpiry: Date;
+  dateOfBirth?: Date | null;
   driverLicenseImage?: File | null;
 };
 
@@ -56,16 +83,20 @@ interface CustomerFormProps {
   onSubmit: (data: CustomerFormData) => void;
   defaultValues?: Partial<CustomerFormData>;
   children?: React.ReactNode;
+  minimumAge?: number | null;
 }
 
-export function CustomerForm({ onSubmit, defaultValues, children }: CustomerFormProps) {
+export function CustomerForm({ onSubmit, defaultValues, children, minimumAge = null }: CustomerFormProps) {
   const { t } = useTranslation();
   const [licenseImage, setLicenseImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [countryOpen, setCountryOpen] = useState(false);
 
-  const form = useForm<z.infer<typeof customerSchema>>({
-    resolver: zodResolver(customerSchema),
+  const schema = createCustomerSchema(minimumAge ?? null);
+  type FormValues = z.infer<typeof schema>;
+
+  const form = useForm<FormValues>({
+    resolver: zodResolver(schema),
     defaultValues: {
       firstName: "",
       lastName: "",
@@ -78,6 +109,7 @@ export function CustomerForm({ onSubmit, defaultValues, children }: CustomerForm
       communicationPreference: "email",
       driverLicenseNumber: "",
       driverLicenseExpiry: undefined,
+      dateOfBirth: undefined,
       ...defaultValues,
     },
   });
@@ -100,11 +132,12 @@ export function CustomerForm({ onSubmit, defaultValues, children }: CustomerForm
     setImagePreview(null);
   };
 
-  const handleFormSubmit = (data: z.infer<typeof customerSchema>) => {
+  const handleFormSubmit = (data: FormValues) => {
     onSubmit({
       ...data,
+      dateOfBirth: data.dateOfBirth ?? null,
       driverLicenseImage: licenseImage,
-    });
+    } as CustomerFormData);
   };
 
   return (
@@ -256,6 +289,58 @@ export function CustomerForm({ onSubmit, defaultValues, children }: CustomerForm
             </FormItem>
           )}
         />
+
+        {/* Date of Birth */}
+        <div className="border rounded-lg p-4 space-y-4">
+          <h3 className="font-medium text-sm">{t("booking.customerForm.personalInfo", "Personal Information")}</h3>
+          <FormField
+            control={form.control}
+            name="dateOfBirth"
+            render={({ field }) => (
+              <FormItem className="flex flex-col">
+                <FormLabel>
+                  {t("booking.customerForm.dateOfBirth", "Date of Birth")}
+                  {minimumAge && minimumAge > 0 ? " *" : ""}
+                </FormLabel>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <FormControl>
+                      <Button
+                        variant="outline"
+                        className={cn(
+                          "w-full md:w-[280px] pl-3 text-left font-normal",
+                          !field.value && "text-muted-foreground"
+                        )}
+                      >
+                        {field.value ? (
+                          format(field.value, "PPP")
+                        ) : (
+                          <span>{t("booking.customerForm.pickDateOfBirth", "Select your date of birth")}</span>
+                        )}
+                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                      </Button>
+                    </FormControl>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={field.value ?? undefined}
+                      onSelect={field.onChange}
+                      disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
+                      initialFocus
+                      defaultMonth={field.value ?? new Date(new Date().getFullYear() - 25, 0, 1)}
+                      className={cn("p-3 pointer-events-auto")}
+                      captionLayout="dropdown-buttons"
+                      fromYear={1930}
+                      toYear={new Date().getFullYear()}
+                    />
+                  </PopoverContent>
+                </Popover>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
 
         {/* Driver License Section */}
         <div className="border rounded-lg p-4 space-y-4">
