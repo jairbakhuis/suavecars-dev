@@ -28,8 +28,9 @@ interface CouponFormDialogProps {
   coupon?: Coupon | null;
 }
 
-type DiscountType = "percentage" | "fixed" | "conditional";
+type DiscountType = "percentage" | "fixed" | "conditional" | "free_day";
 type UsageLimitType = "single" | "limited" | "unlimited";
+type FreeDayMode = "one_time" | "recurring";
 
 export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialogProps) {
   const createCoupon = useCreateCoupon();
