@@ -866,22 +866,33 @@ export default function Checkout() {
                 </Card>
 
                 {/* Actions */}
-                <div className="flex gap-4">
+                <div className="flex flex-col sm:flex-row gap-4">
                   <Button type="button" variant="outline" onClick={handleBack}>
                     <ArrowLeft className="h-4 w-4 mr-2" />
                     {t("common.back")}
                   </Button>
                   <Button
                     onClick={handleConfirmBooking}
-                    disabled={!termsAccepted || isSubmitting || locationAddressMissing}
+                    disabled={!termsAccepted || isSubmitting || isPayNowLoading || locationAddressMissing}
                     className="flex-1 hover:opacity-90"
-                    style={{ 
-                      backgroundColor: `hsl(var(--dynamic-accent, var(--primary)))`,
-                      color: `hsl(var(--dynamic-accent-foreground, var(--primary-foreground)))`
-                    }}
+                    variant="outline"
                   >
                     {isSubmitting ? t("common.processing") : t("public.checkout.confirmBookingBtn")}
                   </Button>
+                  {stripePaymentEnabled && (
+                    <Button
+                      onClick={handlePayNow}
+                      disabled={!termsAccepted || isSubmitting || isPayNowLoading || locationAddressMissing}
+                      className="flex-1 hover:opacity-90"
+                      style={{ 
+                        backgroundColor: `hsl(var(--dynamic-accent, var(--primary)))`,
+                        color: `hsl(var(--dynamic-accent-foreground, var(--primary-foreground)))`
+                      }}
+                    >
+                      <CreditCard className="h-4 w-4 mr-2" />
+                      {isPayNowLoading ? t("common.processing") : t("public.checkout.payNow", "Pay Now")}
+                    </Button>
+                  )}
                 </div>
               </div>
             )}

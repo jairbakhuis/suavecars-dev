@@ -1,4 +1,4 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useSearchParams } from "react-router-dom";
 import { useTenant } from "@/contexts/TenantContext";
 import { useBasePath } from "@/hooks/use-base-path";
 import { useQuery } from "@tanstack/react-query";
@@ -7,11 +7,12 @@ import { PublicLayout } from "@/components/layout/PublicLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrency } from "@/hooks/use-currency";
 import { useSettings } from "@/hooks/use-settings";
 import { generateWhatsAppLink } from "@/lib/whatsapp-utils";
-import { CheckCircle, Calendar, MapPin, Car, Mail, Phone, Printer, MessageCircle } from "lucide-react";
+import { CheckCircle, Calendar, MapPin, Car, Mail, Phone, Printer, MessageCircle, CreditCard } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 export default function Confirmation() {
