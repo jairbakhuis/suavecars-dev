@@ -41,6 +41,7 @@ export interface WizardState {
   pickup_location_details: string;
   return_location_details: string;
   notes: string;
+  date_of_birth: string; // YYYY-MM-DD or empty
   
   // Biller
   has_separate_biller: boolean;
