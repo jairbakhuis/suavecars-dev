@@ -18,11 +18,13 @@ import { useTranslation } from "react-i18next";
 export default function Confirmation() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
   const basePath = useBasePath();
   const { format: formatCurrency } = useCurrency();
   const { getSetting } = useSettings();
   const whatsappNumber = getSetting("whatsapp_number");
   const businessPhone = getSetting("business_phone");
+  const paymentSuccess = searchParams.get("payment") === "success";
 
   const { data: reservation, isLoading } = useQuery({
     queryKey: ["reservation-confirmation", id],
