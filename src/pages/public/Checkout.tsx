@@ -910,6 +910,9 @@ export default function Checkout() {
                 extras={extrasWithPrices}
                 pickupFee={selectedLocation?.pickup_fee || 0}
                 deposit={globalDepositAmount}
+                couponDiscount={appliedCoupon?.valid ? (appliedCoupon.discount_amount || 0) : 0}
+                couponLabel={appliedCoupon?.valid ? appliedCoupon.discount_label : undefined}
+                freeDaysApplied={appliedCoupon?.valid ? appliedCoupon.free_days_applied : undefined}
               />
             </div>
           </div>
