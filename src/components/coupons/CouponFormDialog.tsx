@@ -579,6 +579,40 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
             )}
           </div>
 
+          <Separator />
+
+          {/* Section D2: Rental Period Restriction */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label className="text-base font-semibold">Applicable Rental Period</Label>
+                <p className="text-xs text-muted-foreground mt-0.5">Restrict coupon to rentals within specific dates</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">Restrict by rental dates</span>
+                <Switch checked={hasRentalPeriod} onCheckedChange={setHasRentalPeriod} />
+              </div>
+            </div>
+            {hasRentalPeriod && (
+              <div className="grid gap-3 sm:grid-cols-2 pl-1">
+                <div className="space-y-1.5">
+                  <Label>Rentals Starting From</Label>
+                  <Input type="date" value={rentalPeriodStart} onChange={(e) => setRentalPeriodStart(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Rentals Ending By</Label>
+                  <Input type="date" value={rentalPeriodEnd} onChange={(e) => setRentalPeriodEnd(e.target.value)} />
+                </div>
+                {rentalPeriodStart && rentalPeriodEnd && rentalPeriodEnd <= rentalPeriodStart && (
+                  <p className="text-sm text-destructive sm:col-span-2">End date must be after start date</p>
+                )}
+                <p className="text-xs text-muted-foreground sm:col-span-2">
+                  Only rentals whose dates fall within this window can use this coupon. This is separate from the coupon's own validity period above.
+                </p>
+              </div>
+            )}
+          </div>
+
           {/* Section E: Advanced Restrictions */}
           <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
             <CollapsibleTrigger asChild>

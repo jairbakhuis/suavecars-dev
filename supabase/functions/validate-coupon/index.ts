@@ -189,6 +189,28 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Rental period check
+    if (coupon.rental_period_start || coupon.rental_period_end) {
+      if (rental_start_date && coupon.rental_period_start && rental_start_date < coupon.rental_period_start) {
+        return new Response(
+          JSON.stringify({
+            valid: false,
+            message: `This coupon is only valid for rentals starting from ${coupon.rental_period_start}.`,
+          }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (rental_end_date && coupon.rental_period_end && rental_end_date > coupon.rental_period_end) {
+        return new Response(
+          JSON.stringify({
+            valid: false,
+            message: `This coupon is only valid for rentals ending by ${coupon.rental_period_end}.`,
+          }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    }
+
     if (
       coupon.discount_type === "conditional" &&
       coupon.condition_threshold !== null &&
