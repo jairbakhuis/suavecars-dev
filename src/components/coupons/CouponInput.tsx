@@ -30,6 +30,8 @@ export function CouponInput({
   subtotal,
   rentalDays,
   dailyRate = 0,
+  rentalStartDate,
+  rentalEndDate,
   onApply,
   onRemove,
   appliedCoupon,
