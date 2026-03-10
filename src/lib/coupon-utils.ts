@@ -37,6 +37,7 @@ export interface CouponValidationResult {
   discount_amount?: number;
   discount_label?: string;
   final_total?: number;
+  free_days_applied?: number;
   message: string;
 }
 
