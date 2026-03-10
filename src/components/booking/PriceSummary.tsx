@@ -29,6 +29,9 @@ export function PriceSummary({
   showDeposit = true,
   weeklyRate,
   monthlyRate,
+  couponDiscount = 0,
+  couponLabel,
+  freeDaysApplied,
 }: PriceSummaryProps) {
   const { format } = useCurrency();
   const { t } = useTranslation();
