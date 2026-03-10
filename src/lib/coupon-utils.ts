@@ -27,6 +27,7 @@ export interface CouponRecord {
 export interface OrderDetails {
   subtotal: number;
   rental_days: number;
+  daily_rate?: number;
 }
 
 export interface CouponValidationResult {
