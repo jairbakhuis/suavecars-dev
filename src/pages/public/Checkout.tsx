@@ -836,6 +836,7 @@ export default function Checkout() {
                         return dr * days + extrasWithPrices.reduce((s, e) => s + e.price, 0) + (selectedLocation?.pickup_fee || 0);
                       })()}
                       rentalDays={days}
+                      dailyRate={vehicle.car_model?.daily_rate || 0}
                       appliedCoupon={appliedCoupon}
                       onApply={setAppliedCoupon}
                       onRemove={() => setAppliedCoupon(null)}
