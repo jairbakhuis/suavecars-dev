@@ -168,6 +168,8 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
       is_active: true,
       free_day_mode: discountType === "free_day" ? freeDayMode : null,
       free_day_minimum_days: discountType === "free_day" ? parseInt(freeDayMinimumDays) || 3 : null,
+      rental_period_start: hasRentalPeriod && rentalPeriodStart ? rentalPeriodStart : null,
+      rental_period_end: hasRentalPeriod && rentalPeriodEnd ? rentalPeriodEnd : null,
     };
 
     try {
