@@ -110,6 +110,7 @@ export function validateCoupon(
   // 9. Calculate discount
   let discountAmount = 0;
   let discountLabel = "";
+  let freeDaysApplied = 0;
 
   if (coupon.discount_type === "percentage") {
     discountAmount = orderDetails.subtotal * (coupon.discount_value / 100);
@@ -133,6 +134,28 @@ export function validateCoupon(
     } else if (coupon.condition_discount_type === "fixed" && coupon.condition_discount_value !== null) {
       discountAmount = coupon.condition_discount_value;
       discountLabel = `$${coupon.condition_discount_value.toFixed(2)} off orders over $${coupon.condition_threshold?.toFixed(2)}`;
+    }
+  } else if (coupon.discount_type === "free_day") {
+    const minDays = coupon.free_day_minimum_days || 3;
+    const dailyRate = orderDetails.daily_rate || 0;
+    const totalDays = orderDetails.rental_days;
+
+    if (totalDays < minDays) {
+      return {
+        valid: false,
+        message: `This coupon requires a minimum of ${minDays} days.`,
+      };
+    }
+
+    if (coupon.free_day_mode === "recurring") {
+      freeDaysApplied = Math.floor(totalDays / minDays);
+      discountAmount = freeDaysApplied * dailyRate;
+      discountLabel = `${freeDaysApplied} free day${freeDaysApplied !== 1 ? "s" : ""} applied`;
+    } else {
+      // one_time (default)
+      freeDaysApplied = 1;
+      discountAmount = dailyRate;
+      discountLabel = "1 free day applied";
     }
   }
 
