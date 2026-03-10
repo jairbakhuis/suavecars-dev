@@ -103,6 +103,17 @@ export function PriceSummary({
         )}
       </div>
 
+      {couponDiscount > 0 && (
+        <div className="space-y-1 text-sm">
+          <div className="flex justify-between text-green-600 dark:text-green-400">
+            <span className="flex items-center gap-1">
+              🎉 {freeDaysApplied ? `${freeDaysApplied} Free Day${freeDaysApplied !== 1 ? "s" : ""} Applied` : (couponLabel || "Coupon Discount")}
+            </span>
+            <span>-{format(couponDiscount)}</span>
+          </div>
+        </div>
+      )}
+
       {taxRate > 0 && (
         <>
           <Separator />
