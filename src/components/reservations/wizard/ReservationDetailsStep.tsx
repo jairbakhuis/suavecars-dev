@@ -84,6 +84,20 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
     }
   }, [calendarOpen, state.start_date]);
 
+  // Pre-fill DOB from selected client
+  useEffect(() => {
+    if (state.client_id && !state.date_of_birth) {
+      const selectedClient = clients.find(c => c.id === state.client_id);
+      if (selectedClient?.date_of_birth) {
+        setState(prev => ({ ...prev, date_of_birth: selectedClient.date_of_birth! }));
+      }
+    }
+  }, [state.client_id, clients]);
+
+  const minimumAge = parseInt(settings.find(s => s.key === "minimum_age")?.value || "0") || null;
+  const dobError = validateMinimumAge(state.date_of_birth || null, minimumAge);
+  const [dobOverrideConfirmed, setDobOverrideConfirmed] = useState(false);
+
   // Filter vehicles that are available for the selected date range (including times)
   const getAvailableVehicles = () => {
     if (!state.start_date || !state.end_date) {
