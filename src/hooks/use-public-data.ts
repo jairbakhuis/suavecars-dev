@@ -313,9 +313,8 @@ export function usePublicReservations(startDate?: Date, endDate?: Date) {
       end.setHours(23, 59, 59, 999);
 
       const { data, error } = await supabase
-        .from("reservations")
+        .from("reservations_availability" as any)
         .select("vehicle_id, start_date, end_date")
-        .not("status", "in", '("cancelled","completed")')
         .or(`and(start_date.lte.${end.toISOString()},end_date.gte.${start.toISOString()})`);
 
       if (error) throw error;
