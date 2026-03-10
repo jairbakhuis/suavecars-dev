@@ -35,7 +35,8 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
+import { calculateAge, validateMinimumAge } from "@/lib/age-utils";
 import { countries } from "@/lib/countries";
 import { format, addDays, addMonths } from "date-fns";
 import { calculateRentalDays } from "@/lib/pricing-utils";
