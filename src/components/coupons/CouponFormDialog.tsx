@@ -275,6 +275,7 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
                 { value: "percentage", title: "Percentage Discount", desc: "e.g. 20% off the total" },
                 { value: "fixed", title: "Fixed Amount Off", desc: "e.g. $15 off the total" },
                 { value: "conditional", title: "Conditional Discount", desc: "e.g. 10% off if order is over $50" },
+                { value: "free_day", title: "Free Day Promotion", desc: "e.g. Book 3 days, pay for 2" },
               ] as const).map((opt) => (
                 <button
                   key={opt.value}
