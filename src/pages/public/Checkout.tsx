@@ -101,6 +101,8 @@ export default function Checkout() {
   const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
   const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
   const displayCtx = useDisplayCurrency();
+  const enabledPaymentMethods = settings.find((s) => s.key === "enabled_payment_methods")?.value || "";
+  const stripePaymentEnabled = enabledPaymentMethods.includes("stripe");
 
   const gracePeriodHours = parseFloat(settings.find((s) => s.key === "grace_period_hours")?.value || "0");
   const days = pickupDate && returnDate ? calculateRentalDays(pickupDate, returnDate, gracePeriodHours) : 1;
