@@ -194,8 +194,15 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
       const type = conditionDiscountType === "percentage" ? `${val}%` : `$${val}`;
       return `${type} off when order is above $${conditionThreshold || "—"}`;
     }
+    if (discountType === "free_day") {
+      const minDays = freeDayMinimumDays || "3";
+      if (freeDayMode === "recurring") {
+        return `1 free day per ${minDays} days booked`;
+      }
+      return `1 free day (min. ${minDays} days)`;
+    }
     return "—";
-  }, [discountType, discountValue, maxDiscountCap, conditionThreshold, conditionDiscountType, conditionDiscountValue]);
+  }, [discountType, discountValue, maxDiscountCap, conditionThreshold, conditionDiscountType, conditionDiscountValue, freeDayMode, freeDayMinimumDays]);
 
   const previewValidity = useMemo(() => {
     if (!hasExpiry) return "Always valid";
