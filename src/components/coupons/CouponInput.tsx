@@ -12,6 +12,7 @@ import { useAdminBasePath } from "@/hooks/use-base-path";
 interface CouponInputProps {
   subtotal: number;
   rentalDays: number;
+  dailyRate?: number;
   onApply: (result: CouponValidationResult) => void;
   onRemove: () => void;
   appliedCoupon: CouponValidationResult | null;
