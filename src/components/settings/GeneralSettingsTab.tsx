@@ -482,6 +482,46 @@ export function GeneralSettingsTab() {
         </CardContent>
       </Card>
 
+      {/* Rental Requirements */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <CalendarIcon className="h-5 w-5" />
+            {t("settings.rentalRequirements", "Rental Requirements")}
+          </CardTitle>
+          <CardDescription>
+            {t("settings.rentalRequirementsDescription", "Set age and other requirements for rentals.")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 max-w-sm">
+            <div className="space-y-2">
+              <Label htmlFor="minimum-age">{t("settings.minimumDriverAge", "Minimum driver age")}</Label>
+              <Input
+                id="minimum-age"
+                type="number"
+                min="0"
+                max="99"
+                value={minimumAge}
+                onChange={(e) => setMinimumAge(e.target.value)}
+                onBlur={() => {
+                  const val = minimumAge.trim();
+                  if (val && (isNaN(parseInt(val)) || parseInt(val) < 0)) {
+                    toast.error(t("settings.minimumAgeInvalid", "Please enter a valid age"));
+                    return;
+                  }
+                  autoSave("minimum_age", val, { is_public: true });
+                }}
+                placeholder={t("settings.minimumAgePlaceholder", "e.g. 21")}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t("settings.minimumAgeHelper", "Leave empty to disable age verification. Customers will need to provide their date of birth during booking.")}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Language Settings */}
       <Card>
         <CardHeader>
