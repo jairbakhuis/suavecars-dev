@@ -126,6 +126,9 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
         const v = parseFloat(conditionDiscountValue);
         if (v < 1 || v > 100) return false;
       }
+    } else if (discountType === "free_day") {
+      const minDays = parseInt(freeDayMinimumDays);
+      if (!minDays || minDays < 2) return false;
     }
     if (usageLimitType === "limited") {
       const v = parseInt(usageLimit);
@@ -134,14 +137,14 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
     }
     if (hasExpiry && validFrom && validUntil && validUntil <= validFrom) return false;
     return true;
-  }, [code, discountType, discountValue, conditionThreshold, conditionDiscountType, conditionDiscountValue, usageLimitType, usageLimit, hasExpiry, validFrom, validUntil, isEditing, coupon]);
+  }, [code, discountType, discountValue, conditionThreshold, conditionDiscountType, conditionDiscountValue, usageLimitType, usageLimit, hasExpiry, validFrom, validUntil, isEditing, coupon, freeDayMinimumDays]);
 
   const handleSubmit = async () => {
     const payload: CouponInsert = {
       code: code.toUpperCase(),
       description: description || null,
       discount_type: discountType,
-      discount_value: parseFloat(discountValue) || 0,
+      discount_value: discountType === "free_day" ? 0 : (parseFloat(discountValue) || 0),
       max_discount_cap: discountType === "percentage" && maxDiscountCap ? parseFloat(maxDiscountCap) : null,
       condition_threshold: discountType === "conditional" ? parseFloat(conditionThreshold) || null : null,
       condition_discount_type: discountType === "conditional" ? conditionDiscountType : null,
@@ -150,9 +153,11 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
       usage_limit: usageLimitType === "limited" ? parseInt(usageLimit) || null : null,
       valid_from: hasExpiry && validFrom ? validFrom : null,
       valid_until: hasExpiry && validUntil ? validUntil : null,
-      min_rental_days: minRentalDays ? parseInt(minRentalDays) || null : null,
-      min_order_value: discountType !== "conditional" && minOrderValue ? parseFloat(minOrderValue) || null : null,
+      min_rental_days: discountType === "free_day" ? parseInt(freeDayMinimumDays) || 3 : (minRentalDays ? parseInt(minRentalDays) || null : null),
+      min_order_value: discountType !== "conditional" && discountType !== "free_day" && minOrderValue ? parseFloat(minOrderValue) || null : null,
       is_active: true,
+      free_day_mode: discountType === "free_day" ? freeDayMode : null,
+      free_day_minimum_days: discountType === "free_day" ? parseInt(freeDayMinimumDays) || 3 : null,
     };
 
     try {
