@@ -1,4 +1,4 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useSearchParams } from "react-router-dom";
 import { useTenant } from "@/contexts/TenantContext";
 import { useBasePath } from "@/hooks/use-base-path";
 import { useQuery } from "@tanstack/react-query";
@@ -7,21 +7,24 @@ import { PublicLayout } from "@/components/layout/PublicLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrency } from "@/hooks/use-currency";
 import { useSettings } from "@/hooks/use-settings";
 import { generateWhatsAppLink } from "@/lib/whatsapp-utils";
-import { CheckCircle, Calendar, MapPin, Car, Mail, Phone, Printer, MessageCircle } from "lucide-react";
+import { CheckCircle, Calendar, MapPin, Car, Mail, Phone, Printer, MessageCircle, CreditCard } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 export default function Confirmation() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
   const basePath = useBasePath();
   const { format: formatCurrency } = useCurrency();
   const { getSetting } = useSettings();
   const whatsappNumber = getSetting("whatsapp_number");
   const businessPhone = getSetting("business_phone");
+  const paymentSuccess = searchParams.get("payment") === "success";
 
   const { data: reservation, isLoading } = useQuery({
     queryKey: ["reservation-confirmation", id],
@@ -79,6 +82,12 @@ export default function Confirmation() {
             </div>
             <h1 className="text-3xl font-bold mb-2">{t("public.confirmation.bookingConfirmed")}</h1>
             <p className="text-muted-foreground">{t("public.confirmation.reservationCreated")}</p>
+            {paymentSuccess && (
+              <Badge className="mt-3 bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 border-green-200 dark:border-green-800">
+                <CreditCard className="h-3 w-3 mr-1" />
+                {t("public.confirmation.paymentSuccessful", "Payment Successful")}
+              </Badge>
+            )}
           </div>
 
           <Card className="mb-6">
