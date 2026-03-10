@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-function CustomCaption(props: CaptionProps) {
+function CustomCaption(props: CaptionProps & { fromYear?: number; toYear?: number }) {
   const { goToMonth } = useNavigation();
   const currentMonth = props.displayMonth;
 
@@ -23,9 +23,12 @@ function CustomCaption(props: CaptionProps) {
   }));
 
   const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: 10 }, (_, i) => ({
-    value: (currentYear - 2 + i).toString(),
-    label: (currentYear - 2 + i).toString(),
+  const startYear = props.fromYear ?? currentYear - 2;
+  const endYear = props.toYear ?? currentYear + 7;
+  const yearCount = endYear - startYear + 1;
+  const years = Array.from({ length: yearCount }, (_, i) => ({
+    value: (startYear + i).toString(),
+    label: (startYear + i).toString(),
   }));
 
   return (
