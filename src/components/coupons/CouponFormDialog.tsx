@@ -145,8 +145,9 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
       if (isEditing && coupon && v < coupon.usage_count) return false;
     }
     if (hasExpiry && validFrom && validUntil && validUntil <= validFrom) return false;
+    if (hasRentalPeriod && rentalPeriodStart && rentalPeriodEnd && rentalPeriodEnd <= rentalPeriodStart) return false;
     return true;
-  }, [code, discountType, discountValue, conditionThreshold, conditionDiscountType, conditionDiscountValue, usageLimitType, usageLimit, hasExpiry, validFrom, validUntil, isEditing, coupon, freeDayMinimumDays]);
+  }, [code, discountType, discountValue, conditionThreshold, conditionDiscountType, conditionDiscountValue, usageLimitType, usageLimit, hasExpiry, validFrom, validUntil, isEditing, coupon, freeDayMinimumDays, hasRentalPeriod, rentalPeriodStart, rentalPeriodEnd]);
 
   const handleSubmit = async () => {
     const payload: CouponInsert = {
