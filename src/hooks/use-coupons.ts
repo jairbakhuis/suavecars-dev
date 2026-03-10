@@ -25,6 +25,8 @@ export interface Coupon {
   updated_at: string;
   free_day_mode: "one_time" | "recurring" | null;
   free_day_minimum_days: number | null;
+  rental_period_start: string | null;
+  rental_period_end: string | null;
 }
 
 export type CouponInsert = Omit<Coupon, "id" | "created_at" | "updated_at" | "usage_count" | "tenant_id">;

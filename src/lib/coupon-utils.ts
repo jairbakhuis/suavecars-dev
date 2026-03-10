@@ -99,7 +99,25 @@ export function validateCoupon(
     };
   }
 
-  // 8. Conditional threshold
+  // 8. Rental period check
+  if (coupon.rental_period_start || coupon.rental_period_end) {
+    const rentalStart = orderDetails.rental_start_date;
+    const rentalEnd = orderDetails.rental_end_date;
+    if (rentalStart && coupon.rental_period_start && rentalStart < coupon.rental_period_start) {
+      return {
+        valid: false,
+        message: `This coupon is only valid for rentals starting from ${coupon.rental_period_start}.`,
+      };
+    }
+    if (rentalEnd && coupon.rental_period_end && rentalEnd > coupon.rental_period_end) {
+      return {
+        valid: false,
+        message: `This coupon is only valid for rentals ending by ${coupon.rental_period_end}.`,
+      };
+    }
+  }
+
+  // 9. Conditional threshold
   if (coupon.discount_type === "conditional") {
     if (
       coupon.condition_threshold !== null &&
