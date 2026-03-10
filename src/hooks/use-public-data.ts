@@ -355,10 +355,9 @@ export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
 
       const vehicleIds = (vehicles as any[]).map(v => v.id);
       const { data: reservations, error: resError } = await supabase
-        .from("reservations")
+        .from("reservations_availability" as any)
         .select("vehicle_id, start_date, end_date")
         .in("vehicle_id", vehicleIds)
-        .not("status", "in", '("cancelled","completed")')
         .or(`and(start_date.lte.${end.toISOString()},end_date.gte.${fetchStart.toISOString()})`);
 
       if (resError) throw resError;
