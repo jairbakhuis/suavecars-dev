@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -46,8 +47,24 @@ const Dashboard = () => {
     navigate(`/${tenantSlug}/admin/fleet?vehicle=${vehicleId}`);
   };
 
-  const markAvailable = (vehicleId: string, e: React.MouseEvent) => {
+  const markAvailable = async (vehicleId: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    // Check for other active reservations before marking available
+    const now = new Date().toISOString();
+    const { data: activeRes } = await supabase
+      .from("reservations")
+      .select("id")
+      .eq("vehicle_id", vehicleId)
+      .in("status", ["active", "confirmed"])
+      .lte("start_date", now)
+      .gte("end_date", now)
+      .limit(1);
+
+    if (activeRes && activeRes.length > 0) {
+      toast.error("Cannot mark as available — vehicle has active reservations");
+      return;
+    }
+
     updateVehicle.mutate(
       { id: vehicleId, status: "available" },
       { onSuccess: () => toast.success(t("fleet.status.available")) }
