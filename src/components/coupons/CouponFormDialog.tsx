@@ -76,6 +76,8 @@ export function CouponFormDialog({ open, onOpenChange, coupon }: CouponFormDialo
       setValidUntil(coupon.valid_until || "");
       setMinRentalDays(coupon.min_rental_days ? String(coupon.min_rental_days) : "");
       setMinOrderValue(coupon.min_order_value ? String(coupon.min_order_value) : "");
+      setFreeDayMode(coupon.free_day_mode || "one_time");
+      setFreeDayMinimumDays(coupon.free_day_minimum_days ? String(coupon.free_day_minimum_days) : "3");
       if (coupon.min_rental_days || coupon.min_order_value) setAdvancedOpen(true);
     } else {
       resetForm();
