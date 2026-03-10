@@ -13,6 +13,8 @@ interface CouponInputProps {
   subtotal: number;
   rentalDays: number;
   dailyRate?: number;
+  rentalStartDate?: string;
+  rentalEndDate?: string;
   onApply: (result: CouponValidationResult) => void;
   onRemove: () => void;
   appliedCoupon: CouponValidationResult | null;
