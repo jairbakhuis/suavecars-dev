@@ -188,6 +188,8 @@ export function formatCouponDiscount(coupon: {
   condition_threshold?: number | null;
   condition_discount_type?: string | null;
   condition_discount_value?: number | null;
+  free_day_mode?: string | null;
+  free_day_minimum_days?: number | null;
 }): string {
   if (coupon.discount_type === "percentage") {
     let label = `${coupon.discount_value}% off`;
@@ -201,6 +203,13 @@ export function formatCouponDiscount(coupon: {
     const val = coupon.condition_discount_value ?? 0;
     const type = coupon.condition_discount_type === "percentage" ? `${val}%` : `$${val}`;
     return `${type} off orders over $${coupon.condition_threshold ?? 0}`;
+  }
+  if (coupon.discount_type === "free_day") {
+    const minDays = coupon.free_day_minimum_days || 3;
+    if (coupon.free_day_mode === "recurring") {
+      return `1 free day per ${minDays} days booked`;
+    }
+    return `1 free day (min. ${minDays} days)`;
   }
   return "";
 }
