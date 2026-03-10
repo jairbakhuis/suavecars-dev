@@ -280,7 +280,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
       // Build changes summary
       const changes: { label: string; from: string; to: string }[] = [];
-      const fmtDate = (d: string | Date) => format(new Date(d), "PPP p");
+      const fmtDate = (d: string | Date) => formatReservationDateTime(typeof d === "string" ? new Date(d) : d, "PPP 'at' HH:mm");
       const fmtCurr = (n: number) => `$${n.toFixed(2)}`;
 
       if (effectiveStartDate.getTime() !== new Date(reservation.start_date).getTime()) {
