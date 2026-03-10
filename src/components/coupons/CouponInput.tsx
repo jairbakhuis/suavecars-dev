@@ -86,7 +86,7 @@ export function CouponInput({
 
         const result = validateCoupon(
           couponData as unknown as CouponRecord | null,
-          { subtotal, rental_days: rentalDays, daily_rate: dailyRate }
+          { subtotal, rental_days: rentalDays, daily_rate: dailyRate, rental_start_date: rentalStartDate, rental_end_date: rentalEndDate }
         );
 
         if (result.valid) {
