@@ -61,6 +61,8 @@ export function CouponInput({
             subtotal,
             rental_days: rentalDays,
             daily_rate: dailyRate,
+            rental_start_date: rentalStartDate,
+            rental_end_date: rentalEndDate,
           },
         });
         if (fnError) throw fnError;
