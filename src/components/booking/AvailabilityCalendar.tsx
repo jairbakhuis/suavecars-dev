@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { format, isSameDay, isBefore, startOfDay, isSameMonth, addDays } from "date-fns";
+import { format, isSameDay, isBefore, startOfDay, isSameMonth, addDays, differenceInDays } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DayPicker, DateRange } from "react-day-picker";
@@ -7,15 +7,11 @@ import { useCarModelCalendarAvailability, isRangeAvailable } from "@/hooks/use-c
 import { useTenant } from "@/contexts/TenantContext";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { toast } from "sonner";
-import { calculateRentalDays } from "@/lib/pricing-utils";
-import { combineDateAndTime } from "@/lib/date-time-utils";
 
 interface AvailabilityCalendarProps {
   modelId: string;
   selectedRange: DateRange | undefined;
   onRangeSelect: (range: DateRange | undefined) => void;
-  pickupTime?: string;
-  returnTime?: string;
   className?: string;
 }
 
@@ -23,15 +19,12 @@ export function AvailabilityCalendar({
   modelId,
   selectedRange,
   onRangeSelect,
-  pickupTime = "09:00",
-  returnTime = "09:00",
   className,
 }: AvailabilityCalendarProps) {
   const [viewMonth, setViewMonth] = useState(selectedRange?.from ?? new Date());
   const { tenantId } = useTenant();
   const { data: settings = [] } = useBusinessSettings();
   const minReservationDays = parseInt(settings.find((s) => s.key === "min_reservation_days")?.value || "1");
-  const gracePeriodHours = parseFloat(settings.find((s) => s.key === "grace_period_hours")?.value || "0");
   
   const { data: availability, isLoading } = useCarModelCalendarAvailability(modelId, viewMonth, tenantId);
 
@@ -133,8 +126,8 @@ export function AvailabilityCalendar({
         return;
       }
       // Enforce minimum reservation days — reject and notify
-      const rentalDays = calculateRentalDays(combineDateAndTime(range.from, pickupTime), combineDateAndTime(range.to, returnTime), gracePeriodHours);
-      if (rentalDays < minReservationDays) {
+      const selectedDays = differenceInDays(range.to, range.from);
+      if (selectedDays < minReservationDays) {
         toast.error(`Minimum rental duration is ${minReservationDays} day${minReservationDays > 1 ? "s" : ""}. Please select a longer period.`);
         onRangeSelect({ from: range.from, to: undefined });
         return;
