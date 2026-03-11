@@ -11,6 +11,20 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.3.3",
+    date: "2026-03-11",
+    title: "Invoice Paid Date & Zoho Export Improvements",
+    changes: [
+      "Added paid_date tracking on invoices — automatically set when payments are registered during pickup, return, or checkout flows",
+      "Admins can choose 'Paid Today' or 'Enter Date' when manually marking an invoice as paid",
+      "Paid date is now included in the invoice PDF and invoice detail view",
+      "Zoho Books export now includes a 'Payment Date' column in DD/MM/YYYY format",
+      "Corrected invoice detection during export: modified invoices are flagged and excluded from the export with a copyable summary for manual Zoho updates",
+      "New 'Export Status' column on the invoice list with filtering by never exported, exported, or modified since export",
+      "Added 'Mark as manually updated' action on flagged invoices to clear export warnings",
+    ],
+  },
+  {
     version: "2.3.2",
     date: "2026-03-09",
     title: "Reservation Deletion Cache Fix",
