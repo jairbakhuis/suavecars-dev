@@ -112,6 +112,10 @@ export function exportZohoCSV(invoices: Invoice[], currencyCode: string): void {
     const taxPct = getTaxPercentage(inv);
     const discountAmount = (inv.discount_amount || 0).toFixed(2);
 
+    const paidDate = invoice.payment_status === "paid" && invoice.paid_date
+      ? formatZohoDate(invoice.paid_date)
+      : "";
+
     return [
       invoiceDate,
       inv.invoice_number,
@@ -143,6 +147,7 @@ export function exportZohoCSV(invoices: Invoice[], currencyCode: string): void {
       "", // Terms & Conditions
       "30", // Payment Terms
       "Net 30", // Payment Terms Label
+      paidDate, // Payment Date
     ];
   });
 
