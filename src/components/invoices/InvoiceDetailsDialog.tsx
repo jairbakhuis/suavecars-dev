@@ -517,6 +517,20 @@ export function InvoiceDetailsDialog({
               )}
             </div>
 
+            {/* Export Reminder Banner */}
+            {invoice.payment_status === "paid" && invoice.last_exported_at && invoice.paid_date && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>This invoice has already been exported. If previously imported into Zoho Books, you will need to manually update the paid date there as re-importing is not supported.</span>
+                </div>
+                <Button variant="outline" size="sm" onClick={handleReExportSingle} className="shrink-0">
+                  <Download className="h-4 w-4 mr-1" />
+                  Re-export
+                </Button>
+              </div>
+            )}
+
             {/* Status & Balance Section */}
             <Card className={remainingBalance > 0 ? "border-amber-500 bg-amber-50/50" : "border-green-500 bg-green-50/50"}>
               <CardContent className="pt-4">
@@ -526,7 +540,35 @@ export function InvoiceDetailsDialog({
                       <StatusBadge variant={invoice.payment_status} className="text-base px-4 py-2">
                         {invoice.payment_status === "partial" ? "Partially Paid" : invoice.payment_status}
                       </StatusBadge>
-                      {invoice.paid_at && (
+                      {invoice.paid_date && invoice.payment_status === "paid" && (
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-muted-foreground">
+                            Date Paid: {format(new Date(invoice.paid_date + "T00:00:00"), "MMM d, yyyy")}
+                          </span>
+                          {canRecordPayments && (
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-6 w-6">
+                                  <Edit2 className="h-3 w-3" />
+                                </Button>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-auto p-0" align="start">
+                                <Calendar
+                                  mode="single"
+                                  selected={editingPaidDate}
+                                  onSelect={(d) => {
+                                    if (d) handleUpdatePaidDate(d);
+                                  }}
+                                  disabled={(date) => date > new Date()}
+                                  initialFocus
+                                  className={cn("p-3 pointer-events-auto")}
+                                />
+                              </PopoverContent>
+                            </Popover>
+                          )}
+                        </div>
+                      )}
+                      {!invoice.paid_date && invoice.paid_at && (
                         <span className="text-sm text-muted-foreground">
                           Paid on {format(new Date(invoice.paid_at), "MMM d, yyyy")}
                         </span>
