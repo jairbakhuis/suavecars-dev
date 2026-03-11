@@ -126,7 +126,7 @@ export function AvailabilityCalendar({
         return;
       }
       // Enforce minimum reservation days — reject and notify
-      const selectedDays = differenceInDays(range.to, range.from) + 1;
+      const selectedDays = differenceInDays(range.to, range.from);
       if (selectedDays < minReservationDays) {
         toast.error(`Minimum rental duration is ${minReservationDays} day${minReservationDays > 1 ? "s" : ""}. Please select a longer period.`);
         onRangeSelect({ from: range.from, to: undefined });
