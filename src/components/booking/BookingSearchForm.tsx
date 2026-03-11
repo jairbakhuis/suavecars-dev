@@ -60,6 +60,34 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
     return blockedDates.some((d) => isSameDay(d, date));
   };
 
+  /**
+   * Compute the first blocked date AFTER the selected start date.
+   * Once a start is picked (and no end yet), we disable everything
+   * from that first blocked date onward so the user can't span gaps.
+   */
+  const getMaxSelectableDate = (): Date | undefined => {
+    if (!dateRange?.from || dateRange?.to) return undefined;
+    const from = dateRange.from;
+    const sorted = [...blockedDates]
+      .filter((d) => d > from)
+      .sort((a, b) => a.getTime() - b.getTime());
+    return sorted.length > 0 ? sorted[0] : undefined;
+  };
+
+  const maxDate = getMaxSelectableDate();
+
+  const disabledMatcher = (date: Date): boolean => {
+    // Always disable past dates
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (date < today) return true;
+    // Disable blocked dates
+    if (isDateBlocked(date)) return true;
+    // When picking end date, disable everything from first blocked date onward
+    if (maxDate && date >= maxDate) return true;
+    return false;
+  };
+
   // Pre-fill with first location when locations load
   useEffect(() => {
     if (locations && locations.length > 0 && !pickupLocation) {
