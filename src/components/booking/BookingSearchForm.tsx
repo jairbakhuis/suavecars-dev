@@ -99,6 +99,11 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
     if (isDateBlocked(date)) return true;
     // When picking end date, disable everything from first blocked date onward
     if (maxDate && date >= maxDate) return true;
+    // When picking end date, disable dates too close to start (minimum rental days)
+    if (dateRange?.from && !dateRange?.to && minReservationDays > 1) {
+      const minEndDate = addDays(dateRange.from, minReservationDays - 1);
+      if (date > dateRange.from && date < minEndDate) return true;
+    }
     // When picking start date, check minimum rental days feasibility
     if (!dateRange?.from || dateRange?.to) {
       if (!hasEnoughConsecutiveDays(date, minReservationDays)) return true;
