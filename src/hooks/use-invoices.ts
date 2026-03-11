@@ -108,6 +108,14 @@ export function useUpdateInvoice() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<Invoice> & { id: string }) => {
+      // Auto-set paid_date when marking as paid if not already provided
+      if (updates.payment_status === "paid" && updates.paid_date === undefined) {
+        const { data: existing } = await supabase.from("invoices").select("paid_date").eq("id", id).single();
+        if (!existing?.paid_date) {
+          updates.paid_date = new Date().toISOString().split("T")[0];
+        }
+      }
+      // Clear paid_date when status moves away from paid (caller must explicitly pass null)
       const { data, error } = await supabase.from("invoices").update(updates).eq("id", id).select().single();
       if (error) throw error;
       return data;
