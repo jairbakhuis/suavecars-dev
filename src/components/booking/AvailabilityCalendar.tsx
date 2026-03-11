@@ -109,6 +109,16 @@ export function AvailabilityCalendar({
       return;
     }
 
+    // If a full range is already selected and user clicks a new date,
+    // treat it as picking a new start date (reset the range)
+    if (selectedRange?.from && selectedRange?.to && range.from && !isSameDay(range.from, selectedRange.from)) {
+      // DayPicker may set the clicked date as `from` or `to` depending on position.
+      // We want to always start fresh with the clicked date as start.
+      const clickedDate = range.to && !isSameDay(range.to, selectedRange.to) ? range.to : range.from;
+      onRangeSelect({ from: clickedDate, to: undefined });
+      return;
+    }
+
     // Validate range availability
     if (range.from && range.to && availability) {
       if (!isRangeAvailable(availability, range.from, range.to)) {
@@ -130,11 +140,23 @@ export function AvailabilityCalendar({
     <div className={cn("space-y-4", className)}>
       <div className="flex items-center justify-between">
         <h3 className="font-semibold">Select Dates</h3>
-        {minReservationDays > 1 && (
-          <span className="text-xs text-muted-foreground">
-            Minimum {minReservationDays} days
-          </span>
-        )}
+        <div className="flex items-center gap-3">
+          {minReservationDays > 1 && (
+            <span className="text-xs text-muted-foreground">
+              Minimum {minReservationDays} days
+            </span>
+          )}
+          {selectedRange?.from && (
+            <Button 
+              variant="outline" 
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => onRangeSelect(undefined)}
+            >
+              Clear dates
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="border rounded-lg p-4 bg-card">
@@ -184,12 +206,16 @@ export function AvailabilityCalendar({
         />
       </div>
 
-      {selectedRange?.from && selectedRange?.to && (
+      {selectedRange?.from && (
         <div className="flex items-center justify-between text-sm bg-muted/50 rounded-lg p-3">
           <div>
-            <span className="text-muted-foreground">Selected: </span>
+            <span className="text-muted-foreground">
+              {selectedRange.to ? "Selected: " : "Start: "}
+            </span>
             <span className="font-medium">
-              {format(selectedRange.from, "MMM d")} - {format(selectedRange.to, "MMM d, yyyy")}
+              {selectedRange.to
+                ? `${format(selectedRange.from, "MMM d")} - ${format(selectedRange.to, "MMM d, yyyy")}`
+                : `${format(selectedRange.from, "MMM d, yyyy")} — now select end date`}
             </span>
           </div>
           <Button 
