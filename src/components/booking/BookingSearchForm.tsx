@@ -139,6 +139,18 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
 
   const handleSearch = () => {
     if (!canSearch) return;
+
+    // Validate pickup date+time is not in the past
+    if (dateRange?.from && pickupTime) {
+      const [h, m] = pickupTime.split(":").map(Number);
+      const pickupDateTime = new Date(dateRange.from);
+      pickupDateTime.setHours(h, m, 0, 0);
+      if (pickupDateTime.getTime() < Date.now()) {
+        toast.error(t("public.checkout.pickupTimeInPast", "The selected pickup date and time has already passed. Please choose a future time."));
+        return;
+      }
+    }
+
     const params = new URLSearchParams();
     if (dateRange?.from) params.set("pickup", toLocalDateString(dateRange.from));
     if (dateRange?.to) params.set("return", toLocalDateString(dateRange.to));
