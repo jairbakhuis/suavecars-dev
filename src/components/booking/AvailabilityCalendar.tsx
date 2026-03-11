@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { format, isSameDay, isBefore, startOfDay } from "date-fns";
+import { useEffect, useMemo, useState } from "react";
+import { format, isSameDay, isBefore, startOfDay, isSameMonth } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DayPicker, DateRange } from "react-day-picker";
@@ -19,12 +19,23 @@ export function AvailabilityCalendar({
   onRangeSelect,
   className,
 }: AvailabilityCalendarProps) {
-  const [viewMonth, setViewMonth] = useState(new Date());
+  const [viewMonth, setViewMonth] = useState(selectedRange?.from ?? new Date());
   const { tenantId } = useTenant();
   
-  const { data: availability } = useCarModelCalendarAvailability(modelId, viewMonth, tenantId);
+  const { data: availability, isLoading } = useCarModelCalendarAvailability(modelId, viewMonth, tenantId);
 
   const today = startOfDay(new Date());
+
+  const firstAvailableDate = useMemo(
+    () => availability?.find((day) => day.available && !isBefore(day.date, today))?.date,
+    [availability, today]
+  );
+
+  useEffect(() => {
+    if (!selectedRange?.from && firstAvailableDate && !isSameMonth(viewMonth, firstAvailableDate)) {
+      setViewMonth(firstAvailableDate);
+    }
+  }, [firstAvailableDate, selectedRange?.from, viewMonth]);
 
   // Determine which days should be disabled (unavailable or in the past)
   const disabledDays = useMemo(() => {
@@ -39,7 +50,15 @@ export function AvailabilityCalendar({
     return disabled;
   }, [availability, today]);
 
+  const isDayDisabled = (date: Date) => {
+    if (isLoading) return true;
+    if (isBefore(date, today)) return true;
+    return disabledDays.some((disabledDate) => isSameDay(disabledDate, date));
+  };
+
   const handleSelect = (range: DateRange | undefined) => {
+    if (isLoading) return;
+
     // Validate range availability
     if (range?.from && range?.to && availability) {
       if (!isRangeAvailable(availability, range.from, range.to)) {
@@ -56,6 +75,9 @@ export function AvailabilityCalendar({
       <h3 className="font-semibold">Select Dates</h3>
 
       <div className="border rounded-lg p-4 bg-card">
+        {isLoading && (
+          <p className="mb-3 text-sm text-muted-foreground">Checking availability…</p>
+        )}
         <DayPicker
           mode="range"
           selected={selectedRange}
@@ -63,7 +85,7 @@ export function AvailabilityCalendar({
           numberOfMonths={2}
           month={viewMonth}
           onMonthChange={setViewMonth}
-          disabled={[{ before: today }, ...disabledDays]}
+          disabled={isDayDisabled}
           className="pointer-events-auto"
           classNames={{
             months: "flex flex-col sm:flex-row gap-4",
