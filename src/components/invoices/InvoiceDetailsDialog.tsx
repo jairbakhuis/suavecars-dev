@@ -768,7 +768,11 @@ export function InvoiceDetailsDialog({
                       <Label>Payment Status</Label>
                       <Select
                         value={paymentStatus}
-                        onValueChange={(v) => setPaymentStatus(v as PaymentStatus)}
+                        onValueChange={(v) => {
+                          setPaymentStatus(v as PaymentStatus);
+                          if (v === "paid") setPaidDatePickerOpen(true);
+                          else setPaidDatePickerOpen(false);
+                        }}
                       >
                         <SelectTrigger>
                           <SelectValue />
@@ -800,12 +804,70 @@ export function InvoiceDetailsDialog({
                       </Select>
                     </div>
                   </div>
+                  
+                  {/* Paid Date Selection — shown when "paid" is selected */}
+                  {paymentStatus === "paid" && paidDatePickerOpen && (
+                    <div className="space-y-3 rounded-lg border p-3 bg-muted/50">
+                      <Label className="text-sm font-medium">When was this invoice paid?</Label>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setEditingPaidDate(new Date());
+                            setPaidDatePickerOpen(false);
+                          }}
+                        >
+                          <Check className="h-4 w-4 mr-1" />
+                          Paid Today
+                        </Button>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <Button variant="outline" size="sm">
+                              <CalendarIcon className="h-4 w-4 mr-1" />
+                              {editingPaidDate ? format(editingPaidDate, "MMM d, yyyy") : "Enter Date"}
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-auto p-0" align="start">
+                            <Calendar
+                              mode="single"
+                              selected={editingPaidDate}
+                              onSelect={(d) => {
+                                if (d) {
+                                  const today = new Date();
+                                  today.setHours(23, 59, 59, 999);
+                                  if (d > today) {
+                                    toast.error("Paid date cannot be in the future");
+                                    return;
+                                  }
+                                  setEditingPaidDate(d);
+                                  setPaidDatePickerOpen(false);
+                                }
+                              }}
+                              disabled={(date) => date > new Date()}
+                              initialFocus
+                              className={cn("p-3 pointer-events-auto")}
+                            />
+                          </PopoverContent>
+                        </Popover>
+                      </div>
+                      {editingPaidDate && (
+                        <p className="text-xs text-muted-foreground">
+                          Selected: {format(editingPaidDate, "MMMM d, yyyy")}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   <div className="flex gap-2 justify-end">
-                    <Button variant="outline" size="sm" onClick={() => setIsEditing(false)}>
+                    <Button variant="outline" size="sm" onClick={() => { setIsEditing(false); setPaidDatePickerOpen(false); }}>
                       <X className="h-4 w-4 mr-1" />
                       Cancel
                     </Button>
-                    <Button size="sm" onClick={handleSavePayment} disabled={updateInvoice.isPending}>
+                    <Button
+                      size="sm"
+                      onClick={handleSavePayment}
+                      disabled={updateInvoice.isPending || (paymentStatus === "paid" && paidDatePickerOpen && !editingPaidDate)}
+                    >
                       <Check className="h-4 w-4 mr-1" />
                       Save Changes
                     </Button>
