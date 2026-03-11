@@ -44,6 +44,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
   const { data: locations } = usePublicLocations();
   const { data: settings = [] } = useBusinessSettings();
   const minReservationDays = parseInt(settings.find((s) => s.key === "min_reservation_days")?.value || "1");
+  const gracePeriodHours = parseFloat(settings.find((s) => s.key === "grace_period_hours")?.value || "0");
 
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [pickupTime, setPickupTime] = useState<string>("09:00");
