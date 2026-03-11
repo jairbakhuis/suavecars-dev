@@ -596,6 +596,36 @@ const Invoices = () => {
       hidden: !showPaidDateColumn,
     },
     {
+      header: "Export Status",
+      accessorKey: "last_exported_at" as const,
+      cell: (row: Invoice) => {
+        const status = getExportStatus(row);
+        if (status === "never") {
+          return <Badge variant="secondary" className="text-xs">Never exported</Badge>;
+        }
+        if (status === "modified") {
+          return (
+            <Badge variant="destructive" className="text-xs cursor-pointer bg-amber-500 hover:bg-amber-600 border-amber-500">
+              Modified since export
+            </Badge>
+          );
+        }
+        return (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger>
+                <Badge className="text-xs bg-green-600 hover:bg-green-700 border-green-600">Exported</Badge>
+              </TooltipTrigger>
+              <TooltipContent>
+                Last exported: {row.last_exported_at ? format(new Date(row.last_exported_at), "MMM d, yyyy HH:mm") : ""}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        );
+      },
+      hidden: !showExportStatusColumn,
+    },
+    {
       header: "Date",
       accessorKey: "created_at" as const,
       cell: (row: Invoice) => (
