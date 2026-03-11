@@ -110,15 +110,11 @@ export function AvailabilityCalendar({
         onRangeSelect({ from: range.from, to: undefined });
         return;
       }
-      // Enforce minimum reservation days — auto-adjust if too short
+      // Enforce minimum reservation days — reject and notify
       const selectedDays = differenceInDays(range.to, range.from) + 1;
       if (selectedDays < minReservationDays) {
-        const adjustedTo = addDays(range.from, Math.max(minReservationDays - 1, 0));
-        if (isRangeAvailable(availability, range.from, adjustedTo)) {
-          onRangeSelect({ from: range.from, to: adjustedTo });
-        } else {
-          onRangeSelect({ from: range.from, to: undefined });
-        }
+        toast.error(`Minimum rental duration is ${minReservationDays} day${minReservationDays > 1 ? "s" : ""}. Please select a longer period.`);
+        onRangeSelect({ from: range.from, to: undefined });
         return;
       }
     }
