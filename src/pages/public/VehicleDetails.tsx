@@ -96,7 +96,7 @@ export default function VehicleDetails() {
   );
 
   const gracePeriodHours = parseFloat(getSetting("grace_period_hours", "0"));
-  const days = dateRange?.from && dateRange?.to ? calculateRentalDays(dateRange.from, dateRange.to, gracePeriodHours) : 0;
+  const days = dateRange?.from && dateRange?.to ? calculateRentalDays(combineDateAndTime(dateRange.from, pickupTime), combineDateAndTime(dateRange.to, returnTime), gracePeriodHours) : 0;
 
   const handleBookNow = () => {
     if (!availability?.availableVehicleId || !dateRange?.from || !dateRange?.to) return;
