@@ -145,9 +145,9 @@ export function InvoiceDetailsDialog({
   const [paymentAmount, setPaymentAmount] = useState(0);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [paidDatePickerOpen, setPaidDatePickerOpen] = useState(false);
+  const [editingPaidDate, setEditingPaidDate] = useState<Date | undefined>(undefined);
   const { hasPermission } = usePermissions();
-
-  // Reset state when invoice changes
 
   // Reset state when invoice changes
   useEffect(() => {
@@ -156,6 +156,7 @@ export function InvoiceDetailsDialog({
       setPaymentMethod(invoice.payment_method || "");
       setPaymentAmount(0);
       setIsRecordingPayment(false);
+      setEditingPaidDate(invoice.paid_date ? new Date(invoice.paid_date + "T00:00:00") : undefined);
     }
   }, [invoice]);
 
