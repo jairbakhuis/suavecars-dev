@@ -349,7 +349,7 @@ export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
       const fetchStart = new Date(start);
       fetchStart.setDate(fetchStart.getDate() - 2);
 
-      let vehiclesQuery = supabase.from("vehicles_public" as any).select("id, car_model_id, status, status_start_date, status_end_date").neq("status", "sold");
+      let vehiclesQuery = supabase.from("vehicles").select("id, car_model_id, status, status_start_date, status_end_date").neq("status", "sold");
       if (tenantId) vehiclesQuery = vehiclesQuery.eq("tenant_id", tenantId);
       const { data: vehicles, error: vehiclesError } = await vehiclesQuery;
       if (vehiclesError) throw vehiclesError;
