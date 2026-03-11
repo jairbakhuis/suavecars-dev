@@ -1068,11 +1068,17 @@ const Invoices = () => {
               <TabsTrigger value="settlements">Settlements</TabsTrigger>
             </TabsList>
           </Tabs>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 flex-wrap">
             <div className="flex items-center gap-2">
               <Switch id="show-paid-date" checked={showPaidDateColumn} onCheckedChange={setShowPaidDateColumn} />
               <Label htmlFor="show-paid-date" className="text-sm text-muted-foreground cursor-pointer select-none">
                 Date Paid
+              </Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch id="show-export-status" checked={showExportStatusColumn} onCheckedChange={setShowExportStatusColumn} />
+              <Label htmlFor="show-export-status" className="text-sm text-muted-foreground cursor-pointer select-none">
+                Export Status
               </Label>
             </div>
             <div className="flex items-center gap-2">
@@ -1081,6 +1087,19 @@ const Invoices = () => {
                 Hide paid
               </Label>
             </div>
+            {showExportStatusColumn && (
+              <Select value={exportStatusFilter} onValueChange={(v) => setExportStatusFilter(v as ExportStatus | "all")}>
+                <SelectTrigger className="w-[180px] h-8 text-sm">
+                  <SelectValue placeholder="Export status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All statuses</SelectItem>
+                  <SelectItem value="never">Never exported</SelectItem>
+                  <SelectItem value="exported">Exported</SelectItem>
+                  <SelectItem value="modified">Modified since export</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
           </div>
         </div>
 
