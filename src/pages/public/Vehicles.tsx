@@ -477,6 +477,9 @@ function NoVehiclesAvailable({
 }) {
   const { t } = useTranslation();
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+  const [calendarViewMonth, setCalendarViewMonth] = useState<Date>(new Date());
+
+  const { data: blockedDates = [] } = usePublicFleetBlockedDates(calendarViewMonth);
 
   const handleSearch = () => {
     if (dateRange?.from && dateRange?.to) {
@@ -542,10 +545,19 @@ function NoVehiclesAvailable({
                   selected={dateRange}
                   onSelect={(range) => {
                     if (!range?.from) { setDateRange(undefined); return; }
+                    if (range.to) {
+                      const hasBlockedInRange = blockedDates.some((bd) => bd >= range.from! && bd <= range.to!);
+                      if (hasBlockedInRange) {
+                        setDateRange({ from: range.from, to: undefined });
+                        return;
+                      }
+                    }
                     setDateRange(range);
                   }}
                   numberOfMonths={2}
                   fromDate={new Date()}
+                  onMonthChange={setCalendarViewMonth}
+                  disabled={[{ before: new Date() }, ...blockedDates.map(d => new Date(d))]}
                   showOutsideDays={false}
                   className="p-3 pointer-events-auto"
                   classNames={{
@@ -573,6 +585,11 @@ function NoVehiclesAvailable({
                     day_hidden: "invisible",
                   }}
                 />
+                {blockedDates.length > 0 && (
+                  <div className="px-4 pb-3">
+                    <CalendarBlockedLegend />
+                  </div>
+                )}
               </PopoverContent>
             </Popover>
           </div>
