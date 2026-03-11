@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useBasePath } from "@/hooks/use-base-path";
-import { format, addDays, differenceInDays } from "date-fns";
+import { format, addDays, differenceInDays, isSameDay } from "date-fns";
 import { toLocalDateString } from "@/lib/date-time-utils";
 import { Calendar as CalendarIcon, MapPin, Search, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,9 @@ import { TimeSelect } from "@/components/booking/TimeSelect";
 import { useTranslation } from "react-i18next";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { buttonVariants } from "@/components/ui/button";
+import { usePublicFleetBlockedDates } from "@/hooks/use-fleet-blocked-dates";
+import { CalendarBlockedLegend } from "@/components/booking/CalendarBlockedLegend";
+
 
 interface BookingSearchFormProps {
   className?: string;
@@ -48,7 +51,14 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
   const [differentReturnLocation, setDifferentReturnLocation] = useState(false);
   const [pickupLocationDetails, setPickupLocationDetails] = useState<string>("");
   const [desktopCalendarOpen, setDesktopCalendarOpen] = useState(false);
-  const [mobileCalendarOpen, setMobileCalendarOpen] = useState(false);
+  const [mobileCalendarOpen, setMobileCalendarOpen] = useState<boolean>(false);
+  const [calendarViewMonth, setCalendarViewMonth] = useState<Date>(new Date());
+
+  const { data: blockedDates = [] } = usePublicFleetBlockedDates(calendarViewMonth);
+
+  const isDateBlocked = (date: Date) => {
+    return blockedDates.some((d) => isSameDay(d, date));
+  };
 
   // Pre-fill with first location when locations load
   useEffect(() => {
@@ -103,6 +113,12 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
         onSelect={(range) => {
           if (!range?.from) { setDateRange(undefined); return; }
           if (range.to) {
+            // Check if any blocked date falls within the range
+            const hasBlockedInRange = blockedDates.some((bd) => bd >= range.from! && bd <= range.to!);
+            if (hasBlockedInRange) {
+              setDateRange({ from: range.from, to: undefined });
+              return;
+            }
             const selectedDays = differenceInDays(range.to, range.from) + 1;
             if (selectedDays < minReservationDays) {
               const adjustedTo = addDays(range.from, Math.max(minReservationDays - 1, 0));
@@ -124,6 +140,8 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
         }}
         numberOfMonths={typeof window !== 'undefined' && window.innerWidth >= 1024 ? 2 : 1}
         fromDate={new Date()}
+        onMonthChange={setCalendarViewMonth}
+        disabled={[{ before: new Date() }, ...blockedDates.map(d => new Date(d))]}
         showOutsideDays={false}
         className="p-3 pointer-events-auto"
         classNames={{
@@ -151,6 +169,11 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           day_hidden: "invisible",
         }}
       />
+      {blockedDates.length > 0 && (
+        <div className="px-4 pb-1">
+          <CalendarBlockedLegend />
+        </div>
+      )}
       {/* Time selectors inside popover */}
       <div className="px-4 pb-2 flex items-center gap-4 border-t pt-3">
         <div className="flex items-center gap-2 flex-1">

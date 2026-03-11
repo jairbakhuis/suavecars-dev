@@ -38,7 +38,7 @@ import {
 import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
 import { calculateAge, validateMinimumAge } from "@/lib/age-utils";
 import { countries } from "@/lib/countries";
-import { format, addDays, addMonths } from "date-fns";
+import { format, addDays, addMonths, isSameDay } from "date-fns";
 import { calculateRentalDays } from "@/lib/pricing-utils";
 import { combineDateAndTime } from "@/lib/date-time-utils";
 import { getBufferedEndTime } from "@/lib/buffer-utils";
@@ -46,6 +46,9 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { StepProps } from "./types";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useTenant } from "@/contexts/TenantContext";
+import { useFleetBlockedDates } from "@/hooks/use-fleet-blocked-dates";
+import { CalendarBlockedLegend } from "@/components/booking/CalendarBlockedLegend";
 
 export function ReservationDetailsStep({ state, setState }: StepProps) {
   const { data: vehicles = [] } = useVehicles();
@@ -56,6 +59,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
   const { data: seasons = [] } = useActiveSeasons();
   const { data: settings = [] } = useBusinessSettings();
   const createClient = useCreateClient();
+  const { tenantId } = useTenant();
 
   // Get buffer settings
   const bufferHours = parseFloat(settings.find(s => s.key === "operational_buffer_hours")?.value || "0") || 0;
@@ -68,6 +72,9 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const isMobile = useIsMobile();
   const [calendarMonth, setCalendarMonth] = useState<Date>(state.start_date ?? new Date());
+
+  const { data: blockedDates = [] } = useFleetBlockedDates(calendarMonth, tenantId);
+
   const [newClientForm, setNewClientForm] = useState({
     first_name: "",
     last_name: "",
@@ -573,6 +580,20 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
             onMonthChange={setCalendarMonth}
             selected={state.start_date && state.end_date ? { from: state.start_date, to: state.end_date } : state.start_date ? { from: state.start_date, to: undefined } : undefined}
             onSelect={(range) => {
+              if (range?.from && range?.to) {
+                // Prevent range across blocked dates
+                const hasBlockedInRange = blockedDates.some((bd) => bd >= range.from! && bd <= range.to!);
+                if (hasBlockedInRange) {
+                  setState((prev) => ({
+                    ...prev,
+                    start_date: range.from || undefined,
+                    end_date: undefined,
+                    vehicle_id: "",
+                  }));
+                  return;
+                }
+              }
+
               setState((prev) => ({
                 ...prev,
                 start_date: range?.from || undefined,
@@ -588,6 +609,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
                 setTimeout(() => setCalendarOpen(false), 300);
               }
             }}
+            disabled={blockedDates.map(d => new Date(d))}
             numberOfMonths={isMobile ? 1 : 2}
             className="p-3 pointer-events-auto"
             classNames={{
@@ -616,6 +638,11 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
               day_hidden: "invisible",
             }}
           />
+          {blockedDates.length > 0 && (
+            <div className="px-3 pb-2">
+              <CalendarBlockedLegend />
+            </div>
+          )}
         </div>
         )}
 
