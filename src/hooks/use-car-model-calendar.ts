@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { startOfMonth, endOfMonth, addMonths, eachDayOfInterval, isSameDay } from "date-fns";
+import { startOfMonth, endOfMonth, addMonths, eachDayOfInterval, isSameDay, startOfDay, endOfDay } from "date-fns";
 import { getBufferedEndTime } from "@/lib/buffer-utils";
 
 export interface DayAvailability {
