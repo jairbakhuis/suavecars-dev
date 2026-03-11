@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { useTenant } from "@/contexts/TenantContext";
 import { useBasePath } from "@/hooks/use-base-path";
-import { format, addDays, isBefore, startOfDay } from "date-fns";
+import { format, addDays, isBefore, startOfDay, isSameDay } from "date-fns";
 import { toLocalDateString, parseCalendarDate } from "@/lib/date-time-utils";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { VehicleFilters } from "@/components/booking/VehicleFilters";
@@ -20,6 +20,8 @@ import { Label } from "@/components/ui/label";
 import { DayPicker, DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
+import { usePublicFleetBlockedDates } from "@/hooks/use-fleet-blocked-dates";
+import { CalendarBlockedLegend } from "@/components/booking/CalendarBlockedLegend";
 
 export default function Vehicles() {
   const { t } = useTranslation();
