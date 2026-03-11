@@ -309,9 +309,8 @@ export function InvoiceDetailsDialog({
       const newAmountPaid = amountPaid + paymentAmount;
       const newRemainingBalance = invoice.total_amount - newAmountPaid;
       
-      // Determine new status based on payment
       let newStatus: PaymentStatus;
-      if (newRemainingBalance <= 0.01) { // Using small threshold for floating point
+      if (newRemainingBalance <= 0.01) {
         newStatus = "paid";
       } else if (newAmountPaid > 0) {
         newStatus = "partial";
@@ -325,6 +324,7 @@ export function InvoiceDetailsDialog({
         payment_status: newStatus,
         payment_method: method,
         paid_at: newStatus === "paid" ? new Date().toISOString() : null,
+        paid_date: newStatus === "paid" ? new Date().toISOString().split("T")[0] : undefined,
       });
       
       toast.success(`Payment of ${formatSimple(paymentAmount)} recorded`);
