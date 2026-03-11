@@ -488,6 +488,28 @@ function NoVehiclesAvailable({
 
   const { data: blockedDates = [] } = usePublicFleetBlockedDates(calendarViewMonth);
 
+  // Once a start date is picked, find the first blocked date after it
+  // and disable everything from that date onward
+  const getMaxSelectableDate = (): Date | undefined => {
+    if (!dateRange?.from || dateRange?.to) return undefined;
+    const from = dateRange.from;
+    const sorted = [...blockedDates]
+      .filter((d) => d > from)
+      .sort((a, b) => a.getTime() - b.getTime());
+    return sorted.length > 0 ? sorted[0] : undefined;
+  };
+
+  const maxDate = getMaxSelectableDate();
+
+  const disabledMatcher = (date: Date): boolean => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (date < today) return true;
+    if (blockedDates.some((d) => isSameDay(d, date))) return true;
+    if (maxDate && date >= maxDate) return true;
+    return false;
+  };
+
   const handleSearch = () => {
     if (dateRange?.from && dateRange?.to) {
       onDatesChange(dateRange.from, dateRange.to);
