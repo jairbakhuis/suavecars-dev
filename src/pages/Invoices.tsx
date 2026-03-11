@@ -137,6 +137,7 @@ const Invoices = () => {
   ]);
   const [activeTab, setActiveTab] = useState("all");
   const [hidePaid, setHidePaid] = useState(false);
+  const [showPaidDateColumn, setShowPaidDateColumn] = useState(false);
 
   // Callback for filtered invoices
   const handleFilteredInvoicesChange = useCallback((data: Invoice[]) => {
@@ -575,6 +576,17 @@ const Invoices = () => {
         </span>
       ),
       sortable: true,
+    },
+    {
+      header: "Date Paid",
+      accessorKey: "paid_date" as const,
+      cell: (row: Invoice) => (
+        <span className="text-muted-foreground text-sm">
+          {row.paid_date ? format(new Date(row.paid_date + "T00:00:00"), "MMM d, yyyy") : "-"}
+        </span>
+      ),
+      sortable: true,
+      hidden: !showPaidDateColumn,
     },
     {
       header: "Date",
@@ -1019,11 +1031,19 @@ const Invoices = () => {
               <TabsTrigger value="settlements">Settlements</TabsTrigger>
             </TabsList>
           </Tabs>
-          <div className="flex items-center gap-2">
-            <Switch id="hide-paid" checked={hidePaid} onCheckedChange={setHidePaid} />
-            <Label htmlFor="hide-paid" className="text-sm text-muted-foreground cursor-pointer select-none">
-              Hide paid
-            </Label>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
+              <Switch id="show-paid-date" checked={showPaidDateColumn} onCheckedChange={setShowPaidDateColumn} />
+              <Label htmlFor="show-paid-date" className="text-sm text-muted-foreground cursor-pointer select-none">
+                Date Paid
+              </Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch id="hide-paid" checked={hidePaid} onCheckedChange={setHidePaid} />
+              <Label htmlFor="hide-paid" className="text-sm text-muted-foreground cursor-pointer select-none">
+                Hide paid
+              </Label>
+            </div>
           </div>
         </div>
 
@@ -1033,7 +1053,7 @@ const Invoices = () => {
           onFilteredDataChange={handleFilteredInvoicesChange}
         />
         <DataTable
-          columns={columns}
+          columns={columns.filter((c: any) => c.hidden !== true)}
           data={filteredInvoices}
           onRowClick={handleViewInvoice}
           emptyMessage={t("invoices.noInvoices")}

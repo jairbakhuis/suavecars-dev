@@ -15,6 +15,12 @@ import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Calendar } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -36,6 +42,8 @@ import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { supabase } from "@/integrations/supabase/client";
 import { openWhatsAppWithDocument } from "@/lib/whatsapp-utils";
 import { usePermissions } from "@/hooks/use-permissions";
+import { exportZohoCSV } from "@/lib/export/zoho-export";
+import { cn } from "@/lib/utils";
 import {
   Receipt,
   DollarSign,
@@ -54,6 +62,7 @@ import {
   Eye,
   MessageCircle,
   Info,
+  CalendarIcon,
 } from "lucide-react";
 import { format } from "date-fns";
 import { formatReservationDateTime } from "@/lib/date-time-utils";
@@ -136,9 +145,9 @@ export function InvoiceDetailsDialog({
   const [paymentAmount, setPaymentAmount] = useState(0);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [paidDatePickerOpen, setPaidDatePickerOpen] = useState(false);
+  const [editingPaidDate, setEditingPaidDate] = useState<Date | undefined>(undefined);
   const { hasPermission } = usePermissions();
-
-  // Reset state when invoice changes
 
   // Reset state when invoice changes
   useEffect(() => {
@@ -147,6 +156,7 @@ export function InvoiceDetailsDialog({
       setPaymentMethod(invoice.payment_method || "");
       setPaymentAmount(0);
       setIsRecordingPayment(false);
+      setEditingPaidDate(invoice.paid_date ? new Date(invoice.paid_date + "T00:00:00") : undefined);
     }
   }, [invoice]);
 
@@ -260,15 +270,30 @@ export function InvoiceDetailsDialog({
   };
 
   const handleSavePayment = async () => {
+    // If changing to paid, require a paid date choice
+    if (paymentStatus === "paid" && !invoice.paid_date && !paidDatePickerOpen) {
+      setPaidDatePickerOpen(true);
+      return;
+    }
+    
+    // If changing FROM paid to non-paid, confirm clearing paid_date
+    if (invoice.payment_status === "paid" && paymentStatus !== "paid" && invoice.paid_date) {
+      if (!confirm("This will also clear the recorded paid date. Continue?")) return;
+    }
+    
     try {
       await updateInvoice.mutateAsync({
         id: invoice.id,
         payment_status: paymentStatus,
         payment_method: paymentMethod || null,
         paid_at: paymentStatus === "paid" ? new Date().toISOString() : null,
+        paid_date: paymentStatus === "paid" 
+          ? (editingPaidDate ? editingPaidDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0])
+          : null,
       });
       toast.success("Invoice updated successfully");
       setIsEditing(false);
+      setPaidDatePickerOpen(false);
     } catch (error) {
       toast.error("Failed to update invoice");
     }
@@ -284,9 +309,8 @@ export function InvoiceDetailsDialog({
       const newAmountPaid = amountPaid + paymentAmount;
       const newRemainingBalance = invoice.total_amount - newAmountPaid;
       
-      // Determine new status based on payment
       let newStatus: PaymentStatus;
-      if (newRemainingBalance <= 0.01) { // Using small threshold for floating point
+      if (newRemainingBalance <= 0.01) {
         newStatus = "paid";
       } else if (newAmountPaid > 0) {
         newStatus = "partial";
@@ -300,6 +324,7 @@ export function InvoiceDetailsDialog({
         payment_status: newStatus,
         payment_method: method,
         paid_at: newStatus === "paid" ? new Date().toISOString() : null,
+        paid_date: newStatus === "paid" ? new Date().toISOString().split("T")[0] : undefined,
       });
       
       toast.success(`Payment of ${formatSimple(paymentAmount)} recorded`);
@@ -318,11 +343,41 @@ export function InvoiceDetailsDialog({
         payment_status: "paid",
         payment_method: method,
         paid_at: new Date().toISOString(),
+        paid_date: new Date().toISOString().split("T")[0],
       });
       toast.success("Full payment recorded");
     } catch (error) {
       toast.error("Failed to record payment");
     }
+  };
+
+  const handleUpdatePaidDate = async (date: Date) => {
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    if (date > today) {
+      toast.error("Paid date cannot be in the future");
+      return;
+    }
+    const invoiceDate = invoice.created_at ? new Date(invoice.created_at) : null;
+    if (invoiceDate && date < new Date(invoiceDate.toISOString().split("T")[0] + "T00:00:00")) {
+      toast.warning("Warning: Paid date is before the invoice date");
+    }
+    try {
+      await updateInvoice.mutateAsync({
+        id: invoice.id,
+        paid_date: date.toISOString().split("T")[0],
+      });
+      setEditingPaidDate(date);
+      toast.success("Paid date updated");
+    } catch (error) {
+      toast.error("Failed to update paid date");
+    }
+  };
+
+  const handleReExportSingle = () => {
+    if (!invoice) return;
+    exportZohoCSV([invoice], currencyCode);
+    toast.success("Single invoice exported as Zoho CSV");
   };
 
   const handleDepositToggle = async (received: boolean) => {
@@ -462,6 +517,20 @@ export function InvoiceDetailsDialog({
               )}
             </div>
 
+            {/* Export Reminder Banner */}
+            {invoice.payment_status === "paid" && invoice.last_exported_at && invoice.paid_date && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>This invoice has already been exported. If previously imported into Zoho Books, you will need to manually update the paid date there as re-importing is not supported.</span>
+                </div>
+                <Button variant="outline" size="sm" onClick={handleReExportSingle} className="shrink-0">
+                  <Download className="h-4 w-4 mr-1" />
+                  Re-export
+                </Button>
+              </div>
+            )}
+
             {/* Status & Balance Section */}
             <Card className={remainingBalance > 0 ? "border-amber-500 bg-amber-50/50" : "border-green-500 bg-green-50/50"}>
               <CardContent className="pt-4">
@@ -471,7 +540,35 @@ export function InvoiceDetailsDialog({
                       <StatusBadge variant={invoice.payment_status} className="text-base px-4 py-2">
                         {invoice.payment_status === "partial" ? "Partially Paid" : invoice.payment_status}
                       </StatusBadge>
-                      {invoice.paid_at && (
+                      {invoice.paid_date && invoice.payment_status === "paid" && (
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-muted-foreground">
+                            Date Paid: {format(new Date(invoice.paid_date + "T00:00:00"), "MMM d, yyyy")}
+                          </span>
+                          {canRecordPayments && (
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-6 w-6">
+                                  <Edit2 className="h-3 w-3" />
+                                </Button>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-auto p-0" align="start">
+                                <Calendar
+                                  mode="single"
+                                  selected={editingPaidDate}
+                                  onSelect={(d) => {
+                                    if (d) handleUpdatePaidDate(d);
+                                  }}
+                                  disabled={(date) => date > new Date()}
+                                  initialFocus
+                                  className={cn("p-3 pointer-events-auto")}
+                                />
+                              </PopoverContent>
+                            </Popover>
+                          )}
+                        </div>
+                      )}
+                      {!invoice.paid_date && invoice.paid_at && (
                         <span className="text-sm text-muted-foreground">
                           Paid on {format(new Date(invoice.paid_at), "MMM d, yyyy")}
                         </span>
@@ -671,7 +768,11 @@ export function InvoiceDetailsDialog({
                       <Label>Payment Status</Label>
                       <Select
                         value={paymentStatus}
-                        onValueChange={(v) => setPaymentStatus(v as PaymentStatus)}
+                        onValueChange={(v) => {
+                          setPaymentStatus(v as PaymentStatus);
+                          if (v === "paid") setPaidDatePickerOpen(true);
+                          else setPaidDatePickerOpen(false);
+                        }}
                       >
                         <SelectTrigger>
                           <SelectValue />
@@ -703,12 +804,70 @@ export function InvoiceDetailsDialog({
                       </Select>
                     </div>
                   </div>
+                  
+                  {/* Paid Date Selection — shown when "paid" is selected */}
+                  {paymentStatus === "paid" && paidDatePickerOpen && (
+                    <div className="space-y-3 rounded-lg border p-3 bg-muted/50">
+                      <Label className="text-sm font-medium">When was this invoice paid?</Label>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setEditingPaidDate(new Date());
+                            setPaidDatePickerOpen(false);
+                          }}
+                        >
+                          <Check className="h-4 w-4 mr-1" />
+                          Paid Today
+                        </Button>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <Button variant="outline" size="sm">
+                              <CalendarIcon className="h-4 w-4 mr-1" />
+                              {editingPaidDate ? format(editingPaidDate, "MMM d, yyyy") : "Enter Date"}
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-auto p-0" align="start">
+                            <Calendar
+                              mode="single"
+                              selected={editingPaidDate}
+                              onSelect={(d) => {
+                                if (d) {
+                                  const today = new Date();
+                                  today.setHours(23, 59, 59, 999);
+                                  if (d > today) {
+                                    toast.error("Paid date cannot be in the future");
+                                    return;
+                                  }
+                                  setEditingPaidDate(d);
+                                  setPaidDatePickerOpen(false);
+                                }
+                              }}
+                              disabled={(date) => date > new Date()}
+                              initialFocus
+                              className={cn("p-3 pointer-events-auto")}
+                            />
+                          </PopoverContent>
+                        </Popover>
+                      </div>
+                      {editingPaidDate && (
+                        <p className="text-xs text-muted-foreground">
+                          Selected: {format(editingPaidDate, "MMMM d, yyyy")}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   <div className="flex gap-2 justify-end">
-                    <Button variant="outline" size="sm" onClick={() => setIsEditing(false)}>
+                    <Button variant="outline" size="sm" onClick={() => { setIsEditing(false); setPaidDatePickerOpen(false); }}>
                       <X className="h-4 w-4 mr-1" />
                       Cancel
                     </Button>
-                    <Button size="sm" onClick={handleSavePayment} disabled={updateInvoice.isPending}>
+                    <Button
+                      size="sm"
+                      onClick={handleSavePayment}
+                      disabled={updateInvoice.isPending || (paymentStatus === "paid" && paidDatePickerOpen && !editingPaidDate)}
+                    >
                       <Check className="h-4 w-4 mr-1" />
                       Save Changes
                     </Button>

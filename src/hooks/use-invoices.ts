@@ -20,6 +20,9 @@ export interface Invoice {
   payment_status: PaymentStatus;
   due_date: string | null;
   paid_at: string | null;
+  paid_date: string | null;
+  last_exported_at: string | null;
+  export_hash: string | null;
   payment_method: string | null;
   notes: string | null;
   invoice_type: InvoiceType;
@@ -82,10 +85,10 @@ export function useCreateInvoice() {
   const { tenantId } = useTenant();
   
   return useMutation({
-    mutationFn: async (invoice: Omit<Invoice, "id" | "invoice_number" | "created_at" | "updated_at" | "reservations" | "clients" | "tenant_id">) => {
+    mutationFn: async (invoice: Omit<Invoice, "id" | "invoice_number" | "created_at" | "updated_at" | "reservations" | "clients" | "tenant_id" | "paid_date" | "last_exported_at" | "export_hash"> & { paid_date?: string | null }) => {
       const { data, error } = await supabase
         .from("invoices")
-        .insert({ ...invoice, invoice_number: generateInvoiceNumber(invoice.invoice_type), tenant_id: tenantId })
+        .insert({ ...invoice, invoice_number: generateInvoiceNumber(invoice.invoice_type), tenant_id: tenantId, paid_date: invoice.paid_date || (invoice.payment_status === "paid" ? new Date().toISOString().split("T")[0] : null) })
         .select()
         .single();
       if (error) throw error;
@@ -105,6 +108,14 @@ export function useUpdateInvoice() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<Invoice> & { id: string }) => {
+      // Auto-set paid_date when marking as paid if not already provided
+      if (updates.payment_status === "paid" && updates.paid_date === undefined) {
+        const { data: existing } = await supabase.from("invoices").select("paid_date").eq("id", id).single();
+        if (!existing?.paid_date) {
+          updates.paid_date = new Date().toISOString().split("T")[0];
+        }
+      }
+      // Clear paid_date when status moves away from paid (caller must explicitly pass null)
       const { data, error } = await supabase.from("invoices").update(updates).eq("id", id).select().single();
       if (error) throw error;
       return data;

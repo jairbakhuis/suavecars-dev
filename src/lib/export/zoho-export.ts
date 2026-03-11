@@ -33,6 +33,7 @@ const ZOHO_HEADERS = [
   "Terms & Conditions",
   "Payment Terms",
   "Payment Terms Label",
+  "Payment Date",
 ];
 
 function getItemName(invoiceType: string): string {
@@ -48,17 +49,16 @@ function getItemName(invoiceType: string): string {
 }
 
 function getZohoStatus(invoice: Invoice): string {
-  switch (invoice.payment_status) {
-    case "paid":
-      return "Paid";
-    case "overdue":
-      return "Overdue";
-    case "partial":
-      return "Partially Paid";
-    case "pending":
-    default:
-      return "Draft";
-  }
+  if (invoice.payment_status === "paid") return "Paid";
+  return "Unpaid";
+}
+
+function formatZohoDate(dateStr: string): string {
+  const d = new Date(dateStr);
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
 }
 
 function getDescription(invoice: Invoice): string {
@@ -112,6 +112,10 @@ export function exportZohoCSV(invoices: Invoice[], currencyCode: string): void {
     const taxPct = getTaxPercentage(inv);
     const discountAmount = (inv.discount_amount || 0).toFixed(2);
 
+    const paidDate = inv.payment_status === "paid" && inv.paid_date
+      ? formatZohoDate(inv.paid_date)
+      : "";
+
     return [
       invoiceDate,
       inv.invoice_number,
@@ -143,6 +147,7 @@ export function exportZohoCSV(invoices: Invoice[], currencyCode: string): void {
       "", // Terms & Conditions
       "30", // Payment Terms
       "Net 30", // Payment Terms Label
+      paidDate, // Payment Date
     ];
   });
 
