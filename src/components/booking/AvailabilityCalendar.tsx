@@ -123,7 +123,14 @@ export function AvailabilityCalendar({
 
   return (
     <div className={cn("space-y-4", className)}>
-      <h3 className="font-semibold">Select Dates</h3>
+      <div className="flex items-center justify-between">
+        <h3 className="font-semibold">Select Dates</h3>
+        {minReservationDays > 1 && (
+          <span className="text-xs text-muted-foreground">
+            Minimum {minReservationDays} days
+          </span>
+        )}
+      </div>
 
       <div className="border rounded-lg p-4 bg-card">
         {isLoading && (
