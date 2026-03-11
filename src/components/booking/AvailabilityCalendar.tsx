@@ -19,8 +19,6 @@ export function AvailabilityCalendar({
   modelId,
   selectedRange,
   onRangeSelect,
-  pickupTime = "09:00",
-  returnTime = "09:00",
   className,
 }: AvailabilityCalendarProps) {
   const [viewMonth, setViewMonth] = useState(selectedRange?.from ?? new Date());
