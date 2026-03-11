@@ -6,6 +6,7 @@ import { DayPicker, DateRange } from "react-day-picker";
 import { useCarModelCalendarAvailability, isRangeAvailable } from "@/hooks/use-car-model-calendar";
 import { useTenant } from "@/contexts/TenantContext";
 import { useBusinessSettings } from "@/hooks/use-settings";
+import { toast } from "sonner";
 
 interface AvailabilityCalendarProps {
   modelId: string;
@@ -109,15 +110,11 @@ export function AvailabilityCalendar({
         onRangeSelect({ from: range.from, to: undefined });
         return;
       }
-      // Enforce minimum reservation days — auto-adjust if too short
+      // Enforce minimum reservation days — reject and notify
       const selectedDays = differenceInDays(range.to, range.from) + 1;
       if (selectedDays < minReservationDays) {
-        const adjustedTo = addDays(range.from, Math.max(minReservationDays - 1, 0));
-        if (isRangeAvailable(availability, range.from, adjustedTo)) {
-          onRangeSelect({ from: range.from, to: adjustedTo });
-        } else {
-          onRangeSelect({ from: range.from, to: undefined });
-        }
+        toast.error(`Minimum rental duration is ${minReservationDays} day${minReservationDays > 1 ? "s" : ""}. Please select a longer period.`);
+        onRangeSelect({ from: range.from, to: undefined });
         return;
       }
     }
@@ -126,7 +123,14 @@ export function AvailabilityCalendar({
 
   return (
     <div className={cn("space-y-4", className)}>
-      <h3 className="font-semibold">Select Dates</h3>
+      <div className="flex items-center justify-between">
+        <h3 className="font-semibold">Select Dates</h3>
+        {minReservationDays > 1 && (
+          <span className="text-xs text-muted-foreground">
+            Minimum {minReservationDays} days
+          </span>
+        )}
+      </div>
 
       <div className="border rounded-lg p-4 bg-card">
         {isLoading && (

@@ -179,12 +179,8 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
             }
             const selectedDays = differenceInDays(range.to, range.from) + 1;
             if (selectedDays < minReservationDays) {
-              const adjustedTo = addDays(range.from, Math.max(minReservationDays - 1, 0));
-              setDateRange({ from: range.from, to: adjustedTo });
-              setTimeout(() => {
-                setDesktopCalendarOpen(false);
-                setMobileCalendarOpen(false);
-              }, 200);
+              toast.error(t("booking.searchForm.minDaysError", { count: minReservationDays, defaultValue: `Minimum rental duration is ${minReservationDays} day${minReservationDays > 1 ? "s" : ""}. Please select a longer period.` }));
+              setDateRange({ from: range.from, to: undefined });
               return;
             }
             setDateRange(range);
@@ -244,11 +240,18 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
         </div>
       </div>
       <div className="px-4 pb-3 pt-1 flex items-center justify-between">
-        {daysSelected > 0 && (
-          <span className="text-sm text-muted-foreground">
-            {t("booking.searchForm.daysSelected", { count: daysSelected })}
-          </span>
-        )}
+        <div className="flex items-center gap-3">
+          {daysSelected > 0 && (
+            <span className="text-sm text-muted-foreground">
+              {t("booking.searchForm.daysSelected", { count: daysSelected })}
+            </span>
+          )}
+          {minReservationDays > 1 && daysSelected === 0 && (
+            <span className="text-xs text-muted-foreground">
+              {t("booking.searchForm.minDaysNote", { count: minReservationDays, defaultValue: `Min. ${minReservationDays} days` })}
+            </span>
+          )}
+        </div>
         {dateRange?.from && (
           <Button variant="ghost" size="sm" className="text-xs h-7 ml-auto" onClick={() => setDateRange(undefined)}>
             {t("common.clear", "Clear")}
