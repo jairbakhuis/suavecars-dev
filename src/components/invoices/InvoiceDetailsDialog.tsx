@@ -343,11 +343,41 @@ export function InvoiceDetailsDialog({
         payment_status: "paid",
         payment_method: method,
         paid_at: new Date().toISOString(),
+        paid_date: new Date().toISOString().split("T")[0],
       });
       toast.success("Full payment recorded");
     } catch (error) {
       toast.error("Failed to record payment");
     }
+  };
+
+  const handleUpdatePaidDate = async (date: Date) => {
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    if (date > today) {
+      toast.error("Paid date cannot be in the future");
+      return;
+    }
+    const invoiceDate = invoice.created_at ? new Date(invoice.created_at) : null;
+    if (invoiceDate && date < new Date(invoiceDate.toISOString().split("T")[0] + "T00:00:00")) {
+      toast.warning("Warning: Paid date is before the invoice date");
+    }
+    try {
+      await updateInvoice.mutateAsync({
+        id: invoice.id,
+        paid_date: date.toISOString().split("T")[0],
+      });
+      setEditingPaidDate(date);
+      toast.success("Paid date updated");
+    } catch (error) {
+      toast.error("Failed to update paid date");
+    }
+  };
+
+  const handleReExportSingle = () => {
+    if (!invoice) return;
+    exportZohoCSV([invoice], currencyCode);
+    toast.success("Single invoice exported as Zoho CSV");
   };
 
   const handleDepositToggle = async (received: boolean) => {
