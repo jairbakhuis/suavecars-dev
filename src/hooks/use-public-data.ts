@@ -367,6 +367,27 @@ export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
 
       const unavailableVehicleIds = new Set<string>();
       for (const vehicle of (vehicles as any[])) {
+        // Check if vehicle has a status-based block (maintenance/reserved) that overlaps
+        if (["maintenance", "reserved"].includes(vehicle.status)) {
+          if (!vehicle.status_end_date) {
+            // Indefinitely blocked
+            unavailableVehicleIds.add(vehicle.id);
+            continue;
+          }
+          const statusEnd = new Date(vehicle.status_end_date);
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+          if (statusEnd >= today) {
+            const statusStart = vehicle.status_start_date ? new Date(vehicle.status_start_date) : new Date();
+            // Check overlap with requested dates
+            if (start <= statusEnd && end >= statusStart) {
+              unavailableVehicleIds.add(vehicle.id);
+              continue;
+            }
+          }
+        }
+
+        // Check reservation conflicts
         const vehicleReservations = resRows.filter(r => r.vehicle_id === vehicle.id);
         const hasConflict = vehicleReservations.some(res => {
           const resStart = new Date(res.start_date);
