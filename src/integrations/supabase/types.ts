@@ -913,11 +913,14 @@ export type Database = {
           deposit_received: number | null
           discount_amount: number | null
           due_date: string | null
+          export_hash: string | null
           id: string
           invoice_number: string
           invoice_type: string
+          last_exported_at: string | null
           notes: string | null
           paid_at: string | null
+          paid_date: string | null
           payment_method: string | null
           payment_status: Database["public"]["Enums"]["payment_status"]
           reservation_id: string
@@ -935,11 +938,14 @@ export type Database = {
           deposit_received?: number | null
           discount_amount?: number | null
           due_date?: string | null
+          export_hash?: string | null
           id?: string
           invoice_number: string
           invoice_type?: string
+          last_exported_at?: string | null
           notes?: string | null
           paid_at?: string | null
+          paid_date?: string | null
           payment_method?: string | null
           payment_status?: Database["public"]["Enums"]["payment_status"]
           reservation_id: string
@@ -957,11 +963,14 @@ export type Database = {
           deposit_received?: number | null
           discount_amount?: number | null
           due_date?: string | null
+          export_hash?: string | null
           id?: string
           invoice_number?: string
           invoice_type?: string
+          last_exported_at?: string | null
           notes?: string | null
           paid_at?: string | null
+          paid_date?: string | null
           payment_method?: string | null
           payment_status?: Database["public"]["Enums"]["payment_status"]
           reservation_id?: string
