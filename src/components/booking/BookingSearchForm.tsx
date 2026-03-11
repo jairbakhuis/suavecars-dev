@@ -51,7 +51,14 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
   const [differentReturnLocation, setDifferentReturnLocation] = useState(false);
   const [pickupLocationDetails, setPickupLocationDetails] = useState<string>("");
   const [desktopCalendarOpen, setDesktopCalendarOpen] = useState(false);
-  const [mobileCalendarOpen, setMobileCalendarOpen] = useState(false);
+  const [mobileCalendarOpen, setMobileCalendarOpen] = useState<boolean>(false);
+  const [calendarViewMonth, setCalendarViewMonth] = useState<Date>(new Date());
+
+  const { data: blockedDates = [] } = usePublicFleetBlockedDates(calendarViewMonth);
+
+  const isDateBlocked = (date: Date) => {
+    return blockedDates.some((d) => isSameDay(d, date));
+  };
 
   // Pre-fill with first location when locations load
   useEffect(() => {
