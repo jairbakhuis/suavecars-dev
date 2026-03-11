@@ -511,7 +511,7 @@ function NoVehiclesAvailable({
 
   const hasEnoughConsecutiveDays = (date: Date, minDays: number): boolean => {
     if (minDays <= 1) return true;
-    for (let i = 1; i < minDays; i++) {
+    for (let i = 1; i <= minDays; i++) {
       if (isDateBlocked(addDays(date, i))) return false;
     }
     return true;
@@ -523,6 +523,11 @@ function NoVehiclesAvailable({
     if (date < today) return true;
     if (isDateBlocked(date)) return true;
     if (maxDate && date >= maxDate) return true;
+    // When picking end date, disable dates too close to start (minimum rental days)
+    if (dateRange?.from && !dateRange?.to && minReservationDays > 1) {
+      const minEndDate = addDays(dateRange.from, minReservationDays);
+      if (date > dateRange.from && date < minEndDate) return true;
+    }
     // When picking start date, check minimum rental days feasibility
     if (!dateRange?.from || dateRange?.to) {
       if (!hasEnoughConsecutiveDays(date, minReservationDays)) return true;
