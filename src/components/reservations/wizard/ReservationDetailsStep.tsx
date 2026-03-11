@@ -59,6 +59,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
   const { data: seasons = [] } = useActiveSeasons();
   const { data: settings = [] } = useBusinessSettings();
   const createClient = useCreateClient();
+  const { tenantId } = useTenant();
 
   // Get buffer settings
   const bufferHours = parseFloat(settings.find(s => s.key === "operational_buffer_hours")?.value || "0") || 0;
@@ -71,6 +72,10 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const isMobile = useIsMobile();
   const [calendarMonth, setCalendarMonth] = useState<Date>(state.start_date ?? new Date());
+
+  const { data: blockedDates = [] } = useFleetBlockedDates(calendarMonth, tenantId);
+
+  const [newClientForm, setNewClientForm] = useState({
   const [newClientForm, setNewClientForm] = useState({
     first_name: "",
     last_name: "",
