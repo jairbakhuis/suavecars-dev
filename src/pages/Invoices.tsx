@@ -1053,7 +1053,7 @@ const Invoices = () => {
           onFilteredDataChange={handleFilteredInvoicesChange}
         />
         <DataTable
-          columns={columns}
+          columns={columns.filter((c: any) => c.hidden !== true)}
           data={filteredInvoices}
           onRowClick={handleViewInvoice}
           emptyMessage={t("invoices.noInvoices")}
