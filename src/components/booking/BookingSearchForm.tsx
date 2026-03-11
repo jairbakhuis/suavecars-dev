@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useBasePath } from "@/hooks/use-base-path";
-import { format, addDays, differenceInDays, isSameDay, startOfMonth } from "date-fns";
+import { format, addDays, differenceInDays, isSameDay } from "date-fns";
 import { toLocalDateString } from "@/lib/date-time-utils";
 import { Calendar as CalendarIcon, MapPin, Search, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
