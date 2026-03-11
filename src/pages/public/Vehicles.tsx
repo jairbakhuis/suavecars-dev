@@ -479,18 +479,22 @@ function NoVehiclesAvailable({
   returnDate,
   onClearFilters,
   onDatesChange,
+  minReservationDays = 1,
 }: {
   hasDateFilter: boolean;
   pickupDate?: Date;
   returnDate?: Date;
   onClearFilters: () => void;
   onDatesChange: (pickup: Date, returnDate: Date) => void;
+  minReservationDays?: number;
 }) {
   const { t } = useTranslation();
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
   const [calendarViewMonth, setCalendarViewMonth] = useState<Date>(new Date());
 
   const { data: blockedDates = [] } = usePublicFleetBlockedDates(calendarViewMonth);
+
+  const isDateBlocked = (date: Date) => blockedDates.some((d) => isSameDay(d, date));
 
   // Once a start date is picked, find the first blocked date after it
   // and disable everything from that date onward
@@ -505,12 +509,24 @@ function NoVehiclesAvailable({
 
   const maxDate = getMaxSelectableDate();
 
+  const hasEnoughConsecutiveDays = (date: Date, minDays: number): boolean => {
+    if (minDays <= 1) return true;
+    for (let i = 1; i < minDays; i++) {
+      if (isDateBlocked(addDays(date, i))) return false;
+    }
+    return true;
+  };
+
   const disabledMatcher = (date: Date): boolean => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     if (date < today) return true;
-    if (blockedDates.some((d) => isSameDay(d, date))) return true;
+    if (isDateBlocked(date)) return true;
     if (maxDate && date >= maxDate) return true;
+    // When picking start date, check minimum rental days feasibility
+    if (!dateRange?.from || dateRange?.to) {
+      if (!hasEnoughConsecutiveDays(date, minReservationDays)) return true;
+    }
     return false;
   };
 
