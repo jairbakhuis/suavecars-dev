@@ -236,7 +236,7 @@ export function useCarModelAvailability(
 
       const { bufferHours, closingTime, openingTime } = await fetchBufferSettings(tenantId);
 
-      let vehicleQuery = supabase.from("vehicles_public" as any).select("id").eq("car_model_id", modelId).neq("status", "maintenance").neq("status", "reserved");
+      let vehicleQuery = supabase.from("vehicles").select("id, status, status_start_date, status_end_date").eq("car_model_id", modelId).neq("status", "sold");
       if (tenantId) vehicleQuery = vehicleQuery.eq("tenant_id", tenantId);
       const { data: vehicles, error: vehiclesError } = await vehicleQuery;
       if (vehiclesError) throw vehiclesError;
@@ -259,9 +259,26 @@ export function useCarModelAvailability(
       if (resError) throw resError;
       const resRows = (reservations || []) as unknown as AvailabilityRow[];
 
-      // For each vehicle, check if any reservation (with buffer) conflicts
       const unavailableVehicleIds = new Set<string>();
       for (const vehicle of (vehicles as any[])) {
+        // Check status-based blocks (maintenance/reserved with date ranges)
+        if (["maintenance", "reserved"].includes(vehicle.status)) {
+          if (!vehicle.status_end_date) {
+            unavailableVehicleIds.add(vehicle.id);
+            continue;
+          }
+          const statusEnd = new Date(vehicle.status_end_date);
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+          if (statusEnd >= today) {
+            const statusStart = vehicle.status_start_date ? new Date(vehicle.status_start_date) : new Date();
+            if (start <= statusEnd && end >= statusStart) {
+              unavailableVehicleIds.add(vehicle.id);
+              continue;
+            }
+          }
+        }
+
         const vehicleReservations = resRows.filter(r => r.vehicle_id === vehicle.id);
         const hasConflict = vehicleReservations.some(res => {
           const resStart = new Date(res.start_date);
