@@ -3,7 +3,7 @@ import { useSearchParams, Link } from "react-router-dom";
 import { useTenant } from "@/contexts/TenantContext";
 import { useBasePath } from "@/hooks/use-base-path";
 import { format, addDays, isBefore, startOfDay } from "date-fns";
-import { toLocalDateString, parseCalendarDate, formatReservationDateTime } from "@/lib/date-time-utils";
+import { toLocalDateString, parseCalendarDate } from "@/lib/date-time-utils";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { VehicleFilters } from "@/components/booking/VehicleFilters";
 import { useAvailableCarModels, usePublicCarCategories, usePublicConfigOptions } from "@/hooks/use-public-data";
@@ -167,7 +167,7 @@ export default function Vehicles() {
               >
                 <CalendarIcon className="h-4 w-4" />
                 <span className="font-medium">
-                  {formatReservationDateTime(pickupDate, "MMM d")} {pickupTimeParam ? `at ${pickupTimeParam}` : ""} — {formatReservationDateTime(returnDate, "MMM d, yyyy")} {returnTimeParam ? `at ${returnTimeParam}` : ""}
+                  {pickupDate ? format(pickupDate, "MMM d") : ""} {pickupTimeParam ? `at ${pickupTimeParam}` : ""} — {returnDate ? format(returnDate, "MMM d, yyyy") : ""} {returnTimeParam ? `at ${returnTimeParam}` : ""}
                 </span>
               </div>
             ) : (
