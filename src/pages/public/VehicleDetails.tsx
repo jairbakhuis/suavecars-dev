@@ -230,7 +230,7 @@ export default function VehicleDetails() {
                 </div>
                 <h2 className="font-bold text-xl">{t("public.vehicleDetails.selectYourDates")}</h2>
               </div>
-              <AvailabilityCalendar modelId={id!} selectedRange={dateRange} onRangeSelect={setDateRange} />
+              <AvailabilityCalendar modelId={id!} selectedRange={dateRange} onRangeSelect={setDateRange} pickupTime={pickupTime} returnTime={returnTime} />
               <div className="grid grid-cols-2 gap-4 mt-6 pt-6 border-t" style={{ borderColor: `hsl(var(--dynamic-border, var(--border)))` }}>
                 <div className="space-y-2">
                   <label className="text-sm font-medium">{t("public.vehicleDetails.pickupTime")}</label>
