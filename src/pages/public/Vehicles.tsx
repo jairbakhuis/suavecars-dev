@@ -269,6 +269,7 @@ export default function Vehicles() {
                 pickupDate={pickupDate}
                 returnDate={returnDate}
                 onClearFilters={clearFilters}
+                minReservationDays={minReservationDays}
                 onDatesChange={(newPickup, newReturn) => {
                   const params = new URLSearchParams(searchParams);
                   params.set("pickup", toLocalDateString(newPickup));
