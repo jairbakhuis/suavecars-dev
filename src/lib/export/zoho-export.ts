@@ -33,6 +33,7 @@ const ZOHO_HEADERS = [
   "Terms & Conditions",
   "Payment Terms",
   "Payment Terms Label",
+  "Payment Date",
 ];
 
 function getItemName(invoiceType: string): string {
