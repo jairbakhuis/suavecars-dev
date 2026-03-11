@@ -169,7 +169,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
         numberOfMonths={typeof window !== 'undefined' && window.innerWidth >= 1024 ? 2 : 1}
         fromDate={new Date()}
         onMonthChange={setCalendarViewMonth}
-        disabled={[{ before: new Date() }, ...blockedDates.map(d => new Date(d))]}
+        disabled={disabledMatcher}
         showOutsideDays={false}
         className="p-3 pointer-events-auto"
         classNames={{
