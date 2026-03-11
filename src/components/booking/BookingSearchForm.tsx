@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useBasePath } from "@/hooks/use-base-path";
 import { format, addDays, differenceInDays, isSameDay } from "date-fns";
-import { toLocalDateString } from "@/lib/date-time-utils";
+import { toLocalDateString, combineDateAndTime } from "@/lib/date-time-utils";
+import { calculateRentalDays } from "@/lib/pricing-utils";
 import { Calendar as CalendarIcon, MapPin, Search, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
   const { data: locations } = usePublicLocations();
   const { data: settings = [] } = useBusinessSettings();
   const minReservationDays = parseInt(settings.find((s) => s.key === "min_reservation_days")?.value || "1");
+  const gracePeriodHours = parseFloat(settings.find((s) => s.key === "grace_period_hours")?.value || "0");
 
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [pickupTime, setPickupTime] = useState<string>("09:00");
@@ -136,7 +138,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
   const selfPickupAddresses = (Array.isArray(selectedPickupLocationData?.self_pickup_addresses) ? selectedPickupLocationData.self_pickup_addresses : []) as { label: string; address: string }[];
 
   const daysSelected = dateRange?.from && dateRange?.to
-    ? differenceInDays(dateRange.to, dateRange.from)
+    ? calculateRentalDays(combineDateAndTime(dateRange.from, pickupTime), combineDateAndTime(dateRange.to, returnTime), gracePeriodHours)
     : 0;
 
   const selfPickupAddressMissing = isSelfPickup && selfPickupAddresses.length > 1 && !pickupLocationDetails.trim();
@@ -182,8 +184,8 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
               setDateRange({ from: range.from, to: undefined });
               return;
             }
-            const selectedDays = differenceInDays(range.to, range.from);
-            if (selectedDays < minReservationDays) {
+            const rentalDays = calculateRentalDays(combineDateAndTime(range.from, pickupTime), combineDateAndTime(range.to, returnTime), gracePeriodHours);
+            if (rentalDays < minReservationDays) {
               toast.error(t("booking.searchForm.minDaysError", { count: minReservationDays, defaultValue: `Minimum rental duration is ${minReservationDays} day${minReservationDays > 1 ? "s" : ""}. Please select a longer period.` }));
               setDateRange({ from: range.from, to: undefined });
               return;
