@@ -15,6 +15,12 @@ import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Calendar } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -36,6 +42,8 @@ import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { supabase } from "@/integrations/supabase/client";
 import { openWhatsAppWithDocument } from "@/lib/whatsapp-utils";
 import { usePermissions } from "@/hooks/use-permissions";
+import { exportZohoCSV } from "@/lib/export/zoho-export";
+import { cn } from "@/lib/utils";
 import {
   Receipt,
   DollarSign,
@@ -54,6 +62,7 @@ import {
   Eye,
   MessageCircle,
   Info,
+  CalendarIcon,
 } from "lucide-react";
 import { format } from "date-fns";
 import { formatReservationDateTime } from "@/lib/date-time-utils";
