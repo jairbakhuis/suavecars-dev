@@ -175,6 +175,13 @@ export default function Checkout() {
   const validateBooking = (): boolean => {
     if (!customerData || !vehicle || !pickupDate || !returnDate) return false;
 
+    // Prevent bookings where pickup date/time has already passed
+    const now = new Date();
+    if (pickupDate.getTime() < now.getTime()) {
+      toast.error(t("public.checkout.pickupTimeInPast", "The selected pickup date and time has already passed. Please choose a future time."));
+      return false;
+    }
+
     const diffMs = returnDate.getTime() - pickupDate.getTime();
     const diffHours = diffMs / (1000 * 60 * 60);
     if (diffHours < 4) {
