@@ -4,6 +4,7 @@ import { useBasePath } from "@/hooks/use-base-path";
 import { format, addDays, differenceInDays, isSameDay } from "date-fns";
 import { toLocalDateString } from "@/lib/date-time-utils";
 import { Calendar as CalendarIcon, MapPin, Search, Clock } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DayPicker, DateRange } from "react-day-picker";
 import {
