@@ -19,12 +19,23 @@ export function AvailabilityCalendar({
   onRangeSelect,
   className,
 }: AvailabilityCalendarProps) {
-  const [viewMonth, setViewMonth] = useState(new Date());
+  const [viewMonth, setViewMonth] = useState(selectedRange?.from ?? new Date());
   const { tenantId } = useTenant();
   
-  const { data: availability } = useCarModelCalendarAvailability(modelId, viewMonth, tenantId);
+  const { data: availability, isLoading } = useCarModelCalendarAvailability(modelId, viewMonth, tenantId);
 
   const today = startOfDay(new Date());
+
+  const firstAvailableDate = useMemo(
+    () => availability?.find((day) => day.available && !isBefore(day.date, today))?.date,
+    [availability, today]
+  );
+
+  useEffect(() => {
+    if (!selectedRange?.from && firstAvailableDate && !isSameMonth(viewMonth, firstAvailableDate)) {
+      setViewMonth(firstAvailableDate);
+    }
+  }, [firstAvailableDate, selectedRange?.from, viewMonth]);
 
   // Determine which days should be disabled (unavailable or in the past)
   const disabledDays = useMemo(() => {
@@ -39,7 +50,15 @@ export function AvailabilityCalendar({
     return disabled;
   }, [availability, today]);
 
+  const isDayDisabled = (date: Date) => {
+    if (isLoading) return true;
+    if (isBefore(date, today)) return true;
+    return disabledDays.some((disabledDate) => isSameDay(disabledDate, date));
+  };
+
   const handleSelect = (range: DateRange | undefined) => {
+    if (isLoading) return;
+
     // Validate range availability
     if (range?.from && range?.to && availability) {
       if (!isRangeAvailable(availability, range.from, range.to)) {
