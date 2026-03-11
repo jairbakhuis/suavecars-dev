@@ -105,6 +105,13 @@ export default function Vehicles() {
     setSelectedTransmissions([]);
     setSelectedFuelTypes([]);
     setPriceRange([0, filterOptions.maxPrice]);
+    // Also clear date filters from URL
+    const params = new URLSearchParams(searchParams);
+    params.delete("pickup");
+    params.delete("return");
+    params.delete("pickupTime");
+    params.delete("returnTime");
+    setSearchParams(params);
   };
 
   const FiltersContent = (
@@ -508,7 +515,7 @@ function NoVehiclesAvailable({
 
       {hasDateFilter && (
         <div 
-          className="max-w-md mx-auto p-6 rounded-xl mb-6"
+          className="max-w-lg mx-auto p-6 rounded-xl mb-6"
           style={{ backgroundColor: `hsl(var(--dynamic-muted, var(--muted)))` }}
         >
           <h3 className="font-semibold mb-4 flex items-center justify-center gap-2">
@@ -516,83 +523,71 @@ function NoVehiclesAvailable({
             {t("public.vehicles.chooseDifferentDates")}
           </h3>
           
-          <div className="mb-4">
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(
-                    "w-full justify-start text-left font-normal",
-                    !dateRange?.from && "text-muted-foreground"
-                  )}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {dateRange?.from ? (
-                    dateRange.to ? (
-                      <>{format(dateRange.from, "MMM d, yyyy")} — {format(dateRange.to, "MMM d, yyyy")}</>
-                    ) : (
-                      <>{format(dateRange.from, "MMM d, yyyy")} — {t("public.vehicles.selectDate")}</>
-                    )
-                  ) : (
-                    t("public.vehicles.selectDates", "Select new dates")
-                  )}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="center">
-                <DayPicker
-                  mode="range"
-                  defaultMonth={new Date()}
-                  selected={dateRange}
-                  onSelect={(range) => {
-                    if (!range?.from) { setDateRange(undefined); return; }
-                    if (range.to) {
-                      const hasBlockedInRange = blockedDates.some((bd) => bd >= range.from! && bd <= range.to!);
-                      if (hasBlockedInRange) {
-                        setDateRange({ from: range.from, to: undefined });
-                        return;
-                      }
-                    }
-                    setDateRange(range);
-                  }}
-                  numberOfMonths={2}
-                  fromDate={new Date()}
-                  onMonthChange={setCalendarViewMonth}
-                  disabled={[{ before: new Date() }, ...blockedDates.map(d => new Date(d))]}
-                  showOutsideDays={false}
-                  className="p-3 pointer-events-auto"
-                  classNames={{
-                    months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
-                    month: "space-y-4",
-                    caption: "flex justify-center pt-1 relative items-center",
-                    caption_label: "text-sm font-medium",
-                    nav: "space-x-1 flex items-center",
-                    nav_button: cn(buttonVariants({ variant: "outline" }), "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100"),
-                    nav_button_previous: "absolute left-1",
-                    nav_button_next: "absolute right-1",
-                    table: "w-full border-collapse space-y-1",
-                    head_row: "flex",
-                    head_cell: "text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]",
-                    row: "flex w-full mt-2",
-                    cell: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md [&:has([aria-selected].day-outside)]:bg-primary/20 [&:has([aria-selected])]:bg-primary/20 first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
-                    day: cn(buttonVariants({ variant: "ghost" }), "h-9 w-9 p-0 font-normal aria-selected:opacity-100 rounded-md"),
-                    day_range_end: "day-range-end rounded-md",
-                    day_range_start: "day-range-start rounded-md",
-                    day_selected: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground rounded-md",
-                    day_today: "border border-muted-foreground/40 font-bold",
-                    day_outside: "day-outside text-muted-foreground opacity-50 aria-selected:bg-primary/20 aria-selected:text-muted-foreground aria-selected:opacity-30",
-                    day_disabled: "text-muted-foreground opacity-50",
-                    day_range_middle: "aria-selected:bg-primary/20 aria-selected:text-foreground rounded-none",
-                    day_hidden: "invisible",
-                  }}
-                />
-                {blockedDates.length > 0 && (
-                  <div className="px-4 pb-3">
-                    <CalendarBlockedLegend />
-                  </div>
-                )}
-              </PopoverContent>
-            </Popover>
+          {/* Inline range calendar — no popover needed */}
+          <div className="flex justify-center mb-4">
+            <DayPicker
+              mode="range"
+              defaultMonth={new Date()}
+              selected={dateRange}
+              onSelect={(range) => {
+                if (!range?.from) { setDateRange(undefined); return; }
+                if (range.to) {
+                  const hasBlockedInRange = blockedDates.some((bd) => bd >= range.from! && bd <= range.to!);
+                  if (hasBlockedInRange) {
+                    setDateRange({ from: range.from, to: undefined });
+                    return;
+                  }
+                }
+                setDateRange(range);
+              }}
+              numberOfMonths={1}
+              fromDate={new Date()}
+              onMonthChange={setCalendarViewMonth}
+              disabled={[{ before: new Date() }, ...blockedDates.map(d => new Date(d))]}
+              showOutsideDays={false}
+              className="p-3 pointer-events-auto"
+              classNames={{
+                months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
+                month: "space-y-4",
+                caption: "flex justify-center pt-1 relative items-center",
+                caption_label: "text-sm font-medium",
+                nav: "space-x-1 flex items-center",
+                nav_button: cn(buttonVariants({ variant: "outline" }), "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100"),
+                nav_button_previous: "absolute left-1",
+                nav_button_next: "absolute right-1",
+                table: "w-full border-collapse space-y-1",
+                head_row: "flex",
+                head_cell: "text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]",
+                row: "flex w-full mt-2",
+                cell: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md [&:has([aria-selected].day-outside)]:bg-primary/20 [&:has([aria-selected])]:bg-primary/20 first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
+                day: cn(buttonVariants({ variant: "ghost" }), "h-9 w-9 p-0 font-normal aria-selected:opacity-100 rounded-md"),
+                day_range_end: "day-range-end rounded-md",
+                day_range_start: "day-range-start rounded-md",
+                day_selected: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground rounded-md",
+                day_today: "border border-muted-foreground/40 font-bold",
+                day_outside: "day-outside text-muted-foreground opacity-50 aria-selected:bg-primary/20 aria-selected:text-muted-foreground aria-selected:opacity-30",
+                day_disabled: "text-muted-foreground opacity-50",
+                day_range_middle: "aria-selected:bg-primary/20 aria-selected:text-foreground rounded-none",
+                day_hidden: "invisible",
+              }}
+            />
           </div>
+
+          {blockedDates.length > 0 && (
+            <div className="flex justify-center mb-3">
+              <CalendarBlockedLegend />
+            </div>
+          )}
+
+          {dateRange?.from && (
+            <p className="text-sm text-muted-foreground mb-3">
+              {dateRange.to ? (
+                <>{format(dateRange.from, "MMM d, yyyy")} — {format(dateRange.to, "MMM d, yyyy")}</>
+              ) : (
+                <>{format(dateRange.from, "MMM d, yyyy")} — {t("public.vehicles.selectDate", "select return date")}</>
+              )}
+            </p>
+          )}
 
           <Button 
             onClick={handleSearch}
