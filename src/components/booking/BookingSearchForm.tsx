@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useBasePath } from "@/hooks/use-base-path";
-import { format, addDays, differenceInDays } from "date-fns";
+import { format, addDays, differenceInDays, isSameDay, startOfMonth } from "date-fns";
 import { toLocalDateString } from "@/lib/date-time-utils";
 import { Calendar as CalendarIcon, MapPin, Search, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,9 @@ import { TimeSelect } from "@/components/booking/TimeSelect";
 import { useTranslation } from "react-i18next";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { buttonVariants } from "@/components/ui/button";
+import { usePublicFleetBlockedDates } from "@/hooks/use-fleet-blocked-dates";
+import { CalendarBlockedLegend } from "@/components/booking/CalendarBlockedLegend";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface BookingSearchFormProps {
   className?: string;
