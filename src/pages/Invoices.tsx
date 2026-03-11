@@ -1031,11 +1031,19 @@ const Invoices = () => {
               <TabsTrigger value="settlements">Settlements</TabsTrigger>
             </TabsList>
           </Tabs>
-          <div className="flex items-center gap-2">
-            <Switch id="hide-paid" checked={hidePaid} onCheckedChange={setHidePaid} />
-            <Label htmlFor="hide-paid" className="text-sm text-muted-foreground cursor-pointer select-none">
-              Hide paid
-            </Label>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
+              <Switch id="show-paid-date" checked={showPaidDateColumn} onCheckedChange={setShowPaidDateColumn} />
+              <Label htmlFor="show-paid-date" className="text-sm text-muted-foreground cursor-pointer select-none">
+                Date Paid
+              </Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch id="hide-paid" checked={hidePaid} onCheckedChange={setHidePaid} />
+              <Label htmlFor="hide-paid" className="text-sm text-muted-foreground cursor-pointer select-none">
+                Hide paid
+              </Label>
+            </div>
           </div>
         </div>
 
