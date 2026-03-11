@@ -624,12 +624,19 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   }
 
   // Payment info (paid date)
-  if (invoice.paid_at && invoice.payment_status === "paid") {
+  if (invoice.payment_status === "paid") {
     y += 4;
     doc.setFontSize(8.5);
     doc.setTextColor(34, 139, 34);
     doc.setFont("helvetica", "bold");
-    let paidText = `Paid on ${format(new Date(invoice.paid_at), "MMMM d, yyyy 'at' HH:mm")}`;
+    let paidText = "";
+    if (invoice.paid_date) {
+      paidText = `Date Paid: ${format(new Date(invoice.paid_date + "T00:00:00"), "MMMM d, yyyy")}`;
+    } else if (invoice.paid_at) {
+      paidText = `Paid on ${format(new Date(invoice.paid_at), "MMMM d, yyyy 'at' HH:mm")}`;
+    } else {
+      paidText = "✓ PAID";
+    }
     if (invoice.payment_method) paidText += ` via ${invoice.payment_method}`;
     doc.text(paidText, margin, y);
     doc.setTextColor(...BLACK);
