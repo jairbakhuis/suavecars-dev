@@ -34,7 +34,7 @@ export default function Confirmation() {
         .from("reservations")
         .select(`*, clients(*), vehicles!reservations_vehicle_id_fkey(id, license_plate, car_models(brand, model, category, image_url)), pickup_locations:pickup_location_id(*), return_locations:return_location_id(*), reservation_extras(*, rental_extras(name))`)
         .eq("id", id)
-        .single();
+        .maybeSingle();
       if (error) throw error;
       return data;
     },
