@@ -76,6 +76,19 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
 
   const maxDate = getMaxSelectableDate();
 
+  /**
+   * Check if a date has enough consecutive available days after it
+   * to satisfy the minimum rental duration requirement.
+   */
+  const hasEnoughConsecutiveDays = (date: Date, minDays: number): boolean => {
+    if (minDays <= 1) return true;
+    for (let i = 1; i < minDays; i++) {
+      const checkDate = addDays(date, i);
+      if (isDateBlocked(checkDate)) return false;
+    }
+    return true;
+  };
+
   const disabledMatcher = (date: Date): boolean => {
     // Always disable past dates
     const today = new Date();
@@ -85,6 +98,10 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
     if (isDateBlocked(date)) return true;
     // When picking end date, disable everything from first blocked date onward
     if (maxDate && date >= maxDate) return true;
+    // When picking start date, check minimum rental days feasibility
+    if (!dateRange?.from || dateRange?.to) {
+      if (!hasEnoughConsecutiveDays(date, minReservationDays)) return true;
+    }
     return false;
   };
 

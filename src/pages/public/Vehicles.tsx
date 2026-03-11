@@ -42,6 +42,8 @@ export default function Vehicles() {
   const { data: carModels, isLoading } = useAvailableCarModels(pickupDate, returnDate);
   const { data: carCategories = [] } = usePublicCarCategories();
   const { data: configOptions = [] } = usePublicConfigOptions();
+  const { data: settings = [] } = useBusinessSettings();
+  const minReservationDays = parseInt(settings.find((s) => s.key === "min_reservation_days")?.value || "1");
 
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedTransmissions, setSelectedTransmissions] = useState<string[]>([]);
