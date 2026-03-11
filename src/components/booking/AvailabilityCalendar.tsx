@@ -64,7 +64,7 @@ export function AvailabilityCalendar({
    */
   const hasEnoughConsecutiveDays = (date: Date, minDays: number): boolean => {
     if (minDays <= 1) return true;
-    for (let i = 1; i < minDays; i++) {
+    for (let i = 1; i <= minDays; i++) {
       if (isDateUnavailable(addDays(date, i))) return false;
     }
     return true;
