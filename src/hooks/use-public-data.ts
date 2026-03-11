@@ -353,9 +353,8 @@ export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
 
       const { bufferHours, closingTime, openingTime } = await fetchBufferSettings(tenantId);
 
-      // Create UTC boundaries from local calendar dates for database comparison
-      const start = new Date(Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate(), 0, 0, 0, 0));
-      const end = new Date(Date.UTC(endDate.getFullYear(), endDate.getMonth(), endDate.getDate(), 23, 59, 59, 999));
+      const start = new Date(startDate);
+      const end = new Date(endDate);
 
       const fetchStart = new Date(start);
       fetchStart.setDate(fetchStart.getDate() - 2);

@@ -36,8 +36,8 @@ export default function Vehicles() {
   const pickupTimeParam = searchParams.get("pickupTime");
   const returnTimeParam = searchParams.get("returnTime");
   
-  const pickupDate = pickupDateParam ? parseCalendarDate(pickupDateParam) : undefined;
-  const returnDate = returnDateParam ? parseCalendarDate(returnDateParam) : undefined;
+  const pickupDate = pickupDateParam ? combineDateAndTime(parseCalendarDate(pickupDateParam), pickupTimeParam || "09:00") : undefined;
+  const returnDate = returnDateParam ? combineDateAndTime(parseCalendarDate(returnDateParam), returnTimeParam || "09:00") : undefined;
 
   const { data: carModels, isLoading } = useAvailableCarModels(pickupDate, returnDate);
   const { data: carCategories = [] } = usePublicCarCategories();
