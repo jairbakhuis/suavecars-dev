@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { format, isSameDay, isBefore, startOfDay, isSameMonth } from "date-fns";
+import { format, isSameDay, isBefore, startOfDay, isSameMonth, addDays, differenceInDays } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DayPicker, DateRange } from "react-day-picker";
 import { useCarModelCalendarAvailability, isRangeAvailable } from "@/hooks/use-car-model-calendar";
 import { useTenant } from "@/contexts/TenantContext";
+import { useBusinessSettings } from "@/hooks/use-settings";
 
 interface AvailabilityCalendarProps {
   modelId: string;
@@ -21,6 +22,8 @@ export function AvailabilityCalendar({
 }: AvailabilityCalendarProps) {
   const [viewMonth, setViewMonth] = useState(selectedRange?.from ?? new Date());
   const { tenantId } = useTenant();
+  const { data: settings = [] } = useBusinessSettings();
+  const minReservationDays = parseInt(settings.find((s) => s.key === "min_reservation_days")?.value || "1");
   
   const { data: availability, isLoading } = useCarModelCalendarAvailability(modelId, viewMonth, tenantId);
 
@@ -50,20 +53,71 @@ export function AvailabilityCalendar({
     return disabled;
   }, [availability, today]);
 
+  const isDateUnavailable = (date: Date) => {
+    return disabledDays.some((d) => isSameDay(d, date));
+  };
+
+  /**
+   * When picking a start date, check if enough consecutive available days
+   * follow to satisfy the minimum reservation duration.
+   */
+  const hasEnoughConsecutiveDays = (date: Date, minDays: number): boolean => {
+    if (minDays <= 1) return true;
+    for (let i = 1; i < minDays; i++) {
+      if (isDateUnavailable(addDays(date, i))) return false;
+    }
+    return true;
+  };
+
+  /**
+   * Once a start date is picked, find the first unavailable date after it
+   * and disable everything from that date onward so users can't span gaps.
+   */
+  const maxSelectableDate = useMemo((): Date | undefined => {
+    if (!selectedRange?.from || selectedRange?.to) return undefined;
+    const from = selectedRange.from;
+    const sorted = [...disabledDays]
+      .filter((d) => d > from)
+      .sort((a, b) => a.getTime() - b.getTime());
+    return sorted.length > 0 ? sorted[0] : undefined;
+  }, [selectedRange, disabledDays]);
+
   const isDayDisabled = (date: Date) => {
     if (isLoading) return true;
     if (isBefore(date, today)) return true;
-    return disabledDays.some((disabledDate) => isSameDay(disabledDate, date));
+    if (isDateUnavailable(date)) return true;
+    // When picking end date, disable everything past first blocked date
+    if (maxSelectableDate && date >= maxSelectableDate) return true;
+    // When picking start date, check minimum rental days feasibility
+    if (!selectedRange?.from || selectedRange?.to) {
+      if (!hasEnoughConsecutiveDays(date, minReservationDays)) return true;
+    }
+    return false;
   };
 
   const handleSelect = (range: DateRange | undefined) => {
     if (isLoading) return;
 
+    if (!range?.from) {
+      onRangeSelect(undefined);
+      return;
+    }
+
     // Validate range availability
-    if (range?.from && range?.to && availability) {
+    if (range.from && range.to && availability) {
       if (!isRangeAvailable(availability, range.from, range.to)) {
-        // If the full range isn't available, just set the from date
         onRangeSelect({ from: range.from, to: undefined });
+        return;
+      }
+      // Enforce minimum reservation days — auto-adjust if too short
+      const selectedDays = differenceInDays(range.to, range.from) + 1;
+      if (selectedDays < minReservationDays) {
+        const adjustedTo = addDays(range.from, Math.max(minReservationDays - 1, 0));
+        if (isRangeAvailable(availability, range.from, adjustedTo)) {
+          onRangeSelect({ from: range.from, to: adjustedTo });
+        } else {
+          onRangeSelect({ from: range.from, to: undefined });
+        }
         return;
       }
     }
