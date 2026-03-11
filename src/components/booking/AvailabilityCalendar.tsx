@@ -14,6 +14,8 @@ interface AvailabilityCalendarProps {
   modelId: string;
   selectedRange: DateRange | undefined;
   onRangeSelect: (range: DateRange | undefined) => void;
+  pickupTime?: string;
+  returnTime?: string;
   className?: string;
 }
 
