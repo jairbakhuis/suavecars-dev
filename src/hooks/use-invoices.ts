@@ -20,6 +20,9 @@ export interface Invoice {
   payment_status: PaymentStatus;
   due_date: string | null;
   paid_at: string | null;
+  paid_date: string | null;
+  last_exported_at: string | null;
+  export_hash: string | null;
   payment_method: string | null;
   notes: string | null;
   invoice_type: InvoiceType;
