@@ -82,7 +82,7 @@ export function AvailabilityCalendar({
           numberOfMonths={2}
           month={viewMonth}
           onMonthChange={setViewMonth}
-          disabled={[{ before: today }, ...disabledDays]}
+          disabled={isDayDisabled}
           className="pointer-events-auto"
           classNames={{
             months: "flex flex-col sm:flex-row gap-4",
