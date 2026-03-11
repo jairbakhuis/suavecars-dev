@@ -7,6 +7,7 @@ import { toLocalDateString, parseCalendarDate } from "@/lib/date-time-utils";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { VehicleFilters } from "@/components/booking/VehicleFilters";
 import { useAvailableCarModels, usePublicCarCategories, usePublicConfigOptions } from "@/hooks/use-public-data";
+import { useBusinessSettings } from "@/hooks/use-settings";
 import { useCurrency } from "@/hooks/use-currency";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
