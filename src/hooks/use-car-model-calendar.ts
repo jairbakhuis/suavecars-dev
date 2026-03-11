@@ -54,12 +54,18 @@ export function useCarModelCalendarAvailability(
         }
       }
 
-      // Get all vehicles of this model
-      const { data: vehicles, error: vehiclesError } = await supabase
+      // Get all vehicles of this model for the current tenant
+      let vehiclesQuery = supabase
         .from("vehicles")
-        .select("id")
+        .select("id, status, status_start_date, status_end_date")
         .eq("car_model_id", modelId)
-        .neq("status", "maintenance");
+        .neq("status", "sold");
+
+      if (tenantId) {
+        vehiclesQuery = vehiclesQuery.eq("tenant_id", tenantId);
+      }
+
+      const { data: vehicles, error: vehiclesError } = await vehiclesQuery;
 
       if (vehiclesError) throw vehiclesError;
       if (!vehicles || vehicles.length === 0) {
@@ -90,24 +96,41 @@ export function useCarModelCalendarAvailability(
 
       // Build availability for each day
       const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
+      const today = startOfDay(new Date());
       
       return days.map((date) => {
         const reservedOnDay = new Set<string>();
+        const dayStart = startOfDay(date);
+        const dayEnd = endOfDay(date);
         
         reservations?.forEach((res) => {
           const resStart = new Date(res.start_date);
-          resStart.setUTCHours(0, 0, 0, 0);
           const resEnd = new Date(res.end_date);
-          
-          // Apply buffer to end time
           const bufferedEnd = getBufferedEndTime(resEnd, bufferHours, closingTime, openingTime);
-          bufferedEnd.setUTCHours(23, 59, 59, 999);
-          
-          const checkDate = new Date(date);
-          checkDate.setUTCHours(12, 0, 0, 0);
-          
-          if (checkDate >= resStart && checkDate <= bufferedEnd) {
+
+          // A calendar day is unavailable if the vehicle is occupied at any point during that day.
+          if (resStart <= dayEnd && bufferedEnd > dayStart) {
             reservedOnDay.add(res.vehicle_id);
+          }
+        });
+
+        vehicles.forEach((vehicle) => {
+          if (!["maintenance", "reserved"].includes(vehicle.status)) return;
+
+          if (!vehicle.status_end_date) {
+            reservedOnDay.add(vehicle.id);
+            return;
+          }
+
+          const statusStart = vehicle.status_start_date
+            ? startOfDay(new Date(vehicle.status_start_date))
+            : today;
+          const statusEnd = endOfDay(new Date(vehicle.status_end_date));
+
+          if (statusEnd < today) return;
+
+          if (statusStart <= dayEnd && statusEnd >= dayStart) {
+            reservedOnDay.add(vehicle.id);
           }
         });
 
