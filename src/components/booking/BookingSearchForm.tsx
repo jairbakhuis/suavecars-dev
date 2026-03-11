@@ -83,7 +83,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
    */
   const hasEnoughConsecutiveDays = (date: Date, minDays: number): boolean => {
     if (minDays <= 1) return true;
-    for (let i = 1; i < minDays; i++) {
+    for (let i = 1; i <= minDays; i++) {
       const checkDate = addDays(date, i);
       if (isDateBlocked(checkDate)) return false;
     }
@@ -101,7 +101,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
     if (maxDate && date >= maxDate) return true;
     // When picking end date, disable dates too close to start (minimum rental days)
     if (dateRange?.from && !dateRange?.to && minReservationDays > 1) {
-      const minEndDate = addDays(dateRange.from, minReservationDays - 1);
+      const minEndDate = addDays(dateRange.from, minReservationDays);
       if (date > dateRange.from && date < minEndDate) return true;
     }
     // When picking start date, check minimum rental days feasibility
@@ -136,7 +136,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
   const selfPickupAddresses = (Array.isArray(selectedPickupLocationData?.self_pickup_addresses) ? selectedPickupLocationData.self_pickup_addresses : []) as { label: string; address: string }[];
 
   const daysSelected = dateRange?.from && dateRange?.to
-    ? differenceInDays(dateRange.to, dateRange.from) + 1
+    ? differenceInDays(dateRange.to, dateRange.from)
     : 0;
 
   const selfPickupAddressMissing = isSelfPickup && selfPickupAddresses.length > 1 && !pickupLocationDetails.trim();
@@ -182,7 +182,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
               setDateRange({ from: range.from, to: undefined });
               return;
             }
-            const selectedDays = differenceInDays(range.to, range.from) + 1;
+            const selectedDays = differenceInDays(range.to, range.from);
             if (selectedDays < minReservationDays) {
               toast.error(t("booking.searchForm.minDaysError", { count: minReservationDays, defaultValue: `Minimum rental duration is ${minReservationDays} day${minReservationDays > 1 ? "s" : ""}. Please select a longer period.` }));
               setDateRange({ from: range.from, to: undefined });

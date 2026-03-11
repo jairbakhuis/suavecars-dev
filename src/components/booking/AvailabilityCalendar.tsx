@@ -64,7 +64,7 @@ export function AvailabilityCalendar({
    */
   const hasEnoughConsecutiveDays = (date: Date, minDays: number): boolean => {
     if (minDays <= 1) return true;
-    for (let i = 1; i < minDays; i++) {
+    for (let i = 1; i <= minDays; i++) {
       if (isDateUnavailable(addDays(date, i))) return false;
     }
     return true;
@@ -91,7 +91,7 @@ export function AvailabilityCalendar({
     if (maxSelectableDate && date >= maxSelectableDate) return true;
     // When picking end date, disable dates too close to start (minimum rental days)
     if (selectedRange?.from && !selectedRange?.to && minReservationDays > 1) {
-      const minEndDate = addDays(selectedRange.from, minReservationDays - 1);
+      const minEndDate = addDays(selectedRange.from, minReservationDays);
       if (date > selectedRange.from && date < minEndDate) return true;
     }
     // When picking start date, check minimum rental days feasibility
@@ -126,7 +126,7 @@ export function AvailabilityCalendar({
         return;
       }
       // Enforce minimum reservation days — reject and notify
-      const selectedDays = differenceInDays(range.to, range.from) + 1;
+      const selectedDays = differenceInDays(range.to, range.from);
       if (selectedDays < minReservationDays) {
         toast.error(`Minimum rental duration is ${minReservationDays} day${minReservationDays > 1 ? "s" : ""}. Please select a longer period.`);
         onRangeSelect({ from: range.from, to: undefined });
