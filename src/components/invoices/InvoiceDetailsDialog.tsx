@@ -381,6 +381,24 @@ export function InvoiceDetailsDialog({
     toast.success("Single invoice exported as Zoho CSV");
   };
 
+  const handleMarkAsManuallyUpdated = async () => {
+    if (!invoice) return;
+    if (!confirm("Confirm you have manually updated this invoice in Zoho Books.")) return;
+    try {
+      const hash = generateExportHash(invoice);
+      await updateInvoice.mutateAsync({
+        id: invoice.id,
+        last_exported_at: new Date().toISOString(),
+        export_hash: hash,
+      } as any);
+      toast.success("Invoice marked as manually updated");
+    } catch (error) {
+      toast.error("Failed to update export status");
+    }
+  };
+
+  const exportStatus = invoice ? getExportStatus(invoice) : "never";
+
   const handleDepositToggle = async (received: boolean) => {
     if (!reservation) return;
     try {
