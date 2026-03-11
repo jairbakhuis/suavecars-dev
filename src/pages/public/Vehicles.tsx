@@ -105,6 +105,13 @@ export default function Vehicles() {
     setSelectedTransmissions([]);
     setSelectedFuelTypes([]);
     setPriceRange([0, filterOptions.maxPrice]);
+    // Also clear date filters from URL
+    const params = new URLSearchParams(searchParams);
+    params.delete("pickup");
+    params.delete("return");
+    params.delete("pickupTime");
+    params.delete("returnTime");
+    setSearchParams(params);
   };
 
   const FiltersContent = (
