@@ -28,7 +28,7 @@ import { useBusinessSettings } from "@/hooks/use-settings";
 import { buttonVariants } from "@/components/ui/button";
 import { usePublicFleetBlockedDates } from "@/hooks/use-fleet-blocked-dates";
 import { CalendarBlockedLegend } from "@/components/booking/CalendarBlockedLegend";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+
 
 interface BookingSearchFormProps {
   className?: string;
