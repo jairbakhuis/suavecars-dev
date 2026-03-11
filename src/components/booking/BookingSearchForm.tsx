@@ -183,7 +183,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
               return;
             }
             const selectedDays = differenceInDays(range.to, range.from);
-            if (rentalDays < minReservationDays) {
+            if (selectedDays < minReservationDays) {
               toast.error(t("booking.searchForm.minDaysError", { count: minReservationDays, defaultValue: `Minimum rental duration is ${minReservationDays} day${minReservationDays > 1 ? "s" : ""}. Please select a longer period.` }));
               setDateRange({ from: range.from, to: undefined });
               return;

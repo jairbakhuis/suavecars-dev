@@ -25,7 +25,6 @@ export function AvailabilityCalendar({
   const { tenantId } = useTenant();
   const { data: settings = [] } = useBusinessSettings();
   const minReservationDays = parseInt(settings.find((s) => s.key === "min_reservation_days")?.value || "1");
-  const gracePeriodHours = parseFloat(settings.find((s) => s.key === "grace_period_hours")?.value || "0");
   
   const { data: availability, isLoading } = useCarModelCalendarAvailability(modelId, viewMonth, tenantId);
 
