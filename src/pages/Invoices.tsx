@@ -159,8 +159,11 @@ const Invoices = () => {
       if (activeTab !== "all") filtered = filtered.filter((i) => i.invoice_type === activeTab);
     }
     if (hidePaid) filtered = filtered.filter((i) => i.payment_status !== "paid");
+    if (exportStatusFilter !== "all") {
+      filtered = filtered.filter((i) => getExportStatus(i) === exportStatusFilter);
+    }
     return filtered;
-  }, [invoices, activeTab, hidePaid]);
+  }, [invoices, activeTab, hidePaid, exportStatusFilter]);
 
   // Build reservation-level aggregate totals (excluding settlements)
   const reservationTotals = useMemo(() => {
