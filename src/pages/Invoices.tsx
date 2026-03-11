@@ -577,6 +577,17 @@ const Invoices = () => {
       sortable: true,
     },
     {
+      header: "Date Paid",
+      accessorKey: "paid_date" as const,
+      cell: (row: Invoice) => (
+        <span className="text-muted-foreground text-sm">
+          {row.paid_date ? format(new Date(row.paid_date + "T00:00:00"), "MMM d, yyyy") : "-"}
+        </span>
+      ),
+      sortable: true,
+      hidden: !showPaidDateColumn,
+    },
+    {
       header: "Date",
       accessorKey: "created_at" as const,
       cell: (row: Invoice) => (
