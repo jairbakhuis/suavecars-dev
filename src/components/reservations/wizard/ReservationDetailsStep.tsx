@@ -38,7 +38,7 @@ import {
 import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
 import { calculateAge, validateMinimumAge } from "@/lib/age-utils";
 import { countries } from "@/lib/countries";
-import { format, addDays, addMonths } from "date-fns";
+import { format, addDays, addMonths, isSameDay } from "date-fns";
 import { calculateRentalDays } from "@/lib/pricing-utils";
 import { combineDateAndTime } from "@/lib/date-time-utils";
 import { getBufferedEndTime } from "@/lib/buffer-utils";
@@ -46,6 +46,9 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { StepProps } from "./types";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useTenant } from "@/contexts/TenantContext";
+import { useFleetBlockedDates } from "@/hooks/use-fleet-blocked-dates";
+import { CalendarBlockedLegend } from "@/components/booking/CalendarBlockedLegend";
 
 export function ReservationDetailsStep({ state, setState }: StepProps) {
   const { data: vehicles = [] } = useVehicles();
