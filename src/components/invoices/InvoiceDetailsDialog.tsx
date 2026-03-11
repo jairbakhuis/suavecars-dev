@@ -270,15 +270,30 @@ export function InvoiceDetailsDialog({
   };
 
   const handleSavePayment = async () => {
+    // If changing to paid, require a paid date choice
+    if (paymentStatus === "paid" && !invoice.paid_date && !paidDatePickerOpen) {
+      setPaidDatePickerOpen(true);
+      return;
+    }
+    
+    // If changing FROM paid to non-paid, confirm clearing paid_date
+    if (invoice.payment_status === "paid" && paymentStatus !== "paid" && invoice.paid_date) {
+      if (!confirm("This will also clear the recorded paid date. Continue?")) return;
+    }
+    
     try {
       await updateInvoice.mutateAsync({
         id: invoice.id,
         payment_status: paymentStatus,
         payment_method: paymentMethod || null,
         paid_at: paymentStatus === "paid" ? new Date().toISOString() : null,
+        paid_date: paymentStatus === "paid" 
+          ? (editingPaidDate ? editingPaidDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0])
+          : null,
       });
       toast.success("Invoice updated successfully");
       setIsEditing(false);
+      setPaidDatePickerOpen(false);
     } catch (error) {
       toast.error("Failed to update invoice");
     }
