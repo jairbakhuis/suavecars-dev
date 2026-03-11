@@ -49,17 +49,16 @@ function getItemName(invoiceType: string): string {
 }
 
 function getZohoStatus(invoice: Invoice): string {
-  switch (invoice.payment_status) {
-    case "paid":
-      return "Paid";
-    case "overdue":
-      return "Overdue";
-    case "partial":
-      return "Partially Paid";
-    case "pending":
-    default:
-      return "Draft";
-  }
+  if (invoice.payment_status === "paid") return "Paid";
+  return "Unpaid";
+}
+
+function formatZohoDate(dateStr: string): string {
+  const d = new Date(dateStr);
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
 }
 
 function getDescription(invoice: Invoice): string {
