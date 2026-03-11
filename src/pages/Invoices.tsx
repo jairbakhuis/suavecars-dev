@@ -137,6 +137,7 @@ const Invoices = () => {
   ]);
   const [activeTab, setActiveTab] = useState("all");
   const [hidePaid, setHidePaid] = useState(false);
+  const [showPaidDateColumn, setShowPaidDateColumn] = useState(false);
 
   // Callback for filtered invoices
   const handleFilteredInvoicesChange = useCallback((data: Invoice[]) => {
