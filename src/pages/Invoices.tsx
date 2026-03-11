@@ -53,6 +53,8 @@ import { useCurrency } from "@/hooks/use-currency";
 import { ExportInvoicesDialog } from "@/components/invoices/ExportInvoicesDialog";
 import { useSettings } from "@/hooks/use-settings";
 import { useDualCurrency } from "@/hooks/use-dual-currency";
+import { getExportStatus, ExportStatus } from "@/lib/export/export-hash";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const Invoices = () => {
   const { t } = useTranslation();
@@ -138,6 +140,8 @@ const Invoices = () => {
   const [activeTab, setActiveTab] = useState("all");
   const [hidePaid, setHidePaid] = useState(false);
   const [showPaidDateColumn, setShowPaidDateColumn] = useState(false);
+  const [showExportStatusColumn, setShowExportStatusColumn] = useState(false);
+  const [exportStatusFilter, setExportStatusFilter] = useState<ExportStatus | "all">("all");
 
   // Callback for filtered invoices
   const handleFilteredInvoicesChange = useCallback((data: Invoice[]) => {
@@ -155,8 +159,11 @@ const Invoices = () => {
       if (activeTab !== "all") filtered = filtered.filter((i) => i.invoice_type === activeTab);
     }
     if (hidePaid) filtered = filtered.filter((i) => i.payment_status !== "paid");
+    if (exportStatusFilter !== "all") {
+      filtered = filtered.filter((i) => getExportStatus(i) === exportStatusFilter);
+    }
     return filtered;
-  }, [invoices, activeTab, hidePaid]);
+  }, [invoices, activeTab, hidePaid, exportStatusFilter]);
 
   // Build reservation-level aggregate totals (excluding settlements)
   const reservationTotals = useMemo(() => {
@@ -587,6 +594,36 @@ const Invoices = () => {
       ),
       sortable: true,
       hidden: !showPaidDateColumn,
+    },
+    {
+      header: "Export Status",
+      accessorKey: "last_exported_at" as const,
+      cell: (row: Invoice) => {
+        const status = getExportStatus(row);
+        if (status === "never") {
+          return <Badge variant="secondary" className="text-xs">Never exported</Badge>;
+        }
+        if (status === "modified") {
+          return (
+            <Badge variant="destructive" className="text-xs cursor-pointer bg-amber-500 hover:bg-amber-600 border-amber-500">
+              Modified since export
+            </Badge>
+          );
+        }
+        return (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger>
+                <Badge className="text-xs bg-green-600 hover:bg-green-700 border-green-600">Exported</Badge>
+              </TooltipTrigger>
+              <TooltipContent>
+                Last exported: {row.last_exported_at ? format(new Date(row.last_exported_at), "MMM d, yyyy HH:mm") : ""}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        );
+      },
+      hidden: !showExportStatusColumn,
     },
     {
       header: "Date",
@@ -1031,11 +1068,17 @@ const Invoices = () => {
               <TabsTrigger value="settlements">Settlements</TabsTrigger>
             </TabsList>
           </Tabs>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 flex-wrap">
             <div className="flex items-center gap-2">
               <Switch id="show-paid-date" checked={showPaidDateColumn} onCheckedChange={setShowPaidDateColumn} />
               <Label htmlFor="show-paid-date" className="text-sm text-muted-foreground cursor-pointer select-none">
                 Date Paid
+              </Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch id="show-export-status" checked={showExportStatusColumn} onCheckedChange={setShowExportStatusColumn} />
+              <Label htmlFor="show-export-status" className="text-sm text-muted-foreground cursor-pointer select-none">
+                Export Status
               </Label>
             </div>
             <div className="flex items-center gap-2">
@@ -1044,6 +1087,19 @@ const Invoices = () => {
                 Hide paid
               </Label>
             </div>
+            {showExportStatusColumn && (
+              <Select value={exportStatusFilter} onValueChange={(v) => setExportStatusFilter(v as ExportStatus | "all")}>
+                <SelectTrigger className="w-[180px] h-8 text-sm">
+                  <SelectValue placeholder="Export status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All statuses</SelectItem>
+                  <SelectItem value="never">Never exported</SelectItem>
+                  <SelectItem value="exported">Exported</SelectItem>
+                  <SelectItem value="modified">Modified since export</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
           </div>
         </div>
 

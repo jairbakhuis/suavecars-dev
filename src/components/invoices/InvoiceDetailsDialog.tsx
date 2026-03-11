@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { generateExportHash, getExportStatus } from "@/lib/export/export-hash";
 import { useTenant } from "@/contexts/TenantContext";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -380,6 +381,24 @@ export function InvoiceDetailsDialog({
     toast.success("Single invoice exported as Zoho CSV");
   };
 
+  const handleMarkAsManuallyUpdated = async () => {
+    if (!invoice) return;
+    if (!confirm("Confirm you have manually updated this invoice in Zoho Books.")) return;
+    try {
+      const hash = generateExportHash(invoice);
+      await updateInvoice.mutateAsync({
+        id: invoice.id,
+        last_exported_at: new Date().toISOString(),
+        export_hash: hash,
+      } as any);
+      toast.success("Invoice marked as manually updated");
+    } catch (error) {
+      toast.error("Failed to update export status");
+    }
+  };
+
+  const exportStatus = invoice ? getExportStatus(invoice) : "never";
+
   const handleDepositToggle = async (received: boolean) => {
     if (!reservation) return;
     try {
@@ -517,8 +536,28 @@ export function InvoiceDetailsDialog({
               )}
             </div>
 
-            {/* Export Reminder Banner */}
-            {invoice.payment_status === "paid" && invoice.last_exported_at && invoice.paid_date && (
+            {/* Flagged Invoice Banner — modified since last export */}
+            {exportStatus === "modified" && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>This invoice was excluded from the last export due to changes. Update it manually in Zoho Books.</span>
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  <Button variant="outline" size="sm" onClick={handleReExportSingle}>
+                    <Download className="h-4 w-4 mr-1" />
+                    Re-export
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={handleMarkAsManuallyUpdated}>
+                    <Check className="h-4 w-4 mr-1" />
+                    Mark as manually updated
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Export Reminder Banner — exported but paid_date changed */}
+            {exportStatus === "exported" && invoice.payment_status === "paid" && invoice.last_exported_at && invoice.paid_date && (
               <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
                 <div className="flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
