@@ -324,9 +324,7 @@ export function usePublicReservations(startDate?: Date, endDate?: Date) {
     queryFn: async () => {
       if (!startDate || !endDate) return [];
       const start = new Date(startDate);
-      start.setHours(0, 0, 0, 0);
       const end = new Date(endDate);
-      end.setHours(23, 59, 59, 999);
 
       const { data, error } = await supabase
         .from("reservations_availability" as any)
