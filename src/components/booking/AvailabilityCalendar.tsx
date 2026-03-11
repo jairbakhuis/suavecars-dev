@@ -6,6 +6,7 @@ import { DayPicker, DateRange } from "react-day-picker";
 import { useCarModelCalendarAvailability, isRangeAvailable } from "@/hooks/use-car-model-calendar";
 import { useTenant } from "@/contexts/TenantContext";
 import { useBusinessSettings } from "@/hooks/use-settings";
+import { toast } from "sonner";
 
 interface AvailabilityCalendarProps {
   modelId: string;
