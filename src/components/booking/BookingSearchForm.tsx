@@ -136,7 +136,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
   const selfPickupAddresses = (Array.isArray(selectedPickupLocationData?.self_pickup_addresses) ? selectedPickupLocationData.self_pickup_addresses : []) as { label: string; address: string }[];
 
   const daysSelected = dateRange?.from && dateRange?.to
-    ? differenceInDays(dateRange.to, dateRange.from) + 1
+    ? differenceInDays(dateRange.to, dateRange.from)
     : 0;
 
   const selfPickupAddressMissing = isSelfPickup && selfPickupAddresses.length > 1 && !pickupLocationDetails.trim();
