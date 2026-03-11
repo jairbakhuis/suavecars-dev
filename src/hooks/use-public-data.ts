@@ -177,9 +177,7 @@ export function useVehicleAvailability(
       const { bufferHours, closingTime, openingTime } = await fetchBufferSettings(tenantId);
       
       const start = new Date(startDate);
-      start.setHours(0, 0, 0, 0);
       const end = new Date(endDate);
-      end.setHours(23, 59, 59, 999);
 
       // Fetch wider range to account for buffer
       const fetchStart = new Date(start);

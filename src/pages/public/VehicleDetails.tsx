@@ -34,7 +34,7 @@ import {
   MapPin
 } from "lucide-react";
 import { calculateRentalDays } from "@/lib/pricing-utils";
-import { toLocalDateString, parseCalendarDate } from "@/lib/date-time-utils";
+import { toLocalDateString, parseCalendarDate, combineDateAndTime } from "@/lib/date-time-utils";
 import { DateRange } from "react-day-picker";
 import { useTranslation } from "react-i18next";
 
