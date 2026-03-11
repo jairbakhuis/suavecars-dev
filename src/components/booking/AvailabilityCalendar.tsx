@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { format, isSameDay, isBefore, startOfDay, isSameMonth, addDays, differenceInDays } from "date-fns";
+import { format, isSameDay, isBefore, startOfDay, isSameMonth, addDays } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DayPicker, DateRange } from "react-day-picker";
@@ -7,6 +7,8 @@ import { useCarModelCalendarAvailability, isRangeAvailable } from "@/hooks/use-c
 import { useTenant } from "@/contexts/TenantContext";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { toast } from "sonner";
+import { calculateRentalDays } from "@/lib/pricing-utils";
+import { combineDateAndTime } from "@/lib/date-time-utils";
 
 interface AvailabilityCalendarProps {
   modelId: string;
