@@ -3,7 +3,7 @@ import { useSearchParams, Link } from "react-router-dom";
 import { useTenant } from "@/contexts/TenantContext";
 import { useBasePath } from "@/hooks/use-base-path";
 import { format, addDays, isBefore, startOfDay } from "date-fns";
-import { toLocalDateString, parseCalendarDate } from "@/lib/date-time-utils";
+import { toLocalDateString, parseCalendarDate, formatUTCCalendarDate } from "@/lib/date-time-utils";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { VehicleFilters } from "@/components/booking/VehicleFilters";
 import { useAvailableCarModels, usePublicCarCategories, usePublicConfigOptions } from "@/hooks/use-public-data";
