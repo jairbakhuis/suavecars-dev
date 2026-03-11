@@ -3,7 +3,7 @@ import { useSearchParams, Link } from "react-router-dom";
 import { useTenant } from "@/contexts/TenantContext";
 import { useBasePath } from "@/hooks/use-base-path";
 import { format, addDays, isBefore, startOfDay, isSameDay } from "date-fns";
-import { toLocalDateString, parseCalendarDate } from "@/lib/date-time-utils";
+import { toLocalDateString, parseCalendarDate, combineDateAndTime } from "@/lib/date-time-utils";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { VehicleFilters } from "@/components/booking/VehicleFilters";
 import { useAvailableCarModels, usePublicCarCategories, usePublicConfigOptions } from "@/hooks/use-public-data";
@@ -36,8 +36,8 @@ export default function Vehicles() {
   const pickupTimeParam = searchParams.get("pickupTime");
   const returnTimeParam = searchParams.get("returnTime");
   
-  const pickupDate = pickupDateParam ? parseCalendarDate(pickupDateParam) : undefined;
-  const returnDate = returnDateParam ? parseCalendarDate(returnDateParam) : undefined;
+  const pickupDate = pickupDateParam ? combineDateAndTime(parseCalendarDate(pickupDateParam), pickupTimeParam || "09:00") : undefined;
+  const returnDate = returnDateParam ? combineDateAndTime(parseCalendarDate(returnDateParam), returnTimeParam || "09:00") : undefined;
 
   const { data: carModels, isLoading } = useAvailableCarModels(pickupDate, returnDate);
   const { data: carCategories = [] } = usePublicCarCategories();

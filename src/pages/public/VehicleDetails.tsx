@@ -34,7 +34,7 @@ import {
   MapPin
 } from "lucide-react";
 import { calculateRentalDays } from "@/lib/pricing-utils";
-import { toLocalDateString, parseCalendarDate } from "@/lib/date-time-utils";
+import { toLocalDateString, parseCalendarDate, combineDateAndTime } from "@/lib/date-time-utils";
 import { DateRange } from "react-day-picker";
 import { useTranslation } from "react-i18next";
 
@@ -89,7 +89,11 @@ export default function VehicleDetails() {
   const { format: formatCurrency } = useCurrency();
   const { getSetting } = useSettings();
   const cutoffHours = getSetting("modification_cutoff_hours", "24");
-  const { data: availability, isLoading: checkingAvailability } = useCarModelAvailability(id, dateRange?.from, dateRange?.to);
+  const { data: availability, isLoading: checkingAvailability } = useCarModelAvailability(
+    id,
+    dateRange?.from ? combineDateAndTime(dateRange.from, pickupTime) : undefined,
+    dateRange?.to ? combineDateAndTime(dateRange.to, returnTime) : undefined,
+  );
 
   const gracePeriodHours = parseFloat(getSetting("grace_period_hours", "0"));
   const days = dateRange?.from && dateRange?.to ? calculateRentalDays(dateRange.from, dateRange.to, gracePeriodHours) : 0;

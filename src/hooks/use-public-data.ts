@@ -177,9 +177,7 @@ export function useVehicleAvailability(
       const { bufferHours, closingTime, openingTime } = await fetchBufferSettings(tenantId);
       
       const start = new Date(startDate);
-      start.setHours(0, 0, 0, 0);
       const end = new Date(endDate);
-      end.setHours(23, 59, 59, 999);
 
       // Fetch wider range to account for buffer
       const fetchStart = new Date(start);
@@ -243,9 +241,7 @@ export function useCarModelAvailability(
       if (!vehicles || vehicles.length === 0) return { available: false, availableVehicleId: null };
 
       const start = new Date(startDate);
-      start.setHours(0, 0, 0, 0);
       const end = new Date(endDate);
-      end.setHours(23, 59, 59, 999);
 
       const fetchStart = new Date(start);
       fetchStart.setDate(fetchStart.getDate() - 2);
@@ -328,9 +324,7 @@ export function usePublicReservations(startDate?: Date, endDate?: Date) {
     queryFn: async () => {
       if (!startDate || !endDate) return [];
       const start = new Date(startDate);
-      start.setHours(0, 0, 0, 0);
       const end = new Date(endDate);
-      end.setHours(23, 59, 59, 999);
 
       const { data, error } = await supabase
         .from("reservations_availability" as any)
@@ -359,9 +353,8 @@ export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
 
       const { bufferHours, closingTime, openingTime } = await fetchBufferSettings(tenantId);
 
-      // Create UTC boundaries from local calendar dates for database comparison
-      const start = new Date(Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate(), 0, 0, 0, 0));
-      const end = new Date(Date.UTC(endDate.getFullYear(), endDate.getMonth(), endDate.getDate(), 23, 59, 59, 999));
+      const start = new Date(startDate);
+      const end = new Date(endDate);
 
       const fetchStart = new Date(start);
       fetchStart.setDate(fetchStart.getDate() - 2);
