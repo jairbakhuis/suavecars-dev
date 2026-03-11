@@ -7,6 +7,7 @@ import { toLocalDateString, parseCalendarDate } from "@/lib/date-time-utils";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { VehicleFilters } from "@/components/booking/VehicleFilters";
 import { useAvailableCarModels, usePublicCarCategories, usePublicConfigOptions } from "@/hooks/use-public-data";
+import { useBusinessSettings } from "@/hooks/use-settings";
 import { useCurrency } from "@/hooks/use-currency";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -41,6 +42,8 @@ export default function Vehicles() {
   const { data: carModels, isLoading } = useAvailableCarModels(pickupDate, returnDate);
   const { data: carCategories = [] } = usePublicCarCategories();
   const { data: configOptions = [] } = usePublicConfigOptions();
+  const { data: settings = [] } = useBusinessSettings();
+  const minReservationDays = parseInt(settings.find((s) => s.key === "min_reservation_days")?.value || "1");
 
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedTransmissions, setSelectedTransmissions] = useState<string[]>([]);
@@ -266,6 +269,7 @@ export default function Vehicles() {
                 pickupDate={pickupDate}
                 returnDate={returnDate}
                 onClearFilters={clearFilters}
+                minReservationDays={minReservationDays}
                 onDatesChange={(newPickup, newReturn) => {
                   const params = new URLSearchParams(searchParams);
                   params.set("pickup", toLocalDateString(newPickup));
@@ -475,18 +479,22 @@ function NoVehiclesAvailable({
   returnDate,
   onClearFilters,
   onDatesChange,
+  minReservationDays = 1,
 }: {
   hasDateFilter: boolean;
   pickupDate?: Date;
   returnDate?: Date;
   onClearFilters: () => void;
   onDatesChange: (pickup: Date, returnDate: Date) => void;
+  minReservationDays?: number;
 }) {
   const { t } = useTranslation();
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
   const [calendarViewMonth, setCalendarViewMonth] = useState<Date>(new Date());
 
   const { data: blockedDates = [] } = usePublicFleetBlockedDates(calendarViewMonth);
+
+  const isDateBlocked = (date: Date) => blockedDates.some((d) => isSameDay(d, date));
 
   // Once a start date is picked, find the first blocked date after it
   // and disable everything from that date onward
@@ -501,12 +509,24 @@ function NoVehiclesAvailable({
 
   const maxDate = getMaxSelectableDate();
 
+  const hasEnoughConsecutiveDays = (date: Date, minDays: number): boolean => {
+    if (minDays <= 1) return true;
+    for (let i = 1; i < minDays; i++) {
+      if (isDateBlocked(addDays(date, i))) return false;
+    }
+    return true;
+  };
+
   const disabledMatcher = (date: Date): boolean => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     if (date < today) return true;
-    if (blockedDates.some((d) => isSameDay(d, date))) return true;
+    if (isDateBlocked(date)) return true;
     if (maxDate && date >= maxDate) return true;
+    // When picking start date, check minimum rental days feasibility
+    if (!dateRange?.from || dateRange?.to) {
+      if (!hasEnoughConsecutiveDays(date, minReservationDays)) return true;
+    }
     return false;
   };
 
