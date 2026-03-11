@@ -47,10 +47,10 @@ export function useFleetBlockedDates(viewMonth: Date, tenantId?: string | null) 
         }
       }
 
-      // 2. Get all non-maintenance, non-sold vehicles
+      // 2. Get all non-sold vehicles with status info
       const { data: vehicles, error: vErr } = await supabase
         .from("vehicles")
-        .select("id")
+        .select("id, status, status_start_date, status_end_date")
         .eq("tenant_id", tenantId)
         .neq("status", "sold");
 
@@ -62,27 +62,18 @@ export function useFleetBlockedDates(viewMonth: Date, tenantId?: string | null) 
 
       const vehicleIds = vehicles.map((v) => v.id);
 
-      // 3. Fetch reservations in wider range (to account for buffer)
+      // 3. Fetch reservations using the public-accessible view
       const fetchStart = new Date(monthStart);
       fetchStart.setDate(fetchStart.getDate() - 2);
 
       const { data: reservations, error: rErr } = await supabase
-        .from("reservations")
+        .from("reservations_availability" as any)
         .select("vehicle_id, start_date, end_date")
         .in("vehicle_id", vehicleIds)
-        .not("status", "in", '("cancelled","completed")')
         .gte("end_date", fetchStart.toISOString())
         .lte("start_date", monthEnd.toISOString());
 
       if (rErr) throw rErr;
-
-      // Also check vehicles with maintenance/reserved status that have date ranges
-      const { data: statusBlocked } = await supabase
-        .from("vehicles")
-        .select("id, status, status_start_date, status_end_date")
-        .eq("tenant_id", tenantId)
-        .in("status", ["maintenance", "reserved"])
-        .neq("status", "sold");
 
       // 4. For each day, count available vehicles
       const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
@@ -92,7 +83,7 @@ export function useFleetBlockedDates(viewMonth: Date, tenantId?: string | null) 
         const reservedOnDay = new Set<string>();
 
         // Check reservation overlaps
-        reservations?.forEach((res) => {
+        (reservations as any[])?.forEach((res: any) => {
           const resStart = new Date(res.start_date);
           resStart.setUTCHours(0, 0, 0, 0);
           const resEnd = new Date(res.end_date);
@@ -107,8 +98,10 @@ export function useFleetBlockedDates(viewMonth: Date, tenantId?: string | null) 
           }
         });
 
-        // Check status-blocked vehicles
-        statusBlocked?.forEach((v) => {
+        // Check status-blocked vehicles (maintenance/reserved with date ranges)
+        vehicles.forEach((v) => {
+          if (!["maintenance", "reserved"].includes(v.status)) return;
+
           if (v.status_end_date) {
             const statusEnd = new Date(v.status_end_date);
             const today = new Date();
