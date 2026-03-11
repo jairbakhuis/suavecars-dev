@@ -65,3 +65,15 @@ export function parseCalendarDate(dateStr: string): Date {
   }
   return new Date(dateStr);
 }
+
+/**
+ * Format a UTC date (from parseCalendarDate) for display using its UTC components.
+ * This prevents timezone shifts when formatting dates that were parsed from YYYY-MM-DD strings.
+ * 
+ * Use this instead of format() or formatReservationDateTime() for dates from parseCalendarDate().
+ */
+export function formatUTCCalendarDate(date: Date, fmt: string = "PPP"): string {
+  // Create a local date from UTC components so date-fns format() outputs the correct calendar date
+  const localDate = new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+  return format(localDate, fmt);
+}
