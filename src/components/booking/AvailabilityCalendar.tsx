@@ -91,7 +91,7 @@ export function AvailabilityCalendar({
     if (maxSelectableDate && date >= maxSelectableDate) return true;
     // When picking end date, disable dates too close to start (minimum rental days)
     if (selectedRange?.from && !selectedRange?.to && minReservationDays > 1) {
-      const minEndDate = addDays(selectedRange.from, minReservationDays - 1);
+      const minEndDate = addDays(selectedRange.from, minReservationDays);
       if (date > selectedRange.from && date < minEndDate) return true;
     }
     // When picking start date, check minimum rental days feasibility
