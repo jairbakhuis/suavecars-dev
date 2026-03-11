@@ -167,7 +167,7 @@ export default function Vehicles() {
               >
                 <CalendarIcon className="h-4 w-4" />
                 <span className="font-medium">
-                  {pickupDate ? formatUTCCalendarDate(pickupDate, "MMM d") : ""} {pickupTimeParam ? `at ${pickupTimeParam}` : ""} — {returnDate ? formatUTCCalendarDate(returnDate, "MMM d, yyyy") : ""} {returnTimeParam ? `at ${returnTimeParam}` : ""}
+                  {pickupDate ? format(pickupDate, "MMM d") : ""} {pickupTimeParam ? `at ${pickupTimeParam}` : ""} — {returnDate ? format(returnDate, "MMM d, yyyy") : ""} {returnTimeParam ? `at ${returnTimeParam}` : ""}
                 </span>
               </div>
             ) : (
