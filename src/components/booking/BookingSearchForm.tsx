@@ -101,7 +101,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
     if (maxDate && date >= maxDate) return true;
     // When picking end date, disable dates too close to start (minimum rental days)
     if (dateRange?.from && !dateRange?.to && minReservationDays > 1) {
-      const minEndDate = addDays(dateRange.from, minReservationDays - 1);
+      const minEndDate = addDays(dateRange.from, minReservationDays);
       if (date > dateRange.from && date < minEndDate) return true;
     }
     // When picking start date, check minimum rental days feasibility
