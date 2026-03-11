@@ -76,7 +76,6 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
   const { data: blockedDates = [] } = useFleetBlockedDates(calendarMonth, tenantId);
 
   const [newClientForm, setNewClientForm] = useState({
-  const [newClientForm, setNewClientForm] = useState({
     first_name: "",
     last_name: "",
     phone: "",
