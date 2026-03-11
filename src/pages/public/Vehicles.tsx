@@ -530,9 +530,23 @@ function NoVehiclesAvailable({
               defaultMonth={new Date()}
               selected={dateRange}
               onSelect={(range) => {
-                if (!range?.from) { setDateRange(undefined); return; }
+                // When clicking the same "from" date again, reset fully
+                if (!range) { setDateRange(undefined); return; }
+                if (!range.from) { setDateRange(undefined); return; }
+                
+                // If user already had a complete range and clicks again, start fresh
+                if (dateRange?.from && dateRange?.to && range.from && !range.to) {
+                  setDateRange({ from: range.from, to: undefined });
+                  return;
+                }
+                
                 if (range.to) {
-                  const hasBlockedInRange = blockedDates.some((bd) => bd >= range.from! && bd <= range.to!);
+                  const rangeStart = range.from!.getTime();
+                  const rangeEnd = range.to.getTime();
+                  const hasBlockedInRange = blockedDates.some((bd) => {
+                    const t = bd.getTime();
+                    return t >= rangeStart && t <= rangeEnd;
+                  });
                   if (hasBlockedInRange) {
                     setDateRange({ from: range.from, to: undefined });
                     return;
