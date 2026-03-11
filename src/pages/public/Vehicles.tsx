@@ -473,13 +473,11 @@ function NoVehiclesAvailable({
   onDatesChange: (pickup: Date, returnDate: Date) => void;
 }) {
   const { t } = useTranslation();
-  const [newPickupDate, setNewPickupDate] = useState<Date | undefined>(pickupDate);
-  const [newReturnDate, setNewReturnDate] = useState<Date | undefined>(returnDate);
-  const today = startOfDay(new Date());
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
 
   const handleSearch = () => {
-    if (newPickupDate && newReturnDate) {
-      onDatesChange(newPickupDate, newReturnDate);
+    if (dateRange?.from && dateRange?.to) {
+      onDatesChange(dateRange.from, dateRange.to);
     }
   };
 
@@ -512,66 +510,73 @@ function NoVehiclesAvailable({
             {t("public.vehicles.chooseDifferentDates")}
           </h3>
           
-          <div className="grid grid-cols-2 gap-4 mb-4">
-            <div className="space-y-2">
-              <Label className="text-sm text-muted-foreground">{t("public.vehicles.pickupDate")}</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start text-left font-normal"
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {newPickupDate ? format(newPickupDate, "MMM d, yyyy") : t("public.vehicles.selectDate")}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={newPickupDate}
-                    onSelect={(date) => {
-                      setNewPickupDate(date);
-                      if (date && newReturnDate && isBefore(newReturnDate, date)) {
-                        setNewReturnDate(addDays(date, 1));
-                      }
-                    }}
-                    disabled={(date) => isBefore(date, startOfDay(new Date()))}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            <div className="space-y-2">
-              <Label className="text-sm text-muted-foreground">{t("public.vehicles.returnDate")}</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start text-left font-normal"
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {newReturnDate ? format(newReturnDate, "MMM d, yyyy") : t("public.vehicles.selectDate")}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={newReturnDate}
-                    onSelect={setNewReturnDate}
-                    disabled={(date) => 
-                      (newPickupDate ? isBefore(date, newPickupDate) : false)
-                    }
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
+          <div className="mb-4">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(
+                    "w-full justify-start text-left font-normal",
+                    !dateRange?.from && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {dateRange?.from ? (
+                    dateRange.to ? (
+                      <>{format(dateRange.from, "MMM d, yyyy")} — {format(dateRange.to, "MMM d, yyyy")}</>
+                    ) : (
+                      <>{format(dateRange.from, "MMM d, yyyy")} — {t("public.vehicles.selectDate")}</>
+                    )
+                  ) : (
+                    t("public.vehicles.selectDates", "Select new dates")
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="center">
+                <DayPicker
+                  mode="range"
+                  defaultMonth={new Date()}
+                  selected={dateRange}
+                  onSelect={(range) => {
+                    if (!range?.from) { setDateRange(undefined); return; }
+                    setDateRange(range);
+                  }}
+                  numberOfMonths={2}
+                  fromDate={new Date()}
+                  showOutsideDays={false}
+                  className="p-3 pointer-events-auto"
+                  classNames={{
+                    months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
+                    month: "space-y-4",
+                    caption: "flex justify-center pt-1 relative items-center",
+                    caption_label: "text-sm font-medium",
+                    nav: "space-x-1 flex items-center",
+                    nav_button: cn(buttonVariants({ variant: "outline" }), "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100"),
+                    nav_button_previous: "absolute left-1",
+                    nav_button_next: "absolute right-1",
+                    table: "w-full border-collapse space-y-1",
+                    head_row: "flex",
+                    head_cell: "text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]",
+                    row: "flex w-full mt-2",
+                    cell: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md [&:has([aria-selected].day-outside)]:bg-primary/20 [&:has([aria-selected])]:bg-primary/20 first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
+                    day: cn(buttonVariants({ variant: "ghost" }), "h-9 w-9 p-0 font-normal aria-selected:opacity-100 rounded-md"),
+                    day_range_end: "day-range-end rounded-md",
+                    day_range_start: "day-range-start rounded-md",
+                    day_selected: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground rounded-md",
+                    day_today: "border border-muted-foreground/40 font-bold",
+                    day_outside: "day-outside text-muted-foreground opacity-50 aria-selected:bg-primary/20 aria-selected:text-muted-foreground aria-selected:opacity-30",
+                    day_disabled: "text-muted-foreground opacity-50",
+                    day_range_middle: "aria-selected:bg-primary/20 aria-selected:text-foreground rounded-none",
+                    day_hidden: "invisible",
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
           </div>
 
           <Button 
             onClick={handleSearch}
-            disabled={!newPickupDate || !newReturnDate}
+            disabled={!dateRange?.from || !dateRange?.to}
             className="w-full"
             style={{ 
               backgroundColor: `hsl(var(--dynamic-accent, var(--accent)))`,
