@@ -83,7 +83,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
    */
   const hasEnoughConsecutiveDays = (date: Date, minDays: number): boolean => {
     if (minDays <= 1) return true;
-    for (let i = 1; i < minDays; i++) {
+    for (let i = 1; i <= minDays; i++) {
       const checkDate = addDays(date, i);
       if (isDateBlocked(checkDate)) return false;
     }
