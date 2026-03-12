@@ -760,11 +760,20 @@ const Invoices = () => {
                 onValueChange={(value) => {
                   const status = value as PaymentStatus;
                   const total = calculateTotal();
-                  setForm({
-                    ...form,
-                    payment_status: status,
-                    amount_paid: status === "paid" ? total : status === "pending" ? 0 : form.amount_paid,
-                  });
+                  if (status === "paid") {
+                    setForm({ ...form, payment_status: status, amount_paid: total });
+                    if (!editPaidDate) setShowEditPaidDatePicker(true);
+                  } else if (status === "pending") {
+                    setForm({ ...form, payment_status: status, amount_paid: 0 });
+                    setEditPaidDate(null);
+                    setShowEditPaidDatePicker(false);
+                  } else {
+                    setForm({ ...form, payment_status: status });
+                    if (status !== "refunded") {
+                      setEditPaidDate(null);
+                      setShowEditPaidDatePicker(false);
+                    }
+                  }
                 }}
               >
                 <SelectTrigger>
@@ -784,20 +793,25 @@ const Invoices = () => {
               <Input
                 type="number"
                 value={form.amount_paid}
+                min={0}
+                max={calculateTotal()}
                 onChange={(e) => {
-                  const val = parseFloat(e.target.value) || 0;
+                  const val = Math.min(parseFloat(e.target.value) || 0, calculateTotal());
                   const total = calculateTotal();
-                  setForm({
-                    ...form,
-                    amount_paid: val,
-                    payment_status: val >= total ? "paid" : val > 0 ? "partial" : "pending",
-                  });
+                  const newStatus = val >= total ? "paid" : val > 0 ? "partial" : "pending";
+                  setForm({ ...form, amount_paid: val, payment_status: newStatus });
+                  if (newStatus === "paid" && !editPaidDate) setShowEditPaidDatePicker(true);
+                  if (newStatus !== "paid") { setEditPaidDate(null); setShowEditPaidDatePicker(false); }
                 }}
+                disabled={form.payment_status === "paid"}
               />
               {editingId && (
                 <p className="text-xs text-muted-foreground">
                   Open balance: {formatCurrency(Math.max(0, calculateTotal() - (form.amount_paid || 0)))}
                 </p>
+              )}
+              {form.payment_status === "partial" && form.amount_paid <= 0 && (
+                <p className="text-xs text-destructive">Amount paid must be greater than 0</p>
               )}
             </div>
             <div className="space-y-2">
@@ -820,6 +834,66 @@ const Invoices = () => {
               </Select>
             </div>
           </div>
+
+          {/* Paid Date Picker — shown when status is "paid" */}
+          {form.payment_status === "paid" && (
+            <div className="space-y-3 rounded-lg border p-3 bg-muted/50">
+              <Label className="text-sm font-medium">When was this invoice paid?</Label>
+              <div className="flex gap-2 items-center">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={editPaidDate === new Date().toISOString().split("T")[0] ? "default" : "outline"}
+                  onClick={() => {
+                    setEditPaidDate(new Date().toISOString().split("T")[0]);
+                    setShowEditPaidDatePicker(false);
+                  }}
+                >
+                  <Check className="h-4 w-4 mr-1" />
+                  Paid Today
+                </Button>
+                <Popover open={showEditPaidDatePicker} onOpenChange={setShowEditPaidDatePicker}>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" type="button">
+                      <CalendarIcon className="h-4 w-4 mr-1" />
+                      {editPaidDate && editPaidDate !== new Date().toISOString().split("T")[0]
+                        ? format(new Date(editPaidDate + "T00:00:00"), "MMM d, yyyy")
+                        : "Pick a Date"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={editPaidDate ? new Date(editPaidDate + "T00:00:00") : undefined}
+                      onSelect={(d) => {
+                        if (d) {
+                          const today = new Date();
+                          today.setHours(23, 59, 59, 999);
+                          if (d > today) {
+                            toast.error("Paid date cannot be in the future");
+                            return;
+                          }
+                          setEditPaidDate(d.toISOString().split("T")[0]);
+                          setShowEditPaidDatePicker(false);
+                        }
+                      }}
+                      disabled={(date) => date > new Date()}
+                      initialFocus
+                      className={cn("p-3 pointer-events-auto")}
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+              {editPaidDate && (
+                <p className="text-xs text-muted-foreground">
+                  Selected: {format(new Date(editPaidDate + "T00:00:00"), "MMMM d, yyyy")}
+                </p>
+              )}
+              {!editPaidDate && (
+                <p className="text-xs text-destructive">Please select a paid date</p>
+              )}
+            </div>
+          )}
           <div className="space-y-2">
             <Label>Notes</Label>
             <Textarea
