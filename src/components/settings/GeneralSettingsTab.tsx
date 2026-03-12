@@ -363,7 +363,10 @@ export function GeneralSettingsTab() {
           <div className="space-y-4 max-w-sm">
             {logoUrl ? (
               <div className="space-y-3">
-                <div className="relative inline-block border rounded-xl p-4 bg-muted/30">
+                <div className="relative inline-block border rounded-xl p-4" style={{
+                  backgroundImage: "repeating-conic-gradient(hsl(var(--muted)) 0% 25%, transparent 0% 50%)",
+                  backgroundSize: "16px 16px",
+                }}>
                   <img
                     src={logoUrl}
                     alt="Company logo"
@@ -387,13 +390,13 @@ export function GeneralSettingsTab() {
               >
                 <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
                 <p className="text-sm font-medium">{t("settings.clickToUploadLogo")}</p>
-                <p className="text-xs text-muted-foreground mt-1">{t("settings.logoFileHint")}</p>
+                <p className="text-xs text-muted-foreground mt-1">PNG with transparent background recommended</p>
               </div>
             )}
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/png,image/svg+xml,image/webp"
               className="hidden"
               onChange={handleLogoUpload}
             />
@@ -412,6 +415,7 @@ export function GeneralSettingsTab() {
                 {t("settings.replaceLogo")}
               </Button>
             )}
+            <p className="text-xs text-muted-foreground">PNG with transparent background recommended for best results on documents and website.</p>
           </div>
         </CardContent>
       </Card>
