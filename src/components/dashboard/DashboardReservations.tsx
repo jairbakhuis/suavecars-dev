@@ -4,6 +4,9 @@ import { ReservationDetailsDialog } from "@/components/reservations/ReservationD
 import { Reservation as FullReservation } from "@/hooks/use-reservations";
 import { useVehicles, Vehicle } from "@/hooks/use-vehicles";
 import { VehiclePickupReturn, InspectionType } from "@/components/reservations/VehiclePickupReturn";
+import { useRiskScores, useDismissRiskFlag } from "@/hooks/use-risk-score";
+import { RiskBadge } from "@/components/reservations/RiskBadge";
+import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
