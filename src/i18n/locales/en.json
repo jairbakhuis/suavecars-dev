@@ -1386,5 +1386,15 @@
     "removeDesc": "This customer will be charged the normal price for this extra on future bookings. This will not affect bookings that have already been confirmed.",
     "specialPricingApplied": "Special pricing applied",
     "specialPricingSaving": "Special pricing applied for {{name}} — Saving {{amount}}"
+  },
+  "risk": {
+    "dismiss": "Dismiss risk flag",
+    "dismissTitle": "Remove this risk flag?",
+    "dismissDescription": "It won't come back unless new signals are detected.",
+    "confirmDismiss": "Remove Flag",
+    "lowRisk": "Low Risk",
+    "mediumRisk": "Medium Risk",
+    "highRisk": "High Risk",
+    "messageWhatsApp": "Message on WhatsApp"
   }
 }
