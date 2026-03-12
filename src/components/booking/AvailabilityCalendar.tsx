@@ -24,7 +24,7 @@ export function AvailabilityCalendar({
   const [viewMonth, setViewMonth] = useState(selectedRange?.from ?? new Date());
   const { tenantId } = useTenant();
   const { data: settings = [] } = useBusinessSettings();
-  const minReservationDays = parseInt(settings.find((s) => s.key === "min_reservation_days")?.value || "1");
+  const minReservationDays = parseInt(settings.find((s) => s.key === "min_reservation_days")?.value || "0");
   
   const { data: availability, isLoading } = useCarModelCalendarAvailability(modelId, viewMonth, tenantId);
 
