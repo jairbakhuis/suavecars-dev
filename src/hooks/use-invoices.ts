@@ -89,7 +89,7 @@ export function useCreateInvoice() {
   const { tenantId } = useTenant();
   
   return useMutation({
-    mutationFn: async (invoice: Omit<Invoice, "id" | "invoice_number" | "created_at" | "updated_at" | "reservations" | "clients" | "tenant_id" | "paid_date" | "last_exported_at" | "export_hash"> & { paid_date?: string | null }) => {
+    mutationFn: async (invoice: Omit<Invoice, "id" | "invoice_number" | "created_at" | "updated_at" | "reservations" | "clients" | "tenant_id" | "paid_date" | "last_exported_at" | "export_hash" | "zoho_invoice_id" | "zoho_sync_status" | "zoho_sync_error" | "zoho_synced_at"> & { paid_date?: string | null }) => {
       const { data, error } = await supabase
         .from("invoices")
         .insert({ ...invoice, invoice_number: generateInvoiceNumber(invoice.invoice_type), tenant_id: tenantId, paid_date: invoice.paid_date || (invoice.payment_status === "paid" ? new Date().toISOString().split("T")[0] : null) })
