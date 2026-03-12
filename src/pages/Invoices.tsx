@@ -13,6 +13,12 @@ import { TableFilters, FilterConfig, FilterType } from "@/components/ui/table-fi
 import { StatCard } from "@/components/ui/stat-card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
+import { Calendar } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Dialog,
   DialogContent,
@@ -45,7 +51,7 @@ import { InvoiceTypeSelector } from "@/components/invoices/InvoiceTypeSelector";
 import { DamageInvoiceForm } from "@/components/invoices/DamageInvoiceForm";
 import { InvoiceLineItems, InvoiceLineItem } from "@/components/invoices/InvoiceLineItems";
 import { InvoiceDetailsDialog } from "@/components/invoices/InvoiceDetailsDialog";
-import { Plus, Trash2, Edit, Receipt, DollarSign, AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Clock, Car, Flame, Fuel, CalendarClock, EyeOff, Download } from "lucide-react";
+import { Plus, Trash2, Edit, Receipt, DollarSign, AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Clock, Car, Flame, Fuel, CalendarClock, EyeOff, Download, CalendarIcon, RotateCcw, Percent, Check } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -55,6 +61,7 @@ import { useSettings } from "@/hooks/use-settings";
 import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { getExportStatus, ExportStatus } from "@/lib/export/export-hash";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 const Invoices = () => {
   const { t } = useTranslation();
@@ -179,6 +186,9 @@ const Invoices = () => {
     return map;
   }, [invoices]);
 
+  const [editPaidDate, setEditPaidDate] = useState<string | null>(null);
+  const [showEditPaidDatePicker, setShowEditPaidDatePicker] = useState(false);
+
   const [form, setForm] = useState({
     reservation_id: "",
     client_id: "",
@@ -279,7 +289,19 @@ const Invoices = () => {
     try {
       if (editingId) {
         const total = calculateTotal();
-        const amountPaid = form.payment_status === "paid" ? total : form.amount_paid;
+        const amountPaid = form.payment_status === "paid" ? total : form.payment_status === "pending" ? 0 : form.amount_paid;
+
+        // Validate partial: must have amount > 0 and < total
+        if (form.payment_status === "partial" && (amountPaid <= 0 || amountPaid >= total)) {
+          toast.error("Partial payment requires an amount greater than 0 and less than the total");
+          return;
+        }
+        // Validate paid: must have a paid date
+        if (form.payment_status === "paid" && !editPaidDate) {
+          toast.error("Please select a paid date");
+          return;
+        }
+
         await updateInvoice.mutateAsync({
           id: editingId,
           subtotal: form.subtotal,
@@ -292,6 +314,7 @@ const Invoices = () => {
           paid_at: form.payment_status === "paid"
             ? (invoices?.find(i => i.id === editingId)?.paid_at || new Date().toISOString())
             : (amountPaid > 0 ? (invoices?.find(i => i.id === editingId)?.paid_at || null) : null),
+          paid_date: form.payment_status === "paid" ? editPaidDate : (form.payment_status === "pending" ? null : undefined),
           notes: form.notes || null,
         });
         toast.success("Invoice updated");
@@ -346,6 +369,8 @@ const Invoices = () => {
     setEditingId(null);
     setWizardStep(1);
     setDamageFormValues(null);
+    setEditPaidDate(null);
+    setShowEditPaidDatePicker(false);
     setLineItems([{ id: crypto.randomUUID(), description: "", amount: 0 }]);
     setForm({
       reservation_id: "",
@@ -366,6 +391,8 @@ const Invoices = () => {
   const openEdit = (invoice: typeof invoices[0]) => {
     setEditingId(invoice.id);
     setWizardStep(2);
+    setEditPaidDate(invoice.paid_date || null);
+    setShowEditPaidDatePicker(false);
     setForm({
       reservation_id: invoice.reservation_id,
       client_id: invoice.client_id,
@@ -395,7 +422,9 @@ const Invoices = () => {
 
   // Stats calculations — exclude settlements to prevent double-counting
   const nonSettlementInvoices = invoices.filter((i) => i.invoice_type !== "settlement");
-  const totalRevenue = nonSettlementInvoices.reduce((sum, i) => sum + i.total_amount, 0);
+  const totalRevenue = nonSettlementInvoices
+    .filter((i) => i.payment_status !== "refunded")
+    .reduce((sum, i) => sum + i.total_amount, 0);
   const totalPaid = nonSettlementInvoices
     .filter((i) => i.payment_status === "paid")
     .reduce((sum, i) => sum + i.total_amount, 0);
@@ -410,6 +439,14 @@ const Invoices = () => {
     .filter((i) => i.payment_status === "overdue")
     .reduce((sum, i) => sum + i.total_amount, 0);
   const overdueCount = nonSettlementInvoices.filter((i) => i.payment_status === "overdue").length;
+
+  const totalRefunded = nonSettlementInvoices
+    .filter((i) => i.payment_status === "refunded")
+    .reduce((sum, i) => sum + i.total_amount, 0);
+  const refundedCount = nonSettlementInvoices.filter((i) => i.payment_status === "refunded").length;
+
+  const totalTax = nonSettlementInvoices.reduce((sum, i) => sum + (i.tax_amount || 0), 0);
+  const totalDiscount = nonSettlementInvoices.reduce((sum, i) => sum + (i.discount_amount || 0), 0);
 
 
   const handleViewInvoice = (invoice: Invoice) => {
@@ -723,11 +760,20 @@ const Invoices = () => {
                 onValueChange={(value) => {
                   const status = value as PaymentStatus;
                   const total = calculateTotal();
-                  setForm({
-                    ...form,
-                    payment_status: status,
-                    amount_paid: status === "paid" ? total : status === "pending" ? 0 : form.amount_paid,
-                  });
+                  if (status === "paid") {
+                    setForm({ ...form, payment_status: status, amount_paid: total });
+                    if (!editPaidDate) setShowEditPaidDatePicker(true);
+                  } else if (status === "pending") {
+                    setForm({ ...form, payment_status: status, amount_paid: 0 });
+                    setEditPaidDate(null);
+                    setShowEditPaidDatePicker(false);
+                  } else {
+                    setForm({ ...form, payment_status: status });
+                    if (status !== "refunded") {
+                      setEditPaidDate(null);
+                      setShowEditPaidDatePicker(false);
+                    }
+                  }
                 }}
               >
                 <SelectTrigger>
@@ -747,20 +793,25 @@ const Invoices = () => {
               <Input
                 type="number"
                 value={form.amount_paid}
+                min={0}
+                max={calculateTotal()}
                 onChange={(e) => {
-                  const val = parseFloat(e.target.value) || 0;
+                  const val = Math.min(parseFloat(e.target.value) || 0, calculateTotal());
                   const total = calculateTotal();
-                  setForm({
-                    ...form,
-                    amount_paid: val,
-                    payment_status: val >= total ? "paid" : val > 0 ? "partial" : "pending",
-                  });
+                  const newStatus = val >= total ? "paid" : val > 0 ? "partial" : "pending";
+                  setForm({ ...form, amount_paid: val, payment_status: newStatus });
+                  if (newStatus === "paid" && !editPaidDate) setShowEditPaidDatePicker(true);
+                  if (newStatus !== "paid") { setEditPaidDate(null); setShowEditPaidDatePicker(false); }
                 }}
+                disabled={form.payment_status === "paid"}
               />
               {editingId && (
                 <p className="text-xs text-muted-foreground">
                   Open balance: {formatCurrency(Math.max(0, calculateTotal() - (form.amount_paid || 0)))}
                 </p>
+              )}
+              {form.payment_status === "partial" && form.amount_paid <= 0 && (
+                <p className="text-xs text-destructive">Amount paid must be greater than 0</p>
               )}
             </div>
             <div className="space-y-2">
@@ -783,6 +834,66 @@ const Invoices = () => {
               </Select>
             </div>
           </div>
+
+          {/* Paid Date Picker — shown when status is "paid" */}
+          {form.payment_status === "paid" && (
+            <div className="space-y-3 rounded-lg border p-3 bg-muted/50">
+              <Label className="text-sm font-medium">When was this invoice paid?</Label>
+              <div className="flex gap-2 items-center">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={editPaidDate === new Date().toISOString().split("T")[0] ? "default" : "outline"}
+                  onClick={() => {
+                    setEditPaidDate(new Date().toISOString().split("T")[0]);
+                    setShowEditPaidDatePicker(false);
+                  }}
+                >
+                  <Check className="h-4 w-4 mr-1" />
+                  Paid Today
+                </Button>
+                <Popover open={showEditPaidDatePicker} onOpenChange={setShowEditPaidDatePicker}>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" type="button">
+                      <CalendarIcon className="h-4 w-4 mr-1" />
+                      {editPaidDate && editPaidDate !== new Date().toISOString().split("T")[0]
+                        ? format(new Date(editPaidDate + "T00:00:00"), "MMM d, yyyy")
+                        : "Pick a Date"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={editPaidDate ? new Date(editPaidDate + "T00:00:00") : undefined}
+                      onSelect={(d) => {
+                        if (d) {
+                          const today = new Date();
+                          today.setHours(23, 59, 59, 999);
+                          if (d > today) {
+                            toast.error("Paid date cannot be in the future");
+                            return;
+                          }
+                          setEditPaidDate(d.toISOString().split("T")[0]);
+                          setShowEditPaidDatePicker(false);
+                        }
+                      }}
+                      disabled={(date) => date > new Date()}
+                      initialFocus
+                      className={cn("p-3 pointer-events-auto")}
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+              {editPaidDate && (
+                <p className="text-xs text-muted-foreground">
+                  Selected: {format(new Date(editPaidDate + "T00:00:00"), "MMMM d, yyyy")}
+                </p>
+              )}
+              {!editPaidDate && (
+                <p className="text-xs text-destructive">Please select a paid date</p>
+              )}
+            </div>
+          )}
           <div className="space-y-2">
             <Label>Notes</Label>
             <Textarea
@@ -817,7 +928,11 @@ const Invoices = () => {
           </div>
           <Button
             onClick={handleSubmit}
-            disabled={updateInvoice.isPending}
+            disabled={
+              updateInvoice.isPending || 
+              (form.payment_status === "paid" && !editPaidDate) ||
+              (form.payment_status === "partial" && form.amount_paid <= 0)
+            }
           >
             Update Invoice
           </Button>
@@ -1021,12 +1136,12 @@ const Invoices = () => {
       </PageHeader>
 
       {/* Enhanced Summary Stats */}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
         <StatCard
           title={t("invoices.totalRevenue", "Total Revenue")}
           value={formatCurrency(totalRevenue)}
           secondaryValue={showDual ? formatDual(totalRevenue) : undefined}
-          subtitle={`${invoices.length} ${invoices.length === 1 ? "invoice" : "invoices"}`}
+          subtitle={`${nonSettlementInvoices.filter(i => i.payment_status !== "refunded").length} invoices`}
           icon={DollarSign}
         />
         <StatCard
@@ -1053,6 +1168,31 @@ const Invoices = () => {
           icon={AlertTriangle}
           className="[&_.text-accent]:text-red-600 [&_.bg-accent\\/10]:bg-red-500/10 [&_.bg-accent\\/20]:bg-red-500/20"
         />
+        <StatCard
+          title="Tax Collected"
+          value={formatCurrency(totalTax)}
+          secondaryValue={showDual ? formatDual(totalTax) : undefined}
+          subtitle="Total tax"
+          icon={Percent}
+        />
+        <StatCard
+          title="Discounts Given"
+          value={formatCurrency(totalDiscount)}
+          secondaryValue={showDual ? formatDual(totalDiscount) : undefined}
+          subtitle="Total discounts"
+          icon={Percent}
+          className="[&_.text-accent]:text-blue-600 [&_.bg-accent\\/10]:bg-blue-500/10 [&_.bg-accent\\/20]:bg-blue-500/20"
+        />
+        {refundedCount > 0 && (
+          <StatCard
+            title="Refunded"
+            value={formatCurrency(totalRefunded)}
+            secondaryValue={showDual ? formatDual(totalRefunded) : undefined}
+            subtitle={`${refundedCount} refunded`}
+            icon={RotateCcw}
+            className="[&_.text-accent]:text-purple-600 [&_.bg-accent\\/10]:bg-purple-500/10 [&_.bg-accent\\/20]:bg-purple-500/20"
+          />
+        )}
       </div>
 
 

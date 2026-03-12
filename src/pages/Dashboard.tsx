@@ -83,6 +83,11 @@ const Dashboard = () => {
       .filter((i) => i.payment_status === "paid" && i.invoice_type !== "settlement")
       .reduce((sum, i) => sum + i.total_amount, 0);
 
+    // Subtract refunded invoices from income
+    const refundedTotal = invoices
+      .filter((i) => (i.payment_status as string) === "refunded" && i.invoice_type !== "settlement")
+      .reduce((sum, i) => sum + i.total_amount, 0);
+
     // Total booked revenue from all non-cancelled reservations (includes pending/confirmed/active/completed)
     const totalBookedRevenue = reservations
       .filter((r) => r.status !== "cancelled")
@@ -93,8 +98,8 @@ const Dashboard = () => {
       .filter((v) => v.status === "sold" && v.sold_amount)
       .reduce((sum, v) => sum + (v.sold_amount || 0), 0);
 
-    // Use the higher of paid invoices or booked revenue as income indicator, plus sold vehicle income
-    const totalIncome = Math.max(paidInvoiceIncome, totalBookedRevenue) + soldVehicleIncome;
+    // Use the higher of paid invoices or booked revenue as income indicator, plus sold vehicle income, minus refunds
+    const totalIncome = Math.max(paidInvoiceIncome, totalBookedRevenue) + soldVehicleIncome - refundedTotal;
     const paidPercentage = totalIncome > 0 ? Math.round((paidInvoiceIncome / totalIncome) * 100) : 0;
 
     // Total maintenance costs
