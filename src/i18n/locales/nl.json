@@ -1386,5 +1386,15 @@
     "removeDesc": "Deze klant wordt de normale prijs in rekening gebracht voor deze extra bij toekomstige boekingen. Dit heeft geen invloed op al bevestigde boekingen.",
     "specialPricingApplied": "Speciale prijzen toegepast",
     "specialPricingSaving": "Speciale prijzen toegepast voor {{name}} — Besparing {{amount}}"
+  },
+  "risk": {
+    "dismiss": "Risicovlag verwijderen",
+    "dismissTitle": "Deze risicovlag verwijderen?",
+    "dismissDescription": "Deze komt niet terug tenzij nieuwe signalen worden gedetecteerd.",
+    "confirmDismiss": "Vlag verwijderen",
+    "lowRisk": "Laag risico",
+    "mediumRisk": "Gemiddeld risico",
+    "highRisk": "Hoog risico",
+    "messageWhatsApp": "Bericht via WhatsApp"
   }
 }
