@@ -628,7 +628,7 @@ export function InvoiceDetailsDialog({
                           <span className="text-sm text-muted-foreground">
                             Date Paid: {format(new Date(invoice.paid_date + "T00:00:00"), "MMM d, yyyy")}
                           </span>
-                          {canRecordPayments && (
+                          {canRecordPayments && !readOnly && (
                             <Popover>
                               <PopoverTrigger asChild>
                                 <Button variant="ghost" size="icon" className="h-6 w-6">
