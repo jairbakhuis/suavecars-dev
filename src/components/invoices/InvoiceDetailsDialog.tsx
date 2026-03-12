@@ -75,6 +75,7 @@ interface InvoiceDetailsDialogProps {
   invoiceId: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  readOnly?: boolean;
 }
 
 export function InvoiceDetailsDialog({
