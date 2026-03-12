@@ -1677,6 +1677,72 @@ export type Database = {
           },
         ]
       }
+      risk_flag_dismissals: {
+        Row: {
+          dismissed_at: string
+          dismissed_by: string
+          id: string
+          reasons: string[]
+          reservation_id: string
+          risk_level: string
+          tenant_id: string
+        }
+        Insert: {
+          dismissed_at?: string
+          dismissed_by: string
+          id?: string
+          reasons?: string[]
+          reservation_id: string
+          risk_level: string
+          tenant_id: string
+        }
+        Update: {
+          dismissed_at?: string
+          dismissed_by?: string
+          id?: string
+          reasons?: string[]
+          reservation_id?: string
+          risk_level?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "risk_flag_dismissals_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "risk_flag_dismissals_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations_availability"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "risk_flag_dismissals_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "risk_flag_dismissals_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "risk_flag_dismissals_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       role_permissions: {
         Row: {
           permission_id: string
