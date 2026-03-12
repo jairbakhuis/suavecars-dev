@@ -42,7 +42,7 @@ const levelLabels: Record<RiskLevel, string> = {
 };
 
 const levelTextColors: Record<RiskLevel, string> = {
-  low: "text-green-700 dark:text-green-400",
+  low: "text-yellow-700 dark:text-yellow-400",
   medium: "text-orange-700 dark:text-orange-400",
   high: "text-red-700 dark:text-red-400",
 };
