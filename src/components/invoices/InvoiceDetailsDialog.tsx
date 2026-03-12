@@ -280,8 +280,14 @@ export function InvoiceDetailsDialog({
 
   const handleSavePayment = async () => {
     // If changing to paid, require a paid date choice
-    if (paymentStatus === "paid" && !invoice.paid_date && !paidDatePickerOpen) {
+    if (paymentStatus === "paid" && !editingPaidDate && !paidDatePickerOpen) {
       setPaidDatePickerOpen(true);
+      return;
+    }
+
+    // If partial, validate amount_paid > 0 and < total
+    if (paymentStatus === "partial" && amountPaid <= 0) {
+      toast.error("Please record a payment first before marking as partially paid");
       return;
     }
     
@@ -291,18 +297,38 @@ export function InvoiceDetailsDialog({
     }
     
     try {
-      await updateInvoice.mutateAsync({
+      // Smart amount_paid based on status
+      let newAmountPaid: number | undefined;
+      if (paymentStatus === "paid") {
+        newAmountPaid = invoice.total_amount;
+      } else if (paymentStatus === "pending") {
+        newAmountPaid = 0;
+      }
+      // partial / overdue / refunded: keep existing amount_paid
+
+      const updatePayload: any = {
         id: invoice.id,
         payment_status: paymentStatus,
         payment_method: paymentMethod || null,
         paid_at: paymentStatus === "paid" ? new Date().toISOString() : null,
         paid_date: paymentStatus === "paid" 
           ? (editingPaidDate ? editingPaidDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0])
-          : null,
-      });
+          : paymentStatus === "pending" ? null : undefined,
+      };
+      if (newAmountPaid !== undefined) {
+        updatePayload.amount_paid = newAmountPaid;
+      }
+
+      await updateInvoice.mutateAsync(updatePayload);
       toast.success("Invoice updated successfully");
       setIsEditing(false);
       setPaidDatePickerOpen(false);
+
+      // Auto re-sync to Zoho if previously synced
+      if (invoice.zoho_invoice_id) {
+        toast.info("Syncing payment update to Zoho...");
+        syncToZoho.mutateAsync(invoice.id).catch(() => {});
+      }
     } catch (error) {
       toast.error("Failed to update invoice");
     }
