@@ -540,7 +540,41 @@ export function InvoiceDetailsDialog({
                   WhatsApp Invoice
                 </Button>
               )}
+              {zohoStatus?.connected && (
+                <Button
+                  variant="outline"
+                  onClick={() => invoice && syncToZoho.mutate(invoice.id)}
+                  disabled={syncToZoho.isPending}
+                >
+                  {syncToZoho.isPending ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                  )}
+                  {invoice?.zoho_invoice_id ? "Re-sync to Zoho" : "Sync to Zoho"}
+                </Button>
+              )}
             </div>
+
+            {/* Zoho sync status */}
+            {invoice?.zoho_sync_status && invoice.zoho_sync_status !== "not_connected" && (
+              <div className={cn(
+                "flex items-center gap-2 rounded-lg border px-4 py-2 text-sm",
+                invoice.zoho_sync_status === "synced" && "border-green-200 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/50 dark:text-green-200",
+                invoice.zoho_sync_status === "failed" && "border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/50 dark:text-red-200",
+                invoice.zoho_sync_status === "pending" && "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200",
+              )}>
+                {invoice.zoho_sync_status === "synced" && <Check className="h-4 w-4" />}
+                {invoice.zoho_sync_status === "failed" && <AlertTriangle className="h-4 w-4" />}
+                <span>
+                  Zoho: {invoice.zoho_sync_status === "synced" 
+                    ? `Synced${invoice.zoho_synced_at ? ` on ${format(new Date(invoice.zoho_synced_at), "MMM d, yyyy HH:mm")}` : ""}`
+                    : invoice.zoho_sync_status === "failed" 
+                      ? `Sync failed${invoice.zoho_sync_error ? `: ${invoice.zoho_sync_error}` : ""}`
+                      : "Pending sync"}
+                </span>
+              </div>
+            )}
 
             {/* Flagged Invoice Banner — modified since last export */}
             {exportStatus === "modified" && (
