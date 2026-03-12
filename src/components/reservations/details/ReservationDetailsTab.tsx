@@ -880,6 +880,43 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       </AlertDialog>
 
       <div className="space-y-4">
+        {/* Risk Badge */}
+        {riskScore && !riskScore.dismissed && (
+          <div className="space-y-2">
+            <RiskBadge
+              level={riskScore.level}
+              reasons={riskScore.reasons}
+              reservationId={reservation.id}
+              prominent
+              onDismiss={() => user && dismissRisk.mutate({
+                reservationId: reservation.id,
+                riskLevel: riskScore.level,
+                reasons: riskScore.reasons,
+                userId: user.id,
+              })}
+            />
+            {(riskScore.level === "medium" || riskScore.level === "high") && reservation.clients?.phone && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                onClick={() => {
+                  const businessName = settings.find(s => s.key === "company_name")?.value || "our team";
+                  const clientName = reservation.clients?.first_name || "there";
+                  const rentalDate = format(new Date(reservation.start_date), "MMM d");
+                  openWhatsApp(
+                    reservation.clients!.phone,
+                    `Hi ${clientName}, just checking in about your rental on ${rentalDate}. Let us know if everything is still on track! – ${businessName}`
+                  );
+                }}
+              >
+                <MessageCircle className="h-4 w-4" />
+                Message on WhatsApp
+              </Button>
+            )}
+          </div>
+        )}
+
         <div className="flex items-center justify-end">
           <Button variant="outline" size="sm" onClick={handleStartEdit}>
             <Edit2 className="mr-1 h-4 w-4" />
