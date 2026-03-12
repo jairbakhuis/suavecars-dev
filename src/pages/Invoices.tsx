@@ -289,7 +289,19 @@ const Invoices = () => {
     try {
       if (editingId) {
         const total = calculateTotal();
-        const amountPaid = form.payment_status === "paid" ? total : form.amount_paid;
+        const amountPaid = form.payment_status === "paid" ? total : form.payment_status === "pending" ? 0 : form.amount_paid;
+
+        // Validate partial: must have amount > 0 and < total
+        if (form.payment_status === "partial" && (amountPaid <= 0 || amountPaid >= total)) {
+          toast.error("Partial payment requires an amount greater than 0 and less than the total");
+          return;
+        }
+        // Validate paid: must have a paid date
+        if (form.payment_status === "paid" && !editPaidDate) {
+          toast.error("Please select a paid date");
+          return;
+        }
+
         await updateInvoice.mutateAsync({
           id: editingId,
           subtotal: form.subtotal,
@@ -302,6 +314,7 @@ const Invoices = () => {
           paid_at: form.payment_status === "paid"
             ? (invoices?.find(i => i.id === editingId)?.paid_at || new Date().toISOString())
             : (amountPaid > 0 ? (invoices?.find(i => i.id === editingId)?.paid_at || null) : null),
+          paid_date: form.payment_status === "paid" ? editPaidDate : (form.payment_status === "pending" ? null : undefined),
           notes: form.notes || null,
         });
         toast.success("Invoice updated");
