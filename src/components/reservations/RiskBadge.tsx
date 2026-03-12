@@ -29,10 +29,10 @@ interface RiskBadgeProps {
   prominent?: boolean;
 }
 
-const levelColors: Record<RiskLevel, string> = {
-  low: "bg-green-500",
-  medium: "bg-orange-500",
-  high: "bg-red-500",
+const levelPillStyles: Record<RiskLevel, string> = {
+  low: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300",
+  medium: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300",
+  high: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300",
 };
 
 const levelLabels: Record<RiskLevel, string> = {
@@ -53,6 +53,42 @@ const levelBgColors: Record<RiskLevel, string> = {
   high: "bg-red-50 border-red-200 dark:bg-red-950/30 dark:border-red-800",
 };
 
+const levelDismissHover: Record<RiskLevel, string> = {
+  low: "hover:bg-green-200/60 dark:hover:bg-green-800/40",
+  medium: "hover:bg-orange-200/60 dark:hover:bg-orange-800/40",
+  high: "hover:bg-red-200/60 dark:hover:bg-red-800/40",
+};
+
+function DismissDialog({
+  open,
+  onOpenChange,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("risk.dismissTitle", "Remove this risk flag?")}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {t("risk.dismissDescription", "It won't come back unless new signals are detected.")}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>
+            {t("risk.confirmDismiss", "Remove Flag")}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 export function RiskBadge({
   level,
   reasons,
@@ -69,7 +105,6 @@ export function RiskBadge({
         <div className={cn("rounded-lg border p-3 space-y-2", levelBgColors[level])}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className={cn("inline-block h-2.5 w-2.5 rounded-full", levelColors[level])} />
               <span className={cn("text-sm font-semibold", levelTextColors[level])}>
                 {levelLabels[level]}
               </span>
@@ -93,52 +128,38 @@ export function RiskBadge({
             ))}
           </ul>
         </div>
-
-        <AlertDialog open={showConfirm} onOpenChange={setShowConfirm}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t("risk.dismissTitle", "Remove this risk flag?")}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t(
-                  "risk.dismissDescription",
-                  "It won't come back unless new signals are detected."
-                )}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => {
-                  onDismiss?.();
-                  setShowConfirm(false);
-                }}
-              >
-                {t("risk.confirmDismiss", "Remove Flag")}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <DismissDialog
+          open={showConfirm}
+          onOpenChange={setShowConfirm}
+          onConfirm={() => { onDismiss?.(); setShowConfirm(false); }}
+        />
       </>
     );
   }
 
-  // Inline dot badge for tables
+  // Pill badge for tables — matches StatusBadge style
   return (
     <>
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className="inline-flex items-center gap-1 cursor-default">
-              <span
-                className={cn("inline-block h-2 w-2 rounded-full shrink-0", levelColors[level])}
-              />
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap cursor-default",
+                levelPillStyles[level]
+              )}
+            >
+              {levelLabels[level]}
               {onDismiss && (
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
                     setShowConfirm(true);
                   }}
-                  className="text-muted-foreground hover:text-foreground transition-colors"
+                  className={cn(
+                    "rounded-full p-0.5 -mr-0.5 transition-colors",
+                    levelDismissHover[level]
+                  )}
                   title={t("risk.dismiss", "Dismiss risk flag")}
                 >
                   <X className="h-3 w-3" />
@@ -147,7 +168,6 @@ export function RiskBadge({
             </span>
           </TooltipTrigger>
           <TooltipContent side="top" className="max-w-xs">
-            <p className="font-medium text-xs mb-1">{levelLabels[level]}</p>
             {reasons.map((reason, i) => (
               <p key={i} className="text-xs">
                 {reason}
@@ -156,31 +176,11 @@ export function RiskBadge({
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
-
-      <AlertDialog open={showConfirm} onOpenChange={setShowConfirm}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("risk.dismissTitle", "Remove this risk flag?")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t(
-                "risk.dismissDescription",
-                "It won't come back unless new signals are detected."
-              )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                onDismiss?.();
-                setShowConfirm(false);
-              }}
-            >
-              {t("risk.confirmDismiss", "Remove Flag")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DismissDialog
+        open={showConfirm}
+        onOpenChange={setShowConfirm}
+        onConfirm={() => { onDismiss?.(); setShowConfirm(false); }}
+      />
     </>
   );
 }
