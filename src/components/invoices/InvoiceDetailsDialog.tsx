@@ -322,6 +322,7 @@ export function InvoiceDetailsDialog({
         paid_date: paymentStatus === "paid" 
           ? (editingPaidDate ? editingPaidDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0])
           : paymentStatus === "pending" ? null : undefined,
+        ...totalFix,
       };
       if (newAmountPaid !== undefined) {
         updatePayload.amount_paid = newAmountPaid;
