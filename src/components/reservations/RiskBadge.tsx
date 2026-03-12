@@ -54,7 +54,7 @@ const levelBgColors: Record<RiskLevel, string> = {
 };
 
 const levelDismissHover: Record<RiskLevel, string> = {
-  low: "hover:bg-green-200/60 dark:hover:bg-green-800/40",
+  low: "hover:bg-yellow-200/60 dark:hover:bg-yellow-800/40",
   medium: "hover:bg-orange-200/60 dark:hover:bg-orange-800/40",
   high: "hover:bg-red-200/60 dark:hover:bg-red-800/40",
 };
