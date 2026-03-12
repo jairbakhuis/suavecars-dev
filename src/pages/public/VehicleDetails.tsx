@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { isSameDay } from "date-fns";
 import { useBasePath } from "@/hooks/use-base-path";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { PriceSummary } from "@/components/booking/PriceSummary";
@@ -34,6 +35,7 @@ import {
   MapPin
 } from "lucide-react";
 import { calculateRentalDays } from "@/lib/pricing-utils";
+import { toast } from "sonner";
 import { toLocalDateString, parseCalendarDate, combineDateAndTime } from "@/lib/date-time-utils";
 import { DateRange } from "react-day-picker";
 import { useTranslation } from "react-i18next";
@@ -98,8 +100,21 @@ export default function VehicleDetails() {
   const gracePeriodHours = parseFloat(getSetting("grace_period_hours", "0"));
   const days = dateRange?.from && dateRange?.to ? calculateRentalDays(combineDateAndTime(dateRange.from, pickupTime), combineDateAndTime(dateRange.to, returnTime), gracePeriodHours) : 0;
 
+  // For same-day bookings, validate return time is at least 1 hour after pickup
+  const isSameDayBooking = dateRange?.from && dateRange?.to && isSameDay(dateRange.from, dateRange.to);
+  const sameDayTimeValid = (() => {
+    if (!isSameDayBooking) return true;
+    const [pH, pM] = pickupTime.split(":").map(Number);
+    const [rH, rM] = returnTime.split(":").map(Number);
+    return (rH * 60 + rM) - (pH * 60 + pM) >= 60;
+  })();
+
   const handleBookNow = () => {
     if (!availability?.availableVehicleId || !dateRange?.from || !dateRange?.to) return;
+    if (!sameDayTimeValid) {
+      toast.error("For same-day rentals, the return time must be at least 1 hour after pickup time.");
+      return;
+    }
     const params = new URLSearchParams();
     params.set("vehicleId", availability.availableVehicleId);
     params.set("modelId", id!);
@@ -375,8 +390,14 @@ export default function VehicleDetails() {
                 </div>
               )}
 
+              {isSameDayBooking && !sameDayTimeValid && (
+                <p className="text-sm text-destructive text-center">
+                  Return time must be at least 1 hour after pickup time for same-day rentals.
+                </p>
+              )}
+
               <Button onClick={handleBookNow} size="lg" className="w-full h-14 text-lg rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all hover:scale-[1.02]"
-                disabled={!hasSelectedDates || !isAvailable || locationAddressMissing}
+                disabled={!hasSelectedDates || !isAvailable || locationAddressMissing || !sameDayTimeValid}
                 style={{ backgroundColor: `hsl(var(--dynamic-accent, var(--primary)))`, color: `hsl(var(--dynamic-accent-foreground, var(--primary-foreground)))` }}>
                 {!hasSelectedDates ? t("public.vehicleDetails.selectDatesToBook") : !isAvailable ? t("public.vehicleDetails.notAvailable") : (<>{t("public.vehicleDetails.continueToCheckout")}<ArrowRight className="ml-2 h-5 w-5" /></>)}
               </Button>

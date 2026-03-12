@@ -43,7 +43,7 @@ export default function Vehicles() {
   const { data: carCategories = [] } = usePublicCarCategories();
   const { data: configOptions = [] } = usePublicConfigOptions();
   const { data: settings = [] } = useBusinessSettings();
-  const minReservationDays = parseInt(settings.find((s) => s.key === "min_reservation_days")?.value || "1");
+  const minReservationDays = parseInt(settings.find((s) => s.key === "min_reservation_days")?.value || "0");
 
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedTransmissions, setSelectedTransmissions] = useState<string[]>([]);
@@ -524,13 +524,13 @@ function NoVehiclesAvailable({
     if (isDateBlocked(date)) return true;
     if (maxDate && date >= maxDate) return true;
     // When picking end date, disable dates too close to start (minimum rental days)
-    if (dateRange?.from && !dateRange?.to && minReservationDays > 1) {
+    if (dateRange?.from && !dateRange?.to && minReservationDays > 0) {
       const minEndDate = addDays(dateRange.from, minReservationDays);
       if (date > dateRange.from && date < minEndDate) return true;
     }
     // When picking start date, check minimum rental days feasibility
     if (!dateRange?.from || dateRange?.to) {
-      if (!hasEnoughConsecutiveDays(date, minReservationDays)) return true;
+      if (minReservationDays > 0 && !hasEnoughConsecutiveDays(date, minReservationDays)) return true;
     }
     return false;
   };
@@ -577,7 +577,11 @@ function NoVehiclesAvailable({
               defaultMonth={new Date()}
               selected={dateRange}
               onSelect={(range) => {
-                // When clicking the same "from" date again, reset fully
+                // When clicking the same "from" date again (DayPicker deselects), treat as same-day booking
+                if (!range && dateRange?.from && !dateRange?.to) {
+                  setDateRange({ from: dateRange.from, to: dateRange.from });
+                  return;
+                }
                 if (!range) { setDateRange(undefined); return; }
                 if (!range.from) { setDateRange(undefined); return; }
                 

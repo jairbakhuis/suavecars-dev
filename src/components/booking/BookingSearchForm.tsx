@@ -42,7 +42,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
   const basePath = useBasePath();
   const { data: locations } = usePublicLocations();
   const { data: settings = [] } = useBusinessSettings();
-  const minReservationDays = parseInt(settings.find((s) => s.key === "min_reservation_days")?.value || "1");
+  const minReservationDays = parseInt(settings.find((s) => s.key === "min_reservation_days")?.value || "0");
 
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [pickupTime, setPickupTime] = useState<string>("09:00");
@@ -100,13 +100,13 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
     // When picking end date, disable everything from first blocked date onward
     if (maxDate && date >= maxDate) return true;
     // When picking end date, disable dates too close to start (minimum rental days)
-    if (dateRange?.from && !dateRange?.to && minReservationDays > 1) {
+    if (dateRange?.from && !dateRange?.to && minReservationDays > 0) {
       const minEndDate = addDays(dateRange.from, minReservationDays);
       if (date > dateRange.from && date < minEndDate) return true;
     }
     // When picking start date, check minimum rental days feasibility
     if (!dateRange?.from || dateRange?.to) {
-      if (!hasEnoughConsecutiveDays(date, minReservationDays)) return true;
+      if (minReservationDays > 0 && !hasEnoughConsecutiveDays(date, minReservationDays)) return true;
     }
     return false;
   };
@@ -156,6 +156,16 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
       }
     }
 
+    // For same-day bookings, validate return time is at least 1 hour after pickup
+    if (dateRange?.from && dateRange?.to && isSameDay(dateRange.from, dateRange.to)) {
+      const [pH, pM] = pickupTime.split(":").map(Number);
+      const [rH, rM] = returnTime.split(":").map(Number);
+      if ((rH * 60 + rM) - (pH * 60 + pM) < 60) {
+        toast.error("For same-day rentals, the return time must be at least 1 hour after pickup time.");
+        return;
+      }
+    }
+
     const params = new URLSearchParams();
     if (dateRange?.from) params.set("pickup", toLocalDateString(dateRange.from));
     if (dateRange?.to) params.set("return", toLocalDateString(dateRange.to));
@@ -174,7 +184,19 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
         defaultMonth={dateRange?.from || new Date()}
         selected={dateRange}
         onSelect={(range) => {
-          if (!range?.from) { setDateRange(undefined); return; }
+          if (!range?.from) {
+            // When user clicks the same start date again, treat as same-day booking
+            if (dateRange?.from && !dateRange?.to) {
+              setDateRange({ from: dateRange.from, to: dateRange.from });
+              setTimeout(() => {
+                setDesktopCalendarOpen(false);
+                setMobileCalendarOpen(false);
+              }, 200);
+              return;
+            }
+            setDateRange(undefined);
+            return;
+          }
           if (range.to) {
             // Check if any blocked date falls within the range
             const hasBlockedInRange = blockedDates.some((bd) => bd >= range.from! && bd <= range.to!);
