@@ -156,6 +156,16 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
       }
     }
 
+    // For same-day bookings, validate return time is at least 1 hour after pickup
+    if (dateRange?.from && dateRange?.to && isSameDay(dateRange.from, dateRange.to)) {
+      const [pH, pM] = pickupTime.split(":").map(Number);
+      const [rH, rM] = returnTime.split(":").map(Number);
+      if ((rH * 60 + rM) - (pH * 60 + pM) < 60) {
+        toast.error("For same-day rentals, the return time must be at least 1 hour after pickup time.");
+        return;
+      }
+    }
+
     const params = new URLSearchParams();
     if (dateRange?.from) params.set("pickup", toLocalDateString(dateRange.from));
     if (dateRange?.to) params.set("return", toLocalDateString(dateRange.to));
