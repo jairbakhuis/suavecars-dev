@@ -1013,6 +1013,7 @@ export function InvoiceDetailsDialog({
                     </div>
                   )}
 
+                  <div className="flex gap-2 justify-end">
                     <Button variant="outline" size="sm" onClick={() => { setIsEditing(false); setPaidDatePickerOpen(false); }}>
                       <X className="h-4 w-4 mr-1" />
                       Cancel
