@@ -37,6 +37,10 @@ import {
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 import { Reservation, ReservationStatus, useUpdateReservation, useReservations } from "@/hooks/use-reservations";
+import { useRiskScores, useDismissRiskFlag } from "@/hooks/use-risk-score";
+import { RiskBadge } from "@/components/reservations/RiskBadge";
+import { useAuth } from "@/hooks/use-auth";
+import { openWhatsApp } from "@/lib/whatsapp-utils";
 import { useVehicles } from "@/hooks/use-vehicles";
 import { useLocations } from "@/hooks/use-locations";
 import {
