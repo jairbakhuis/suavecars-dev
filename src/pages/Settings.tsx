@@ -47,6 +47,7 @@ export default function Settings() {
           <TabsTrigger value="options">{t("settings.configOptions")}</TabsTrigger>
           <TabsTrigger value="seasons">{t("settings.seasons")}</TabsTrigger>
           <TabsTrigger value="users">Users</TabsTrigger>
+          <TabsTrigger value="integrations">Integrations</TabsTrigger>
         </TabsList>
 
         <TabsContent value="general"><GeneralSettingsTab /></TabsContent>
