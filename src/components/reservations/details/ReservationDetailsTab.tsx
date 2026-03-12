@@ -69,18 +69,6 @@ import {
   Trash2,
   Users,
   X,
-  Fuel,
-  Loader2,
-  Mail,
-  MapPin,
-  Package,
-  Percent,
-  Plus,
-  Save,
-  Tag,
-  Trash2,
-  Users,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useInvoices, useUpdateInvoice } from "@/hooks/use-invoices";
