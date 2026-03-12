@@ -1,32 +1,90 @@
 
 
-## Issue Analysis
+# No-show & Cancellation Predictor
 
-Three problems identified:
+## Overview
+Add inline risk scoring to existing reservation views. Risk is computed client-side from existing booking data. A new `risk_flag_dismissals` table tracks when tenants manually dismiss flags. A new `modification_count` column on `reservations` tracks how many times a booking was edited.
 
-1. **Email not sent to biller**: The `ConfirmationStep` passes `recipientEmail` (client email) to `send-reservation-email`, but the biller routing logic in the edge function correctly reads from `reservation.has_separate_biller`. However, the `recipientEmail` value overrides `client.email` via `targetEmail`, and the biller logic at line ~2091 works correctly. The real issue: `recipientEmail` is set to the editable email field value (which defaults to client email), and this becomes `targetEmail`. The biller logic then sends TO biller and CC's `targetEmail`. This should work — but need to verify the reservation actually has `has_separate_biller=true` stored. The confirmation step should also explicitly pass `billerEmail` for redundancy.
+## Database Changes (2 migrations)
 
-2. **Edge function Invoice PDF missing biller section**: The `generateInvoicePDF` function (lines 388-415) in the edge function has no biller information at all — just "RENTER INFORMATION".
+**Migration 1 — Add `modification_count` to reservations:**
+```sql
+ALTER TABLE public.reservations ADD COLUMN modification_count integer NOT NULL DEFAULT 0;
+```
 
-3. **Client-side Invoice PDF**: Already has biller info as "BILL TO" above renter (lines 236-260 of `invoice-pdf-generator.ts`), but user wants it as a section **below** renter information, not above.
+**Migration 2 — Create `risk_flag_dismissals` table:**
+```sql
+CREATE TABLE public.risk_flag_dismissals (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  reservation_id uuid NOT NULL,
+  tenant_id uuid NOT NULL,
+  dismissed_by uuid NOT NULL,
+  dismissed_at timestamptz NOT NULL DEFAULT now(),
+  risk_level text NOT NULL,
+  reasons text[] NOT NULL DEFAULT '{}'
+);
+ALTER TABLE public.risk_flag_dismissals ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Tenant staff can manage dismissals"
+  ON public.risk_flag_dismissals FOR ALL TO authenticated
+  USING (is_tenant_staff(auth.uid(), tenant_id))
+  WITH CHECK (is_tenant_staff(auth.uid(), tenant_id));
+CREATE INDEX idx_risk_dismissals_reservation ON public.risk_flag_dismissals(reservation_id);
+```
 
-## Plan
+## New Files
 
-### 1. Fix email sending to include biller explicitly
-- **`src/components/reservations/wizard/ConfirmationStep.tsx`**: Pass `billerEmail` in the function invoke body when `has_separate_biller` is true.
+### `src/hooks/use-risk-score.ts`
+Core risk calculation hook. Takes reservations array + dismissals data, returns a map of `reservation_id → { level, reasons[], dismissed }`.
 
-### 2. Add biller section to edge function Invoice PDF
-- **`supabase/functions/send-reservation-email/index.ts`**:
-  - Update `generateInvoicePDF` function signature to accept biller fields (`billerName`, `billerEmail`, `billerAddress`, `hasSeparateBiller`).
-  - Add a "BILLER INFORMATION" section below "RENTER INFORMATION" when biller exists, showing Company/Name, Email, and Address.
-  - Update the caller to pass biller data from the reservation record.
+**Logic (all client-side, per-tenant scoped):**
+1. Group all reservations by `client_id`
+2. For each active/upcoming reservation, check:
+   - **High**: client has any prior reservation that went to "cancelled" after `start_date` passed (no-show), OR client has ≥2 prior cancellations
+   - **Medium**: `modification_count > 2`
+   - **Low**: booking `created_at` is <24h before `start_date`
+3. Highest level wins. Clean bookings = no entry.
+4. If `risk_flag_dismissals` contains a row for this reservation matching current reasons, mark as dismissed (hidden).
 
-### 3. Move biller section in client-side Invoice PDF
-- **`src/lib/invoice-pdf-generator.ts`**: Move the "BILL TO" section from above renter to **below** renter as "BILLER INFORMATION", showing Company, Email, Address in the same style as renter info.
+Also exports `useRiskDismissals()` for fetching/creating dismissal records, and `useIncrementModificationCount()` mutation.
 
-### 4. Add biller section to settlement PDF
-- Same file (`invoice-pdf-generator.ts`): The settlement type uses the same `generateInvoicePdf` function, so the biller section will automatically apply there too.
+### `src/components/reservations/RiskBadge.tsx`
+Small dot badge component. Props: `level`, `reasons[]`, `reservationId`, `onDismiss`.
+- Colored dot: green (Low), orange (Medium), red (High)
+- Wrapped in `Tooltip` showing human-readable reasons
+- Small `×` button triggers dismiss confirmation via `AlertDialog`
 
-### 5. Add biller section to edge function email HTML
-- **`supabase/functions/send-reservation-email/index.ts`**: Add a "Biller" section in the confirmation email HTML body when a separate biller exists.
+## Modified Files
+
+### `src/hooks/use-reservations.ts`
+- Add `modification_count` to the `Reservation` interface
+
+### `src/components/reservations/details/ReservationDetailsTab.tsx`
+- On save (handleSave), increment `modification_count` via update mutation
+- At top of view mode, render `RiskBadge` prominently with reasons list below it
+- For Medium/High risk: show "Message on WhatsApp" button using existing `openWhatsApp` utility with the specified pre-filled message template
+
+### `src/components/dashboard/DashboardReservations.tsx`
+- Import `useRiskScore` hook
+- Add `RiskBadge` dot to upcoming and today's columns
+- Sort upcoming: High risk bookings float to top regardless of date
+
+### `src/pages/Reservations.tsx`
+- Add `RiskBadge` dot column to the reservations table (before or after status column)
+
+### `src/i18n/locales/en.json` & `nl.json`
+- Add translations for risk labels, tooltip text, dismiss confirmation message
+
+## Visual Behavior
+- Clean bookings: no badge shown
+- Badge is a small colored dot inline in table rows
+- Tooltip on hover with concise reasons (e.g. "Previous no-show on 14 Jan" or "Last-minute booking — rental starts in 4 hours")
+- Dismiss: `×` icon → confirmation dialog → creates dismissal record → badge disappears
+- Dismissal is permanent unless new risk signals appear (checked by comparing current reasons hash vs dismissed reasons)
+
+## WhatsApp Integration
+Reuse existing `openWhatsApp()` from `src/lib/whatsapp-utils.ts`. On booking detail page for Medium/High risk, render a button that calls:
+```ts
+openWhatsApp(client.phone, `Hi ${client.first_name}, just checking in about your rental on ${format(startDate, "MMM d")}. Let us know if everything is still on track! – ${businessName}`)
+```
+`businessName` comes from the existing `useBusinessSettings` hook (`company_name` key).
 
