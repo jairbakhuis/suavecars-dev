@@ -297,14 +297,22 @@ export function InvoiceDetailsDialog({
     }
     
     try {
+      // Compute effective total (guard against total_amount being 0 while subtotal exists)
+      const effectiveTotal = invoice.total_amount > 0 
+        ? invoice.total_amount 
+        : (invoice.subtotal + (invoice.tax_amount || 0) - (invoice.discount_amount || 0));
+
       // Smart amount_paid based on status
       let newAmountPaid: number | undefined;
       if (paymentStatus === "paid") {
-        newAmountPaid = invoice.total_amount;
+        newAmountPaid = effectiveTotal;
       } else if (paymentStatus === "pending") {
         newAmountPaid = 0;
       }
       // partial / overdue / refunded: keep existing amount_paid
+
+      // Also fix total_amount if it was 0
+      const totalFix = invoice.total_amount <= 0 && effectiveTotal > 0 ? { total_amount: effectiveTotal } : {};
 
       const updatePayload: any = {
         id: invoice.id,
@@ -314,6 +322,7 @@ export function InvoiceDetailsDialog({
         paid_date: paymentStatus === "paid" 
           ? (editingPaidDate ? editingPaidDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0])
           : paymentStatus === "pending" ? null : undefined,
+        ...totalFix,
       };
       if (newAmountPaid !== undefined) {
         updatePayload.amount_paid = newAmountPaid;
