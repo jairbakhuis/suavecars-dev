@@ -51,6 +51,9 @@ export function DashboardReservations({
 }: DashboardReservationsProps) {
   const { t } = useTranslation();
   const { data: vehicles = [] } = useVehicles();
+  const { user } = useAuth();
+  const riskScores = useRiskScores(reservations as unknown as FullReservation[]);
+  const dismissRisk = useDismissRiskFlag();
   const [showCompleted, setShowCompleted] = useState(false);
   const [upcomingFilter, setUpcomingFilter] = useState<string>("all");
   const [selectedReservation, setSelectedReservation] = useState<FullReservation | null>(null);
