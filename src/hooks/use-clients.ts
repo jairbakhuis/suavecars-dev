@@ -20,6 +20,7 @@ export interface Client {
   notes: string | null;
   communication_preference: string;
   tenant_id: string | null;
+  zoho_contact_id: string | null;
   created_at: string;
   updated_at: string;
 }

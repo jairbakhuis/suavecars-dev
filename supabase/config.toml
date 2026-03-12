@@ -32,3 +32,9 @@ verify_jwt = false
 
 [functions.zoho-token-refresh]
 verify_jwt = false
+
+[functions.zoho-sync-invoice]
+verify_jwt = false
+
+[functions.zoho-sync-contact]
+verify_jwt = false

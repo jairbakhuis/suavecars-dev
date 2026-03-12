@@ -29,6 +29,10 @@ export interface Invoice {
   deposit_received: number | null;
   deposit_applied: number | null;
   tenant_id: string | null;
+  zoho_invoice_id: string | null;
+  zoho_sync_status: string | null;
+  zoho_sync_error: string | null;
+  zoho_synced_at: string | null;
   created_at: string;
   updated_at: string;
   reservations?: Reservation;
