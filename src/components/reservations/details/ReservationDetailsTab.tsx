@@ -261,6 +261,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         communication_preference: editData.communication_preference,
         daily_rate: dailyRate,
         total_amount: totalAmount,
+        modification_count: ((reservation as any).modification_count || 0) + 1,
       });
       
       // Update extras prices if dates changed
