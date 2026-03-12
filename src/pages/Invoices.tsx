@@ -51,17 +51,19 @@ import { InvoiceTypeSelector } from "@/components/invoices/InvoiceTypeSelector";
 import { DamageInvoiceForm } from "@/components/invoices/DamageInvoiceForm";
 import { InvoiceLineItems, InvoiceLineItem } from "@/components/invoices/InvoiceLineItems";
 import { InvoiceDetailsDialog } from "@/components/invoices/InvoiceDetailsDialog";
-import { Plus, Trash2, Edit, Receipt, DollarSign, AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Clock, Car, Flame, Fuel, CalendarClock, EyeOff, Download, CalendarIcon, RotateCcw, Percent, Check } from "lucide-react";
+import { Plus, Trash2, Edit, Receipt, DollarSign, AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Clock, Car, Flame, Fuel, CalendarClock, EyeOff, Download, CalendarIcon, RotateCcw, Percent, Check, Calculator } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { useCurrency } from "@/hooks/use-currency";
 import { ExportInvoicesDialog } from "@/components/invoices/ExportInvoicesDialog";
 import { useSettings } from "@/hooks/use-settings";
+import { useBusinessSettings } from "@/hooks/use-settings";
 import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { getExportStatus, ExportStatus } from "@/lib/export/export-hash";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { calculateTax } from "@/lib/pricing-utils";
 
 const Invoices = () => {
   const { t } = useTranslation();
@@ -74,9 +76,11 @@ const Invoices = () => {
   const deleteInvoice = useDeleteInvoice();
   const { format: formatCurrency, formatSimple } = useCurrency();
   const { getSetting } = useSettings();
+  const { data: businessSettings = [] } = useBusinessSettings();
   const currencyCode = getSetting("currency", "EUR");
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const { showDual, formatDual } = useDualCurrency();
+  const [isRecalculatingTax, setIsRecalculatingTax] = useState(false);
   // Build dynamic filter config with client options
   const invoiceFilters: FilterConfig[] = useMemo(() => {
     // Get unique clients from invoices
@@ -420,7 +424,68 @@ const Invoices = () => {
     }
   };
 
-  // Stats calculations — exclude settlements to prevent double-counting
+  // Count invoices missing tax for the recalculate button
+  const taxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
+  const ratesIncludeTax = businessSettings.find((s) => s.key === "rates_include_tax")?.value === "true";
+  const invoicesMissingTax = invoices.filter(
+    (i) => i.invoice_type !== "settlement" && (!i.tax_amount || i.tax_amount === 0) && i.total_amount > 0
+  );
+
+  const handleRecalculateTax = async () => {
+    if (taxRate <= 0) {
+      toast.error("No tax rate configured. Please set a tax rate in Settings first.");
+      return;
+    }
+    if (invoicesMissingTax.length === 0) {
+      toast.info("All invoices already have tax calculated.");
+      return;
+    }
+    if (!confirm(`This will recalculate tax (${taxRate}%) for ${invoicesMissingTax.length} invoice(s) that currently have no tax. Continue?`)) return;
+
+    setIsRecalculatingTax(true);
+    let updated = 0;
+    let failed = 0;
+
+    for (const invoice of invoicesMissingTax) {
+      try {
+        // For tax-inclusive: total stays the same, we extract tax from it
+        // For tax-exclusive: the original total was really a subtotal, tax should be added
+        // Since these invoices were created WITHOUT tax, the total_amount IS the subtotal
+        // So we treat the existing total_amount as the base (subtotal) and apply tax
+        if (ratesIncludeTax) {
+          // Rates include tax: the total_amount already includes tax, we just extract/split it
+          const result = calculateTax(invoice.total_amount, taxRate, true);
+          await updateInvoice.mutateAsync({
+            id: invoice.id,
+            subtotal: result.subtotal,
+            tax_amount: result.taxAmount,
+            // total_amount stays the same since tax was already included in the price
+          });
+        } else {
+          // Rates exclude tax: total_amount was just the subtotal, add tax on top
+          const result = calculateTax(invoice.total_amount, taxRate, false);
+          await updateInvoice.mutateAsync({
+            id: invoice.id,
+            subtotal: invoice.total_amount,
+            tax_amount: result.taxAmount,
+            total_amount: result.total,
+          });
+        }
+        updated++;
+      } catch (err) {
+        console.error(`Failed to recalculate tax for invoice ${invoice.invoice_number}:`, err);
+        failed++;
+      }
+    }
+
+    setIsRecalculatingTax(false);
+    if (failed > 0) {
+      toast.warning(`Updated ${updated} invoices, ${failed} failed.`);
+    } else {
+      toast.success(`Tax recalculated for ${updated} invoice(s).`);
+    }
+  };
+
   const nonSettlementInvoices = invoices.filter((i) => i.invoice_type !== "settlement");
   const totalRevenue = nonSettlementInvoices
     .filter((i) => i.payment_status !== "refunded")
@@ -1102,6 +1167,12 @@ const Invoices = () => {
   return (
     <AppLayout>
       <PageHeader title={t("invoices.title")} description={t("invoices.description")}>
+        {invoicesMissingTax.length > 0 && taxRate > 0 && (
+          <Button variant="outline" onClick={handleRecalculateTax} disabled={isRecalculatingTax}>
+            <Calculator className="mr-2 h-4 w-4" />
+            {isRecalculatingTax ? "Recalculating..." : `Recalculate Tax (${invoicesMissingTax.length})`}
+          </Button>
+        )}
         <Button variant="outline" onClick={() => setExportDialogOpen(true)}>
           <Download className="mr-2 h-4 w-4" />
           Export
