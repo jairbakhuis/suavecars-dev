@@ -1,0 +1,1 @@
+UPDATE public.tenants SET stripe_account_id = NULL, stripe_onboarding_complete = false WHERE slug = 'demo-saas'
