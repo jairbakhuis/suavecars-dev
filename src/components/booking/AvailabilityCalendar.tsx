@@ -90,13 +90,13 @@ export function AvailabilityCalendar({
     // When picking end date, disable everything past first blocked date
     if (maxSelectableDate && date >= maxSelectableDate) return true;
     // When picking end date, disable dates too close to start (minimum rental days)
-    if (selectedRange?.from && !selectedRange?.to && minReservationDays > 1) {
+    if (selectedRange?.from && !selectedRange?.to && minReservationDays > 0) {
       const minEndDate = addDays(selectedRange.from, minReservationDays);
       if (date > selectedRange.from && date < minEndDate) return true;
     }
     // When picking start date, check minimum rental days feasibility
     if (!selectedRange?.from || selectedRange?.to) {
-      if (!hasEnoughConsecutiveDays(date, minReservationDays)) return true;
+      if (minReservationDays > 0 && !hasEnoughConsecutiveDays(date, minReservationDays)) return true;
     }
     return false;
   };

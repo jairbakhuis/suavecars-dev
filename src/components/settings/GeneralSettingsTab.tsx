@@ -1114,12 +1114,12 @@ export function GeneralSettingsTab() {
               <Input
                 id="min-reservation-days"
                 type="number"
-                min="1"
+                min="0"
                 step="1"
                 value={minReservationDays}
                 onChange={(e) => setMinReservationDays(e.target.value)}
                 onBlur={handleMinReservationDaysBlur}
-                placeholder="1"
+                placeholder="0"
               />
               <p className="text-sm text-muted-foreground">
                 {t("settings.minReservationDaysHint", "Customers on your website won't be able to book for fewer days. Admins can still create shorter reservations.")}
