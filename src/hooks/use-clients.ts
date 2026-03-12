@@ -20,6 +20,7 @@ export interface Client {
   notes: string | null;
   communication_preference: string;
   tenant_id: string | null;
+  zoho_contact_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -54,7 +55,7 @@ export function useCreateClient() {
   const queryClient = useQueryClient();
   const { tenantId } = useTenant();
   return useMutation({
-    mutationFn: async (client: Omit<Client, "id" | "created_at" | "updated_at" | "tenant_id">) => {
+    mutationFn: async (client: Omit<Client, "id" | "created_at" | "updated_at" | "tenant_id" | "zoho_contact_id">) => {
       const { data, error } = await supabase
         .from("clients")
         .insert({ ...client, tenant_id: tenantId })
