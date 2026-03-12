@@ -186,6 +186,9 @@ const Invoices = () => {
     return map;
   }, [invoices]);
 
+  const [editPaidDate, setEditPaidDate] = useState<string | null>(null);
+  const [showEditPaidDatePicker, setShowEditPaidDatePicker] = useState(false);
+
   const [form, setForm] = useState({
     reservation_id: "",
     client_id: "",
