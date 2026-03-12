@@ -422,7 +422,9 @@ const Invoices = () => {
 
   // Stats calculations — exclude settlements to prevent double-counting
   const nonSettlementInvoices = invoices.filter((i) => i.invoice_type !== "settlement");
-  const totalRevenue = nonSettlementInvoices.reduce((sum, i) => sum + i.total_amount, 0);
+  const totalRevenue = nonSettlementInvoices
+    .filter((i) => i.payment_status !== "refunded")
+    .reduce((sum, i) => sum + i.total_amount, 0);
   const totalPaid = nonSettlementInvoices
     .filter((i) => i.payment_status === "paid")
     .reduce((sum, i) => sum + i.total_amount, 0);
@@ -437,6 +439,14 @@ const Invoices = () => {
     .filter((i) => i.payment_status === "overdue")
     .reduce((sum, i) => sum + i.total_amount, 0);
   const overdueCount = nonSettlementInvoices.filter((i) => i.payment_status === "overdue").length;
+
+  const totalRefunded = nonSettlementInvoices
+    .filter((i) => i.payment_status === "refunded")
+    .reduce((sum, i) => sum + i.total_amount, 0);
+  const refundedCount = nonSettlementInvoices.filter((i) => i.payment_status === "refunded").length;
+
+  const totalTax = nonSettlementInvoices.reduce((sum, i) => sum + (i.tax_amount || 0), 0);
+  const totalDiscount = nonSettlementInvoices.reduce((sum, i) => sum + (i.discount_amount || 0), 0);
 
 
   const handleViewInvoice = (invoice: Invoice) => {

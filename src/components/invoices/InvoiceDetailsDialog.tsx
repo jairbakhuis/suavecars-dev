@@ -390,6 +390,12 @@ export function InvoiceDetailsDialog({
         paid_date: new Date().toISOString().split("T")[0],
       });
       toast.success("Full payment recorded");
+
+      // Auto re-sync to Zoho if previously synced
+      if (invoice.zoho_invoice_id) {
+        toast.info("Syncing payment update to Zoho...");
+        syncToZoho.mutateAsync(invoice.id).catch(() => {});
+      }
     } catch (error) {
       toast.error("Failed to record payment");
     }
