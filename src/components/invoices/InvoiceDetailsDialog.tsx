@@ -82,6 +82,10 @@ export function InvoiceDetailsDialog({
   open,
   onOpenChange,
 }: InvoiceDetailsDialogProps) {
+  // Zoho sync
+  const { data: zohoStatus } = useZohoStatus();
+  const syncToZoho = useSyncInvoiceToZoho();
+
   // Fetch fresh invoice data
   const { data: invoice, isLoading: isLoadingInvoice } = useQuery({
     queryKey: ["invoices", invoiceId],
