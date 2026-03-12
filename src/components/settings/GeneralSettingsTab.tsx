@@ -331,8 +331,8 @@ export function GeneralSettingsTab() {
 
   const handleMinReservationDaysBlur = () => {
     const days = parseInt(minReservationDays);
-    if (isNaN(days) || days < 1) {
-      toast.error(t("settings.minReservationDaysInvalid", "Please enter at least 1 day"));
+    if (isNaN(days) || days < 0) {
+      toast.error(t("settings.minReservationDaysInvalid", "Please enter 0 or more days"));
       return;
     }
     autoSave("min_reservation_days", minReservationDays, { is_public: true });
