@@ -30,7 +30,7 @@ interface RiskBadgeProps {
 }
 
 const levelPillStyles: Record<RiskLevel, string> = {
-  low: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300",
+  low: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300",
   medium: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300",
   high: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300",
 };
@@ -42,19 +42,19 @@ const levelLabels: Record<RiskLevel, string> = {
 };
 
 const levelTextColors: Record<RiskLevel, string> = {
-  low: "text-green-700 dark:text-green-400",
+  low: "text-yellow-700 dark:text-yellow-400",
   medium: "text-orange-700 dark:text-orange-400",
   high: "text-red-700 dark:text-red-400",
 };
 
 const levelBgColors: Record<RiskLevel, string> = {
-  low: "bg-green-50 border-green-200 dark:bg-green-950/30 dark:border-green-800",
+  low: "bg-yellow-50 border-yellow-200 dark:bg-yellow-950/30 dark:border-yellow-800",
   medium: "bg-orange-50 border-orange-200 dark:bg-orange-950/30 dark:border-orange-800",
   high: "bg-red-50 border-red-200 dark:bg-red-950/30 dark:border-red-800",
 };
 
 const levelDismissHover: Record<RiskLevel, string> = {
-  low: "hover:bg-green-200/60 dark:hover:bg-green-800/40",
+  low: "hover:bg-yellow-200/60 dark:hover:bg-yellow-800/40",
   medium: "hover:bg-orange-200/60 dark:hover:bg-orange-800/40",
   high: "hover:bg-red-200/60 dark:hover:bg-red-800/40",
 };
