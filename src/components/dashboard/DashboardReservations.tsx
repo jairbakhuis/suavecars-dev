@@ -73,17 +73,29 @@ export function DashboardReservations({
     return isToday(startDate) || isToday(endDate);
   }), [reservations]);
 
-  const upcomingReservations = useMemo(() => reservations.filter((r) => {
-    if (r.status === "cancelled" || r.status === "completed") return false;
-    const startDate = startOfDay(parseISO(r.start_date));
-    const endDate = startOfDay(parseISO(r.end_date));
-    if (isToday(startDate) || isToday(endDate)) return false;
-    const isUpcoming = isFuture(startDate) || r.status === "active" || r.status === "confirmed" || r.status === "pending";
-    if (!isUpcoming) return false;
-    if (upcomingFilter === "week") return isBefore(startDate, addDays(today, 7));
-    if (upcomingFilter === "month") return isBefore(startDate, addMonths(today, 1));
-    return true;
-  }), [reservations, upcomingFilter, today]);
+  const upcomingReservations = useMemo(() => {
+    const filtered = reservations.filter((r) => {
+      if (r.status === "cancelled" || r.status === "completed") return false;
+      const startDate = startOfDay(parseISO(r.start_date));
+      const endDate = startOfDay(parseISO(r.end_date));
+      if (isToday(startDate) || isToday(endDate)) return false;
+      const isUpcoming = isFuture(startDate) || r.status === "active" || r.status === "confirmed" || r.status === "pending";
+      if (!isUpcoming) return false;
+      if (upcomingFilter === "week") return isBefore(startDate, addDays(today, 7));
+      if (upcomingFilter === "month") return isBefore(startDate, addMonths(today, 1));
+      return true;
+    });
+    // Sort: high risk first, then by date
+    return filtered.sort((a, b) => {
+      const riskA = riskScores.get(a.id);
+      const riskB = riskScores.get(b.id);
+      const riskOrder = { high: 0, medium: 1, low: 2 };
+      const aOrder = (riskA && !riskA.dismissed) ? riskOrder[riskA.level] : 3;
+      const bOrder = (riskB && !riskB.dismissed) ? riskOrder[riskB.level] : 3;
+      if (aOrder !== bOrder) return aOrder - bOrder;
+      return parseISO(a.start_date).getTime() - parseISO(b.start_date).getTime();
+    });
+  }, [reservations, upcomingFilter, today, riskScores]);
 
   const completedReservations = useMemo(() => reservations.filter(
     (r) => r.status === "completed"
