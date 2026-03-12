@@ -37,6 +37,10 @@ import {
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 import { Reservation, ReservationStatus, useUpdateReservation, useReservations } from "@/hooks/use-reservations";
+import { useRiskScores, useDismissRiskFlag } from "@/hooks/use-risk-score";
+import { RiskBadge } from "@/components/reservations/RiskBadge";
+import { useAuth } from "@/hooks/use-auth";
+import { openWhatsApp } from "@/lib/whatsapp-utils";
 import { useVehicles } from "@/hooks/use-vehicles";
 import { useLocations } from "@/hooks/use-locations";
 import {
@@ -56,6 +60,7 @@ import {
   Loader2,
   Mail,
   MapPin,
+  MessageCircle,
   Package,
   Percent,
   Plus,
@@ -134,6 +139,10 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const updateInvoice = useUpdateInvoice();
   const addExtra = useAddReservationExtra();
   const removeExtra = useRemoveReservationExtra();
+  const { user } = useAuth();
+  const riskScores = useRiskScores(allReservations);
+  const dismissRisk = useDismissRiskFlag();
+  const riskScore = riskScores.get(reservation.id);
 
   // Find the rental invoice for this reservation
   const rentalInvoice = invoices.find(
@@ -252,6 +261,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         communication_preference: editData.communication_preference,
         daily_rate: dailyRate,
         total_amount: totalAmount,
+        modification_count: ((reservation as any).modification_count || 0) + 1,
       });
       
       // Update extras prices if dates changed
@@ -870,6 +880,43 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       </AlertDialog>
 
       <div className="space-y-4">
+        {/* Risk Badge */}
+        {riskScore && !riskScore.dismissed && (
+          <div className="space-y-2">
+            <RiskBadge
+              level={riskScore.level}
+              reasons={riskScore.reasons}
+              reservationId={reservation.id}
+              prominent
+              onDismiss={() => user && dismissRisk.mutate({
+                reservationId: reservation.id,
+                riskLevel: riskScore.level,
+                reasons: riskScore.reasons,
+                userId: user.id,
+              })}
+            />
+            {(riskScore.level === "medium" || riskScore.level === "high") && reservation.clients?.phone && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                onClick={() => {
+                  const businessName = settings.find(s => s.key === "company_name")?.value || "our team";
+                  const clientName = reservation.clients?.first_name || "there";
+                  const rentalDate = format(new Date(reservation.start_date), "MMM d");
+                  openWhatsApp(
+                    reservation.clients!.phone,
+                    `Hi ${clientName}, just checking in about your rental on ${rentalDate}. Let us know if everything is still on track! – ${businessName}`
+                  );
+                }}
+              >
+                <MessageCircle className="h-4 w-4" />
+                Message on WhatsApp
+              </Button>
+            )}
+          </div>
+        )}
+
         <div className="flex items-center justify-end">
           <Button variant="outline" size="sm" onClick={handleStartEdit}>
             <Edit2 className="mr-1 h-4 w-4" />

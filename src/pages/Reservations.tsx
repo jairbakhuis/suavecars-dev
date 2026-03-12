@@ -31,6 +31,9 @@ import {
   ReservationStatus,
   Reservation,
 } from "@/hooks/use-reservations";
+import { useRiskScores, useDismissRiskFlag } from "@/hooks/use-risk-score";
+import { RiskBadge } from "@/components/reservations/RiskBadge";
+import { useAuth } from "@/hooks/use-auth";
 import { useVehicles, Vehicle } from "@/hooks/use-vehicles";
 import { useCarModels } from "@/hooks/use-car-models";
 import { VehiclePickupReturn, InspectionType } from "@/components/reservations/VehiclePickupReturn";
@@ -85,6 +88,9 @@ const Reservations = () => {
   const { data: carModels = [] } = useCarModels();
   const updateReservation = useUpdateReservation();
   const deleteReservation = useDeleteReservation();
+  const riskScores = useRiskScores(reservations);
+  const dismissRisk = useDismissRiskFlag();
+  const { user } = useAuth();
 
   const [wizardOpen, setWizardOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -265,9 +271,27 @@ const Reservations = () => {
     {
       header: t("common.status"),
       accessorKey: "status" as const,
-      cell: (row: Reservation) => (
-        <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge>
-      ),
+      cell: (row: Reservation) => {
+        const risk = riskScores.get(row.id);
+        return (
+          <div className="flex items-center gap-2">
+            <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge>
+            {risk && !risk.dismissed && (
+              <RiskBadge
+                level={risk.level}
+                reasons={risk.reasons}
+                reservationId={row.id}
+                onDismiss={() => user && dismissRisk.mutate({
+                  reservationId: row.id,
+                  riskLevel: risk.level,
+                  reasons: risk.reasons,
+                  userId: user.id,
+                })}
+              />
+            )}
+          </div>
+        );
+      },
       sortable: true,
     },
     {

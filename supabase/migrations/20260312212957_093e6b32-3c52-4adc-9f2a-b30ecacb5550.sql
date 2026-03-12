@@ -1,0 +1,1 @@
+ALTER TABLE public.reservations ADD COLUMN modification_count integer NOT NULL DEFAULT 0;

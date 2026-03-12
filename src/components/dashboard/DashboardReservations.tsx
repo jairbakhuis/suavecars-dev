@@ -4,6 +4,9 @@ import { ReservationDetailsDialog } from "@/components/reservations/ReservationD
 import { Reservation as FullReservation } from "@/hooks/use-reservations";
 import { useVehicles, Vehicle } from "@/hooks/use-vehicles";
 import { VehiclePickupReturn, InspectionType } from "@/components/reservations/VehiclePickupReturn";
+import { useRiskScores, useDismissRiskFlag } from "@/hooks/use-risk-score";
+import { RiskBadge } from "@/components/reservations/RiskBadge";
+import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -48,6 +51,9 @@ export function DashboardReservations({
 }: DashboardReservationsProps) {
   const { t } = useTranslation();
   const { data: vehicles = [] } = useVehicles();
+  const { user } = useAuth();
+  const riskScores = useRiskScores(reservations as unknown as FullReservation[]);
+  const dismissRisk = useDismissRiskFlag();
   const [showCompleted, setShowCompleted] = useState(false);
   const [upcomingFilter, setUpcomingFilter] = useState<string>("all");
   const [selectedReservation, setSelectedReservation] = useState<FullReservation | null>(null);
@@ -67,17 +73,29 @@ export function DashboardReservations({
     return isToday(startDate) || isToday(endDate);
   }), [reservations]);
 
-  const upcomingReservations = useMemo(() => reservations.filter((r) => {
-    if (r.status === "cancelled" || r.status === "completed") return false;
-    const startDate = startOfDay(parseISO(r.start_date));
-    const endDate = startOfDay(parseISO(r.end_date));
-    if (isToday(startDate) || isToday(endDate)) return false;
-    const isUpcoming = isFuture(startDate) || r.status === "active" || r.status === "confirmed" || r.status === "pending";
-    if (!isUpcoming) return false;
-    if (upcomingFilter === "week") return isBefore(startDate, addDays(today, 7));
-    if (upcomingFilter === "month") return isBefore(startDate, addMonths(today, 1));
-    return true;
-  }), [reservations, upcomingFilter, today]);
+  const upcomingReservations = useMemo(() => {
+    const filtered = reservations.filter((r) => {
+      if (r.status === "cancelled" || r.status === "completed") return false;
+      const startDate = startOfDay(parseISO(r.start_date));
+      const endDate = startOfDay(parseISO(r.end_date));
+      if (isToday(startDate) || isToday(endDate)) return false;
+      const isUpcoming = isFuture(startDate) || r.status === "active" || r.status === "confirmed" || r.status === "pending";
+      if (!isUpcoming) return false;
+      if (upcomingFilter === "week") return isBefore(startDate, addDays(today, 7));
+      if (upcomingFilter === "month") return isBefore(startDate, addMonths(today, 1));
+      return true;
+    });
+    // Sort: high risk first, then by date
+    return filtered.sort((a, b) => {
+      const riskA = riskScores.get(a.id);
+      const riskB = riskScores.get(b.id);
+      const riskOrder = { high: 0, medium: 1, low: 2 };
+      const aOrder = (riskA && !riskA.dismissed) ? riskOrder[riskA.level] : 3;
+      const bOrder = (riskB && !riskB.dismissed) ? riskOrder[riskB.level] : 3;
+      if (aOrder !== bOrder) return aOrder - bOrder;
+      return parseISO(a.start_date).getTime() - parseISO(b.start_date).getTime();
+    });
+  }, [reservations, upcomingFilter, today, riskScores]);
 
   const completedReservations = useMemo(() => reservations.filter(
     (r) => r.status === "completed"
@@ -166,7 +184,27 @@ export function DashboardReservations({
     { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const, sortable: true },
     { header: t("reservations.client"), sortable: true, sortFn: clientSortFn, cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-" },
     { header: t("reservations.vehicle"), sortable: true, sortFn: vehicleSortFn, cell: (row: Reservation) => row.vehicles?.car_models ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model} (${row.vehicles.license_plate})` : "-" },
-    { header: t("common.status"), sortable: true, sortFn: statusSortFn, cell: (row: Reservation) => <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge> },
+    { header: t("common.status"), sortable: true, sortFn: statusSortFn, cell: (row: Reservation) => {
+      const risk = riskScores.get(row.id);
+      return (
+        <div className="flex items-center gap-2">
+          <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge>
+          {risk && !risk.dismissed && (
+            <RiskBadge
+              level={risk.level}
+              reasons={risk.reasons}
+              reservationId={row.id}
+              onDismiss={() => user && dismissRisk.mutate({
+                reservationId: row.id,
+                riskLevel: risk.level,
+                reasons: risk.reasons,
+                userId: user.id,
+              })}
+            />
+          )}
+        </div>
+      );
+    }},
     {
       header: t("common.actions", "Actions"),
       cell: (row: Reservation) => {
@@ -200,7 +238,27 @@ export function DashboardReservations({
     { header: t("reservations.client"), sortable: true, sortFn: clientSortFn, cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-" },
     { header: t("reservations.vehicle"), sortable: true, sortFn: vehicleSortFn, cell: (row: Reservation) => row.vehicles?.car_models ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model}` : "-" },
     { header: t("common.date"), sortable: true, sortFn: dateSortFn, cell: (row: Reservation) => `${format(parseISO(row.start_date), "MMM d")} - ${format(parseISO(row.end_date), "MMM d, yyyy")}` },
-    { header: t("common.status"), sortable: true, sortFn: statusSortFn, cell: (row: Reservation) => <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge> },
+    { header: t("common.status"), sortable: true, sortFn: statusSortFn, cell: (row: Reservation) => {
+      const risk = riskScores.get(row.id);
+      return (
+        <div className="flex items-center gap-2">
+          <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge>
+          {risk && !risk.dismissed && (
+            <RiskBadge
+              level={risk.level}
+              reasons={risk.reasons}
+              reservationId={row.id}
+              onDismiss={() => user && dismissRisk.mutate({
+                reservationId: row.id,
+                riskLevel: risk.level,
+                reasons: risk.reasons,
+                userId: user.id,
+              })}
+            />
+          )}
+        </div>
+      );
+    }},
   ];
 
   const completedColumns = [

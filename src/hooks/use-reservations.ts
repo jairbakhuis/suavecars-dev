@@ -35,6 +35,7 @@ export interface Reservation {
   coupon_code: string | null;
   coupon_discount_amount: number | null;
   subtotal_before_discount: number | null;
+  modification_count: number;
   tenant_id: string | null;
   created_at: string;
   updated_at: string;
@@ -120,7 +121,7 @@ export function useCreateReservation() {
   const { tenantId } = useTenant();
   
   return useMutation({
-    mutationFn: async (reservation: Omit<Reservation, "id" | "reservation_number" | "created_at" | "updated_at" | "vehicles" | "clients" | "pickup_location" | "return_location" | "tenant_id">) => {
+    mutationFn: async (reservation: Omit<Reservation, "id" | "reservation_number" | "created_at" | "updated_at" | "vehicles" | "clients" | "pickup_location" | "return_location" | "tenant_id" | "modification_count">) => {
       const { data, error } = await supabase
         .from("reservations")
         .insert({
