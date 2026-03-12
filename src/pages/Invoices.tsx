@@ -63,6 +63,7 @@ import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { getExportStatus, ExportStatus } from "@/lib/export/export-hash";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { calculateTax } from "@/lib/pricing-utils";
 
 const Invoices = () => {
   const { t } = useTranslation();
@@ -75,9 +76,11 @@ const Invoices = () => {
   const deleteInvoice = useDeleteInvoice();
   const { format: formatCurrency, formatSimple } = useCurrency();
   const { getSetting } = useSettings();
+  const { data: businessSettings = [] } = useBusinessSettings();
   const currencyCode = getSetting("currency", "EUR");
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const { showDual, formatDual } = useDualCurrency();
+  const [isRecalculatingTax, setIsRecalculatingTax] = useState(false);
   // Build dynamic filter config with client options
   const invoiceFilters: FilterConfig[] = useMemo(() => {
     // Get unique clients from invoices
