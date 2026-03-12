@@ -62,6 +62,7 @@ export default function Settings() {
         <TabsContent value="options"><ConfigOptionsTab /></TabsContent>
         <TabsContent value="seasons"><SeasonsTab /></TabsContent>
         <TabsContent value="users"><AdminManagementTab /></TabsContent>
+        <TabsContent value="integrations"><IntegrationsSettingsTab /></TabsContent>
       </Tabs>
     </AppLayout>
   );
