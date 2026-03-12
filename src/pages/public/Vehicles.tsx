@@ -577,7 +577,11 @@ function NoVehiclesAvailable({
               defaultMonth={new Date()}
               selected={dateRange}
               onSelect={(range) => {
-                // When clicking the same "from" date again, reset fully
+                // When clicking the same "from" date again (DayPicker deselects), treat as same-day booking
+                if (!range && dateRange?.from && !dateRange?.to) {
+                  setDateRange({ from: dateRange.from, to: dateRange.from });
+                  return;
+                }
                 if (!range) { setDateRange(undefined); return; }
                 if (!range.from) { setDateRange(undefined); return; }
                 
