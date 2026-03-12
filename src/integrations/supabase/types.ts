@@ -1528,6 +1528,7 @@ export type Database = {
           end_date: string
           has_separate_biller: boolean
           id: string
+          modification_count: number
           notes: string | null
           pickup_location_details: string | null
           pickup_location_id: string | null
@@ -1561,6 +1562,7 @@ export type Database = {
           end_date: string
           has_separate_biller?: boolean
           id?: string
+          modification_count?: number
           notes?: string | null
           pickup_location_details?: string | null
           pickup_location_id?: string | null
@@ -1594,6 +1596,7 @@ export type Database = {
           end_date?: string
           has_separate_biller?: boolean
           id?: string
+          modification_count?: number
           notes?: string | null
           pickup_location_details?: string | null
           pickup_location_id?: string | null
