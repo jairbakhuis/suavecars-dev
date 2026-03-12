@@ -75,12 +75,14 @@ interface InvoiceDetailsDialogProps {
   invoiceId: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  readOnly?: boolean;
 }
 
 export function InvoiceDetailsDialog({
   invoiceId,
   open,
   onOpenChange,
+  readOnly = false,
 }: InvoiceDetailsDialogProps) {
   // Zoho sync
   const { data: zohoStatus } = useZohoStatus();
@@ -500,7 +502,8 @@ export function InvoiceDetailsDialog({
               </div>
             )}
 
-            {/* Action Buttons */}
+            {/* Action Buttons — hidden in read-only mode */}
+            {!readOnly && (
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" onClick={handleViewPdf} disabled={isGeneratingPdf}>
                 {isGeneratingPdf ? (
@@ -555,6 +558,7 @@ export function InvoiceDetailsDialog({
                 </Button>
               )}
             </div>
+            )}
 
             {/* Zoho sync status */}
             {invoice?.zoho_sync_status && invoice.zoho_sync_status !== "not_connected" && (
@@ -624,7 +628,7 @@ export function InvoiceDetailsDialog({
                           <span className="text-sm text-muted-foreground">
                             Date Paid: {format(new Date(invoice.paid_date + "T00:00:00"), "MMM d, yyyy")}
                           </span>
-                          {canRecordPayments && (
+                          {canRecordPayments && !readOnly && (
                             <Popover>
                               <PopoverTrigger asChild>
                                 <Button variant="ghost" size="icon" className="h-6 w-6">
@@ -664,7 +668,7 @@ export function InvoiceDetailsDialog({
                       )}
                     </div>
                   </div>
-                  {invoice.payment_status !== "paid" && !isEditing && !isRecordingPayment && canRecordPayments && (
+                  {invoice.payment_status !== "paid" && !isEditing && !isRecordingPayment && canRecordPayments && !readOnly && (
                     <Button variant="outline" size="sm" onClick={startEditing}>
                       <Edit2 className="h-4 w-4 mr-2" />
                       Update Status
@@ -698,6 +702,7 @@ export function InvoiceDetailsDialog({
                         )}
                       </p>
                     </div>
+                    {!readOnly && (
                     <div className="flex items-center gap-2">
                       <Switch
                         id="deposit-received"
@@ -709,13 +714,14 @@ export function InvoiceDetailsDialog({
                         Received
                       </Label>
                     </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
             )}
 
             {/* Record Payment Section */}
-            {(invoice.payment_status === "pending" || invoice.payment_status === "partial") && !isEditing && canRecordPayments && (
+            {(invoice.payment_status === "pending" || invoice.payment_status === "partial") && !isEditing && canRecordPayments && !readOnly && (
               <Card className="border-primary/50 bg-primary/5">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm flex items-center gap-2">
