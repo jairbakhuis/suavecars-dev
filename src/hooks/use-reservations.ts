@@ -121,7 +121,7 @@ export function useCreateReservation() {
   const { tenantId } = useTenant();
   
   return useMutation({
-    mutationFn: async (reservation: Omit<Reservation, "id" | "reservation_number" | "created_at" | "updated_at" | "vehicles" | "clients" | "pickup_location" | "return_location" | "tenant_id">) => {
+    mutationFn: async (reservation: Omit<Reservation, "id" | "reservation_number" | "created_at" | "updated_at" | "vehicles" | "clients" | "pickup_location" | "return_location" | "tenant_id" | "modification_count">) => {
       const { data, error } = await supabase
         .from("reservations")
         .insert({
