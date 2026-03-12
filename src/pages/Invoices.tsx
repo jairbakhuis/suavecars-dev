@@ -1136,12 +1136,12 @@ const Invoices = () => {
       </PageHeader>
 
       {/* Enhanced Summary Stats */}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
         <StatCard
           title={t("invoices.totalRevenue", "Total Revenue")}
           value={formatCurrency(totalRevenue)}
           secondaryValue={showDual ? formatDual(totalRevenue) : undefined}
-          subtitle={`${invoices.length} ${invoices.length === 1 ? "invoice" : "invoices"}`}
+          subtitle={`${nonSettlementInvoices.filter(i => i.payment_status !== "refunded").length} invoices`}
           icon={DollarSign}
         />
         <StatCard
@@ -1168,6 +1168,31 @@ const Invoices = () => {
           icon={AlertTriangle}
           className="[&_.text-accent]:text-red-600 [&_.bg-accent\\/10]:bg-red-500/10 [&_.bg-accent\\/20]:bg-red-500/20"
         />
+        <StatCard
+          title="Tax Collected"
+          value={formatCurrency(totalTax)}
+          secondaryValue={showDual ? formatDual(totalTax) : undefined}
+          subtitle="Total tax"
+          icon={Percent}
+        />
+        <StatCard
+          title="Discounts Given"
+          value={formatCurrency(totalDiscount)}
+          secondaryValue={showDual ? formatDual(totalDiscount) : undefined}
+          subtitle="Total discounts"
+          icon={Percent}
+          className="[&_.text-accent]:text-blue-600 [&_.bg-accent\\/10]:bg-blue-500/10 [&_.bg-accent\\/20]:bg-blue-500/20"
+        />
+        {refundedCount > 0 && (
+          <StatCard
+            title="Refunded"
+            value={formatCurrency(totalRefunded)}
+            secondaryValue={showDual ? formatDual(totalRefunded) : undefined}
+            subtitle={`${refundedCount} refunded`}
+            icon={RotateCcw}
+            className="[&_.text-accent]:text-purple-600 [&_.bg-accent\\/10]:bg-purple-500/10 [&_.bg-accent\\/20]:bg-purple-500/20"
+          />
+        )}
       </div>
 
 
