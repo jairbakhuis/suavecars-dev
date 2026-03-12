@@ -67,6 +67,7 @@ import {
   MessageCircle,
   Info,
   CalendarIcon,
+  RefreshCw,
 } from "lucide-react";
 import { format } from "date-fns";
 import { formatReservationDateTime } from "@/lib/date-time-utils";
