@@ -31,6 +31,9 @@ import {
   ReservationStatus,
   Reservation,
 } from "@/hooks/use-reservations";
+import { useRiskScores, useDismissRiskFlag } from "@/hooks/use-risk-score";
+import { RiskBadge } from "@/components/reservations/RiskBadge";
+import { useAuth } from "@/hooks/use-auth";
 import { useVehicles, Vehicle } from "@/hooks/use-vehicles";
 import { useCarModels } from "@/hooks/use-car-models";
 import { VehiclePickupReturn, InspectionType } from "@/components/reservations/VehiclePickupReturn";
