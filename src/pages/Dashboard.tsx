@@ -98,8 +98,8 @@ const Dashboard = () => {
       .filter((v) => v.status === "sold" && v.sold_amount)
       .reduce((sum, v) => sum + (v.sold_amount || 0), 0);
 
-    // Use the higher of paid invoices or booked revenue as income indicator, plus sold vehicle income
-    const totalIncome = Math.max(paidInvoiceIncome, totalBookedRevenue) + soldVehicleIncome;
+    // Use the higher of paid invoices or booked revenue as income indicator, plus sold vehicle income, minus refunds
+    const totalIncome = Math.max(paidInvoiceIncome, totalBookedRevenue) + soldVehicleIncome - refundedTotal;
     const paidPercentage = totalIncome > 0 ? Math.round((paidInvoiceIncome / totalIncome) * 100) : 0;
 
     // Total maintenance costs
