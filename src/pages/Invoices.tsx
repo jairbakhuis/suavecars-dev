@@ -391,6 +391,8 @@ const Invoices = () => {
   const openEdit = (invoice: typeof invoices[0]) => {
     setEditingId(invoice.id);
     setWizardStep(2);
+    setEditPaidDate(invoice.paid_date || null);
+    setShowEditPaidDatePicker(false);
     setForm({
       reservation_id: invoice.reservation_id,
       client_id: invoice.client_id,
