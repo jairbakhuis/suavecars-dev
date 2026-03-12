@@ -928,7 +928,11 @@ const Invoices = () => {
           </div>
           <Button
             onClick={handleSubmit}
-            disabled={updateInvoice.isPending}
+            disabled={
+              updateInvoice.isPending || 
+              (form.payment_status === "paid" && !editPaidDate) ||
+              (form.payment_status === "partial" && form.amount_paid <= 0)
+            }
           >
             Update Invoice
           </Button>
