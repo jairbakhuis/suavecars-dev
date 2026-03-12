@@ -369,6 +369,8 @@ const Invoices = () => {
     setEditingId(null);
     setWizardStep(1);
     setDamageFormValues(null);
+    setEditPaidDate(null);
+    setShowEditPaidDatePicker(false);
     setLineItems([{ id: crypto.randomUUID(), description: "", amount: 0 }]);
     setForm({
       reservation_id: "",
