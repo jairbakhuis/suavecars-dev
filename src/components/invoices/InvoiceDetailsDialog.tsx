@@ -702,6 +702,7 @@ export function InvoiceDetailsDialog({
                         )}
                       </p>
                     </div>
+                    {!readOnly && (
                     <div className="flex items-center gap-2">
                       <Switch
                         id="deposit-received"
@@ -713,6 +714,7 @@ export function InvoiceDetailsDialog({
                         Received
                       </Label>
                     </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
