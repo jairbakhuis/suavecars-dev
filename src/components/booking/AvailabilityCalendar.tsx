@@ -104,6 +104,12 @@ export function AvailabilityCalendar({
   const handleSelect = (range: DateRange | undefined) => {
     if (isLoading) return;
 
+    // When user clicks the same start date again (DayPicker deselects), treat as same-day booking
+    if (!range?.from && selectedRange?.from && !selectedRange?.to) {
+      onRangeSelect({ from: selectedRange.from, to: selectedRange.from });
+      return;
+    }
+
     if (!range?.from) {
       onRangeSelect(undefined);
       return;

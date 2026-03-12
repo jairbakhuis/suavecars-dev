@@ -174,7 +174,19 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
         defaultMonth={dateRange?.from || new Date()}
         selected={dateRange}
         onSelect={(range) => {
-          if (!range?.from) { setDateRange(undefined); return; }
+          if (!range?.from) {
+            // When user clicks the same start date again, treat as same-day booking
+            if (dateRange?.from && !dateRange?.to) {
+              setDateRange({ from: dateRange.from, to: dateRange.from });
+              setTimeout(() => {
+                setDesktopCalendarOpen(false);
+                setMobileCalendarOpen(false);
+              }, 200);
+              return;
+            }
+            setDateRange(undefined);
+            return;
+          }
           if (range.to) {
             // Check if any blocked date falls within the range
             const hasBlockedInRange = blockedDates.some((bd) => bd >= range.from! && bd <= range.to!);
