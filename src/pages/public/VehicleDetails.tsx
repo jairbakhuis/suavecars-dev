@@ -390,8 +390,14 @@ export default function VehicleDetails() {
                 </div>
               )}
 
+              {isSameDayBooking && !sameDayTimeValid && (
+                <p className="text-sm text-destructive text-center">
+                  Return time must be at least 1 hour after pickup time for same-day rentals.
+                </p>
+              )}
+
               <Button onClick={handleBookNow} size="lg" className="w-full h-14 text-lg rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all hover:scale-[1.02]"
-                disabled={!hasSelectedDates || !isAvailable || locationAddressMissing}
+                disabled={!hasSelectedDates || !isAvailable || locationAddressMissing || !sameDayTimeValid}
                 style={{ backgroundColor: `hsl(var(--dynamic-accent, var(--primary)))`, color: `hsl(var(--dynamic-accent-foreground, var(--primary-foreground)))` }}>
                 {!hasSelectedDates ? t("public.vehicleDetails.selectDatesToBook") : !isAvailable ? t("public.vehicleDetails.notAvailable") : (<>{t("public.vehicleDetails.continueToCheckout")}<ArrowRight className="ml-2 h-5 w-5" /></>)}
               </Button>
