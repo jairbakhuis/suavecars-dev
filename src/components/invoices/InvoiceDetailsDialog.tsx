@@ -668,7 +668,7 @@ export function InvoiceDetailsDialog({
                       )}
                     </div>
                   </div>
-                  {invoice.payment_status !== "paid" && !isEditing && !isRecordingPayment && canRecordPayments && (
+                  {invoice.payment_status !== "paid" && !isEditing && !isRecordingPayment && canRecordPayments && !readOnly && (
                     <Button variant="outline" size="sm" onClick={startEditing}>
                       <Edit2 className="h-4 w-4 mr-2" />
                       Update Status
