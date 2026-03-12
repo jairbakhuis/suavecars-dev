@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { isSameDay } from "date-fns";
 import { useBasePath } from "@/hooks/use-base-path";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { PriceSummary } from "@/components/booking/PriceSummary";
