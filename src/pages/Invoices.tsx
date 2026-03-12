@@ -1167,6 +1167,12 @@ const Invoices = () => {
   return (
     <AppLayout>
       <PageHeader title={t("invoices.title")} description={t("invoices.description")}>
+        {invoicesMissingTax.length > 0 && taxRate > 0 && (
+          <Button variant="outline" onClick={handleRecalculateTax} disabled={isRecalculatingTax}>
+            <Calculator className="mr-2 h-4 w-4" />
+            {isRecalculatingTax ? "Recalculating..." : `Recalculate Tax (${invoicesMissingTax.length})`}
+          </Button>
+        )}
         <Button variant="outline" onClick={() => setExportDialogOpen(true)}>
           <Download className="mr-2 h-4 w-4" />
           Export
