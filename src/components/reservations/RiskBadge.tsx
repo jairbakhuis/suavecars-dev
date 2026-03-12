@@ -48,7 +48,7 @@ const levelTextColors: Record<RiskLevel, string> = {
 };
 
 const levelBgColors: Record<RiskLevel, string> = {
-  low: "bg-green-50 border-green-200 dark:bg-green-950/30 dark:border-green-800",
+  low: "bg-yellow-50 border-yellow-200 dark:bg-yellow-950/30 dark:border-yellow-800",
   medium: "bg-orange-50 border-orange-200 dark:bg-orange-950/30 dark:border-orange-800",
   high: "bg-red-50 border-red-200 dark:bg-red-950/30 dark:border-red-800",
 };
