@@ -1,0 +1,337 @@
+import { useState, useEffect, useCallback } from "react";
+import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useTenant } from "@/contexts/TenantContext";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import {
+  CheckCircle2,
+  XCircle,
+  Loader2,
+  Unplug,
+  ExternalLink,
+  BookOpen,
+} from "lucide-react";
+
+interface ZohoStatus {
+  connected: boolean;
+  organization_id?: string;
+  connected_at?: string;
+  last_sync_at?: string;
+  region?: string;
+}
+
+const ZOHO_REGIONS = [
+  { value: "com", label: "United States (.com)" },
+  { value: "eu", label: "Europe (.eu)" },
+  { value: "in", label: "India (.in)" },
+];
+
+export function IntegrationsSettingsTab() {
+  const { t } = useTranslation();
+  const { tenantId } = useTenant();
+  const [searchParams] = useSearchParams();
+
+  const [zohoStatus, setZohoStatus] = useState<ZohoStatus | null>(null);
+  const [loadingStatus, setLoadingStatus] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [showDisconnectDialog, setShowDisconnectDialog] = useState(false);
+  const [selectedRegion, setSelectedRegion] = useState("com");
+
+  const fetchStatus = useCallback(async () => {
+    if (!tenantId) return;
+    setLoadingStatus(true);
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        "zoho-token-refresh",
+        { body: { tenantId, action: "status" } }
+      );
+      if (error) throw error;
+      setZohoStatus(data);
+      if (data?.region) setSelectedRegion(data.region);
+    } catch (err) {
+      console.error("Failed to fetch Zoho status:", err);
+      setZohoStatus({ connected: false });
+    } finally {
+      setLoadingStatus(false);
+    }
+  }, [tenantId]);
+
+  useEffect(() => {
+    fetchStatus();
+  }, [fetchStatus]);
+
+  // Listen for popup message or URL param
+  useEffect(() => {
+    if (searchParams.get("zoho") === "connected") {
+      toast.success("Zoho Books connected successfully!");
+      fetchStatus();
+      // Clean URL
+      const url = new URL(window.location.href);
+      url.searchParams.delete("zoho");
+      window.history.replaceState({}, "", url.toString());
+    }
+
+    const handler = (event: MessageEvent) => {
+      if (event.data?.type === "zoho-connected") {
+        toast.success("Zoho Books connected successfully!");
+        fetchStatus();
+      }
+    };
+    window.addEventListener("message", handler);
+    return () => window.removeEventListener("message", handler);
+  }, [searchParams, fetchStatus]);
+
+  const handleConnect = async () => {
+    setConnecting(true);
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        "zoho-oauth-callback",
+        {
+          body: {
+            tenantId,
+            region: selectedRegion,
+            redirectUri: window.location.href.split("?")[0],
+          },
+        }
+      );
+      if (error) throw error;
+      if (data?.url) {
+        const popup = window.open(data.url, "_blank", "noopener,noreferrer,width=600,height=700");
+        if (!popup) {
+          window.location.assign(data.url);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to start Zoho OAuth:", err);
+      toast.error("Failed to start Zoho connection");
+    } finally {
+      setConnecting(false);
+    }
+  };
+
+  const handleDisconnect = async () => {
+    setDisconnecting(true);
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        "zoho-token-refresh",
+        { body: { tenantId, action: "disconnect" } }
+      );
+      if (error) throw error;
+      setZohoStatus({ connected: false });
+      toast.success("Zoho Books disconnected");
+    } catch (err) {
+      console.error("Failed to disconnect Zoho:", err);
+      toast.error("Failed to disconnect Zoho Books");
+    } finally {
+      setDisconnecting(false);
+      setShowDisconnectDialog(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <BookOpen className="h-5 w-5" />
+            Zoho Books
+          </CardTitle>
+          <CardDescription>
+            Connect your Zoho Books account to automatically sync invoices,
+            contacts, and payments.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {loadingStatus ? (
+            <div className="flex items-center gap-2 py-4">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span className="text-sm text-muted-foreground">
+                Checking connection status...
+              </span>
+            </div>
+          ) : zohoStatus?.connected ? (
+            <div className="space-y-4">
+              {/* Connected state */}
+              <div className="flex items-center gap-3 p-4 rounded-lg bg-green-50 border border-green-200 dark:bg-green-950/20 dark:border-green-800">
+                <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" />
+                <div className="flex-1">
+                  <p className="font-medium text-green-800 dark:text-green-200">
+                    Zoho Books Connected
+                  </p>
+                  <p className="text-sm text-green-600 dark:text-green-400">
+                    Organization: {zohoStatus.organization_id}
+                  </p>
+                </div>
+                <Badge
+                  variant="outline"
+                  className="border-green-300 text-green-700"
+                >
+                  Active
+                </Badge>
+              </div>
+
+              {/* Connection details */}
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <p className="text-muted-foreground">Region</p>
+                  <p className="font-medium">
+                    {ZOHO_REGIONS.find((r) => r.value === zohoStatus.region)
+                      ?.label || zohoStatus.region}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Connected</p>
+                  <p className="font-medium">
+                    {zohoStatus.connected_at
+                      ? new Date(zohoStatus.connected_at).toLocaleDateString()
+                      : "—"}
+                  </p>
+                </div>
+                {zohoStatus.last_sync_at && (
+                  <div>
+                    <p className="text-muted-foreground">Last Sync</p>
+                    <p className="font-medium">
+                      {new Date(zohoStatus.last_sync_at).toLocaleString()}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <Separator />
+
+              <div className="flex items-center justify-end">
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setShowDisconnectDialog(true)}
+                  disabled={disconnecting}
+                >
+                  {disconnecting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Unplug className="h-4 w-4" />
+                  )}
+                  <span className="ml-1">Disconnect</span>
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Not connected state */}
+              <div className="flex items-center gap-3 p-4 rounded-lg bg-muted/50 border">
+                <XCircle className="h-5 w-5 text-muted-foreground shrink-0" />
+                <div className="flex-1">
+                  <p className="font-medium">Not Connected</p>
+                  <p className="text-sm text-muted-foreground">
+                    Connect your Zoho Books account to automatically sync
+                    invoices and contacts.
+                  </p>
+                </div>
+              </div>
+
+              {/* Region selector */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  Zoho Data Center Region
+                </label>
+                <Select
+                  value={selectedRegion}
+                  onValueChange={setSelectedRegion}
+                >
+                  <SelectTrigger className="w-full max-w-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ZOHO_REGIONS.map((r) => (
+                      <SelectItem key={r.value} value={r.value}>
+                        {r.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Select the region where your Zoho account is hosted
+                </p>
+              </div>
+
+              <Button
+                onClick={handleConnect}
+                disabled={connecting}
+                className="w-full"
+              >
+                {connecting ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <ExternalLink className="h-4 w-4 mr-2" />
+                )}
+                Connect Zoho Books
+              </Button>
+
+              <p className="text-xs text-muted-foreground text-center">
+                You'll be redirected to Zoho to authorize access. We request
+                read/write access to invoices, contacts, and settings.
+              </p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Disconnect confirmation dialog */}
+      <AlertDialog
+        open={showDisconnectDialog}
+        onOpenChange={setShowDisconnectDialog}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Disconnect Zoho Books?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Disconnecting will stop all automatic syncing. Existing synced
+              invoices in Zoho Books will not be affected. Continue?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDisconnect}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {disconnecting ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : null}
+              Disconnect
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

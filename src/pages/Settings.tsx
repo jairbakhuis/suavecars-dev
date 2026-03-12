@@ -15,6 +15,7 @@ import { AdminManagementTab } from "@/components/settings/AdminManagementTab";
 import { WebsiteSettingsTab } from "@/components/settings/WebsiteSettingsTab";
 import { CommunicationSettingsTab } from "@/components/settings/CommunicationSettingsTab";
 import { PaymentSettingsTab } from "@/components/settings/PaymentSettingsTab";
+import { IntegrationsSettingsTab } from "@/components/settings/IntegrationsSettingsTab";
 
 export default function Settings() {
   const { t } = useTranslation();
@@ -46,6 +47,7 @@ export default function Settings() {
           <TabsTrigger value="options">{t("settings.configOptions")}</TabsTrigger>
           <TabsTrigger value="seasons">{t("settings.seasons")}</TabsTrigger>
           <TabsTrigger value="users">Users</TabsTrigger>
+          <TabsTrigger value="integrations">Integrations</TabsTrigger>
         </TabsList>
 
         <TabsContent value="general"><GeneralSettingsTab /></TabsContent>
@@ -60,6 +62,7 @@ export default function Settings() {
         <TabsContent value="options"><ConfigOptionsTab /></TabsContent>
         <TabsContent value="seasons"><SeasonsTab /></TabsContent>
         <TabsContent value="users"><AdminManagementTab /></TabsContent>
+        <TabsContent value="integrations"><IntegrationsSettingsTab /></TabsContent>
       </Tabs>
     </AppLayout>
   );

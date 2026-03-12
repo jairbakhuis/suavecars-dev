@@ -254,6 +254,7 @@ export type Database = {
           phone: string
           tenant_id: string | null
           updated_at: string
+          zoho_contact_id: string | null
         }
         Insert: {
           address?: string | null
@@ -275,6 +276,7 @@ export type Database = {
           phone: string
           tenant_id?: string | null
           updated_at?: string
+          zoho_contact_id?: string | null
         }
         Update: {
           address?: string | null
@@ -296,6 +298,7 @@ export type Database = {
           phone?: string
           tenant_id?: string | null
           updated_at?: string
+          zoho_contact_id?: string | null
         }
         Relationships: [
           {
@@ -929,6 +932,10 @@ export type Database = {
           tenant_id: string | null
           total_amount: number
           updated_at: string
+          zoho_invoice_id: string | null
+          zoho_sync_error: string | null
+          zoho_sync_status: Database["public"]["Enums"]["zoho_sync_status"]
+          zoho_synced_at: string | null
         }
         Insert: {
           amount_paid?: number | null
@@ -954,6 +961,10 @@ export type Database = {
           tenant_id?: string | null
           total_amount: number
           updated_at?: string
+          zoho_invoice_id?: string | null
+          zoho_sync_error?: string | null
+          zoho_sync_status?: Database["public"]["Enums"]["zoho_sync_status"]
+          zoho_synced_at?: string | null
         }
         Update: {
           amount_paid?: number | null
@@ -979,6 +990,10 @@ export type Database = {
           tenant_id?: string | null
           total_amount?: number
           updated_at?: string
+          zoho_invoice_id?: string | null
+          zoho_sync_error?: string | null
+          zoho_sync_status?: Database["public"]["Enums"]["zoho_sync_status"]
+          zoho_synced_at?: string | null
         }
         Relationships: [
           {
@@ -2075,6 +2090,14 @@ export type Database = {
           subscription_status: Database["public"]["Enums"]["subscription_status"]
           trial_ends_at: string | null
           updated_at: string
+          zoho_access_token: string | null
+          zoho_connected: boolean
+          zoho_connected_at: string | null
+          zoho_last_sync_at: string | null
+          zoho_organization_id: string | null
+          zoho_refresh_token: string | null
+          zoho_region: string | null
+          zoho_token_expires_at: string | null
         }
         Insert: {
           analytics_enabled?: boolean
@@ -2094,6 +2117,14 @@ export type Database = {
           subscription_status?: Database["public"]["Enums"]["subscription_status"]
           trial_ends_at?: string | null
           updated_at?: string
+          zoho_access_token?: string | null
+          zoho_connected?: boolean
+          zoho_connected_at?: string | null
+          zoho_last_sync_at?: string | null
+          zoho_organization_id?: string | null
+          zoho_refresh_token?: string | null
+          zoho_region?: string | null
+          zoho_token_expires_at?: string | null
         }
         Update: {
           analytics_enabled?: boolean
@@ -2113,6 +2144,14 @@ export type Database = {
           subscription_status?: Database["public"]["Enums"]["subscription_status"]
           trial_ends_at?: string | null
           updated_at?: string
+          zoho_access_token?: string | null
+          zoho_connected?: boolean
+          zoho_connected_at?: string | null
+          zoho_last_sync_at?: string | null
+          zoho_organization_id?: string | null
+          zoho_refresh_token?: string | null
+          zoho_region?: string | null
+          zoho_token_expires_at?: string | null
         }
         Relationships: []
       }
@@ -3069,6 +3108,7 @@ export type Database = {
         | "maintenance"
         | "reserved"
         | "sold"
+      zoho_sync_status: "pending" | "synced" | "failed" | "not_connected"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -3234,6 +3274,7 @@ export const Constants = {
         "reserved",
         "sold",
       ],
+      zoho_sync_status: ["pending", "synced", "failed", "not_connected"],
     },
   },
 } as const
