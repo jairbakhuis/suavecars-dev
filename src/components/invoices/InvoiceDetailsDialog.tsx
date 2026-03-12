@@ -340,8 +340,11 @@ export function InvoiceDetailsDialog({
       return;
     }
 
+    // Cap at remaining balance
+    const cappedAmount = Math.min(paymentAmount, remainingBalance);
+
     try {
-      const newAmountPaid = amountPaid + paymentAmount;
+      const newAmountPaid = amountPaid + cappedAmount;
       const newRemainingBalance = invoice.total_amount - newAmountPaid;
       
       let newStatus: PaymentStatus;
@@ -362,9 +365,15 @@ export function InvoiceDetailsDialog({
         paid_date: newStatus === "paid" ? new Date().toISOString().split("T")[0] : undefined,
       });
       
-      toast.success(`Payment of ${formatSimple(paymentAmount)} recorded`);
+      toast.success(`Payment of ${formatSimple(cappedAmount)} recorded`);
       setIsRecordingPayment(false);
       setPaymentAmount(0);
+
+      // Auto re-sync to Zoho if previously synced
+      if (invoice.zoho_invoice_id) {
+        toast.info("Syncing payment update to Zoho...");
+        syncToZoho.mutateAsync(invoice.id).catch(() => {});
+      }
     } catch (error) {
       toast.error("Failed to record payment");
     }
