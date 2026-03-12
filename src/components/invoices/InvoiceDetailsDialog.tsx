@@ -905,8 +905,11 @@ export function InvoiceDetailsDialog({
                         value={paymentStatus}
                         onValueChange={(v) => {
                           setPaymentStatus(v as PaymentStatus);
-                          if (v === "paid") setPaidDatePickerOpen(true);
-                          else setPaidDatePickerOpen(false);
+                          if (v === "paid") {
+                            setPaidDatePickerOpen(true);
+                          } else {
+                            setPaidDatePickerOpen(false);
+                          }
                         }}
                       >
                         <SelectTrigger>
