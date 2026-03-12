@@ -139,6 +139,10 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const updateInvoice = useUpdateInvoice();
   const addExtra = useAddReservationExtra();
   const removeExtra = useRemoveReservationExtra();
+  const { user } = useAuth();
+  const riskScores = useRiskScores(allReservations);
+  const dismissRisk = useDismissRiskFlag();
+  const riskScore = riskScores.get(reservation.id);
 
   // Find the rental invoice for this reservation
   const rentalInvoice = invoices.find(
