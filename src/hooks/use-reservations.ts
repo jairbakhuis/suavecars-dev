@@ -35,6 +35,7 @@ export interface Reservation {
   coupon_code: string | null;
   coupon_discount_amount: number | null;
   subtotal_before_discount: number | null;
+  modification_count: number;
   tenant_id: string | null;
   created_at: string;
   updated_at: string;

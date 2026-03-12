@@ -271,9 +271,27 @@ const Reservations = () => {
     {
       header: t("common.status"),
       accessorKey: "status" as const,
-      cell: (row: Reservation) => (
-        <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge>
-      ),
+      cell: (row: Reservation) => {
+        const risk = riskScores.get(row.id);
+        return (
+          <div className="flex items-center gap-2">
+            <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge>
+            {risk && !risk.dismissed && (
+              <RiskBadge
+                level={risk.level}
+                reasons={risk.reasons}
+                reservationId={row.id}
+                onDismiss={() => user && dismissRisk.mutate({
+                  reservationId: row.id,
+                  riskLevel: risk.level,
+                  reasons: risk.reasons,
+                  userId: user.id,
+                })}
+              />
+            )}
+          </div>
+        );
+      },
       sortable: true,
     },
     {
