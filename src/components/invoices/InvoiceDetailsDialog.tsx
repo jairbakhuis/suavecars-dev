@@ -502,7 +502,8 @@ export function InvoiceDetailsDialog({
               </div>
             )}
 
-            {/* Action Buttons */}
+            {/* Action Buttons — hidden in read-only mode */}
+            {!readOnly && (
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" onClick={handleViewPdf} disabled={isGeneratingPdf}>
                 {isGeneratingPdf ? (
@@ -557,6 +558,7 @@ export function InvoiceDetailsDialog({
                 </Button>
               )}
             </div>
+            )}
 
             {/* Zoho sync status */}
             {invoice?.zoho_sync_status && invoice.zoho_sync_status !== "not_connected" && (
