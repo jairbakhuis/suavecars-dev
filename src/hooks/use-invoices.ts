@@ -111,7 +111,7 @@ export function useCreateInvoice() {
 export function useUpdateInvoice() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, ...updates }: Partial<Invoice> & { id: string }) => {
+    mutationFn: async ({ id, ...updates }: Partial<Omit<Invoice, "reservations" | "clients">> & { id: string }) => {
       // Auto-set paid_date when marking as paid if not already provided
       if (updates.payment_status === "paid" && updates.paid_date === undefined) {
         const { data: existing } = await supabase.from("invoices").select("paid_date").eq("id", id).single();
@@ -120,7 +120,9 @@ export function useUpdateInvoice() {
         }
       }
       // Clear paid_date when status moves away from paid (caller must explicitly pass null)
-      const { data, error } = await supabase.from("invoices").update(updates).eq("id", id).select().single();
+      const { zoho_sync_status, ...dbUpdates } = updates as any;
+      const finalUpdates = zoho_sync_status ? { ...dbUpdates, zoho_sync_status } : dbUpdates;
+      const { data, error } = await supabase.from("invoices").update(finalUpdates).eq("id", id).select().single();
       if (error) throw error;
       return data;
     },
