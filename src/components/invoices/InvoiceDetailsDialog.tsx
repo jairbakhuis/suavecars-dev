@@ -82,6 +82,7 @@ export function InvoiceDetailsDialog({
   invoiceId,
   open,
   onOpenChange,
+  readOnly = false,
 }: InvoiceDetailsDialogProps) {
   // Zoho sync
   const { data: zohoStatus } = useZohoStatus();
