@@ -905,8 +905,11 @@ export function InvoiceDetailsDialog({
                         value={paymentStatus}
                         onValueChange={(v) => {
                           setPaymentStatus(v as PaymentStatus);
-                          if (v === "paid") setPaidDatePickerOpen(true);
-                          else setPaidDatePickerOpen(false);
+                          if (v === "paid") {
+                            setPaidDatePickerOpen(true);
+                          } else {
+                            setPaidDatePickerOpen(false);
+                          }
                         }}
                       >
                         <SelectTrigger>
@@ -990,6 +993,23 @@ export function InvoiceDetailsDialog({
                           Selected: {format(editingPaidDate, "MMMM d, yyyy")}
                         </p>
                       )}
+                    </div>
+                  )}
+
+                  {/* Smart status info banners */}
+                  {paymentStatus === "paid" && (
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30 p-3">
+                      <p className="text-sm text-emerald-700 dark:text-emerald-400">
+                        <Check className="h-4 w-4 inline mr-1" />
+                        Amount paid will be set to <strong>{formatCurrency(invoice.total_amount > 0 ? invoice.total_amount : (invoice.subtotal + (invoice.tax_amount || 0) - (invoice.discount_amount || 0)))}</strong> (full invoice total)
+                      </p>
+                    </div>
+                  )}
+                  {paymentStatus === "pending" && invoice.payment_status !== "pending" && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30 p-3">
+                      <p className="text-sm text-amber-700 dark:text-amber-400">
+                        Amount paid will be reset to {formatCurrency(0)}
+                      </p>
                     </div>
                   )}
 
