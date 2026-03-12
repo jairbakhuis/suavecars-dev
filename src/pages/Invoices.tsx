@@ -58,6 +58,7 @@ import { toast } from "sonner";
 import { useCurrency } from "@/hooks/use-currency";
 import { ExportInvoicesDialog } from "@/components/invoices/ExportInvoicesDialog";
 import { useSettings } from "@/hooks/use-settings";
+import { useBusinessSettings } from "@/hooks/use-settings";
 import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { getExportStatus, ExportStatus } from "@/lib/export/export-hash";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
