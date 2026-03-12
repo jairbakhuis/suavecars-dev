@@ -184,7 +184,27 @@ export function DashboardReservations({
     { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const, sortable: true },
     { header: t("reservations.client"), sortable: true, sortFn: clientSortFn, cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-" },
     { header: t("reservations.vehicle"), sortable: true, sortFn: vehicleSortFn, cell: (row: Reservation) => row.vehicles?.car_models ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model} (${row.vehicles.license_plate})` : "-" },
-    { header: t("common.status"), sortable: true, sortFn: statusSortFn, cell: (row: Reservation) => <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge> },
+    { header: t("common.status"), sortable: true, sortFn: statusSortFn, cell: (row: Reservation) => {
+      const risk = riskScores.get(row.id);
+      return (
+        <div className="flex items-center gap-2">
+          <StatusBadge variant={row.status}>{t(`reservations.status.${row.status}`)}</StatusBadge>
+          {risk && !risk.dismissed && (
+            <RiskBadge
+              level={risk.level}
+              reasons={risk.reasons}
+              reservationId={row.id}
+              onDismiss={() => user && dismissRisk.mutate({
+                reservationId: row.id,
+                riskLevel: risk.level,
+                reasons: risk.reasons,
+                userId: user.id,
+              })}
+            />
+          )}
+        </div>
+      );
+    }},
     {
       header: t("common.actions", "Actions"),
       cell: (row: Reservation) => {
