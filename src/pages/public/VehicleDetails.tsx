@@ -99,8 +99,21 @@ export default function VehicleDetails() {
   const gracePeriodHours = parseFloat(getSetting("grace_period_hours", "0"));
   const days = dateRange?.from && dateRange?.to ? calculateRentalDays(combineDateAndTime(dateRange.from, pickupTime), combineDateAndTime(dateRange.to, returnTime), gracePeriodHours) : 0;
 
+  // For same-day bookings, validate return time is at least 1 hour after pickup
+  const isSameDayBooking = dateRange?.from && dateRange?.to && isSameDay(dateRange.from, dateRange.to);
+  const sameDayTimeValid = (() => {
+    if (!isSameDayBooking) return true;
+    const [pH, pM] = pickupTime.split(":").map(Number);
+    const [rH, rM] = returnTime.split(":").map(Number);
+    return (rH * 60 + rM) - (pH * 60 + pM) >= 60;
+  })();
+
   const handleBookNow = () => {
     if (!availability?.availableVehicleId || !dateRange?.from || !dateRange?.to) return;
+    if (!sameDayTimeValid) {
+      toast.error("For same-day rentals, the return time must be at least 1 hour after pickup time.");
+      return;
+    }
     const params = new URLSearchParams();
     params.set("vehicleId", availability.availableVehicleId);
     params.set("modelId", id!);
