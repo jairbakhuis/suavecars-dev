@@ -888,7 +888,7 @@ const Invoices = () => {
         <div className="grid gap-4 py-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label>Subtotal {ratesIncludeTax ? "(pre-tax)" : ""}</Label>
+              <Label>Subtotal {ratesIncludeTax ? "(tax-incl.)" : ""}</Label>
               <Input
                 type="number"
                 value={form.subtotal}
