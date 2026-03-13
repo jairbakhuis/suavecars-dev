@@ -162,6 +162,67 @@ async function fetchWithRetry(
   throw lastError || new Error("Max retries exceeded");
 }
 
+async function deleteZohoInvoicePayments(
+  booksBaseUrl: string,
+  orgParam: string,
+  zohoHeaders: Record<string, string>,
+  zohoInvoiceId: string
+): Promise<{ removed: number; total: number; errors: string[] }> {
+  const errors: string[] = [];
+
+  const listResp = await fetchWithRetry(
+    `${booksBaseUrl}/v3/invoices/${zohoInvoiceId}/payments?${orgParam}`,
+    { method: "GET", headers: zohoHeaders }
+  );
+
+  let listData: any = {};
+  try {
+    listData = await listResp.json();
+  } catch {
+    listData = {};
+  }
+
+  if (!listResp.ok || listData.code !== 0) {
+    return {
+      removed: 0,
+      total: 0,
+      errors: [listData.message || `Failed to fetch invoice payments (HTTP ${listResp.status})`],
+    };
+  }
+
+  const payments = Array.isArray(listData.payments) ? listData.payments : [];
+  let removed = 0;
+
+  for (const payment of payments) {
+    const paymentId = payment?.payment_id;
+    if (!paymentId) continue;
+
+    try {
+      const delResp = await fetchWithRetry(
+        `${booksBaseUrl}/v3/invoices/${zohoInvoiceId}/payments/${paymentId}?${orgParam}`,
+        { method: "DELETE", headers: zohoHeaders }
+      );
+
+      let delData: any = {};
+      try {
+        delData = await delResp.json();
+      } catch {
+        delData = {};
+      }
+
+      if (delResp.ok && delData.code === 0) {
+        removed += 1;
+      } else {
+        errors.push(delData.message || `Failed to delete payment ${paymentId} (HTTP ${delResp.status})`);
+      }
+    } catch (err) {
+      errors.push(`Failed to delete payment ${paymentId}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  return { removed, total: payments.length, errors };
+}
+
 /**
  * Zoho Sync Invoice Edge Function
  *
