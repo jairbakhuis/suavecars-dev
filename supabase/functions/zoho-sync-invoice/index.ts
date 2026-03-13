@@ -360,15 +360,16 @@ Deno.serve(async (req) => {
     // Step 3: Record payment if invoice is paid
     if (invoice.payment_status === "paid" && invoice.amount_paid && invoice.amount_paid > 0) {
       try {
+        const convertedAmountPaid = Math.round(invoice.amount_paid * conversionRate * 100) / 100;
         const paymentPayload = {
           customer_id: zohoContactId,
           payment_mode: mapPaymentMode(invoice.payment_method),
-          amount: invoice.amount_paid,
+          amount: convertedAmountPaid,
           date: invoice.paid_date || invoice.paid_at?.split("T")[0] || new Date().toISOString().split("T")[0],
           invoices: [
             {
               invoice_id: zohoInvoiceId,
-              amount_applied: invoice.amount_paid,
+              amount_applied: convertedAmountPaid,
             },
           ],
         };
