@@ -483,9 +483,13 @@ const Invoices = () => {
   };
 
   // Count invoices missing tax for the recalculate button
-  const invoicesMissingTax = invoices.filter(
-    (i) => i.invoice_type !== "settlement" && (!i.tax_amount || i.tax_amount === 0) && i.total_amount > 0
-  );
+  const invoicesMissingTax = invoices.filter((i) => {
+    if (Number(i.tax_amount || 0) > 0) return false;
+    if (i.invoice_type === "settlement") {
+      return Number(i.subtotal || 0) > 0;
+    }
+    return Number(i.total_amount || 0) > 0;
+  });
 
   const handleRecalculateTax = async () => {
     if (taxRate <= 0) {
@@ -504,29 +508,37 @@ const Invoices = () => {
 
     for (const invoice of invoicesMissingTax) {
       try {
-        // For tax-inclusive: total stays the same, we extract tax from it
-        // For tax-exclusive: the original total was really a subtotal, tax should be added
-        // Since these invoices were created WITHOUT tax, the total_amount IS the subtotal
-        // So we treat the existing total_amount as the base (subtotal) and apply tax
+        // Settlement invoices can have total_amount = 0 (deposit fully covered),
+        // so use subtotal as the source amount in that case.
+        const sourceAmount = invoice.invoice_type === "settlement"
+          ? Number(invoice.subtotal || 0)
+          : Number(invoice.total_amount || 0);
+
+        if (sourceAmount <= 0) {
+          failed++;
+          continue;
+        }
+
         if (ratesIncludeTax) {
-          // Rates include tax: the total_amount already includes tax, we just extract/split it
-          const result = calculateTax(invoice.total_amount, taxRate, true);
+          // Inclusive: source amount already includes tax → extract it.
+          const result = calculateTax(sourceAmount, taxRate, true);
           await updateInvoice.mutateAsync({
             id: invoice.id,
             subtotal: result.subtotal,
             tax_amount: result.taxAmount,
-            // total_amount stays the same since tax was already included in the price
+            ...(invoice.invoice_type !== "settlement" ? { total_amount: sourceAmount } : {}),
           });
         } else {
-          // Rates exclude tax: total_amount was just the subtotal, add tax on top
-          const result = calculateTax(invoice.total_amount, taxRate, false);
+          // Exclusive: source amount is pre-tax → add tax on top.
+          const result = calculateTax(sourceAmount, taxRate, false);
           await updateInvoice.mutateAsync({
             id: invoice.id,
-            subtotal: invoice.total_amount,
+            subtotal: sourceAmount,
             tax_amount: result.taxAmount,
-            total_amount: result.total,
+            ...(invoice.invoice_type !== "settlement" ? { total_amount: result.total } : {}),
           });
         }
+
         updated++;
       } catch (err) {
         console.error(`Failed to recalculate tax for invoice ${invoice.invoice_number}:`, err);
