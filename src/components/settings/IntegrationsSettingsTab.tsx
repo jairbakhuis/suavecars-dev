@@ -91,9 +91,58 @@ export function IntegrationsSettingsTab() {
   const [disconnecting, setDisconnecting] = useState(false);
   const [showDisconnectDialog, setShowDisconnectDialog] = useState(false);
   const [selectedRegion, setSelectedRegion] = useState("com");
+  const [zohoTaxName, setZohoTaxName] = useState("");
+  const [savingTaxName, setSavingTaxName] = useState(false);
 
   const testConnection = useTestZohoConnection();
   const bulkSync = useBulkSyncToZoho();
+
+  // Fetch Zoho tax name setting
+  useEffect(() => {
+    if (!tenantId) return;
+    supabase
+      .from("business_settings")
+      .select("value")
+      .eq("tenant_id", tenantId)
+      .eq("key", "zoho_tax_name")
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.value) setZohoTaxName(data.value);
+      });
+  }, [tenantId]);
+
+  const handleSaveZohoTaxName = async () => {
+    if (!tenantId) return;
+    setSavingTaxName(true);
+    try {
+      const { data: existing } = await supabase
+        .from("business_settings")
+        .select("id")
+        .eq("tenant_id", tenantId)
+        .eq("key", "zoho_tax_name")
+        .maybeSingle();
+
+      if (existing) {
+        await supabase
+          .from("business_settings")
+          .update({ value: zohoTaxName.trim() })
+          .eq("id", existing.id);
+      } else {
+        await supabase.from("business_settings").insert({
+          tenant_id: tenantId,
+          key: "zoho_tax_name",
+          value: zohoTaxName.trim(),
+          label: "Zoho Tax Name",
+          description: "Tax name as configured in Zoho Books (e.g. OB 7%)",
+        });
+      }
+      toast.success("Zoho tax name saved");
+    } catch {
+      toast.error("Failed to save Zoho tax name");
+    } finally {
+      setSavingTaxName(false);
+    }
+  };
 
   const fetchStatus = useCallback(async () => {
     if (!tenantId) return;
