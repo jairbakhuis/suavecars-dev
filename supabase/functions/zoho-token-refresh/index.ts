@@ -150,10 +150,10 @@ Deno.serve(async (req) => {
     const region = tenant.zoho_region || "com";
     const booksBase =
       region === "eu"
-        ? "https://books.zoho.eu"
+        ? "https://www.zohoapis.eu"
         : region === "in"
-          ? "https://books.zoho.in"
-          : "https://books.zoho.com";
+          ? "https://www.zohoapis.in"
+          : "https://www.zohoapis.com";
 
     let accessToken = tenant.zoho_access_token;
 
