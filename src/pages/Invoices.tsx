@@ -270,16 +270,33 @@ const Invoices = () => {
   const handleReservationSelect = (resId: string) => {
     const reservation = reservations.find((r) => r.id === resId);
     if (reservation) {
+      // For inclusive mode: reservation.total_amount includes tax
+      // Extract pre-tax subtotal and tax from it
+      const rawAmount = form.invoice_type === "rental" ? reservation.total_amount : 0;
+      let subtotal = rawAmount;
+      let tax = 0;
+      if (taxRate > 0 && rawAmount > 0) {
+        if (ratesIncludeTax) {
+          // Extract tax from inclusive amount
+          tax = Math.round(rawAmount * taxRate / (100 + taxRate) * 100) / 100;
+          subtotal = Math.round((rawAmount - tax) * 100) / 100;
+        } else {
+          // Add tax on top
+          subtotal = rawAmount;
+          tax = Math.round(rawAmount * taxRate / 100 * 100) / 100;
+        }
+      }
       setForm({
         ...form,
         reservation_id: resId,
         client_id: reservation.client_id,
-        subtotal: form.invoice_type === "rental" ? reservation.total_amount : 0,
+        subtotal,
+        tax_amount: tax,
       });
       // Pre-populate line items for rental
       if (form.invoice_type === "rental") {
         setLineItems([
-          { id: crypto.randomUUID(), description: "Rental fee", amount: reservation.total_amount },
+          { id: crypto.randomUUID(), description: "Rental fee", amount: subtotal },
         ]);
       } else {
         setLineItems([{ id: crypto.randomUUID(), description: "", amount: 0 }]);
@@ -430,6 +447,12 @@ const Invoices = () => {
   // Count invoices missing tax for the recalculate button
   const taxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
   const ratesIncludeTax = businessSettings.find((s) => s.key === "rates_include_tax")?.value === "true";
+
+  // Auto-calculate tax from pre-tax subtotal
+  const autoCalcTax = useCallback((subtotal: number): number => {
+    if (taxRate <= 0) return 0;
+    return Math.round(subtotal * taxRate / 100 * 100) / 100;
+  }, [taxRate]);
   const invoicesMissingTax = invoices.filter(
     (i) => i.invoice_type !== "settlement" && (!i.tax_amount || i.tax_amount === 0) && i.total_amount > 0
   );
@@ -790,22 +813,27 @@ const Invoices = () => {
         <div className="grid gap-4 py-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label>Subtotal</Label>
+              <Label>Subtotal {ratesIncludeTax ? "(pre-tax)" : ""}</Label>
               <Input
                 type="number"
                 value={form.subtotal}
-                onChange={(e) =>
-                  setForm({ ...form, subtotal: parseFloat(e.target.value) })
-                }
+                onChange={(e) => {
+                  const newSubtotal = parseFloat(e.target.value) || 0;
+                  const newTax = autoCalcTax(newSubtotal);
+                  setForm({ ...form, subtotal: newSubtotal, tax_amount: newTax });
+                }}
               />
+              {ratesIncludeTax && taxRate > 0 && (
+                <p className="text-xs text-muted-foreground">Tax-inclusive pricing ({taxRate}%). Tax is extracted automatically.</p>
+              )}
             </div>
             <div className="space-y-2">
-              <Label>Tax</Label>
+              <Label>Tax {taxRate > 0 ? `(${taxRate}%)` : ""}</Label>
               <Input
                 type="number"
                 value={form.tax_amount}
                 onChange={(e) =>
-                  setForm({ ...form, tax_amount: parseFloat(e.target.value) })
+                  setForm({ ...form, tax_amount: parseFloat(e.target.value) || 0 })
                 }
               />
             </div>
@@ -815,7 +843,7 @@ const Invoices = () => {
                 type="number"
                 value={form.discount_amount}
                 onChange={(e) =>
-                  setForm({ ...form, discount_amount: parseFloat(e.target.value) })
+                  setForm({ ...form, discount_amount: parseFloat(e.target.value) || 0 })
                 }
               />
             </div>
