@@ -55,9 +55,11 @@ function parseLineItems(
 ): Array<{ name: string; description: string; rate: number; quantity: number }> {
   const items: Array<{ name: string; description: string; rate: number; quantity: number }> = [];
 
-  // Try to parse from notes (semicolon-separated line items)
+  // Try to parse from notes (semicolon-separated line items on the first line)
   if (invoice.notes) {
-    const parts = invoice.notes.split(";").map((s: string) => s.trim()).filter(Boolean);
+    // Use only the first line (before any newline or "---" separator) for parsing
+    const firstLine = invoice.notes.split("\n")[0].split("---")[0].trim();
+    const parts = firstLine.split(";").map((s: string) => s.trim()).filter(Boolean);
     for (const part of parts) {
       const colonIdx = part.lastIndexOf(":");
       if (colonIdx > 0) {
@@ -255,7 +257,7 @@ Deno.serve(async (req) => {
       .from("business_settings")
       .select("key, value")
       .eq("tenant_id", tenantId)
-      .in("key", ["currency", "dual_currency_enabled", "dual_currency_code", `exchange_rate_${zohoExportCurrency}`, "zoho_tax_name"]);
+      .in("key", ["currency", "dual_currency_enabled", "dual_currency_code", `exchange_rate_${zohoExportCurrency}`, "zoho_tax_name", "rates_include_tax"]);
 
     const tenantBaseCurrency = bizSettings?.find((s: any) => s.key === "currency")?.value || "EUR";
     const dualEnabled = bizSettings?.find((s: any) => s.key === "dual_currency_enabled")?.value === "true";
@@ -367,18 +369,67 @@ Deno.serve(async (req) => {
       zohoTaxId = matchedTax.tax_id;
     }
 
-    // Always send subtotal (pre-tax) as line item rates — Zoho calculates tax on top
-    const lineItems = parseLineItems(invoice).map((item) => {
+    // Determine if this is a settlement invoice and if rates include tax
+    const isSettlement = invoice.invoice_type === "settlement";
+    const ratesIncludeTax = bizSettings?.find((s: any) => s.key === "rates_include_tax")?.value === "true";
+    const invoiceTaxAmount = Number(invoice.tax_amount || 0);
+
+    // For settlements: use subtotal (gross charges) as the Zoho invoice total,
+    // NOT total_amount (which is net after deposit deduction).
+    // The deposit_applied will be recorded as a separate payment.
+    const effectiveInvoice = isSettlement
+      ? {
+          ...invoice,
+          // Override total_amount to gross charges so Zoho sees the full income
+          total_amount: Number(invoice.subtotal || 0),
+          // Settlements have no tax — charges are gross amounts
+          tax_amount: 0,
+        }
+      : invoice;
+
+    // Build line items — for settlements, skip tax; for regular invoices, apply tax
+    const lineItems = parseLineItems(effectiveInvoice).map((item) => {
       const mapped: Record<string, unknown> = {
         ...item,
         rate: Math.round(item.rate * conversionRate * 100) / 100,
       };
-      // Only apply tax to positive line items (not discounts)
-      if (zohoTaxId && item.rate > 0) {
+      // Only apply tax to positive line items on non-settlement invoices that have tax
+      if (zohoTaxId && item.rate > 0 && !isSettlement && invoiceTaxAmount > 0) {
         mapped.tax_id = zohoTaxId;
       }
       return mapped;
     });
+
+    // For tax-inclusive tenants with actual tax, send is_inclusive_tax: true
+    // so Zoho knows the line item rates already include tax.
+    // For settlements (no tax) or tax-exclusive tenants, use false.
+    const isInclusiveTax = !isSettlement && ratesIncludeTax && invoiceTaxAmount > 0;
+
+    // When tax-inclusive, line item rates should be the tax-included amounts
+    // Recalculate line items for inclusive: use total_amount instead of pre-tax subtotal
+    let finalLineItems = lineItems;
+    if (isInclusiveTax) {
+      // For inclusive tax, send the total (tax-included) amounts as line item rates
+      // parseLineItems already derived pre-tax rates; we need to scale them up
+      const totalAmt = Number(invoice.total_amount || 0);
+      const discountAmt = Number(invoice.discount_amount || 0);
+      const preTaxBase = totalAmt + discountAmt - invoiceTaxAmount;
+      const taxInclusiveTotal = totalAmt + discountAmt; // total before discount removal
+
+      if (preTaxBase > 0) {
+        const inclusiveScale = taxInclusiveTotal / preTaxBase;
+        finalLineItems = lineItems.map((item: any) => {
+          if (item.rate > 0) {
+            return { ...item, rate: Math.round(item.rate * inclusiveScale * 100) / 100 };
+          }
+          // Scale discount line too
+          if (item.rate < 0) {
+            return { ...item, rate: Math.round(item.rate * inclusiveScale * 100) / 100 };
+          }
+          return item;
+        });
+      }
+    }
 
     const invoicePayload: Record<string, unknown> = {
       customer_id: zohoContactId,
@@ -386,11 +437,10 @@ Deno.serve(async (req) => {
       currency_code: zohoExportCurrency,
       date: invoice.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
       due_date: invoice.due_date || undefined,
-      line_items: lineItems,
+      line_items: finalLineItems,
       notes: invoice.notes || undefined,
       reference_number: invoice.invoice_number,
-      // Always exclusive: we send subtotal, Zoho adds tax on top
-      is_inclusive_tax: false,
+      is_inclusive_tax: isInclusiveTax,
     };
 
 
@@ -545,38 +595,64 @@ Deno.serve(async (req) => {
       // Non-fatal
     }
 
-    // Step 3: Record payment if invoice is paid
-    if (invoice.payment_status === "paid" && invoice.amount_paid && invoice.amount_paid > 0) {
-      // Use the Zoho invoice balance to avoid "amount exceeds balance" errors
-      const convertedAmountPaid = Math.round(invoice.amount_paid * conversionRate * 100) / 100;
+    // Step 3: Record payments
+    // For settlements: record deposit_applied as a payment (deposit withheld = income)
+    // For all invoices: record amount_paid as payment if paid
+    const paymentsToRecord: Array<{ amount: number; mode: string; date: string; description?: string }> = [];
+
+    if (isSettlement && invoice.deposit_applied && invoice.deposit_applied > 0) {
+      // Deposit applied to charges counts as income/payment
+      paymentsToRecord.push({
+        amount: Math.round(Number(invoice.deposit_applied) * conversionRate * 100) / 100,
+        mode: "cash", // deposit is typically held in cash
+        date: invoice.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
+        description: "Security deposit applied to charges",
+      });
+    }
+
+    if (invoice.amount_paid && invoice.amount_paid > 0) {
+      paymentsToRecord.push({
+        amount: Math.round(Number(invoice.amount_paid) * conversionRate * 100) / 100,
+        mode: mapPaymentMode(invoice.payment_method),
+        date: invoice.paid_date || invoice.paid_at?.split("T")[0] || new Date().toISOString().split("T")[0],
+      });
+    }
+
+    for (const pmt of paymentsToRecord) {
+      // Refresh balance before each payment
+      try {
+        const balResp = await fetchWithRetry(
+          `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}`,
+          { method: "GET", headers: zohoHeaders }
+        );
+        const balData = await balResp.json();
+        if (balResp.ok && balData.code === 0) {
+          zohoBalance = balData.invoice?.balance != null ? Number(balData.invoice.balance) : null;
+        }
+      } catch { /* non-fatal */ }
+
       const paymentAmount = zohoBalance != null
-        ? Math.max(0, Math.min(convertedAmountPaid, zohoBalance))
-        : convertedAmountPaid;
+        ? Math.max(0, Math.min(pmt.amount, zohoBalance))
+        : pmt.amount;
 
       if (paymentAmount <= 0) {
         console.log("Zoho invoice balance is 0 — payment already recorded, skipping");
-      } else {
+        continue;
+      }
+
       try {
-        const paymentPayload = {
+        const paymentPayload: Record<string, unknown> = {
           customer_id: zohoContactId,
-          payment_mode: mapPaymentMode(invoice.payment_method),
+          payment_mode: pmt.mode,
           amount: paymentAmount,
-          date: invoice.paid_date || invoice.paid_at?.split("T")[0] || new Date().toISOString().split("T")[0],
-          invoices: [
-            {
-              invoice_id: zohoInvoiceId,
-              amount_applied: paymentAmount,
-            },
-          ],
+          date: pmt.date,
+          invoices: [{ invoice_id: zohoInvoiceId, amount_applied: paymentAmount }],
         };
+        if (pmt.description) paymentPayload.description = pmt.description;
 
         const payResp = await fetchWithRetry(
           `${books_base_url}/v3/customerpayments?${orgParam}`,
-          {
-            method: "POST",
-            headers: zohoHeaders,
-            body: JSON.stringify(paymentPayload),
-          }
+          { method: "POST", headers: zohoHeaders, body: JSON.stringify(paymentPayload) }
         );
         const payData = await payResp.json();
         if (!payResp.ok || payData.code !== 0) {
@@ -585,7 +661,6 @@ Deno.serve(async (req) => {
       } catch (payErr) {
         console.warn("Payment recording error (non-fatal):", payErr);
       }
-      } // end if paymentAmount > 0
     }
 
     // Update invoice with sync status
