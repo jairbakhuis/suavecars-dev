@@ -32,6 +32,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useTestZohoConnection, useBulkSyncToZoho } from "@/hooks/use-zoho-sync";
 import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import {
   CheckCircle2,
   XCircle,
