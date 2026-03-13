@@ -410,20 +410,20 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
                 </div>
               ))}
               <Separator />
-              {(discountAmount > 0 || state.appliedCoupon?.valid) && (
+              {totalDiscount > 0 && (
                 <div className="flex justify-between text-green-600 dark:text-green-400">
                   <span>
                     Discount
                     {state.appliedCoupon?.valid && ` (${state.appliedCoupon.coupon_code})`}
                   </span>
-                  <span>-${((discountAmount) + (state.appliedCoupon?.discount_amount || 0)).toFixed(2)}</span>
+                  <span>-${totalDiscount.toFixed(2)}</span>
                 </div>
               )}
-              {(taxRate > 0 || discountAmount > 0 || state.appliedCoupon?.valid) ? (
+              {(taxRate > 0 || totalDiscount > 0) ? (
                 <>
                   <div className="flex justify-between">
                     <span>Subtotal</span>
-                    <span>${(subtotal - (state.appliedCoupon?.discount_amount || 0)).toFixed(2)}</span>
+                    <span>${subtotal.toFixed(2)}</span>
                   </div>
                   {taxRate > 0 && (
                     <div className="flex justify-between text-muted-foreground">
@@ -433,7 +433,7 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
                   )}
                   <div className="flex justify-between text-lg font-bold">
                     <span>TOTAL</span>
-                    <span>${(grandTotal - (state.appliedCoupon?.discount_amount || 0)).toFixed(2)}</span>
+                    <span>${grandTotal.toFixed(2)}</span>
                   </div>
                 </>
               ) : (
