@@ -70,11 +70,15 @@ function parseLineItems(
     }
   }
 
-  // If notes-parsed items don't match subtotal, normalize them proportionally
+  // If notes-parsed items don't match pre-tax subtotal, normalize them proportionally
+  // Use total - tax + discount as the target to be resilient against subtotal storage bugs
   if (items.length > 0) {
     const round2 = (n: number) => Math.round(n * 100) / 100;
     const positiveSum = items.filter((i) => i.rate > 0).reduce((sum, i) => sum + i.rate, 0);
-    const targetSubtotal = Number(invoice.subtotal || 0);
+    const totalAmt = Number(invoice.total_amount || 0);
+    const taxAmt = Number(invoice.tax_amount || 0);
+    const discountAmt = Number(invoice.discount_amount || 0);
+    const targetSubtotal = round2(totalAmt + discountAmt - taxAmt);
 
     if (positiveSum > 0 && targetSubtotal > 0 && Math.abs(positiveSum - targetSubtotal) > 0.01) {
       const scale = targetSubtotal / positiveSum;
@@ -92,12 +96,19 @@ function parseLineItems(
     }
   }
 
-  // Fallback: single line item with subtotal
+  // Fallback: single line item with pre-tax amount
+  // Always derive pre-tax base from total_amount - tax_amount to be resilient
+  // against cases where subtotal was stored incorrectly (e.g. including tax)
   if (items.length === 0) {
+    const totalAmt = Number(invoice.total_amount || 0);
+    const taxAmt = Number(invoice.tax_amount || 0);
+    const discountAmt = Number(invoice.discount_amount || 0);
+    // Pre-tax, pre-discount base: total + discount - tax
+    const preTaxBase = totalAmt + discountAmt - taxAmt;
     items.push({
       name: `Invoice ${invoice.invoice_number}`,
       description: `${invoice.invoice_type} invoice`,
-      rate: Number(invoice.subtotal || invoice.total_amount || 0),
+      rate: Math.round(preTaxBase * 100) / 100,
       quantity: 1,
     });
   }

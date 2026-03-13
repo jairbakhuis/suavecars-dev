@@ -158,6 +158,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
       subtotal,
       taxRate,
       taxAmount,
+      taxResult,
       grandTotal 
     };
   };
@@ -194,7 +195,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
   const handleCreateReservationAndContract = async () => {
     setIsSubmitting(true);
     try {
-      const { dailyRate, grandTotal, pickupFee, dropoffFee, subtotal, taxRate, taxAmount, discountAmount } = calculateTotals();
+      const { dailyRate, grandTotal, pickupFee, dropoffFee, subtotal, taxRate, taxAmount, taxResult, discountAmount } = calculateTotals();
 
       // Calculate coupon discount
       const couponDiscountAmount = state.appliedCoupon?.valid ? (state.appliedCoupon.discount_amount || 0) : 0;
@@ -322,10 +323,15 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
       }
       const discountLabel = discountLabels.length > 0 ? discountLabels.join("; ") : null;
       
+      // For the invoice subtotal, use the pre-tax amount from calculateTax
+      // The taxResult.subtotal is already the pre-tax base (works for both inclusive and exclusive)
+      // Add back discountAmount since discount is stored separately on the invoice
+      const preTaxPreDiscount = Math.round((taxResult.subtotal + discountAmount + couponDiscountAmount) * 100) / 100;
+      
       const invoice = await createInvoice.mutateAsync({
         reservation_id: reservation.id,
         client_id: state.client_id,
-        subtotal: subtotal + discountAmount, // Store pre-discount subtotal
+        subtotal: preTaxPreDiscount,
         tax_amount: taxAmount,
         discount_amount: totalDiscount > 0 ? totalDiscount : null,
         total_amount: finalTotal,
