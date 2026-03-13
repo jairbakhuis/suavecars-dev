@@ -493,11 +493,12 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         total_amount: newGrandTotal,
       });
 
-      // Update invoice
+      // Update invoice — store pre-tax subtotal (consistent with Wizard creation)
       if (rentalInvoice) {
+        const preTaxSubtotal = Math.round((newTaxResult.subtotal + newDiscountAmount) * 100) / 100;
         await updateInvoice.mutateAsync({
           id: rentalInvoice.id,
-          subtotal: subtotalBeforeDiscount,
+          subtotal: preTaxSubtotal,
           discount_amount: newDiscountAmount > 0 ? newDiscountAmount : null,
           tax_amount: newTaxResult.taxAmount,
           total_amount: newGrandTotal,
