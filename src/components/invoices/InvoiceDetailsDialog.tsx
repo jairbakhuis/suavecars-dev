@@ -628,6 +628,11 @@ export function InvoiceDetailsDialog({
                         ? `Sync failed${invoice.zoho_sync_error ? `: ${invoice.zoho_sync_error}` : ""}`
                         : "Pending sync"}
                   </span>
+                  {invoice.zoho_sync_status === "synced" && (invoice as any).zoho_invoice_number && (
+                    <Badge variant="outline" className="ml-2 font-mono text-xs">
+                      Zoho #{(invoice as any).zoho_invoice_number}
+                    </Badge>
+                  )}
                 </div>
                 {invoice.zoho_sync_status === "failed" && (
                   <Button
