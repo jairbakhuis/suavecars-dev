@@ -6,10 +6,47 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+const MAX_RETRIES = 3;
+
+/**
+ * Retries a fetch call up to maxRetries times on failure.
+ */
+async function fetchWithRetry(
+  url: string,
+  options: RequestInit,
+  maxRetries: number = MAX_RETRIES
+): Promise<Response> {
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      const resp = await fetch(url, options);
+      if (resp.ok || (resp.status >= 400 && resp.status < 500 && resp.status !== 429)) {
+        return resp;
+      }
+      if (attempt < maxRetries - 1) {
+        const delay = Math.min(1000 * Math.pow(2, attempt), 5000);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        continue;
+      }
+      return resp;
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxRetries - 1) {
+        const delay = Math.min(1000 * Math.pow(2, attempt), 5000);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+    }
+  }
+  throw lastError || new Error("Max retries exceeded");
+}
+
 /**
  * Zoho Sync Contact Edge Function
  *
  * Syncs a single client to Zoho Books as a contact.
+ * - If zoho_contact_id exists, updates the contact details
+ * - If not, searches by email first, then creates new
+ *
  * POST body: { tenantId, clientId }
  */
 Deno.serve(async (req) => {
@@ -95,7 +132,7 @@ Deno.serve(async (req) => {
 
     if (zohoContactId) {
       // Update existing contact
-      const updateResp = await fetch(
+      const updateResp = await fetchWithRetry(
         `${books_base_url}/api/v3/contacts/${zohoContactId}?${orgParam}`,
         {
           method: "PUT",
@@ -113,17 +150,17 @@ Deno.serve(async (req) => {
         );
       }
     } else {
-      // Search by email first
+      // Search by email first for deduplication
       if (client.email) {
-        const searchResp = await fetch(
+        const searchResp = await fetchWithRetry(
           `${books_base_url}/api/v3/contacts?${orgParam}&email=${encodeURIComponent(client.email)}`,
           { headers: zohoHeaders }
         );
         const searchData = await searchResp.json();
         if (searchData.contacts?.length > 0) {
           zohoContactId = searchData.contacts[0].contact_id;
-          // Update it
-          await fetch(
+          // Update the found contact
+          await fetchWithRetry(
             `${books_base_url}/api/v3/contacts/${zohoContactId}?${orgParam}`,
             {
               method: "PUT",
@@ -135,8 +172,8 @@ Deno.serve(async (req) => {
       }
 
       if (!zohoContactId) {
-        // Create new
-        const createResp = await fetch(
+        // Create new contact
+        const createResp = await fetchWithRetry(
           `${books_base_url}/api/v3/contacts?${orgParam}`,
           {
             method: "POST",

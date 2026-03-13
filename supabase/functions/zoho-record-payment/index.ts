@@ -1,0 +1,225 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+};
+
+/**
+ * Maps SuaveCars payment methods to Zoho Books payment modes.
+ */
+function mapPaymentMode(method: string | null): string {
+  if (!method) return "cash";
+  const lower = method.toLowerCase().trim();
+  if (lower.includes("credit") || lower.includes("card") || lower.includes("pin")) return "creditcard";
+  if (lower.includes("bank") || lower.includes("transfer") || lower.includes("wire")) return "bank_transfer";
+  if (lower.includes("check") || lower.includes("cheque")) return "check";
+  if (lower.includes("paypal")) return "paypal";
+  if (lower.includes("stripe")) return "stripe";
+  return "cash";
+}
+
+/**
+ * Zoho Record Payment Edge Function
+ *
+ * Records a customer payment in Zoho Books for a paid invoice.
+ * If the invoice doesn't have a zoho_invoice_id, it first syncs the invoice.
+ *
+ * POST body: { tenantId, invoiceId }
+ */
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const body = await req.json();
+    const { tenantId, invoiceId } = body;
+
+    if (!tenantId || !invoiceId) {
+      return new Response(
+        JSON.stringify({ error: "tenantId and invoiceId are required" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const adminClient = createClient(
+      supabaseUrl,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+    );
+
+    // Fetch invoice
+    const { data: invoice, error: invErr } = await adminClient
+      .from("invoices")
+      .select("*, clients(*)")
+      .eq("id", invoiceId)
+      .single();
+
+    if (invErr || !invoice) {
+      return new Response(
+        JSON.stringify({ error: "Invoice not found" }),
+        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Only record payment if invoice is paid
+    if (invoice.payment_status !== "paid" || !invoice.amount_paid || invoice.amount_paid <= 0) {
+      return new Response(
+        JSON.stringify({ error: "Invoice is not paid or has no amount_paid" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // If no zoho_invoice_id, sync the invoice first
+    let zohoInvoiceId = invoice.zoho_invoice_id;
+    if (!zohoInvoiceId) {
+      console.log("No zoho_invoice_id found, syncing invoice first...");
+      const syncResp = await fetch(`${supabaseUrl}/functions/v1/zoho-sync-invoice`, {
+        method: "POST",
+        headers: {
+          Authorization: authHeader,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ tenantId, invoiceId }),
+      });
+      const syncData = await syncResp.json();
+
+      if (!syncResp.ok || syncData.error) {
+        await updateSyncStatus(adminClient, invoiceId, "failed", syncData.error || "Failed to sync invoice before recording payment");
+        return new Response(
+          JSON.stringify({ error: "Failed to sync invoice to Zoho before recording payment", details: syncData }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      zohoInvoiceId = syncData.zoho_invoice_id;
+    }
+
+    if (!zohoInvoiceId) {
+      await updateSyncStatus(adminClient, invoiceId, "failed", "No Zoho invoice ID available after sync");
+      return new Response(
+        JSON.stringify({ error: "No Zoho invoice ID available" }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Get valid Zoho token
+    const tokenResp = await fetch(`${supabaseUrl}/functions/v1/zoho-token-refresh`, {
+      method: "POST",
+      headers: {
+        Authorization: authHeader,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ tenantId }),
+    });
+    const tokenData = await tokenResp.json();
+
+    if (!tokenResp.ok || tokenData.error) {
+      await updateSyncStatus(adminClient, invoiceId, "failed", tokenData.error || "Token refresh failed");
+      return new Response(JSON.stringify(tokenData), {
+        status: tokenResp.status,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { access_token, organization_id, books_base_url } = tokenData;
+
+    const zohoHeaders = {
+      Authorization: `Zoho-oauthtoken ${access_token}`,
+      "Content-Type": "application/json",
+    };
+    const orgParam = `organization_id=${organization_id}`;
+
+    // Get zoho_contact_id
+    const client = invoice.clients;
+    const zohoContactId = client?.zoho_contact_id;
+
+    if (!zohoContactId) {
+      await updateSyncStatus(adminClient, invoiceId, "failed", "Client has no Zoho contact ID");
+      return new Response(
+        JSON.stringify({ error: "Client has no Zoho contact ID. Sync the contact first." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Record payment
+    const paymentPayload = {
+      customer_id: zohoContactId,
+      payment_mode: mapPaymentMode(invoice.payment_method),
+      amount: invoice.amount_paid,
+      date: invoice.paid_date || invoice.paid_at?.split("T")[0] || new Date().toISOString().split("T")[0],
+      invoices: [
+        {
+          invoice_id: zohoInvoiceId,
+          amount_applied: invoice.amount_paid,
+        },
+      ],
+    };
+
+    const payResp = await fetch(
+      `${books_base_url}/api/v3/customerpayments?${orgParam}`,
+      {
+        method: "POST",
+        headers: zohoHeaders,
+        body: JSON.stringify(paymentPayload),
+      }
+    );
+    const payData = await payResp.json();
+
+    if (!payResp.ok || payData.code !== 0) {
+      console.error("Zoho payment recording failed:", payData);
+      await updateSyncStatus(adminClient, invoiceId, "failed", payData.message || "Payment recording failed");
+      return new Response(
+        JSON.stringify({ error: "Failed to record payment in Zoho", details: payData.message }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Update sync status
+    await updateSyncStatus(adminClient, invoiceId, "synced");
+
+    // Update tenant last_sync_at
+    await adminClient
+      .from("tenants")
+      .update({ zoho_last_sync_at: new Date().toISOString() })
+      .eq("id", tenantId);
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        payment_id: payData.payment?.payment_id,
+        zoho_invoice_id: zohoInvoiceId,
+      }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  } catch (err) {
+    console.error("zoho-record-payment error:", err);
+    return new Response(
+      JSON.stringify({ error: err.message || "Internal error" }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+});
+
+async function updateSyncStatus(
+  adminClient: ReturnType<typeof createClient>,
+  invoiceId: string,
+  status: string,
+  error?: string | null
+) {
+  const updates: Record<string, unknown> = {
+    zoho_sync_status: status,
+    zoho_sync_error: error || null,
+    zoho_synced_at: status === "synced" ? new Date().toISOString() : undefined,
+  };
+  await adminClient.from("invoices").update(updates).eq("id", invoiceId);
+}
