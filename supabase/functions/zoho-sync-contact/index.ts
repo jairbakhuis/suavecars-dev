@@ -161,7 +161,7 @@ Deno.serve(async (req) => {
           zohoContactId = searchData.contacts[0].contact_id;
           // Update the found contact
           await fetchWithRetry(
-            `${books_base_url}/api/v3/contacts/${zohoContactId}?${orgParam}`,
+            `${books_base_url}/v3/contacts/${zohoContactId}?${orgParam}`,
             {
               method: "PUT",
               headers: zohoHeaders,
