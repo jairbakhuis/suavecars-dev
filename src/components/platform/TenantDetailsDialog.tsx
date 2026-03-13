@@ -143,6 +143,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
       setBillingCurrency(tenant.billing_currency || "USD");
       setSubscriptionStatus(tenant.subscription_status);
       setAnalyticsEnabled(tenant.analytics_enabled ?? false);
+      setIntegrationsEnabled((tenant as any).integrations_enabled ?? false);
     }
   }, [tenant]);
 
