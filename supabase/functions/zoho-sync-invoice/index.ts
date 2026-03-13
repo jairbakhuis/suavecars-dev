@@ -239,7 +239,7 @@ Deno.serve(async (req) => {
     if (zohoInvoiceId) {
       // Update existing
       const updateResp = await fetchWithRetry(
-        `${books_base_url}/api/v3/invoices/${zohoInvoiceId}?${orgParam}`,
+        `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}`,
         {
           method: "PUT",
           headers: zohoHeaders,
@@ -259,7 +259,7 @@ Deno.serve(async (req) => {
     } else {
       // Create new
       const createResp = await fetchWithRetry(
-        `${books_base_url}/api/v3/invoices?${orgParam}`,
+        `${books_base_url}/v3/invoices?${orgParam}`,
         {
           method: "POST",
           headers: zohoHeaders,
@@ -297,7 +297,7 @@ Deno.serve(async (req) => {
         };
 
         const payResp = await fetchWithRetry(
-          `${books_base_url}/api/v3/customerpayments?${orgParam}`,
+          `${books_base_url}/v3/customerpayments?${orgParam}`,
           {
             method: "POST",
             headers: zohoHeaders,

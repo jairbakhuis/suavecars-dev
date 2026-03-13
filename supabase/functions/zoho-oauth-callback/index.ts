@@ -188,12 +188,12 @@ Deno.serve(async (req) => {
       // Fetch Zoho organization ID
       const zohoBooksBase =
         region === "eu"
-          ? "https://books.zoho.eu"
+          ? "https://www.zohoapis.eu/books"
           : region === "in"
-            ? "https://books.zoho.in"
-            : "https://books.zoho.com";
+            ? "https://www.zohoapis.in/books"
+            : "https://www.zohoapis.com/books";
 
-      const orgResp = await fetch(`${zohoBooksBase}/api/v3/organizations`, {
+      const orgResp = await fetch(`${zohoBooksBase}/v3/organizations`, {
         headers: { Authorization: `Zoho-oauthtoken ${accessToken}` },
       });
       const orgData = await orgResp.json();

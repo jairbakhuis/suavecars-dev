@@ -133,7 +133,7 @@ Deno.serve(async (req) => {
     if (zohoContactId) {
       // Update existing contact
       const updateResp = await fetchWithRetry(
-        `${books_base_url}/api/v3/contacts/${zohoContactId}?${orgParam}`,
+        `${books_base_url}/v3/contacts/${zohoContactId}?${orgParam}`,
         {
           method: "PUT",
           headers: zohoHeaders,
@@ -153,7 +153,7 @@ Deno.serve(async (req) => {
       // Search by email first for deduplication
       if (client.email) {
         const searchResp = await fetchWithRetry(
-          `${books_base_url}/api/v3/contacts?${orgParam}&email=${encodeURIComponent(client.email)}`,
+          `${books_base_url}/v3/contacts?${orgParam}&email=${encodeURIComponent(client.email)}`,
           { headers: zohoHeaders }
         );
         const searchData = await searchResp.json();
@@ -161,7 +161,7 @@ Deno.serve(async (req) => {
           zohoContactId = searchData.contacts[0].contact_id;
           // Update the found contact
           await fetchWithRetry(
-            `${books_base_url}/api/v3/contacts/${zohoContactId}?${orgParam}`,
+            `${books_base_url}/v3/contacts/${zohoContactId}?${orgParam}`,
             {
               method: "PUT",
               headers: zohoHeaders,
@@ -174,7 +174,7 @@ Deno.serve(async (req) => {
       if (!zohoContactId) {
         // Create new contact
         const createResp = await fetchWithRetry(
-          `${books_base_url}/api/v3/contacts?${orgParam}`,
+          `${books_base_url}/v3/contacts?${orgParam}`,
           {
             method: "POST",
             headers: zohoHeaders,

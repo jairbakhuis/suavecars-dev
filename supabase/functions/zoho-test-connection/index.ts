@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
 
     // Lightweight call: fetch organization details
     const orgResp = await fetch(
-      `${books_base_url}/api/v3/organizations?organization_id=${organization_id}`,
+      `${books_base_url}/v3/organizations?organization_id=${organization_id}`,
       {
         headers: { Authorization: `Zoho-oauthtoken ${access_token}` },
       }
