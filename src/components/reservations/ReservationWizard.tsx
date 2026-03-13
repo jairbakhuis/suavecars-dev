@@ -338,7 +338,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         subtotal: preTaxPreDiscount,
         tax_amount: taxAmount,
         discount_amount: totalDiscount > 0 ? totalDiscount : null,
-        total_amount: finalTotal,
+        total_amount: grandTotal,
         amount_paid: 0,
         payment_status: "pending",
         due_date: undefined,
