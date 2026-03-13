@@ -468,16 +468,24 @@ export function VehiclePickupReturn({
                 (totalAmount === 0);
 
               // Build detailed notes
-              const noteLines: string[] = ["Final Settlement"];
+              // First line: semicolon-separated charge items for Zoho parsing
+              const zohoLineItems: string[] = [];
+              if (totalDamageCost > 0) zohoLineItems.push(`Damage charges: ${totalDamageCost}`);
+              if (fuelCharge > 0) zohoLineItems.push(`Fuel surcharge: ${fuelCharge}`);
+              for (const ec of returnPaymentForm.extraCharges) {
+                if (ec.amount > 0 && ec.description) {
+                  zohoLineItems.push(`${ec.description}: ${ec.amount}`);
+                }
+              }
+
+              // Human-readable notes after the parseable line
+              const noteLines: string[] = [];
+              if (zohoLineItems.length > 0) noteLines.push(zohoLineItems.join("; "));
+              noteLines.push("---");
+              noteLines.push(`Final Settlement`);
               noteLines.push(`Deposit held: ${depositHeld}`);
               if (fuelCharge > 0) noteLines.push(`Fuel surcharge: ${fuelCharge} (${pickupFuelLabel} to ${returnFuelLabel}, ${fuelDifferenceEighths} x 1/8 tank)`);
               if (totalDamageCost > 0) noteLines.push(`Damage costs: ${totalDamageCost} (${damageMarkers.length} item(s))`);
-              // Extra charges - each as individual line
-              for (const ec of returnPaymentForm.extraCharges) {
-                if (ec.amount > 0 && ec.description) {
-                  noteLines.push(`Extra: ${ec.description}: ${ec.amount}`);
-                }
-              }
               if (totalExtraCharges > 0) noteLines.push(`Extra charges total: ${totalExtraCharges}`);
               if (totalDepositApplied > 0) noteLines.push(`Deposit applied to charges: ${totalDepositApplied}`);
               if (depositRefunded > 0) noteLines.push(`Deposit refunded: ${depositRefunded} via ${returnPaymentForm.paymentMethod || "n/a"}`);
