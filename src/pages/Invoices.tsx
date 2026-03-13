@@ -242,11 +242,18 @@ const Invoices = () => {
     if (form.invoice_type === "damage" && damageFormValues) {
       return damageFormValues.amountDue;
     }
-    // When editing, use form.subtotal directly (line items aren't used in edit mode)
+
+    // In edit mode with tax-inclusive pricing, the subtotal input is tax-included.
+    // So total is subtotal minus discount (tax is informational and extracted).
+    if (editingId && ratesIncludeTax) {
+      return Math.max(0, form.subtotal - form.discount_amount);
+    }
+
+    // Default: subtotal is pre-tax, so total = subtotal + tax - discount
     const subtotal = editingId
       ? form.subtotal
       : lineItems.reduce((sum, item) => sum + (item.amount || 0), 0);
-    return subtotal + form.tax_amount - form.discount_amount;
+    return Math.max(0, subtotal + form.tax_amount - form.discount_amount);
   };
 
   // Get reservations that don't have an invoice of the same type yet
