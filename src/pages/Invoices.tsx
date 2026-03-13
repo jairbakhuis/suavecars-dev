@@ -796,22 +796,27 @@ const Invoices = () => {
         <div className="grid gap-4 py-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label>Subtotal</Label>
+              <Label>Subtotal {ratesIncludeTax ? "(pre-tax)" : ""}</Label>
               <Input
                 type="number"
                 value={form.subtotal}
-                onChange={(e) =>
-                  setForm({ ...form, subtotal: parseFloat(e.target.value) })
-                }
+                onChange={(e) => {
+                  const newSubtotal = parseFloat(e.target.value) || 0;
+                  const newTax = autoCalcTax(newSubtotal);
+                  setForm({ ...form, subtotal: newSubtotal, tax_amount: newTax });
+                }}
               />
+              {ratesIncludeTax && taxRate > 0 && (
+                <p className="text-xs text-muted-foreground">Tax-inclusive pricing ({taxRate}%). Tax is extracted automatically.</p>
+              )}
             </div>
             <div className="space-y-2">
-              <Label>Tax</Label>
+              <Label>Tax {taxRate > 0 ? `(${taxRate}%)` : ""}</Label>
               <Input
                 type="number"
                 value={form.tax_amount}
                 onChange={(e) =>
-                  setForm({ ...form, tax_amount: parseFloat(e.target.value) })
+                  setForm({ ...form, tax_amount: parseFloat(e.target.value) || 0 })
                 }
               />
             </div>
@@ -821,7 +826,7 @@ const Invoices = () => {
                 type="number"
                 value={form.discount_amount}
                 onChange={(e) =>
-                  setForm({ ...form, discount_amount: parseFloat(e.target.value) })
+                  setForm({ ...form, discount_amount: parseFloat(e.target.value) || 0 })
                 }
               />
             </div>
