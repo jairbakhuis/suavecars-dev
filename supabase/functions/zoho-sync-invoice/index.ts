@@ -434,6 +434,7 @@ Deno.serve(async (req) => {
       } catch (payErr) {
         console.warn("Payment recording error (non-fatal):", payErr);
       }
+      } // end if paymentAmount > 0
     }
 
     // Update invoice with sync status
