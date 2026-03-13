@@ -259,7 +259,7 @@ Deno.serve(async (req) => {
     } else {
       // Create new
       const createResp = await fetchWithRetry(
-        `${books_base_url}/api/v3/invoices?${orgParam}`,
+        `${books_base_url}/v3/invoices?${orgParam}`,
         {
           method: "POST",
           headers: zohoHeaders,
