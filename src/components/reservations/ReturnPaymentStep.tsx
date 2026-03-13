@@ -882,38 +882,68 @@ export function ReturnPaymentStep({
         </CardHeader>
         <CardContent>
           <div className="space-y-2 text-sm">
-            {remainingRental > 0 && (
-              <div className="flex justify-between">
-                <span>Rental Balance{!form.collectRemainingRental ? " (deferred)" : ""}</span>
-                <span className={form.collectRemainingRental ? "text-green-600" : "text-muted-foreground"}>
-                  +{formatCurrency(remainingRental)}
-                </span>
-              </div>
-            )}
-            {remainingDamageCost > 0 && (
-              <div className="flex justify-between">
-                <span>Damage Charges{!form.collectDamagePayment ? " (deferred)" : ""}</span>
-                <span className={form.collectDamagePayment ? "text-green-600" : "text-muted-foreground"}>
-                  +{formatCurrency(remainingDamageCost)}
-                </span>
-              </div>
-            )}
-            {remainingFuelCost > 0 && (
-              <div className="flex justify-between">
-                <span>Fuel Charges{!form.collectFuelPayment ? " (deferred)" : ""}</span>
-                <span className={form.collectFuelPayment ? "text-green-600" : "text-muted-foreground"}>
-                  +{formatCurrency(remainingFuelCost)}
-                </span>
-              </div>
-            )}
-            {remainingExtraCost > 0 && (
-              <div className="flex justify-between">
-                <span>Extra Charges{!form.collectExtraPayment ? " (deferred)" : ""}</span>
-                <span className={form.collectExtraPayment ? "text-green-600" : "text-muted-foreground"}>
-                  +{formatCurrency(remainingExtraCost)}
-                </span>
-              </div>
-            )}
+            {(() => {
+              const showInclBreakdown = (() => {
+                const rit = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
+                const tr = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
+                return rit && tr > 0 ? tr : 0;
+              })();
+              
+              const { extractTaxFromInclusive } = require("@/lib/pricing-utils");
+              const getExTax = (amt: number) => showInclBreakdown ? extractTaxFromInclusive(amt, showInclBreakdown).exTax : amt;
+              
+              const grossTotal = remainingRental + totalDamageCost + fuelCharge + totalExtraCharges;
+              const inclusiveInfo = showInclBreakdown ? extractTaxFromInclusive(grossTotal, showInclBreakdown) : null;
+              
+              return (
+                <>
+                  {remainingRental > 0 && (
+                    <div className="flex justify-between">
+                      <span>Rental Balance{!form.collectRemainingRental ? " (deferred)" : ""}</span>
+                      <span className={form.collectRemainingRental ? "text-green-600" : "text-muted-foreground"}>
+                        +{formatCurrency(getExTax(remainingRental))}
+                      </span>
+                    </div>
+                  )}
+                  {remainingDamageCost > 0 && (
+                    <div className="flex justify-between">
+                      <span>Damage Charges{!form.collectDamagePayment ? " (deferred)" : ""}</span>
+                      <span className={form.collectDamagePayment ? "text-green-600" : "text-muted-foreground"}>
+                        +{formatCurrency(getExTax(remainingDamageCost))}
+                      </span>
+                    </div>
+                  )}
+                  {remainingFuelCost > 0 && (
+                    <div className="flex justify-between">
+                      <span>Fuel Charges{!form.collectFuelPayment ? " (deferred)" : ""}</span>
+                      <span className={form.collectFuelPayment ? "text-green-600" : "text-muted-foreground"}>
+                        +{formatCurrency(getExTax(remainingFuelCost))}
+                      </span>
+                    </div>
+                  )}
+                  {remainingExtraCost > 0 && (
+                    <div className="flex justify-between">
+                      <span>Extra Charges{!form.collectExtraPayment ? " (deferred)" : ""}</span>
+                      <span className={form.collectExtraPayment ? "text-green-600" : "text-muted-foreground"}>
+                        +{formatCurrency(getExTax(remainingExtraCost))}
+                      </span>
+                    </div>
+                  )}
+                  {showInclBreakdown && inclusiveInfo && grossTotal > 0 && (
+                    <>
+                      <div className="flex justify-between text-sm font-medium">
+                        <span>Subtotal (excl. tax)</span>
+                        <span>{formatCurrency(inclusiveInfo.exTax)}</span>
+                      </div>
+                      <div className="flex justify-between text-sm text-muted-foreground">
+                        <span>Tax ({showInclBreakdown}%)</span>
+                        <span>{formatCurrency(inclusiveInfo.tax)}</span>
+                      </div>
+                    </>
+                  )}
+                </>
+              );
+            })()}
             {form.applyDepositToDamages && form.depositAppliedAmount > 0 && (
               <div className="flex justify-between text-muted-foreground">
                 <span>Deposit Applied to Damages</span>
