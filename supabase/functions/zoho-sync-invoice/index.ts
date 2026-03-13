@@ -70,11 +70,15 @@ function parseLineItems(
     }
   }
 
-  // If notes-parsed items don't match subtotal, normalize them proportionally
+  // If notes-parsed items don't match pre-tax subtotal, normalize them proportionally
+  // Use total - tax + discount as the target to be resilient against subtotal storage bugs
   if (items.length > 0) {
     const round2 = (n: number) => Math.round(n * 100) / 100;
     const positiveSum = items.filter((i) => i.rate > 0).reduce((sum, i) => sum + i.rate, 0);
-    const targetSubtotal = Number(invoice.subtotal || 0);
+    const totalAmt = Number(invoice.total_amount || 0);
+    const taxAmt = Number(invoice.tax_amount || 0);
+    const discountAmt = Number(invoice.discount_amount || 0);
+    const targetSubtotal = round2(totalAmt + discountAmt - taxAmt);
 
     if (positiveSum > 0 && targetSubtotal > 0 && Math.abs(positiveSum - targetSubtotal) > 0.01) {
       const scale = targetSubtotal / positiveSum;
