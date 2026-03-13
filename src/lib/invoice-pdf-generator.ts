@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { formatReservationDateTime } from "./date-time-utils";
 import { Invoice } from "@/hooks/use-invoices";
 import { formatCurrencySimple } from "@/hooks/use-currency";
+import { extractTaxFromInclusive } from "@/lib/pricing-utils";
 import { addLogoToHeader } from "./pdf-logo-helper";
 import { ContractData, processContractTemplate } from "./contract-template";
 import { renderHtmlToPdf } from "./pdf-html-renderer";
@@ -431,7 +432,17 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     });
   }
 
-  // Render line items
+  // Tax-inclusive display mode
+  const showInclusiveBreakdown = ratesIncludeTax && taxRate > 0;
+
+  // For inclusive mode, compute ex-tax for each line item display
+  const getExTaxAmount = (amount: number): number => {
+    if (!showInclusiveBreakdown) return amount;
+    if (isNaN(amount) || amount <= 0) return amount;
+    return extractTaxFromInclusive(amount, taxRate).exTax;
+  };
+
+  // Render line items (show ex-tax amounts when inclusive)
   let rowIndex = 0;
   lineItems.forEach((item) => {
     checkPageBreak(7);
@@ -444,8 +455,8 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     doc.setTextColor(...BLACK);
     doc.text(item.description, col1X + 3, y);
     doc.text(String(item.quantity), col2X, y, { align: "center" });
-    doc.text(fmt(item.unitPrice), col3X, y, { align: "center" });
-    doc.text(fmt(item.total), col4X - 3, y, { align: "right" });
+    doc.text(fmt(showInclusiveBreakdown ? getExTaxAmount(item.unitPrice) : item.unitPrice), col3X, y, { align: "center" });
+    doc.text(fmt(getExTaxAmount(item.total)), col4X - 3, y, { align: "right" });
     y += 6;
     rowIndex++;
   });
@@ -458,104 +469,121 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   // ── TOTALS ─────────────────────────────────────────────────
   const totalsLabelX = col3X - 10;
 
-  // Subtotal
-  doc.setFontSize(8.5);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(...DARK_GRAY);
-  doc.text("Subtotal", totalsLabelX, y, { align: "right" });
-  doc.setTextColor(...BLACK);
-  doc.text(fmt(invoice.subtotal), col4X - 3, y, { align: "right" });
-  y += 6;
+  if (showInclusiveBreakdown) {
+    // Inclusive mode: Subtotal (excl. tax), Tax (X%), Total (incl. tax)
+    const grossTotal = invoice.total_amount + (invoice.discount_amount || 0);
+    const inclusiveInfo = extractTaxFromInclusive(grossTotal, taxRate);
 
-  // Tax — only show as additive line when exclusive
-  if (!ratesIncludeTax && invoice.tax_amount && invoice.tax_amount > 0) {
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal");
     doc.setTextColor(...DARK_GRAY);
-    doc.text(`Tax${taxRate ? ` (${taxRate}%)` : ""}`, totalsLabelX, y, { align: "right" });
+    doc.text("Subtotal (excl. tax)", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(invoice.tax_amount), col4X - 3, y, { align: "right" });
+    doc.text(fmt(inclusiveInfo.exTax), col4X - 3, y, { align: "right" });
     y += 6;
-  }
 
-  // Discount
-  if (invoice.discount_amount && invoice.discount_amount > 0) {
-    doc.setTextColor(34, 139, 34);
-    doc.text("Discount", totalsLabelX, y, { align: "right" });
-    doc.text(`-${fmt(invoice.discount_amount)}`, col4X - 3, y, { align: "right" });
+    doc.setTextColor(...DARK_GRAY);
+    doc.text(`Tax (${taxRate}%)`, totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
+    doc.text(fmt(inclusiveInfo.tax), col4X - 3, y, { align: "right" });
     y += 6;
-  }
 
-  // Deposit applied (damage/settlement invoices)
-  if ((invoice.invoice_type === "damage" || invoice.invoice_type === "settlement") && invoice.deposit_applied && invoice.deposit_applied > 0) {
-    doc.setTextColor(34, 139, 34);
-    doc.text("Deposit Applied", totalsLabelX, y, { align: "right" });
-    doc.text(`-${fmt(invoice.deposit_applied)}`, col4X - 3, y, { align: "right" });
-    doc.setTextColor(...BLACK);
-    y += 6;
-  }
-
-  // TOTAL DUE — bold line + larger text
-  y += 1;
-  doc.setDrawColor(...BLACK);
-  doc.setLineWidth(0.6);
-  doc.line(totalsLabelX - 30, y, pageWidth - margin, y);
-  y += 7;
-
-  doc.setFontSize(11);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(...BLACK);
-  doc.text("TOTAL DUE", totalsLabelX, y, { align: "right" });
-  doc.text(fmt(invoice.total_amount), col4X - 3, y, { align: "right" });
-  if (fmtDual) {
-    y += 5;
-    doc.setFontSize(8.5);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(...MID_GRAY);
-    doc.text(`(${fmtDual(invoice.total_amount)})`, col4X - 3, y, { align: "right" });
-  }
-  y += 10;
-
-  // Payment status — match customer-facing template
-  if (invoice.payment_status === "paid") {
-    doc.setFontSize(9);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(22, 101, 52);
-    doc.text("✓ PAID IN FULL", totalsLabelX, y, { align: "right" });
-    y += 8;
-  } else {
-    const amountPaid = invoice.amount_paid || 0;
-    if (amountPaid > 0) {
-      doc.setFontSize(9);
-      doc.setFont("helvetica", "normal");
+    // Discount
+    if (invoice.discount_amount && invoice.discount_amount > 0) {
       doc.setTextColor(34, 139, 34);
-      doc.text("Amount Paid:", totalsLabelX, y, { align: "right" });
-      doc.text(fmt(amountPaid), col4X - 3, y, { align: "right" });
+      doc.text("Discount", totalsLabelX, y, { align: "right" });
+      doc.text(`-${fmt(invoice.discount_amount)}`, col4X - 3, y, { align: "right" });
+      doc.setTextColor(...BLACK);
       y += 6;
-
-      const remainingBalance = Math.max(0, invoice.total_amount - amountPaid);
-      if (remainingBalance > 0) {
-        doc.setTextColor(180, 40, 40);
-        doc.setFont("helvetica", "bold");
-        doc.text("Balance Due:", totalsLabelX, y, { align: "right" });
-        doc.text(fmt(remainingBalance), col4X - 3, y, { align: "right" });
-        doc.setTextColor(...BLACK);
-        y += 6;
-      }
     }
-  }
 
-  // Tax-inclusive info (show tax amount + note when inclusive)
-  if (ratesIncludeTax && taxRate > 0 && invoice.tax_amount && invoice.tax_amount > 0) {
+    // Deposit applied (damage/settlement invoices)
+    if ((invoice.invoice_type === "damage" || invoice.invoice_type === "settlement") && invoice.deposit_applied && invoice.deposit_applied > 0) {
+      doc.setTextColor(34, 139, 34);
+      doc.text("Deposit Applied", totalsLabelX, y, { align: "right" });
+      doc.text(`-${fmt(invoice.deposit_applied)}`, col4X - 3, y, { align: "right" });
+      doc.setTextColor(...BLACK);
+      y += 6;
+    }
+
+    // TOTAL DUE line
+    y += 1;
+    doc.setDrawColor(...BLACK);
+    doc.setLineWidth(0.6);
+    doc.line(totalsLabelX - 30, y, pageWidth - margin, y);
+    y += 7;
+
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...BLACK);
+    doc.text("TOTAL (incl. tax)", totalsLabelX, y, { align: "right" });
+    doc.text(fmt(invoice.total_amount), col4X - 3, y, { align: "right" });
+    if (fmtDual) {
+      y += 5;
+      doc.setFontSize(8.5);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...MID_GRAY);
+      doc.text(`(${fmtDual(invoice.total_amount)})`, col4X - 3, y, { align: "right" });
+    }
+    y += 10;
+  } else {
+    // Exclusive mode (original logic)
+    // Subtotal
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
-    doc.setTextColor(...MID_GRAY);
-    doc.text(`Incl. Tax (${taxRate}%): ${fmt(invoice.tax_amount)}`, col4X - 3, y, { align: "right" });
-    y += 5;
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "italic");
-    doc.text(`All rates are inclusive of ${taxRate}% tax`, margin, y);
-    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...DARK_GRAY);
+    doc.text("Subtotal", totalsLabelX, y, { align: "right" });
+    doc.setTextColor(...BLACK);
+    doc.text(fmt(invoice.subtotal), col4X - 3, y, { align: "right" });
     y += 6;
+
+    // Tax — only show as additive line when exclusive
+    if (invoice.tax_amount && invoice.tax_amount > 0) {
+      doc.setTextColor(...DARK_GRAY);
+      doc.text(`Tax${taxRate ? ` (${taxRate}%)` : ""}`, totalsLabelX, y, { align: "right" });
+      doc.setTextColor(...BLACK);
+      doc.text(fmt(invoice.tax_amount), col4X - 3, y, { align: "right" });
+      y += 6;
+    }
+
+    // Discount
+    if (invoice.discount_amount && invoice.discount_amount > 0) {
+      doc.setTextColor(34, 139, 34);
+      doc.text("Discount", totalsLabelX, y, { align: "right" });
+      doc.text(`-${fmt(invoice.discount_amount)}`, col4X - 3, y, { align: "right" });
+      doc.setTextColor(...BLACK);
+      y += 6;
+    }
+
+    // Deposit applied (damage/settlement invoices)
+    if ((invoice.invoice_type === "damage" || invoice.invoice_type === "settlement") && invoice.deposit_applied && invoice.deposit_applied > 0) {
+      doc.setTextColor(34, 139, 34);
+      doc.text("Deposit Applied", totalsLabelX, y, { align: "right" });
+      doc.text(`-${fmt(invoice.deposit_applied)}`, col4X - 3, y, { align: "right" });
+      doc.setTextColor(...BLACK);
+      y += 6;
+    }
+
+    // TOTAL DUE — bold line + larger text
+    y += 1;
+    doc.setDrawColor(...BLACK);
+    doc.setLineWidth(0.6);
+    doc.line(totalsLabelX - 30, y, pageWidth - margin, y);
+    y += 7;
+
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...BLACK);
+    doc.text("TOTAL DUE", totalsLabelX, y, { align: "right" });
+    doc.text(fmt(invoice.total_amount), col4X - 3, y, { align: "right" });
+    if (fmtDual) {
+      y += 5;
+      doc.setFontSize(8.5);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...MID_GRAY);
+      doc.text(`(${fmtDual(invoice.total_amount)})`, col4X - 3, y, { align: "right" });
+    }
+    y += 10;
   }
 
   if (invoice.invoice_type === "rental" && reservation?.deposit_amount && reservation.deposit_amount > 0) {

@@ -100,7 +100,7 @@ function getNotes(invoice: Invoice): string {
   return parts.join(". ") || "Thanks for your business.";
 }
 
-export function exportZohoCSV(invoices: Invoice[], currencyCode: string): void {
+export function exportZohoCSV(invoices: Invoice[], currencyCode: string, ratesIncludeTax?: boolean): void {
   const rows = invoices.map((inv) => {
     const customer = inv.clients
       ? `${inv.clients.first_name} ${inv.clients.last_name}`
@@ -137,7 +137,7 @@ export function exportZohoCSV(invoices: Invoice[], currencyCode: string): void {
       "1", // Usage unit
       discountAmount !== "0.00" ? discountAmount : "0",
       "", // Expense Reference ID
-      "TRUE", // Is Inclusive Tax
+      ratesIncludeTax ? "TRUE" : "FALSE", // Is Inclusive Tax
       discountAmount,
       taxPct !== "0" ? "Tax" : "",
       taxPct !== "0" ? "ItemAmount" : "",
