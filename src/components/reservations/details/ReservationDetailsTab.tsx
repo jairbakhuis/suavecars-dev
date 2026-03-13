@@ -47,6 +47,7 @@ import {
   useRentalExtras,
   useReservationExtras,
   useAddReservationExtra,
+  useUpdateReservationExtra,
   useRemoveReservationExtra,
   RentalExtra,
 } from "@/hooks/use-rental-extras";
@@ -138,6 +139,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const updateReservation = useUpdateReservation();
   const updateInvoice = useUpdateInvoice();
   const addExtra = useAddReservationExtra();
+  const updateExtra = useUpdateReservationExtra();
   const removeExtra = useRemoveReservationExtra();
   const { user } = useAuth();
   const riskScores = useRiskScores(allReservations);
@@ -269,9 +271,14 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         for (const resExtra of reservationExtras) {
           const extra = rentalExtras.find(e => e.id === resExtra.rental_extra_id);
           if (extra) {
-            const newUnitPrice = extra.daily_rate * editRentalDays + (extra.flat_fee || 0);
             const newTotalPrice = calculateExtraPriceForDays(extra, resExtra.quantity, editRentalDays);
-            // Note: We'd need an update mutation for reservation extras to update individual items
+            if (Math.abs(newTotalPrice - resExtra.total_price) > 0.01) {
+              await updateExtra.mutateAsync({
+                id: resExtra.id,
+                reservationId: reservation.id,
+                total_price: Math.round(newTotalPrice * 100) / 100,
+              });
+            }
           }
         }
       }
