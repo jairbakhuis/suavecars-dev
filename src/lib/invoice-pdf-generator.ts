@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { formatReservationDateTime } from "./date-time-utils";
 import { Invoice } from "@/hooks/use-invoices";
 import { formatCurrencySimple } from "@/hooks/use-currency";
+import { extractTaxFromInclusive } from "@/lib/pricing-utils";
 import { addLogoToHeader } from "./pdf-logo-helper";
 import { ContractData, processContractTemplate } from "./contract-template";
 import { renderHtmlToPdf } from "./pdf-html-renderer";
