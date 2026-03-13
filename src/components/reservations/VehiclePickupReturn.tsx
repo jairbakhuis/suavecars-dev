@@ -493,7 +493,7 @@ export function VehiclePickupReturn({
                 total_amount: totalAmount,
                 amount_paid: totalPaymentReceived,
                 payment_status: isFullySettled ? "paid" : totalPaymentReceived > 0 ? "partial" : "pending",
-                due_date: null,
+                due_date: undefined,
                 paid_at: isFullySettled ? new Date().toISOString() : null,
                 payment_method: returnPaymentForm.paymentMethod || null,
                 notes: noteLines.join("\n"),
