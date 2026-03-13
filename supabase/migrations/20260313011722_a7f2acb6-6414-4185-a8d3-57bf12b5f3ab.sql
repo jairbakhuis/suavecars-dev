@@ -1,0 +1,1 @@
+ALTER TABLE public.invoices ADD COLUMN zoho_invoice_number text DEFAULT NULL;

@@ -933,6 +933,7 @@ export type Database = {
           total_amount: number
           updated_at: string
           zoho_invoice_id: string | null
+          zoho_invoice_number: string | null
           zoho_sync_error: string | null
           zoho_sync_status: Database["public"]["Enums"]["zoho_sync_status"]
           zoho_synced_at: string | null
@@ -962,6 +963,7 @@ export type Database = {
           total_amount: number
           updated_at?: string
           zoho_invoice_id?: string | null
+          zoho_invoice_number?: string | null
           zoho_sync_error?: string | null
           zoho_sync_status?: Database["public"]["Enums"]["zoho_sync_status"]
           zoho_synced_at?: string | null
@@ -991,6 +993,7 @@ export type Database = {
           total_amount?: number
           updated_at?: string
           zoho_invoice_id?: string | null
+          zoho_invoice_number?: string | null
           zoho_sync_error?: string | null
           zoho_sync_status?: Database["public"]["Enums"]["zoho_sync_status"]
           zoho_synced_at?: string | null
