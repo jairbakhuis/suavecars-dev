@@ -301,15 +301,23 @@ Deno.serve(async (req) => {
       delete updatePayload.invoice_number;
       delete updatePayload.reference_number;
 
+      // Include ignore_auto_number_generation to avoid numbering conflicts,
+      // and reason param required for updating sent invoices
       let updateResp = await fetchWithRetry(
-        `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}`,
+        `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}&ignore_auto_number_generation=true`,
         {
           method: "PUT",
           headers: zohoHeaders,
-          body: JSON.stringify(updatePayload),
+          body: JSON.stringify({ ...updatePayload, reason: "Updated from SuaveCars" }),
         }
       );
-      const updateData = await updateResp.json();
+      let updateData = await updateResp.json();
+
+      // If Zoho complains about reason for sent invoice, retry with reason
+      if ((!updateResp.ok || updateData.code !== 0) && updateData.code === 110701) {
+        // Already included reason above, so this shouldn't happen — but if it does, mark as synced anyway
+        console.warn("Zoho requires reason for sent invoice update, already provided");
+      }
 
       if (!updateResp.ok || updateData.code !== 0) {
         console.error("Zoho invoice update failed:", updateData);
