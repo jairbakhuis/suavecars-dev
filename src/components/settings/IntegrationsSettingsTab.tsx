@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useTenant } from "@/contexts/TenantContext";
 import { supabase } from "@/integrations/supabase/client";
+import { useTestZohoConnection, useBulkSyncToZoho } from "@/hooks/use-zoho-sync";
 import { toast } from "sonner";
 import {
   CheckCircle2,
@@ -38,6 +39,9 @@ import {
   Unplug,
   ExternalLink,
   BookOpen,
+  Plug,
+  RefreshCw,
+  Zap,
 } from "lucide-react";
 
 interface ZohoStatus {
@@ -65,6 +69,9 @@ export function IntegrationsSettingsTab() {
   const [disconnecting, setDisconnecting] = useState(false);
   const [showDisconnectDialog, setShowDisconnectDialog] = useState(false);
   const [selectedRegion, setSelectedRegion] = useState("com");
+
+  const testConnection = useTestZohoConnection();
+  const bulkSync = useBulkSyncToZoho();
 
   const fetchStatus = useCallback(async () => {
     if (!tenantId) return;
@@ -94,7 +101,6 @@ export function IntegrationsSettingsTab() {
     if (searchParams.get("zoho") === "connected") {
       toast.success("Zoho Books connected successfully!");
       fetchStatus();
-      // Clean URL
       const url = new URL(window.location.href);
       url.searchParams.delete("zoho");
       window.history.replaceState({}, "", url.toString());
@@ -157,6 +163,22 @@ export function IntegrationsSettingsTab() {
     }
   };
 
+  const handleTestConnection = async () => {
+    const result = await testConnection.mutateAsync();
+    if (result.success) {
+      toast.success(`Connection verified! Organization: ${result.organization_name}`);
+    } else if (result.expired) {
+      toast.error("Connection expired. Please reconnect Zoho Books.");
+      setZohoStatus({ ...zohoStatus!, connected: false });
+    } else {
+      toast.error(`Connection test failed: ${result.error}`);
+    }
+  };
+
+  const handleBulkSync = () => {
+    bulkSync.mutate();
+  };
+
   return (
     <div className="space-y-6">
       <Card>
@@ -200,7 +222,7 @@ export function IntegrationsSettingsTab() {
               </div>
 
               {/* Connection details */}
-              <div className="grid grid-cols-2 gap-4 text-sm">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
                 <div>
                   <p className="text-muted-foreground">Region</p>
                   <p className="font-medium">
@@ -216,19 +238,50 @@ export function IntegrationsSettingsTab() {
                       : "—"}
                   </p>
                 </div>
-                {zohoStatus.last_sync_at && (
-                  <div>
-                    <p className="text-muted-foreground">Last Sync</p>
-                    <p className="font-medium">
-                      {new Date(zohoStatus.last_sync_at).toLocaleString()}
-                    </p>
-                  </div>
-                )}
+                <div>
+                  <p className="text-muted-foreground">Last Synced</p>
+                  <p className="font-medium">
+                    {zohoStatus.last_sync_at
+                      ? new Date(zohoStatus.last_sync_at).toLocaleString()
+                      : "Never"}
+                  </p>
+                </div>
               </div>
 
               <Separator />
 
-              <div className="flex items-center justify-end">
+              {/* Action buttons */}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleTestConnection}
+                  disabled={testConnection.isPending}
+                >
+                  {testConnection.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                  ) : (
+                    <Plug className="h-4 w-4 mr-1" />
+                  )}
+                  Test Connection
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleBulkSync}
+                  disabled={bulkSync.isPending}
+                >
+                  {bulkSync.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                  ) : (
+                    <Zap className="h-4 w-4 mr-1" />
+                  )}
+                  {bulkSync.isPending ? "Syncing..." : "Sync All Unsynced Invoices"}
+                </Button>
+
+                <div className="flex-1" />
+
                 <Button
                   variant="destructive"
                   size="sm"
@@ -243,6 +296,25 @@ export function IntegrationsSettingsTab() {
                   <span className="ml-1">Disconnect</span>
                 </Button>
               </div>
+
+              {/* Bulk sync results */}
+              {bulkSync.data && (
+                <div className="rounded-lg border p-3 text-sm space-y-1">
+                  <p className="font-medium">
+                    Sync complete: {bulkSync.data.synced} synced, {bulkSync.data.failed} failed out of {bulkSync.data.total}
+                  </p>
+                  {bulkSync.data.errors.length > 0 && (
+                    <ul className="text-destructive text-xs space-y-0.5">
+                      {bulkSync.data.errors.slice(0, 5).map((e, i) => (
+                        <li key={i}>• {e.invoice_number}: {e.error}</li>
+                      ))}
+                      {bulkSync.data.errors.length > 5 && (
+                        <li>...and {bulkSync.data.errors.length - 5} more</li>
+                      )}
+                    </ul>
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             <div className="space-y-4">
