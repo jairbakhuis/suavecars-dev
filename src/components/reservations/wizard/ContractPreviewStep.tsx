@@ -279,38 +279,69 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
                       </tr>
                     </thead>
                     <tbody>
-                      {lineItems.map((item, idx) => (
-                        <tr key={idx} className="border-b">
-                          <td className="py-2">{item.description}</td>
-                          <td className="text-right py-2">{item.quantity}</td>
-                          <td className="text-right py-2">${item.unitPrice.toFixed(2)}</td>
-                          <td className="text-right py-2">${item.total.toFixed(2)}</td>
-                        </tr>
-                      ))}
+                      {(() => {
+                        const showInclBreakdown = ratesIncludeTax && taxRate > 0;
+                        const getExTax = (amt: number) => showInclBreakdown ? extractTaxFromInclusive(amt, taxRate).exTax : amt;
+                        return lineItems.map((item, idx) => (
+                          <tr key={idx} className="border-b">
+                            <td className="py-2">{item.description}</td>
+                            <td className="text-right py-2">{item.quantity}</td>
+                            <td className="text-right py-2">${item.unitPrice.toFixed(2)}</td>
+                            <td className="text-right py-2">${getExTax(item.total).toFixed(2)}</td>
+                          </tr>
+                        ));
+                      })()}
                     </tbody>
                     <tfoot>
-                      <tr>
-                        <td colSpan={3} className="text-right py-2">Subtotal:</td>
-                        <td className="text-right py-2">${(subtotal + totalDiscount).toFixed(2)}</td>
-                      </tr>
-                      {totalDiscount > 0 && (
-                        <tr className="text-green-600 dark:text-green-400">
-                          <td colSpan={3} className="text-right py-2">
-                            Discount:
-                          </td>
-                          <td className="text-right py-2">-${totalDiscount.toFixed(2)}</td>
-                        </tr>
-                      )}
-                      {taxRate > 0 && (
-                        <tr>
-                          <td colSpan={3} className="text-right py-2">Tax ({taxRate}%):</td>
-                          <td className="text-right py-2">${taxAmount.toFixed(2)}</td>
-                        </tr>
-                      )}
-                      <tr className="font-bold">
-                        <td colSpan={3} className="text-right py-2">TOTAL:</td>
-                        <td className="text-right py-2">${grandTotal.toFixed(2)}</td>
-                      </tr>
+                      {(() => {
+                        const showInclBreakdown = ratesIncludeTax && taxRate > 0;
+                        const inclusiveInfo = showInclBreakdown ? extractTaxFromInclusive(grandTotal, taxRate) : null;
+                        return (
+                          <>
+                            <tr>
+                              <td colSpan={3} className="text-right py-2">
+                                {showInclBreakdown ? "Subtotal (excl. tax):" : "Subtotal:"}
+                              </td>
+                              <td className="text-right py-2">
+                                ${showInclBreakdown ? inclusiveInfo!.exTax.toFixed(2) : (subtotal + totalDiscount).toFixed(2)}
+                              </td>
+                            </tr>
+                            {totalDiscount > 0 && !showInclBreakdown && (
+                              <tr className="text-green-600 dark:text-green-400">
+                                <td colSpan={3} className="text-right py-2">
+                                  Discount:
+                                </td>
+                                <td className="text-right py-2">-${totalDiscount.toFixed(2)}</td>
+                              </tr>
+                            )}
+                            {showInclBreakdown ? (
+                              <>
+                                <tr>
+                                  <td colSpan={3} className="text-right py-2">Tax ({taxRate}%):</td>
+                                  <td className="text-right py-2">${inclusiveInfo!.tax.toFixed(2)}</td>
+                                </tr>
+                                <tr className="font-bold">
+                                  <td colSpan={3} className="text-right py-2">TOTAL (incl. tax):</td>
+                                  <td className="text-right py-2">${grandTotal.toFixed(2)}</td>
+                                </tr>
+                              </>
+                            ) : (
+                              <>
+                                {taxRate > 0 && (
+                                  <tr>
+                                    <td colSpan={3} className="text-right py-2">Tax ({taxRate}%):</td>
+                                    <td className="text-right py-2">${taxAmount.toFixed(2)}</td>
+                                  </tr>
+                                )}
+                                <tr className="font-bold">
+                                  <td colSpan={3} className="text-right py-2">TOTAL:</td>
+                                  <td className="text-right py-2">${grandTotal.toFixed(2)}</td>
+                                </tr>
+                              </>
+                            )}
+                          </>
+                        );
+                      })()}
                     </tfoot>
                   </table>
                 </div>
