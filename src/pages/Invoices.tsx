@@ -51,7 +51,7 @@ import { InvoiceTypeSelector } from "@/components/invoices/InvoiceTypeSelector";
 import { DamageInvoiceForm } from "@/components/invoices/DamageInvoiceForm";
 import { InvoiceLineItems, InvoiceLineItem } from "@/components/invoices/InvoiceLineItems";
 import { InvoiceDetailsDialog } from "@/components/invoices/InvoiceDetailsDialog";
-import { Plus, Trash2, Edit, Receipt, DollarSign, AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Clock, Car, Flame, Fuel, CalendarClock, EyeOff, Download, CalendarIcon, RotateCcw, Percent, Check, Calculator } from "lucide-react";
+import { Plus, Trash2, Edit, Receipt, DollarSign, AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Clock, Car, Flame, Fuel, CalendarClock, EyeOff, Download, CalendarIcon, RotateCcw, Percent, Check, Calculator, RefreshCw } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -64,6 +64,7 @@ import { getExportStatus, ExportStatus } from "@/lib/export/export-hash";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { calculateTax } from "@/lib/pricing-utils";
+import { useTenant } from "@/contexts/TenantContext";
 
 const Invoices = () => {
   const { t } = useTranslation();
@@ -152,6 +153,8 @@ const Invoices = () => {
   const [hidePaid, setHidePaid] = useState(false);
   const [showPaidDateColumn, setShowPaidDateColumn] = useState(false);
   const [showExportStatusColumn, setShowExportStatusColumn] = useState(false);
+  const [showZohoColumn, setShowZohoColumn] = useState(false);
+  const [zohoSyncFilter, setZohoSyncFilter] = useState<string>("all");
   const [exportStatusFilter, setExportStatusFilter] = useState<ExportStatus | "all">("all");
 
   // Callback for filtered invoices
@@ -159,7 +162,7 @@ const Invoices = () => {
     setFilteredInvoices(data);
   }, []);
 
-  // Pre-filter invoices by active tab and hide-paid toggle
+  // Pre-filter invoices by active tab, hide-paid toggle, and zoho sync filter
   const tabFilteredInvoices = useMemo(() => {
     let filtered = invoices;
     if (activeTab === "settlements") {
@@ -173,8 +176,11 @@ const Invoices = () => {
     if (exportStatusFilter !== "all") {
       filtered = filtered.filter((i) => getExportStatus(i) === exportStatusFilter);
     }
+    if (zohoSyncFilter !== "all") {
+      filtered = filtered.filter((i) => i.zoho_sync_status === zohoSyncFilter);
+    }
     return filtered;
-  }, [invoices, activeTab, hidePaid, exportStatusFilter]);
+  }, [invoices, activeTab, hidePaid, exportStatusFilter, zohoSyncFilter]);
 
   // Build reservation-level aggregate totals (excluding settlements)
   const reservationTotals = useMemo(() => {
@@ -754,6 +760,53 @@ const Invoices = () => {
       hidden: !showExportStatusColumn,
     },
     {
+      header: "Zoho",
+      accessorKey: "zoho_sync_status" as const,
+      cell: (row: Invoice) => {
+        const status = row.zoho_sync_status || "not_connected";
+        if (status === "not_connected") return <span className="text-muted-foreground text-xs">—</span>;
+        if (status === "synced") {
+          return (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger>
+                  <Badge className="text-xs bg-green-600 hover:bg-green-700 border-green-600">
+                    <Check className="h-3 w-3 mr-0.5" /> Synced
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {row.zoho_synced_at ? `Synced: ${format(new Date(row.zoho_synced_at), "MMM d, yyyy HH:mm")}` : "Synced"}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          );
+        }
+        if (status === "failed") {
+          return (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger>
+                  <Badge variant="destructive" className="text-xs">
+                    <AlertTriangle className="h-3 w-3 mr-0.5" /> Failed
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-xs">
+                  {row.zoho_sync_error || "Sync failed"}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          );
+        }
+        return (
+          <Badge variant="secondary" className="text-xs">
+            <Clock className="h-3 w-3 mr-0.5" /> Pending
+          </Badge>
+        );
+      },
+      sortable: true,
+      hidden: !showZohoColumn,
+    },
+    {
       header: "Date",
       accessorKey: "created_at" as const,
       cell: (row: Invoice) => (
@@ -1324,6 +1377,12 @@ const Invoices = () => {
               </Label>
             </div>
             <div className="flex items-center gap-2">
+              <Switch id="show-zoho" checked={showZohoColumn} onCheckedChange={setShowZohoColumn} />
+              <Label htmlFor="show-zoho" className="text-sm text-muted-foreground cursor-pointer select-none">
+                Zoho
+              </Label>
+            </div>
+            <div className="flex items-center gap-2">
               <Switch id="hide-paid" checked={hidePaid} onCheckedChange={setHidePaid} />
               <Label htmlFor="hide-paid" className="text-sm text-muted-foreground cursor-pointer select-none">
                 Hide paid
@@ -1339,6 +1398,20 @@ const Invoices = () => {
                   <SelectItem value="never">Never exported</SelectItem>
                   <SelectItem value="exported">Exported</SelectItem>
                   <SelectItem value="modified">Modified since export</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+            {showZohoColumn && (
+              <Select value={zohoSyncFilter} onValueChange={setZohoSyncFilter}>
+                <SelectTrigger className="w-[160px] h-8 text-sm">
+                  <SelectValue placeholder="Zoho status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All</SelectItem>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="synced">Synced</SelectItem>
+                  <SelectItem value="failed">Failed</SelectItem>
+                  <SelectItem value="not_connected">Not connected</SelectItem>
                 </SelectContent>
               </Select>
             )}

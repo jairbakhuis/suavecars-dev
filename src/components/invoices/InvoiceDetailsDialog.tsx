@@ -611,24 +611,43 @@ export function InvoiceDetailsDialog({
             )}
 
             {/* Zoho sync status */}
-            {invoice?.zoho_sync_status && invoice.zoho_sync_status !== "not_connected" && (
+            {zohoStatus?.connected && invoice?.zoho_sync_status && invoice.zoho_sync_status !== "not_connected" && (
               <div className={cn(
-                "flex items-center gap-2 rounded-lg border px-4 py-2 text-sm",
+                "flex items-center justify-between gap-2 rounded-lg border px-4 py-2 text-sm",
                 invoice.zoho_sync_status === "synced" && "border-green-200 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/50 dark:text-green-200",
                 invoice.zoho_sync_status === "failed" && "border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/50 dark:text-red-200",
                 invoice.zoho_sync_status === "pending" && "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200",
               )}>
-                {invoice.zoho_sync_status === "synced" && <Check className="h-4 w-4" />}
-                {invoice.zoho_sync_status === "failed" && <AlertTriangle className="h-4 w-4" />}
-                <span>
-                  Zoho: {invoice.zoho_sync_status === "synced" 
-                    ? `Synced${invoice.zoho_synced_at ? ` on ${format(new Date(invoice.zoho_synced_at), "MMM d, yyyy HH:mm")}` : ""}`
-                    : invoice.zoho_sync_status === "failed" 
-                      ? `Sync failed${invoice.zoho_sync_error ? `: ${invoice.zoho_sync_error}` : ""}`
-                      : "Pending sync"}
-                </span>
+                <div className="flex items-center gap-2">
+                  {invoice.zoho_sync_status === "synced" && <Check className="h-4 w-4" />}
+                  {invoice.zoho_sync_status === "failed" && <AlertTriangle className="h-4 w-4" />}
+                  <span>
+                    Zoho: {invoice.zoho_sync_status === "synced" 
+                      ? `Synced${invoice.zoho_synced_at ? ` on ${format(new Date(invoice.zoho_synced_at), "MMM d, yyyy HH:mm")}` : ""}`
+                      : invoice.zoho_sync_status === "failed" 
+                        ? `Sync failed${invoice.zoho_sync_error ? `: ${invoice.zoho_sync_error}` : ""}`
+                        : "Pending sync"}
+                  </span>
+                </div>
+                {invoice.zoho_sync_status === "failed" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => syncToZoho.mutate(invoice.id)}
+                    disabled={syncToZoho.isPending}
+                    className="shrink-0"
+                  >
+                    {syncToZoho.isPending ? (
+                      <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                    ) : (
+                      <RefreshCw className="h-3 w-3 mr-1" />
+                    )}
+                    Retry Sync
+                  </Button>
+                )}
               </div>
             )}
+            {!zohoStatus?.connected && invoice?.zoho_sync_status === "not_connected" && null}
 
             {/* Flagged Invoice Banner — modified since last export */}
             {exportStatus === "modified" && (

@@ -104,6 +104,47 @@ export function useRecordPaymentToZoho() {
   });
 }
 
+export function useTestZohoConnection() {
+  const { tenantId } = useTenant();
+
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.functions.invoke("zoho-test-connection", {
+        body: { tenantId },
+      });
+      if (error) throw error;
+      return data as { success: boolean; error?: string; organization_name?: string; expired?: boolean };
+    },
+  });
+}
+
+export function useBulkSyncToZoho() {
+  const { tenantId } = useTenant();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.functions.invoke("zoho-bulk-sync", {
+        body: { tenantId },
+      });
+      if (error) throw error;
+      return data as { total: number; synced: number; failed: number; errors: Array<{ invoice_number: string; error: string }> };
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["zoho-status"] });
+      if (data.failed === 0) {
+        toast.success(`Successfully synced ${data.synced} invoice(s) to Zoho Books`);
+      } else {
+        toast.warning(`Synced ${data.synced} of ${data.total} invoices. ${data.failed} failed.`);
+      }
+    },
+    onError: (err: Error) => {
+      toast.error(`Bulk sync failed: ${err.message}`);
+    },
+  });
+}
+
 /**
  * Fire-and-forget Zoho sync for background auto-triggers.
  * Does not show toast or block UI — errors are silently logged.
