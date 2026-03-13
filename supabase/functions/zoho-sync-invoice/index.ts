@@ -593,38 +593,64 @@ Deno.serve(async (req) => {
       // Non-fatal
     }
 
-    // Step 3: Record payment if invoice is paid
-    if (invoice.payment_status === "paid" && invoice.amount_paid && invoice.amount_paid > 0) {
-      // Use the Zoho invoice balance to avoid "amount exceeds balance" errors
-      const convertedAmountPaid = Math.round(invoice.amount_paid * conversionRate * 100) / 100;
+    // Step 3: Record payments
+    // For settlements: record deposit_applied as a payment (deposit withheld = income)
+    // For all invoices: record amount_paid as payment if paid
+    const paymentsToRecord: Array<{ amount: number; mode: string; date: string; description?: string }> = [];
+
+    if (isSettlement && invoice.deposit_applied && invoice.deposit_applied > 0) {
+      // Deposit applied to charges counts as income/payment
+      paymentsToRecord.push({
+        amount: Math.round(Number(invoice.deposit_applied) * conversionRate * 100) / 100,
+        mode: "cash", // deposit is typically held in cash
+        date: invoice.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
+        description: "Security deposit applied to charges",
+      });
+    }
+
+    if (invoice.amount_paid && invoice.amount_paid > 0) {
+      paymentsToRecord.push({
+        amount: Math.round(Number(invoice.amount_paid) * conversionRate * 100) / 100,
+        mode: mapPaymentMode(invoice.payment_method),
+        date: invoice.paid_date || invoice.paid_at?.split("T")[0] || new Date().toISOString().split("T")[0],
+      });
+    }
+
+    for (const pmt of paymentsToRecord) {
+      // Refresh balance before each payment
+      try {
+        const balResp = await fetchWithRetry(
+          `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}`,
+          { method: "GET", headers: zohoHeaders }
+        );
+        const balData = await balResp.json();
+        if (balResp.ok && balData.code === 0) {
+          zohoBalance = balData.invoice?.balance != null ? Number(balData.invoice.balance) : null;
+        }
+      } catch { /* non-fatal */ }
+
       const paymentAmount = zohoBalance != null
-        ? Math.max(0, Math.min(convertedAmountPaid, zohoBalance))
-        : convertedAmountPaid;
+        ? Math.max(0, Math.min(pmt.amount, zohoBalance))
+        : pmt.amount;
 
       if (paymentAmount <= 0) {
         console.log("Zoho invoice balance is 0 — payment already recorded, skipping");
-      } else {
+        continue;
+      }
+
       try {
-        const paymentPayload = {
+        const paymentPayload: Record<string, unknown> = {
           customer_id: zohoContactId,
-          payment_mode: mapPaymentMode(invoice.payment_method),
+          payment_mode: pmt.mode,
           amount: paymentAmount,
-          date: invoice.paid_date || invoice.paid_at?.split("T")[0] || new Date().toISOString().split("T")[0],
-          invoices: [
-            {
-              invoice_id: zohoInvoiceId,
-              amount_applied: paymentAmount,
-            },
-          ],
+          date: pmt.date,
+          invoices: [{ invoice_id: zohoInvoiceId, amount_applied: paymentAmount }],
         };
+        if (pmt.description) paymentPayload.description = pmt.description;
 
         const payResp = await fetchWithRetry(
           `${books_base_url}/v3/customerpayments?${orgParam}`,
-          {
-            method: "POST",
-            headers: zohoHeaders,
-            body: JSON.stringify(paymentPayload),
-          }
+          { method: "POST", headers: zohoHeaders, body: JSON.stringify(paymentPayload) }
         );
         const payData = await payResp.json();
         if (!payResp.ok || payData.code !== 0) {
@@ -633,7 +659,6 @@ Deno.serve(async (req) => {
       } catch (payErr) {
         console.warn("Payment recording error (non-fatal):", payErr);
       }
-      } // end if paymentAmount > 0
     }
 
     // Update invoice with sync status
