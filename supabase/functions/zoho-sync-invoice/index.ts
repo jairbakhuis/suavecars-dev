@@ -426,7 +426,8 @@ async function updateInvoiceSyncStatus(
   invoiceId: string,
   status: string,
   error?: string | null,
-  zohoInvoiceId?: string
+  zohoInvoiceId?: string,
+  zohoInvoiceNumber?: string
 ) {
   const updates: Record<string, unknown> = {
     zoho_sync_status: status,
@@ -434,6 +435,7 @@ async function updateInvoiceSyncStatus(
     zoho_synced_at: status === "synced" ? new Date().toISOString() : undefined,
   };
   if (zohoInvoiceId) updates.zoho_invoice_id = zohoInvoiceId;
+  if (zohoInvoiceNumber) updates.zoho_invoice_number = zohoInvoiceNumber;
 
   await adminClient.from("invoices").update(updates).eq("id", invoiceId);
 }
