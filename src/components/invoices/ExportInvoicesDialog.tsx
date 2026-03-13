@@ -36,6 +36,7 @@ import {
 } from "@/lib/export/export-hash";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useSettings } from "@/hooks/use-settings";
 
 interface ExportInvoicesDialogProps {
   open: boolean;
