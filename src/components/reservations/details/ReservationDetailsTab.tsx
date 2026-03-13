@@ -139,6 +139,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const updateReservation = useUpdateReservation();
   const updateInvoice = useUpdateInvoice();
   const addExtra = useAddReservationExtra();
+  const updateExtra = useUpdateReservationExtra();
   const removeExtra = useRemoveReservationExtra();
   const { user } = useAuth();
   const riskScores = useRiskScores(allReservations);
