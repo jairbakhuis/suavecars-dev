@@ -65,6 +65,24 @@ export function IntegrationsSettingsTab() {
   const { tenantId } = useTenant();
   const [searchParams] = useSearchParams();
 
+  // Check if zoho_export_currency is configured for this tenant
+  const { data: tenantData } = useQuery({
+    queryKey: ["tenant-zoho-export-currency", tenantId],
+    queryFn: async () => {
+      if (!tenantId) return null;
+      const { data, error } = await supabase
+        .from("tenants" as any)
+        .select("zoho_export_currency")
+        .eq("id", tenantId)
+        .single();
+      if (error) return null;
+      return data as { zoho_export_currency: string | null } | null;
+    },
+    enabled: !!tenantId,
+  });
+  const zohoExportCurrencyMissing = !tenantData?.zoho_export_currency;
+  const [searchParams] = useSearchParams();
+
   const [zohoStatus, setZohoStatus] = useState<ZohoStatus | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(false);
   const [connecting, setConnecting] = useState(false);
