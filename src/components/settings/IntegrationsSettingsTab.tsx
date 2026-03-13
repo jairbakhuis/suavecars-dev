@@ -221,6 +221,15 @@ export function IntegrationsSettingsTab() {
             </div>
           ) : zohoStatus?.connected ? (
             <div className="space-y-4">
+              {/* Warning if zoho export currency not configured */}
+              {zohoExportCurrencyMissing && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 dark:bg-amber-950/20 dark:border-amber-800">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
+                  <p className="text-sm text-amber-700 dark:text-amber-400">
+                    Zoho export currency has not been configured. Invoice syncing is blocked. Please contact support.
+                  </p>
+                </div>
+              )}
               {/* Connected state */}
               <div className="flex items-center gap-3 p-4 rounded-lg bg-green-50 border border-green-200 dark:bg-green-950/20 dark:border-green-800">
                 <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" />
