@@ -946,16 +946,31 @@ export function ReturnPaymentStep({
             )}
             <Separator />
             {(() => {
-              const grossCharges = remainingRental + totalDamageCost + fuelCharge + totalExtraCharges;
-              const totalDepositApplied = depositApplied + fuelDepositApplied + extrasDepositApplied;
-              const netToCollect = grossCharges - totalDepositApplied;
+              const collectingNow = 
+                (form.collectRemainingRental ? form.remainingRentalAmount : 0) +
+                (form.collectDamagePayment ? form.damagePaymentAmount : 0) +
+                (form.collectFuelPayment ? form.fuelPaymentAmount : 0) +
+                (form.collectExtraPayment ? form.extraPaymentAmount : 0);
+              const deferredAmount = 
+                (!form.collectRemainingRental ? remainingRental : 0) +
+                (!form.collectDamagePayment ? remainingDamageCost : 0) +
+                (!form.collectFuelPayment ? remainingFuelCost : 0) +
+                (!form.collectExtraPayment ? remainingExtraCost : 0);
               return (
-                <div className="flex justify-between font-bold text-lg">
-                  <span>Net to Collect</span>
-                  <span className="text-green-600">
-                    {formatCurrency(netToCollect)}
-                  </span>
-                </div>
+                <>
+                  <div className="flex justify-between font-bold text-lg">
+                    <span>Collecting Now</span>
+                    <span className="text-green-600">
+                      {formatCurrency(collectingNow)}
+                    </span>
+                  </div>
+                  {deferredAmount > 0 && (
+                    <div className="flex justify-between text-sm text-amber-600 font-medium">
+                      <span>Deferred (to collect later)</span>
+                      <span>{formatCurrency(deferredAmount)}</span>
+                    </div>
+                  )}
+                </>
               );
             })()}
             {form.refundDeposit && form.depositRefundAmount > 0 && (
