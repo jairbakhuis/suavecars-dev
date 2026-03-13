@@ -2079,6 +2079,7 @@ export type Database = {
           created_at: string
           custom_domain: string | null
           id: string
+          integrations_enabled: boolean
           logo_url: string | null
           name: string
           owner_user_id: string
@@ -2106,6 +2107,7 @@ export type Database = {
           created_at?: string
           custom_domain?: string | null
           id?: string
+          integrations_enabled?: boolean
           logo_url?: string | null
           name: string
           owner_user_id: string
@@ -2133,6 +2135,7 @@ export type Database = {
           created_at?: string
           custom_domain?: string | null
           id?: string
+          integrations_enabled?: boolean
           logo_url?: string | null
           name?: string
           owner_user_id?: string
@@ -2916,6 +2919,7 @@ export type Database = {
           analytics_enabled: boolean | null
           custom_domain: string | null
           id: string | null
+          integrations_enabled: boolean | null
           logo_url: string | null
           name: string | null
           primary_color: string | null
@@ -2929,6 +2933,7 @@ export type Database = {
           analytics_enabled?: boolean | null
           custom_domain?: string | null
           id?: string | null
+          integrations_enabled?: boolean | null
           logo_url?: string | null
           name?: string | null
           primary_color?: string | null
@@ -2942,6 +2947,7 @@ export type Database = {
           analytics_enabled?: boolean | null
           custom_domain?: string | null
           id?: string | null
+          integrations_enabled?: boolean | null
           logo_url?: string | null
           name?: string | null
           primary_color?: string | null

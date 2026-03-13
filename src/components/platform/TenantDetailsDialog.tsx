@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { useQuery } from "@tanstack/react-query";
 import { Separator } from "@/components/ui/separator";
 import { useUpdateTenant } from "@/hooks/use-tenants";
-import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn, FileText, Download, Shield, Send, Eye, MailPlus, BarChart2 } from "lucide-react";
+import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn, FileText, Download, Shield, Send, Eye, MailPlus, BarChart2, Plug } from "lucide-react";
 import { format } from "date-fns";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useNavigate } from "react-router-dom";
@@ -51,6 +51,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
   const [billingCurrency, setBillingCurrency] = useState("USD");
   const [subscriptionStatus, setSubscriptionStatus] = useState("trial");
   const [analyticsEnabled, setAnalyticsEnabled] = useState(false);
+  const [integrationsEnabled, setIntegrationsEnabled] = useState(false);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [isResendingInvite, setIsResendingInvite] = useState(false);
   const [pdfViewerOpen, setPdfViewerOpen] = useState(false);
@@ -142,6 +143,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
       setBillingCurrency(tenant.billing_currency || "USD");
       setSubscriptionStatus(tenant.subscription_status);
       setAnalyticsEnabled(tenant.analytics_enabled ?? false);
+      setIntegrationsEnabled((tenant as any).integrations_enabled ?? false);
     }
   }, [tenant]);
 
@@ -154,7 +156,8 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
     billingEmail !== (tenant.billing_email || "") ||
     billingCurrency !== tenant.billing_currency ||
     subscriptionStatus !== tenant.subscription_status ||
-    analyticsEnabled !== (tenant.analytics_enabled ?? false);
+    analyticsEnabled !== (tenant.analytics_enabled ?? false) ||
+    integrationsEnabled !== ((tenant as any).integrations_enabled ?? false);
 
   const handleSave = () => {
     updateTenant.mutate(
@@ -167,6 +170,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
         billing_currency: billingCurrency as "USD" | "XCG",
         subscription_status: subscriptionStatus as any,
         analytics_enabled: analyticsEnabled,
+        integrations_enabled: integrationsEnabled,
       },
       { onSuccess: () => onOpenChange(false) }
     );
@@ -317,6 +321,16 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
               </div>
             </div>
             <Switch checked={analyticsEnabled} onCheckedChange={setAnalyticsEnabled} />
+          </div>
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div className="flex items-center gap-2">
+              <Plug className="h-4 w-4 text-muted-foreground" />
+              <div>
+                <p className="text-sm font-medium">Integrations</p>
+                <p className="text-xs text-muted-foreground">Enable third-party integrations (Zoho Books, etc.)</p>
+              </div>
+            </div>
+            <Switch checked={integrationsEnabled} onCheckedChange={setIntegrationsEnabled} />
           </div>
         </div>
 

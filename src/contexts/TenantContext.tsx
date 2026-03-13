@@ -10,6 +10,7 @@ interface TenantContextType {
   tenantCustomDomain: string | null;
   subscriptionStatus: string | null;
   analyticsEnabled: boolean;
+  integrationsEnabled: boolean;
   isLoading: boolean;
   error: string | null;
 }
@@ -22,6 +23,7 @@ const defaultState: TenantContextType = {
   tenantCustomDomain: null,
   subscriptionStatus: null,
   analyticsEnabled: false,
+  integrationsEnabled: false,
   isLoading: true,
   error: null,
 };
@@ -52,7 +54,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       // Use tenants_public view (safe column subset, no sensitive data exposed)
       let query = supabase
         .from("tenants_public" as any)
-        .select("id, name, slug, logo_url, custom_domain, subscription_status, analytics_enabled");
+        .select("id, name, slug, logo_url, custom_domain, subscription_status, analytics_enabled, integrations_enabled");
 
       if (slug) {
         query = query.eq("slug", slug);
@@ -98,6 +100,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         tenantCustomDomain: tenant.custom_domain || null,
         subscriptionStatus: tenant.subscription_status,
         analyticsEnabled: tenant.analytics_enabled ?? false,
+        integrationsEnabled: tenant.integrations_enabled ?? false,
         isLoading: false,
         error: null,
       });
