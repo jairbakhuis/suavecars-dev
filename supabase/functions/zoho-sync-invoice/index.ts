@@ -26,7 +26,10 @@ function mapPaymentMode(method: string | null): string {
  * Parses line items from invoice notes field.
  * Notes format: "Item A: 10.00; Item B: 20.00"
  */
-function parseLineItems(invoice: any): Array<{ name: string; description: string; rate: number; quantity: number }> {
+function parseLineItems(
+  invoice: any,
+  ratesIncludeTax: boolean
+): Array<{ name: string; description: string; rate: number; quantity: number }> {
   const items: Array<{ name: string; description: string; rate: number; quantity: number }> = [];
 
   // Try to parse from notes (semicolon-separated line items)
@@ -44,12 +47,16 @@ function parseLineItems(invoice: any): Array<{ name: string; description: string
     }
   }
 
-  // Fallback: single line item with subtotal
+  // Fallback: single line item from total model based on tenant tax mode
   if (items.length === 0) {
+    const fallbackRate = ratesIncludeTax
+      ? Number(invoice.total_amount || 0)
+      : Number(invoice.subtotal || invoice.total_amount || 0);
+
     items.push({
       name: `Invoice ${invoice.invoice_number}`,
       description: `${invoice.invoice_type} invoice`,
-      rate: invoice.subtotal || invoice.total_amount,
+      rate: fallbackRate,
       quantity: 1,
     });
   }
