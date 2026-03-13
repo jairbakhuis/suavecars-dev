@@ -161,16 +161,42 @@ Deno.serve(async (req) => {
       console.warn("Failed to mark invoice as Sent (non-fatal)");
     }
 
+    // Fetch Zoho invoice balance to avoid "amount exceeds balance" errors
+    let zohoBalance: number | null = null;
+    try {
+      const detailResp = await fetch(
+        `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}`,
+        { method: "GET", headers: zohoHeaders }
+      );
+      const detailData = await detailResp.json();
+      if (detailResp.ok && detailData.code === 0) {
+        zohoBalance = detailData.invoice?.balance != null ? Number(detailData.invoice.balance) : null;
+      }
+    } catch {
+      // Non-fatal — fall back to invoice.amount_paid
+    }
+
+    const paymentAmount = (zohoBalance != null && zohoBalance > 0) ? Math.min(invoice.amount_paid, zohoBalance) : invoice.amount_paid;
+
+    if (paymentAmount <= 0) {
+      // Already fully paid in Zoho
+      await updateSyncStatus(adminClient, invoiceId, "synced");
+      return new Response(
+        JSON.stringify({ success: true, message: "Invoice already paid in Zoho" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // Record payment
     const paymentPayload = {
       customer_id: zohoContactId,
       payment_mode: mapPaymentMode(invoice.payment_method),
-      amount: invoice.amount_paid,
+      amount: paymentAmount,
       date: invoice.paid_date || invoice.paid_at?.split("T")[0] || new Date().toISOString().split("T")[0],
       invoices: [
         {
           invoice_id: zohoInvoiceId,
-          amount_applied: invoice.amount_paid,
+          amount_applied: paymentAmount,
         },
       ],
     };
