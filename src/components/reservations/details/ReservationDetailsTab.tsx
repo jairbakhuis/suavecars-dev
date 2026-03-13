@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { formatReservationDateTime, combineDateAndTime } from "@/lib/date-time-utils";
 import { TimeSelect } from "@/components/booking/TimeSelect";
-import { calculateRentalDays, calculateTax } from "@/lib/pricing-utils";
+import { calculateRentalDays, calculateTax, extractTaxFromInclusive } from "@/lib/pricing-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
