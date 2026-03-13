@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
+import { calculateTax } from "@/lib/pricing-utils";
 import { generateExportHash, getExportStatus } from "@/lib/export/export-hash";
 import { useTenant } from "@/contexts/TenantContext";
 import { useQuery } from "@tanstack/react-query";
@@ -452,6 +453,41 @@ export function InvoiceDetailsDialog({
       toast.success("Invoice marked as manually updated");
     } catch (error) {
       toast.error("Failed to update export status");
+    }
+  };
+
+  const handleRecalculateTax = async () => {
+    if (!invoice) return;
+    const subtotal = invoice.subtotal;
+    if (subtotal <= 0 || taxRate <= 0) {
+      toast.error("Cannot recalculate: subtotal or tax rate is zero");
+      return;
+    }
+    try {
+      const taxCalc = calculateTax(subtotal, taxRate, ratesIncludeTax);
+      // If inclusive: subtotal already contains tax, so we need to split it
+      // If exclusive: subtotal is pre-tax, tax is added on top
+      const newSubtotal = taxCalc.subtotal;
+      const newTaxAmount = taxCalc.taxAmount;
+      const newTotal = invoice.invoice_type === "settlement"
+        // For settlements, total_amount is the net amount due (after deposit), not gross
+        // So we only update subtotal and tax_amount, recalculate total as: gross - deposit_applied
+        ? Math.max(0, taxCalc.total - (invoice.deposit_applied || 0))
+        : taxCalc.total - (invoice.discount_amount || 0);
+
+      await updateInvoice.mutateAsync({
+        id: invoice.id,
+        subtotal: newSubtotal,
+        tax_amount: newTaxAmount,
+        total_amount: newTotal,
+        // If settlement was auto-paid at 0, update amount_paid too
+        ...(invoice.invoice_type === "settlement" && invoice.payment_status === "paid" && invoice.amount_paid === 0 && newTotal === 0
+          ? { amount_paid: 0 }
+          : {}),
+      } as any);
+      toast.success(`Tax recalculated: ${formatCurrency(newTaxAmount)} (${taxRate}%${ratesIncludeTax ? " inclusive" : ""})`);
+    } catch (error) {
+      toast.error("Failed to recalculate tax");
     }
   };
 
@@ -1224,6 +1260,19 @@ export function InvoiceDetailsDialog({
                               <span>{ratesIncludeTax ? "" : "+"}{formatCurrency(invoice.tax_amount)}</span>
                             </div>
                           )}
+                          {/* Recalculate tax button for invoices missing tax */}
+                          {(invoice.tax_amount == null || invoice.tax_amount === 0) && taxRate > 0 && totalCharges > 0 && canRecordPayments && !readOnly && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="mt-2 w-full"
+                              onClick={handleRecalculateTax}
+                              disabled={updateInvoice.isPending}
+                            >
+                              <RefreshCw className="h-3 w-3 mr-1" />
+                              Recalculate Tax ({taxRate}%)
+                            </Button>
+                          )}
                         </div>
                         
                         <Separator />
@@ -1311,6 +1360,18 @@ export function InvoiceDetailsDialog({
                         <span className="text-muted-foreground">Tax ({taxRate}%)</span>
                         <span>{formatCurrency(invoice.tax_amount)}</span>
                       </div>
+                    )}
+                    {(invoice.tax_amount == null || invoice.tax_amount === 0) && taxRate > 0 && invoice.subtotal > 0 && canRecordPayments && !readOnly && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        onClick={handleRecalculateTax}
+                        disabled={updateInvoice.isPending}
+                      >
+                        <RefreshCw className="h-3 w-3 mr-1" />
+                        Recalculate Tax ({taxRate}%)
+                      </Button>
                     )}
                     {invoice.discount_amount != null && invoice.discount_amount > 0 && (
                       <div className="flex justify-between text-green-600">
