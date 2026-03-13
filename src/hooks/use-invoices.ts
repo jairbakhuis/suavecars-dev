@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Reservation } from "./use-reservations";
 import { Client } from "./use-clients";
 import { useTenant } from "@/contexts/TenantContext";
+import { useZohoAutoSync } from "@/hooks/use-zoho-sync";
 
 export type PaymentStatus = "pending" | "paid" | "partial" | "overdue" | "refunded";
 export type InvoiceType = "rental" | "damage" | "fuel" | "settlement";
@@ -87,6 +88,7 @@ function generateInvoiceNumber(invoiceType?: string): string {
 export function useCreateInvoice() {
   const queryClient = useQueryClient();
   const { tenantId } = useTenant();
+  const { syncInvoice, isConnected } = useZohoAutoSync();
   
   return useMutation({
     mutationFn: async (invoice: Omit<Invoice, "id" | "invoice_number" | "created_at" | "updated_at" | "reservations" | "clients" | "tenant_id" | "paid_date" | "last_exported_at" | "export_hash" | "zoho_invoice_id" | "zoho_sync_status" | "zoho_sync_error" | "zoho_synced_at"> & { paid_date?: string | null }) => {
@@ -103,18 +105,24 @@ export function useCreateInvoice() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
       queryClient.invalidateQueries({ queryKey: ["analytics-overview"] });
       queryClient.invalidateQueries({ queryKey: ["analytics-revenue"] });
       queryClient.invalidateQueries({ queryKey: ["analytics-comparison"] });
       queryClient.invalidateQueries({ queryKey: ["analytics-bookings"] });
+      // Auto-sync new invoice to Zoho (fire-and-forget)
+      if (isConnected && data?.id) {
+        syncInvoice(data.id);
+      }
     },
   });
 }
 
 export function useUpdateInvoice() {
   const queryClient = useQueryClient();
+  const { syncInvoice, recordPayment, isConnected } = useZohoAutoSync();
+
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<Omit<Invoice, "reservations" | "clients">> & { id: string }) => {
       // Auto-set amount_paid to total when marking as paid (safety net)
@@ -154,6 +162,16 @@ export function useUpdateInvoice() {
       queryClient.invalidateQueries({ queryKey: ["analytics-revenue"] });
       queryClient.invalidateQueries({ queryKey: ["analytics-comparison"] });
       queryClient.invalidateQueries({ queryKey: ["analytics-bookings"] });
+      // Auto-sync updated invoice to Zoho (fire-and-forget)
+      if (isConnected && data?.id) {
+        // If invoice was just marked as paid, record the payment
+        if (data.payment_status === "paid" && data.paid_date) {
+          recordPayment(data.id);
+        } else if (data.zoho_invoice_id) {
+          // If already synced to Zoho, push the update
+          syncInvoice(data.id);
+        }
+      }
     },
   });
 }
