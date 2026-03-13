@@ -76,12 +76,11 @@ export function IntegrationsSettingsTab() {
         .eq("id", tenantId)
         .single();
       if (error) return null;
-      return data as { zoho_export_currency: string | null } | null;
+      return data as unknown as { zoho_export_currency: string | null } | null;
     },
     enabled: !!tenantId,
   });
   const zohoExportCurrencyMissing = !tenantData?.zoho_export_currency;
-  const [searchParams] = useSearchParams();
 
   const [zohoStatus, setZohoStatus] = useState<ZohoStatus | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(false);
