@@ -20,6 +20,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { calculateTax, extractTaxFromInclusive } from "@/lib/pricing-utils";
 import { DamageMarker } from "./VehicleDamageDiagram";
 
 export interface ExtraCharge {
