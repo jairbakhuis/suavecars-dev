@@ -174,7 +174,7 @@ Deno.serve(async (req) => {
       if (!zohoContactId) {
         // Create new contact
         const createResp = await fetchWithRetry(
-          `${books_base_url}/api/v3/contacts?${orgParam}`,
+          `${books_base_url}/v3/contacts?${orgParam}`,
           {
             method: "POST",
             headers: zohoHeaders,

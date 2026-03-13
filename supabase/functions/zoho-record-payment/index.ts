@@ -166,7 +166,7 @@ Deno.serve(async (req) => {
     };
 
     const payResp = await fetch(
-      `${books_base_url}/api/v3/customerpayments?${orgParam}`,
+      `${books_base_url}/v3/customerpayments?${orgParam}`,
       {
         method: "POST",
         headers: zohoHeaders,
