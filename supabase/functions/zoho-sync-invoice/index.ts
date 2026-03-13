@@ -622,6 +622,46 @@ Deno.serve(async (req) => {
             console.error("Failed to void Zoho invoice for re-creation:", voidErr);
           }
         }
+
+        // Last-resort fallback: if 4022 still persists (often due insufficient permission
+        // to delete payments), create a replacement invoice so sync can proceed.
+        if ((!updateResp.ok || updateData.code !== 0) && updateData.code === 4022) {
+          console.warn("Zoho 4022 unresolved; creating replacement invoice without voiding original invoice.");
+          try {
+            const replacementPayload = { ...invoicePayload };
+            delete replacementPayload.invoice_number;
+            delete replacementPayload.reference_number;
+
+            const replacementResp = await fetchWithRetry(
+              `${books_base_url}/v3/invoices?${orgParam}`,
+              { method: "POST", headers: zohoHeaders, body: JSON.stringify(replacementPayload) }
+            );
+            const replacementData = await replacementResp.json();
+
+            if (replacementResp.ok && replacementData.code === 0) {
+              zohoInvoiceId = replacementData.invoice.invoice_id;
+              skipPaymentRecording = true;
+              replacementSyncWarning = "A replacement invoice was created because Zoho rejected updates to the original paid invoice (4022). Please archive/adjust the original invoice manually in Zoho.";
+
+              try {
+                await fetchWithRetry(
+                  `${books_base_url}/v3/invoices/${zohoInvoiceId}/status/sent?${orgParam}`,
+                  { method: "POST", headers: zohoHeaders }
+                );
+              } catch {
+                // non-fatal
+              }
+
+              updateResp = replacementResp;
+              updateData = replacementData;
+            } else {
+              updateResp = replacementResp;
+              updateData = replacementData;
+            }
+          } catch (replacementErr) {
+            console.error("Failed to create replacement invoice for unresolved 4022:", replacementErr);
+          }
+        }
       }
 
       if (!updateResp.ok || updateData.code !== 0) {
