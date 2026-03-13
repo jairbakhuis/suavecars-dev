@@ -239,7 +239,7 @@ Deno.serve(async (req) => {
     if (zohoInvoiceId) {
       // Update existing
       const updateResp = await fetchWithRetry(
-        `${books_base_url}/api/v3/invoices/${zohoInvoiceId}?${orgParam}`,
+        `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}`,
         {
           method: "PUT",
           headers: zohoHeaders,
