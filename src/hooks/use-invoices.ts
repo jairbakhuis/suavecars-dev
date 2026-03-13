@@ -93,7 +93,7 @@ export function useCreateInvoice() {
       // Default due_date to 30 days from now if not provided
       const defaultDueDate = new Date();
       defaultDueDate.setDate(defaultDueDate.getDate() + 30);
-      const dueDate = invoice.due_date || defaultDueDate.toISOString().split("T")[0];
+      const dueDate = (invoice.due_date !== undefined && invoice.due_date !== null) ? invoice.due_date : defaultDueDate.toISOString().split("T")[0];
 
       const { data, error } = await supabase
         .from("invoices")

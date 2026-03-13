@@ -369,7 +369,7 @@ const Invoices = () => {
               : (isDamageInvoice || form.invoice_type === "fuel") && damageFormValues?.depositApplied && damageFormValues.depositApplied > 0
                 ? "partial"
                 : form.payment_status),
-          due_date: null,
+          due_date: undefined,
           paid_at: form.payment_status === "paid" || ((isDamageInvoice || form.invoice_type === "fuel") && damageFormValues?.depositApplied && damageFormValues.depositApplied >= damageFormValues.totalDamages)
             ? new Date().toISOString() : null,
           payment_method: form.payment_method || null,
