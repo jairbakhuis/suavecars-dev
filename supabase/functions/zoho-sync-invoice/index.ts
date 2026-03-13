@@ -296,13 +296,17 @@ Deno.serve(async (req) => {
     let zohoInvoiceId = invoice.zoho_invoice_id;
 
     if (zohoInvoiceId) {
-      // Update existing
-      const updateResp = await fetchWithRetry(
+      // Update existing — remove invoice_number fields that Zoho rejects when auto-numbering is on
+      const updatePayload = { ...invoicePayload };
+      delete updatePayload.invoice_number;
+      delete updatePayload.reference_number;
+
+      let updateResp = await fetchWithRetry(
         `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}`,
         {
           method: "PUT",
           headers: zohoHeaders,
-          body: JSON.stringify(invoicePayload),
+          body: JSON.stringify(updatePayload),
         }
       );
       const updateData = await updateResp.json();
