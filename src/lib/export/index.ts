@@ -11,7 +11,7 @@ import { VehicleInsurance } from "@/hooks/use-vehicle-insurance";
 export interface ExportFormat {
   id: string;
   label: string;
-  exportFn: (invoices: Invoice[], currencyCode: string) => void;
+  exportFn: (invoices: Invoice[], currencyCode: string, ratesIncludeTax?: boolean) => void;
 }
 
 export const EXPORT_FORMATS: ExportFormat[] = [

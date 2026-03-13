@@ -94,7 +94,7 @@ export function ExportInvoicesDialog({
   const proceedWithExport = async (invoicesToExport: Invoice[]) => {
     setIsExporting(true);
     try {
-      selectedFormat.exportFn(invoicesToExport, currencyCode);
+      selectedFormat.exportFn(invoicesToExport, currencyCode, ratesIncludeTax);
 
       // Update last_exported_at and export_hash for exported invoices
       const now = new Date().toISOString();
