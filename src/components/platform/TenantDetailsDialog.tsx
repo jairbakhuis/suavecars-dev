@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { useQuery } from "@tanstack/react-query";
 import { Separator } from "@/components/ui/separator";
 import { useUpdateTenant } from "@/hooks/use-tenants";
-import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn, FileText, Download, Shield, Send, Eye, MailPlus, BarChart2, Plug } from "lucide-react";
+import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn, FileText, Download, Shield, Send, Eye, MailPlus, BarChart2, Plug, AlertTriangle, BookOpen } from "lucide-react";
 import { format } from "date-fns";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useNavigate } from "react-router-dom";
