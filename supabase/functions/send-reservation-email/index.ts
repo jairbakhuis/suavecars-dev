@@ -1409,19 +1409,7 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     }
   }
 
-  // Tax-inclusive info (merged)
-  if (invoiceData.ratesIncludeTax && invoiceData.taxRate > 0 && invoiceData.taxAmount > 0) {
-    doc.setFontSize(8.5);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(...MID_GRAY);
-    doc.text(`Incl. Tax (${invoiceData.taxRate}%): ${fmt(invoiceData.taxAmount)}`, col4X - 3, y, { align: "right" });
-    y += 5;
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "italic");
-    doc.text(`All rates are inclusive of ${invoiceData.taxRate}% tax`, margin, y);
-    doc.setFont("helvetica", "normal");
-    y += 6;
-  }
+  // (Tax-inclusive breakdown is now shown in the totals section above)
 
   if (invoiceData.depositEnabled && invoiceData.depositAmount > 0) {
     y += 4;
