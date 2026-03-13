@@ -271,11 +271,22 @@ Deno.serve(async (req) => {
     }
 
     // Step 2: Create or update the invoice in Zoho
-    // Apply conversion rate to line items
-    const lineItems = parseLineItems(invoice).map((item) => ({
-      ...item,
-      rate: Math.round(item.rate * conversionRate * 100) / 100,
-    }));
+    // Get Zoho tax configuration
+    const zohoTaxName = bizSettings?.find((s: any) => s.key === "zoho_tax_name")?.value || "";
+    const ratesIncludeTax = bizSettings?.find((s: any) => s.key === "rates_include_tax")?.value === "true";
+
+    // Apply conversion rate to line items, and attach tax_name if configured
+    const lineItems = parseLineItems(invoice).map((item) => {
+      const mapped: Record<string, unknown> = {
+        ...item,
+        rate: Math.round(item.rate * conversionRate * 100) / 100,
+      };
+      // Only apply tax to positive line items (not discounts)
+      if (zohoTaxName && item.rate > 0) {
+        mapped.tax_name = zohoTaxName;
+      }
+      return mapped;
+    });
 
     const invoicePayload: Record<string, unknown> = {
       customer_id: zohoContactId,
@@ -288,10 +299,11 @@ Deno.serve(async (req) => {
       reference_number: invoice.invoice_number,
     };
 
-    // Add tax if present (converted)
-    if (invoice.tax_amount && invoice.tax_amount > 0) {
-      invoicePayload.tax_total = Math.round(invoice.tax_amount * conversionRate * 100) / 100;
+    // Set tax inclusive/exclusive mode if tax is configured
+    if (zohoTaxName) {
+      invoicePayload.is_inclusive_tax = ratesIncludeTax;
     }
+
 
     let zohoInvoiceId = invoice.zoho_invoice_id;
 
