@@ -288,9 +288,9 @@ Deno.serve(async (req) => {
       reference_number: invoice.invoice_number,
     };
 
-    // Add tax if present
+    // Add tax if present (converted)
     if (invoice.tax_amount && invoice.tax_amount > 0) {
-      invoicePayload.tax_total = invoice.tax_amount;
+      invoicePayload.tax_total = Math.round(invoice.tax_amount * conversionRate * 100) / 100;
     }
 
     let zohoInvoiceId = invoice.zoho_invoice_id;
