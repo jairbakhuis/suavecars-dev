@@ -884,13 +884,10 @@ export function ReturnPaymentStep({
         <CardContent>
           <div className="space-y-2 text-sm">
             {(() => {
-              const showInclBreakdown = (() => {
-                const rit = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
-                const tr = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
-                return rit && tr > 0 ? tr : 0;
-              })();
+              const taxRateVal = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
+              const ritVal = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
+              const showInclBreakdown = ritVal && taxRateVal > 0 ? taxRateVal : 0;
               
-              const { extractTaxFromInclusive } = require("@/lib/pricing-utils");
               const getExTax = (amt: number) => showInclBreakdown ? extractTaxFromInclusive(amt, showInclBreakdown).exTax : amt;
               
               const grossTotal = remainingRental + totalDamageCost + fuelCharge + totalExtraCharges;
