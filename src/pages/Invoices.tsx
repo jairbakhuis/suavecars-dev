@@ -430,6 +430,12 @@ const Invoices = () => {
   // Count invoices missing tax for the recalculate button
   const taxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
   const ratesIncludeTax = businessSettings.find((s) => s.key === "rates_include_tax")?.value === "true";
+
+  // Auto-calculate tax from pre-tax subtotal
+  const autoCalcTax = useCallback((subtotal: number): number => {
+    if (taxRate <= 0) return 0;
+    return Math.round(subtotal * taxRate / 100 * 100) / 100;
+  }, [taxRate]);
   const invoicesMissingTax = invoices.filter(
     (i) => i.invoice_type !== "settlement" && (!i.tax_amount || i.tax_amount === 0) && i.total_amount > 0
   );
