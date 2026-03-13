@@ -1230,36 +1230,71 @@ export function InvoiceDetailsDialog({
                         {/* Charges */}
                         <div>
                           <p className="font-semibold mb-1">Charges:</p>
-                          {chargeItems.length > 0 ? (
-                            chargeItems.map((item, idx) => (
-                              <div key={idx} className="flex justify-between pl-2 text-destructive">
-                                <span>{item.label}</span>
-                                <span>{formatCurrency(item.amount)}</span>
-                              </div>
-                            ))
-                          ) : totalCharges > 0 ? (
-                            <div className="flex justify-between pl-2 text-destructive">
-                              <span>Total charges</span>
-                              <span>{formatCurrency(totalCharges)}</span>
-                            </div>
-                          ) : (
-                            <div className="flex justify-between pl-2">
-                              <span className="text-muted-foreground">No charges</span>
-                              <span>{formatCurrency(0)}</span>
-                            </div>
-                          )}
-                          <div className="flex justify-between font-semibold mt-1">
-                            <span>Total charges:</span>
-                            <span>{formatCurrency(totalCharges)}</span>
-                          </div>
-                          {invoice.tax_amount != null && invoice.tax_amount > 0 && (
-                            <div className="flex justify-between mt-1">
-                              <span className="text-muted-foreground">
-                                {ratesIncludeTax ? `Incl. Tax (${taxRate}%)` : `Tax (${taxRate}%)`}
-                              </span>
-                              <span>{ratesIncludeTax ? "" : "+"}{formatCurrency(invoice.tax_amount)}</span>
-                            </div>
-                          )}
+                          {(() => {
+                            const showInclBreakdown = ratesIncludeTax && taxRate > 0;
+                            const getExTax = (amt: number) => {
+                              if (!showInclBreakdown) return amt;
+                              if (isNaN(amt) || amt <= 0) return amt;
+                              return extractTaxFromInclusive(amt, taxRate).exTax;
+                            };
+                            // Compute aggregate tax from total charges
+                            const grossCharges = invoice.subtotal + (invoice.tax_amount || 0);
+                            const inclusiveInfo = showInclBreakdown ? extractTaxFromInclusive(grossCharges, taxRate) : null;
+
+                            return (
+                              <>
+                                {chargeItems.length > 0 ? (
+                                  chargeItems.map((item, idx) => (
+                                    <div key={idx} className="flex justify-between pl-2 text-destructive">
+                                      <span>{item.label}</span>
+                                      <span>{formatCurrency(getExTax(item.amount))}</span>
+                                    </div>
+                                  ))
+                                ) : totalCharges > 0 ? (
+                                  <div className="flex justify-between pl-2 text-destructive">
+                                    <span>Total charges</span>
+                                    <span>{formatCurrency(showInclBreakdown ? getExTax(totalCharges) : totalCharges)}</span>
+                                  </div>
+                                ) : (
+                                  <div className="flex justify-between pl-2">
+                                    <span className="text-muted-foreground">No charges</span>
+                                    <span>{formatCurrency(0)}</span>
+                                  </div>
+                                )}
+                                {showInclBreakdown && inclusiveInfo && grossCharges > 0 ? (
+                                  <>
+                                    <div className="flex justify-between font-semibold mt-1">
+                                      <span>Subtotal (excl. tax):</span>
+                                      <span>{formatCurrency(inclusiveInfo.exTax)}</span>
+                                    </div>
+                                    <div className="flex justify-between mt-1">
+                                      <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                                      <span>{formatCurrency(inclusiveInfo.tax)}</span>
+                                    </div>
+                                    <div className="flex justify-between font-semibold mt-1">
+                                      <span>Total charges (incl. tax):</span>
+                                      <span>{formatCurrency(grossCharges)}</span>
+                                    </div>
+                                  </>
+                                ) : (
+                                  <>
+                                    <div className="flex justify-between font-semibold mt-1">
+                                      <span>Total charges:</span>
+                                      <span>{formatCurrency(totalCharges)}</span>
+                                    </div>
+                                    {invoice.tax_amount != null && invoice.tax_amount > 0 && (
+                                      <div className="flex justify-between mt-1">
+                                        <span className="text-muted-foreground">
+                                          Tax ({taxRate}%)
+                                        </span>
+                                        <span>+{formatCurrency(invoice.tax_amount)}</span>
+                                      </div>
+                                    )}
+                                  </>
+                                )}
+                              </>
+                            );
+                          })()}
                           {/* Recalculate tax button for invoices missing tax */}
                           {(invoice.tax_amount == null || invoice.tax_amount === 0) && taxRate > 0 && totalCharges > 0 && canRecordPayments && !readOnly && (
                             <Button
