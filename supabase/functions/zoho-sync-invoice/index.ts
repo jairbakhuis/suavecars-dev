@@ -244,7 +244,7 @@ Deno.serve(async (req) => {
       .from("business_settings")
       .select("key, value")
       .eq("tenant_id", tenantId)
-      .in("key", ["currency", "dual_currency_enabled", "dual_currency_code", `exchange_rate_${zohoExportCurrency}`, "zoho_tax_name", "rates_include_tax"]);
+      .in("key", ["currency", "dual_currency_enabled", "dual_currency_code", `exchange_rate_${zohoExportCurrency}`, "zoho_tax_name"]);
 
     const tenantBaseCurrency = bizSettings?.find((s: any) => s.key === "currency")?.value || "EUR";
     const dualEnabled = bizSettings?.find((s: any) => s.key === "dual_currency_enabled")?.value === "true";
