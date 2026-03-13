@@ -359,8 +359,22 @@ Deno.serve(async (req) => {
       }
 
       zohoInvoiceId = createData.invoice.invoice_id;
-      // Capture the Zoho-generated invoice number for cross-reference
-      var zohoInvoiceNumber = createData.invoice.invoice_number || null;
+    }
+
+    // Fetch the Zoho invoice number for cross-reference
+    let zohoInvoiceNumber: string | null = null;
+    try {
+      const detailResp = await fetchWithRetry(
+        `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}`,
+        { method: "GET", headers: zohoHeaders }
+      );
+      const detailData = await detailResp.json();
+      if (detailResp.ok && detailData.code === 0) {
+        zohoInvoiceNumber = detailData.invoice?.invoice_number || null;
+      }
+    } catch {
+      // Non-fatal
+    }
 
     // Step 3: Record payment if invoice is paid
     if (invoice.payment_status === "paid" && invoice.amount_paid && invoice.amount_paid > 0) {
