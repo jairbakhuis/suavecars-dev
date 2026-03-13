@@ -47,6 +47,7 @@ import {
   useRentalExtras,
   useReservationExtras,
   useAddReservationExtra,
+  useUpdateReservationExtra,
   useRemoveReservationExtra,
   RentalExtra,
 } from "@/hooks/use-rental-extras";
