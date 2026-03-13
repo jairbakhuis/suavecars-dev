@@ -176,6 +176,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
       setSubscriptionStatus(tenant.subscription_status);
       setAnalyticsEnabled(tenant.analytics_enabled ?? false);
       setIntegrationsEnabled((tenant as any).integrations_enabled ?? false);
+      setZohoExportCurrency((tenant as any).zoho_export_currency || "");
     }
   }, [tenant]);
 
