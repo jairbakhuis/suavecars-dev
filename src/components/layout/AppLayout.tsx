@@ -170,7 +170,10 @@ export function AppLayout({ children }: AppLayoutProps) {
   const isMobile = useIsMobile();
   const { user, profile, signOut, isSuperAdmin } = useAuth();
   const { data: settings = [] } = useBusinessSettings();
-  const { tenantSlug, tenantName, tenantLogoUrl, subscriptionStatus } = useTenant();
+  const { tenantSlug, tenantName, tenantLogoUrl, subscriptionStatus, zohoConnected } = useTenant();
+  const { data: zohoStatus } = useZohoStatus();
+  const [zohoExpiredDismissed, setZohoExpiredDismissed] = useState(false);
+  const showZohoBanner = zohoConnected === false && zohoStatus?.connected === false && !zohoExpiredDismissed && zohoStatus !== undefined;
 
   const getSetting = (key: string, defaultValue: string = "") => 
     settings.find((s) => s.key === key)?.value || defaultValue;
