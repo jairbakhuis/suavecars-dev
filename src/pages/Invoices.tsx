@@ -1377,6 +1377,12 @@ const Invoices = () => {
               </Label>
             </div>
             <div className="flex items-center gap-2">
+              <Switch id="show-zoho" checked={showZohoColumn} onCheckedChange={setShowZohoColumn} />
+              <Label htmlFor="show-zoho" className="text-sm text-muted-foreground cursor-pointer select-none">
+                Zoho
+              </Label>
+            </div>
+            <div className="flex items-center gap-2">
               <Switch id="hide-paid" checked={hidePaid} onCheckedChange={setHidePaid} />
               <Label htmlFor="hide-paid" className="text-sm text-muted-foreground cursor-pointer select-none">
                 Hide paid
@@ -1392,6 +1398,20 @@ const Invoices = () => {
                   <SelectItem value="never">Never exported</SelectItem>
                   <SelectItem value="exported">Exported</SelectItem>
                   <SelectItem value="modified">Modified since export</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+            {showZohoColumn && (
+              <Select value={zohoSyncFilter} onValueChange={setZohoSyncFilter}>
+                <SelectTrigger className="w-[160px] h-8 text-sm">
+                  <SelectValue placeholder="Zoho status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All</SelectItem>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="synced">Synced</SelectItem>
+                  <SelectItem value="failed">Failed</SelectItem>
+                  <SelectItem value="not_connected">Not connected</SelectItem>
                 </SelectContent>
               </Select>
             )}
