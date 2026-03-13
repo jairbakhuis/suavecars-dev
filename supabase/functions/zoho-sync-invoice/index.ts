@@ -359,6 +359,16 @@ Deno.serve(async (req) => {
       }
 
       zohoInvoiceId = createData.invoice.invoice_id;
+
+      // Mark as "Sent" so payments can be recorded (Zoho rejects payments on Draft invoices)
+      try {
+        await fetchWithRetry(
+          `${books_base_url}/v3/invoices/${zohoInvoiceId}/status/sent?${orgParam}`,
+          { method: "POST", headers: zohoHeaders }
+        );
+      } catch {
+        console.warn("Failed to mark invoice as Sent (non-fatal)");
+      }
     }
 
     // Fetch the Zoho invoice number for cross-reference

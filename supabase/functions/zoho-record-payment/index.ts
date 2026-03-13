@@ -151,6 +151,16 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Ensure the Zoho invoice is in "Sent" status (payments can't be recorded on Draft invoices)
+    try {
+      await fetch(
+        `${books_base_url}/v3/invoices/${zohoInvoiceId}/status/sent?${orgParam}`,
+        { method: "POST", headers: zohoHeaders }
+      );
+    } catch {
+      console.warn("Failed to mark invoice as Sent (non-fatal)");
+    }
+
     // Record payment
     const paymentPayload = {
       customer_id: zohoContactId,
