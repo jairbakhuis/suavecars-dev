@@ -80,6 +80,54 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Determine conversion factor to Zoho export currency
+    const { data: tenantRow } = await adminClient
+      .from("tenants")
+      .select("zoho_export_currency")
+      .eq("id", tenantId)
+      .single();
+
+    const zohoExportCurrency = tenantRow?.zoho_export_currency;
+    if (!zohoExportCurrency) {
+      await updateSyncStatus(adminClient, invoiceId, "failed", "Zoho export currency is not configured for this tenant");
+      return new Response(
+        JSON.stringify({ error: "Zoho export currency is not configured for this tenant" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const { data: bizSettings } = await adminClient
+      .from("business_settings")
+      .select("key, value")
+      .eq("tenant_id", tenantId)
+      .in("key", ["currency", "dual_currency_enabled", "dual_currency_code", `exchange_rate_${zohoExportCurrency}`]);
+
+    const tenantBaseCurrency = bizSettings?.find((s: any) => s.key === "currency")?.value || "EUR";
+    const dualEnabled = bizSettings?.find((s: any) => s.key === "dual_currency_enabled")?.value === "true";
+    const dualCode = bizSettings?.find((s: any) => s.key === "dual_currency_code")?.value || "";
+
+    let conversionRate = 1;
+    if (zohoExportCurrency === tenantBaseCurrency) {
+      conversionRate = 1;
+    } else if (dualEnabled && dualCode === zohoExportCurrency) {
+      const rateSetting = bizSettings?.find((s: any) => s.key === `exchange_rate_${zohoExportCurrency}`)?.value;
+      const rate = rateSetting ? parseFloat(rateSetting) : 0;
+      if (!rate || rate <= 0) {
+        await updateSyncStatus(adminClient, invoiceId, "failed", `No exchange rate configured for ${zohoExportCurrency}`);
+        return new Response(
+          JSON.stringify({ error: `No exchange rate configured for ${zohoExportCurrency}` }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      conversionRate = rate;
+    } else {
+      await updateSyncStatus(adminClient, invoiceId, "failed", "Invoice currency does not match the configured Zoho export currency");
+      return new Response(
+        JSON.stringify({ error: "Invoice currency does not match the configured Zoho export currency" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // If no zoho_invoice_id, sync the invoice first
     let zohoInvoiceId = invoice.zoho_invoice_id;
     if (!zohoInvoiceId) {
