@@ -238,6 +238,17 @@ const Invoices = () => {
   const estimatedDamageCost = returnDamages.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
   const defaultDepositAmount = selectedReservation?.deposit_amount || 0;
 
+  // Tax settings
+  const taxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
+  const ratesIncludeTax = businessSettings.find((s) => s.key === "rates_include_tax")?.value === "true";
+
+  // Auto-calculate tax from entered subtotal amount.
+  // In inclusive mode, tax is extracted; in exclusive mode, tax is added.
+  const autoCalcTax = useCallback((amount: number): number => {
+    if (taxRate <= 0 || amount <= 0) return 0;
+    return calculateTax(amount, taxRate, ratesIncludeTax).taxAmount;
+  }, [taxRate, ratesIncludeTax]);
+
   const calculateTotal = () => {
     if (form.invoice_type === "damage" && damageFormValues) {
       return damageFormValues.amountDue;
