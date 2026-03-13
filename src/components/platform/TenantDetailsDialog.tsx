@@ -365,7 +365,50 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
                 <p className="text-xs text-muted-foreground">Enable third-party integrations (Zoho Books, etc.)</p>
               </div>
             </div>
-            <Switch checked={integrationsEnabled} onCheckedChange={setIntegrationsEnabled} />
+            <Switch
+              checked={integrationsEnabled}
+              onCheckedChange={(checked) => {
+                // Block enabling integrations without zoho export currency
+                if (checked && !zohoExportCurrency) {
+                  toast.error("Please set a Zoho Export Currency before enabling integrations.");
+                  return;
+                }
+                setIntegrationsEnabled(checked);
+              }}
+            />
+          </div>
+
+          {/* Zoho Export Currency */}
+          <div className="space-y-1.5">
+            <Label className="flex items-center gap-1.5">
+              <BookOpen className="h-3.5 w-3.5" /> Zoho Export Currency
+              <span className="text-xs text-muted-foreground font-normal">(required for Zoho sync)</span>
+            </Label>
+            <Select value={zohoExportCurrency} onValueChange={setZohoExportCurrency}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select currency…" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableZohoCurrencies.map((code) => (
+                  <SelectItem key={code} value={code}>
+                    {code}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {availableZohoCurrencies.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                No currencies configured for this tenant yet.
+              </p>
+            )}
+            {zohoExportCurrencyMismatch && (
+              <div className="flex items-start gap-1.5 rounded-md bg-amber-50 border border-amber-200 p-2 dark:bg-amber-950/20 dark:border-amber-800">
+                <AlertTriangle className="h-3.5 w-3.5 text-amber-600 mt-0.5 shrink-0" />
+                <p className="text-xs text-amber-700 dark:text-amber-400">
+                  This tenant's Zoho export currency ({zohoExportCurrency}) is no longer configured in their SuaveCars settings. Please review.
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
