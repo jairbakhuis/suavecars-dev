@@ -133,7 +133,7 @@ Deno.serve(async (req) => {
     if (zohoContactId) {
       // Update existing contact
       const updateResp = await fetchWithRetry(
-        `${books_base_url}/api/v3/contacts/${zohoContactId}?${orgParam}`,
+        `${books_base_url}/v3/contacts/${zohoContactId}?${orgParam}`,
         {
           method: "PUT",
           headers: zohoHeaders,
