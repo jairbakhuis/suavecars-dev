@@ -767,48 +767,52 @@ Deno.serve(async (req) => {
       });
     }
 
-    for (const pmt of paymentsToRecord) {
-      // Refresh balance before each payment
-      try {
-        const balResp = await fetchWithRetry(
-          `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}`,
-          { method: "GET", headers: zohoHeaders }
-        );
-        const balData = await balResp.json();
-        if (balResp.ok && balData.code === 0) {
-          zohoBalance = balData.invoice?.balance != null ? Number(balData.invoice.balance) : null;
+    if (skipPaymentRecording) {
+      console.warn("Skipping payment recording for replacement invoice to avoid duplicate payment entries.");
+    } else {
+      for (const pmt of paymentsToRecord) {
+        // Refresh balance before each payment
+        try {
+          const balResp = await fetchWithRetry(
+            `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}`,
+            { method: "GET", headers: zohoHeaders }
+          );
+          const balData = await balResp.json();
+          if (balResp.ok && balData.code === 0) {
+            zohoBalance = balData.invoice?.balance != null ? Number(balData.invoice.balance) : null;
+          }
+        } catch { /* non-fatal */ }
+
+        const paymentAmount = zohoBalance != null
+          ? Math.max(0, Math.min(pmt.amount, zohoBalance))
+          : pmt.amount;
+
+        if (paymentAmount <= 0) {
+          console.log("Zoho invoice balance is 0 — payment already recorded, skipping");
+          continue;
         }
-      } catch { /* non-fatal */ }
 
-      const paymentAmount = zohoBalance != null
-        ? Math.max(0, Math.min(pmt.amount, zohoBalance))
-        : pmt.amount;
+        try {
+          const paymentPayload: Record<string, unknown> = {
+            customer_id: zohoContactId,
+            payment_mode: pmt.mode,
+            amount: paymentAmount,
+            date: pmt.date,
+            invoices: [{ invoice_id: zohoInvoiceId, amount_applied: paymentAmount }],
+          };
+          if (pmt.description) paymentPayload.description = pmt.description;
 
-      if (paymentAmount <= 0) {
-        console.log("Zoho invoice balance is 0 — payment already recorded, skipping");
-        continue;
-      }
-
-      try {
-        const paymentPayload: Record<string, unknown> = {
-          customer_id: zohoContactId,
-          payment_mode: pmt.mode,
-          amount: paymentAmount,
-          date: pmt.date,
-          invoices: [{ invoice_id: zohoInvoiceId, amount_applied: paymentAmount }],
-        };
-        if (pmt.description) paymentPayload.description = pmt.description;
-
-        const payResp = await fetchWithRetry(
-          `${books_base_url}/v3/customerpayments?${orgParam}`,
-          { method: "POST", headers: zohoHeaders, body: JSON.stringify(paymentPayload) }
-        );
-        const payData = await payResp.json();
-        if (!payResp.ok || payData.code !== 0) {
-          console.warn("Zoho payment recording failed (non-fatal):", payData);
+          const payResp = await fetchWithRetry(
+            `${books_base_url}/v3/customerpayments?${orgParam}`,
+            { method: "POST", headers: zohoHeaders, body: JSON.stringify(paymentPayload) }
+          );
+          const payData = await payResp.json();
+          if (!payResp.ok || payData.code !== 0) {
+            console.warn("Zoho payment recording failed (non-fatal):", payData);
+          }
+        } catch (payErr) {
+          console.warn("Payment recording error (non-fatal):", payErr);
         }
-      } catch (payErr) {
-        console.warn("Payment recording error (non-fatal):", payErr);
       }
     }
 
