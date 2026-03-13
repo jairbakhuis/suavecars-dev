@@ -555,43 +555,56 @@ export function InvoiceDetailsDialog({
             {/* Action Buttons — hidden in read-only mode */}
             {!readOnly && (
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" onClick={handleViewPdf} disabled={isGeneratingPdf}>
-                {isGeneratingPdf ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : (
-                  <Eye className="h-4 w-4 mr-2" />
-                )}
-                View PDF
-              </Button>
-              <Button variant="outline" onClick={handleDownloadPdf} disabled={isGeneratingPdf}>
-                <Download className="h-4 w-4 mr-2" />
-                Download
-              </Button>
-              <Button onClick={handleSendEmail} disabled={isSendingEmail || !client?.email}>
-                {isSendingEmail ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : (
-                  <Mail className="h-4 w-4 mr-2" />
-                )}
-                Email Invoice
-              </Button>
-              {client?.phone && (
-                <Button
-                  variant="outline"
-                  className="border-green-500 text-green-700 hover:bg-green-50"
-                  onClick={() => {
-                    openWhatsAppWithDocument(
-                      client.phone,
-                      `${client.first_name} ${client.last_name}`,
-                      invoice.invoice_type === "damage" ? "damage_invoice" : "invoice",
-                      reservation?.reservation_number
-                    );
-                    toast.success("WhatsApp opened — please attach the invoice PDF");
-                  }}
-                >
-                  <MessageCircle className="h-4 w-4 mr-2" />
-                  WhatsApp Invoice
-                </Button>
+              {/* Settlement invoices don't have their own PDF — the settlement document is on the reservation */}
+              {invoice.invoice_type !== "settlement" && (
+                <>
+                  <Button variant="outline" onClick={handleViewPdf} disabled={isGeneratingPdf}>
+                    {isGeneratingPdf ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <Eye className="h-4 w-4 mr-2" />
+                    )}
+                    View PDF
+                  </Button>
+                  <Button variant="outline" onClick={handleDownloadPdf} disabled={isGeneratingPdf}>
+                    <Download className="h-4 w-4 mr-2" />
+                    Download
+                  </Button>
+                  <Button onClick={handleSendEmail} disabled={isSendingEmail || !client?.email}>
+                    {isSendingEmail ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <Mail className="h-4 w-4 mr-2" />
+                    )}
+                    Email Invoice
+                  </Button>
+                  {client?.phone && (
+                    <Button
+                      variant="outline"
+                      className="border-green-500 text-green-700 hover:bg-green-50"
+                      onClick={() => {
+                        openWhatsAppWithDocument(
+                          client.phone,
+                          `${client.first_name} ${client.last_name}`,
+                          invoice.invoice_type === "damage" ? "damage_invoice" : "invoice",
+                          reservation?.reservation_number
+                        );
+                        toast.success("WhatsApp opened — please attach the invoice PDF");
+                      }}
+                    >
+                      <MessageCircle className="h-4 w-4 mr-2" />
+                      WhatsApp Invoice
+                    </Button>
+                  )}
+                </>
+              )}
+              {invoice.invoice_type === "settlement" && (
+                <div className="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm text-muted-foreground bg-muted/50 w-full">
+                  <FileText className="h-4 w-4 shrink-0" />
+                  <span>
+                    The Final Settlement PDF is available in the reservation documents view (Reservation → Documents tab).
+                  </span>
+                </div>
               )}
               {zohoStatus?.connected && (
                 <Button
