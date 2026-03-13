@@ -173,3 +173,27 @@ export function calculateTax(amount: number, taxRate: number, inclusive: boolean
     };
   }
 }
+
+/**
+ * Extract the tax component from a tax-inclusive amount using backwards calculation.
+ * 
+ * Formula: tax = total - (total / (1 + rate/100))
+ * Guarantees: exTax + tax === total (no rounding drift)
+ *
+ * @param inclusiveAmount - The all-in price that already includes tax
+ * @param taxRate - Tax rate as a percentage (e.g. 9 for 9%)
+ * @returns { exTax, tax, total } where exTax + tax === total
+ */
+export function extractTaxFromInclusive(
+  inclusiveAmount: number,
+  taxRate: number
+): { exTax: number; tax: number; total: number } {
+  if (taxRate <= 0 || inclusiveAmount === 0) {
+    return { exTax: inclusiveAmount, tax: 0, total: inclusiveAmount };
+  }
+  const tax = inclusiveAmount - inclusiveAmount / (1 + taxRate / 100);
+  const taxRounded = Math.round(tax * 100) / 100;
+  // Derive exTax from total - tax to guarantee sum equality
+  const exTax = Math.round((inclusiveAmount - taxRounded) * 100) / 100;
+  return { exTax, tax: taxRounded, total: inclusiveAmount };
+}

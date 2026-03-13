@@ -52,6 +52,15 @@ export function PriceSummary({
 
   const breakdownLabel = formatTieredBreakdown(tiered);
 
+  // Tax-inclusive display mode
+  const showInclusiveBreakdown = ratesIncludeTax && taxRate > 0;
+
+  // For inclusive mode, extract tax from each line item for display
+  const getExTax = (amount: number) => showInclusiveBreakdown ? extractTaxFromInclusive(amount, taxRate).exTax : amount;
+
+  // Calculate aggregate tax from total (not per-line) to avoid rounding issues
+  const inclusiveTaxInfo = showInclusiveBreakdown ? extractTaxFromInclusive(total, taxRate) : null;
+
   return (
     <div className="rounded-lg border bg-card p-6 space-y-4">
       <h3 className="font-semibold text-lg">{t("booking.priceSummary.title")}</h3>
@@ -62,7 +71,7 @@ export function PriceSummary({
             <span className="text-muted-foreground">
               {tiered.months} {tiered.months === 1 ? t("common.month", "month") : t("common.months", "months")} × {format(monthlyRate || dailyRate * 30)}
             </span>
-            <span>{format(tiered.monthlyTotal)}</span>
+            <span>{format(getExTax(tiered.monthlyTotal))}</span>
           </div>
         )}
         {tiered.weeks > 0 && (
@@ -70,7 +79,7 @@ export function PriceSummary({
             <span className="text-muted-foreground">
               {tiered.weeks} {tiered.weeks === 1 ? t("common.week", "week") : t("common.weeks", "weeks")} × {format(weeklyRate || dailyRate * 7)}
             </span>
-            <span>{format(tiered.weeklyTotal)}</span>
+            <span>{format(getExTax(tiered.weeklyTotal))}</span>
           </div>
         )}
         {tiered.days > 0 && (
@@ -78,27 +87,27 @@ export function PriceSummary({
             <span className="text-muted-foreground">
               {tiered.days} {tiered.days === 1 ? t("common.day") : t("common.days")} × {format(dailyRate)}
             </span>
-            <span>{format(tiered.dailyTotal)}</span>
+            <span>{format(getExTax(tiered.dailyTotal))}</span>
           </div>
         )}
 
         {extras.map((extra, index) => (
           <div key={index} className="flex justify-between">
             <span className="text-muted-foreground">{extra.name}</span>
-            <span>{format(extra.price)}</span>
+            <span>{format(getExTax(extra.price))}</span>
           </div>
         ))}
 
         {pickupFee > 0 && (
           <div className="flex justify-between">
             <span className="text-muted-foreground">{t("booking.priceSummary.pickupFee")}</span>
-            <span>{format(pickupFee)}</span>
+            <span>{format(getExTax(pickupFee))}</span>
           </div>
         )}
         {dropoffFee > 0 && (
           <div className="flex justify-between">
             <span className="text-muted-foreground">{t("booking.priceSummary.dropoffFee")}</span>
-            <span>{format(dropoffFee)}</span>
+            <span>{format(getExTax(dropoffFee))}</span>
           </div>
         )}
       </div>
@@ -109,33 +118,54 @@ export function PriceSummary({
             <span className="flex items-center gap-1">
               🎉 {freeDaysApplied ? `${freeDaysApplied} Free Day${freeDaysApplied !== 1 ? "s" : ""} Applied` : (couponLabel || "Coupon Discount")}
             </span>
-            <span>-{format(couponDiscount)}</span>
+            <span>-{format(showInclusiveBreakdown ? getExTax(couponDiscount) : couponDiscount)}</span>
           </div>
         </div>
       )}
 
-      {taxRate > 0 && (
+      {showInclusiveBreakdown && inclusiveTaxInfo ? (
         <>
           <Separator />
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">{t("booking.priceSummary.subtotal", "Subtotal")}</span>
-              <span>{format(subtotal)}</span>
+              <span className="text-muted-foreground">{t("booking.priceSummary.subtotal", "Subtotal")} (excl. tax)</span>
+              <span>{format(inclusiveTaxInfo.exTax)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t("booking.priceSummary.tax", "Tax")} ({taxRate}%)</span>
-              <span>{format(taxAmount)}</span>
+              <span>{format(inclusiveTaxInfo.tax)}</span>
             </div>
+          </div>
+          <Separator />
+          <div className="flex justify-between font-semibold text-lg">
+            <span>{t("booking.priceSummary.total")} (incl. tax)</span>
+            <span>{format(total)}</span>
+          </div>
+        </>
+      ) : (
+        <>
+          {taxRate > 0 && (
+            <>
+              <Separator />
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{t("booking.priceSummary.subtotal", "Subtotal")}</span>
+                  <span>{format(subtotal)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{t("booking.priceSummary.tax", "Tax")} ({taxRate}%)</span>
+                  <span>{format(taxAmount)}</span>
+                </div>
+              </div>
+            </>
+          )}
+          <Separator />
+          <div className="flex justify-between font-semibold text-lg">
+            <span>{t("booking.priceSummary.total")}</span>
+            <span>{format(total)}</span>
           </div>
         </>
       )}
-
-      <Separator />
-
-      <div className="flex justify-between font-semibold text-lg">
-        <span>{t("booking.priceSummary.total")}</span>
-        <span>{format(total)}</span>
-      </div>
 
       {showDeposit && deposit > 0 && (
         <div className="flex justify-between text-sm text-muted-foreground">
