@@ -25,6 +25,7 @@ const defaultState: TenantContextType = {
   subscriptionStatus: null,
   analyticsEnabled: false,
   integrationsEnabled: false,
+  zohoConnected: false,
   isLoading: true,
   error: null,
 };
