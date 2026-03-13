@@ -11,6 +11,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -44,6 +46,7 @@ import {
   RefreshCw,
   Zap,
   AlertTriangle,
+  Save,
 } from "lucide-react";
 
 interface ZohoStatus {
@@ -88,9 +91,58 @@ export function IntegrationsSettingsTab() {
   const [disconnecting, setDisconnecting] = useState(false);
   const [showDisconnectDialog, setShowDisconnectDialog] = useState(false);
   const [selectedRegion, setSelectedRegion] = useState("com");
+  const [zohoTaxName, setZohoTaxName] = useState("");
+  const [savingTaxName, setSavingTaxName] = useState(false);
 
   const testConnection = useTestZohoConnection();
   const bulkSync = useBulkSyncToZoho();
+
+  // Fetch Zoho tax name setting
+  useEffect(() => {
+    if (!tenantId) return;
+    supabase
+      .from("business_settings")
+      .select("value")
+      .eq("tenant_id", tenantId)
+      .eq("key", "zoho_tax_name")
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.value) setZohoTaxName(data.value);
+      });
+  }, [tenantId]);
+
+  const handleSaveZohoTaxName = async () => {
+    if (!tenantId) return;
+    setSavingTaxName(true);
+    try {
+      const { data: existing } = await supabase
+        .from("business_settings")
+        .select("id")
+        .eq("tenant_id", tenantId)
+        .eq("key", "zoho_tax_name")
+        .maybeSingle();
+
+      if (existing) {
+        await supabase
+          .from("business_settings")
+          .update({ value: zohoTaxName.trim() })
+          .eq("id", existing.id);
+      } else {
+        await supabase.from("business_settings").insert({
+          tenant_id: tenantId,
+          key: "zoho_tax_name",
+          value: zohoTaxName.trim(),
+          label: "Zoho Tax Name",
+          description: "Tax name as configured in Zoho Books (e.g. OB 7%)",
+        });
+      }
+      toast.success("Zoho tax name saved");
+    } catch {
+      toast.error("Failed to save Zoho tax name");
+    } finally {
+      setSavingTaxName(false);
+    }
+  };
 
   const fetchStatus = useCallback(async () => {
     if (!tenantId) return;
@@ -278,7 +330,31 @@ export function IntegrationsSettingsTab() {
 
               <Separator />
 
-              {/* Action buttons */}
+              {/* Zoho Tax Name */}
+              <div className="space-y-2">
+                <Label htmlFor="zoho-tax-name">Zoho Tax Name</Label>
+                <div className="flex items-center gap-2 max-w-xs">
+                  <Input
+                    id="zoho-tax-name"
+                    value={zohoTaxName}
+                    onChange={(e) => setZohoTaxName(e.target.value)}
+                    placeholder="e.g. OB 7%"
+                  />
+                  <Button
+                    size="sm"
+                    onClick={handleSaveZohoTaxName}
+                    disabled={savingTaxName}
+                  >
+                    {savingTaxName ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Enter the exact tax name from Zoho Books → Settings → Taxes. This tax will be applied to all synced invoice line items. Leave empty to skip tax.
+                </p>
+              </div>
+
+              <Separator />
+
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
