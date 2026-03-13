@@ -397,7 +397,7 @@ Deno.serve(async (req) => {
     }
 
     // Update invoice with sync status
-    await updateInvoiceSyncStatus(adminClient, invoiceId, "synced", null, zohoInvoiceId);
+    await updateInvoiceSyncStatus(adminClient, invoiceId, "synced", null, zohoInvoiceId, zohoInvoiceNumber || undefined);
 
     // Update tenant last_sync_at
     await adminClient
