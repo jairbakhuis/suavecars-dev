@@ -23,6 +23,7 @@ const defaultState: TenantContextType = {
   tenantCustomDomain: null,
   subscriptionStatus: null,
   analyticsEnabled: false,
+  integrationsEnabled: false,
   isLoading: true,
   error: null,
 };
