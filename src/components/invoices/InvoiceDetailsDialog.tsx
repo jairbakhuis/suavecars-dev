@@ -1361,6 +1361,18 @@ export function InvoiceDetailsDialog({
                         <span>{formatCurrency(invoice.tax_amount)}</span>
                       </div>
                     )}
+                    {(invoice.tax_amount == null || invoice.tax_amount === 0) && taxRate > 0 && invoice.subtotal > 0 && canRecordPayments && !readOnly && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        onClick={handleRecalculateTax}
+                        disabled={updateInvoice.isPending}
+                      >
+                        <RefreshCw className="h-3 w-3 mr-1" />
+                        Recalculate Tax ({taxRate}%)
+                      </Button>
+                    )}
                     {invoice.discount_amount != null && invoice.discount_amount > 0 && (
                       <div className="flex justify-between text-green-600">
                         <span>Discount</span>
