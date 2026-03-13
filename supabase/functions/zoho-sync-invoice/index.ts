@@ -506,6 +506,8 @@ Deno.serve(async (req) => {
 
 
     let zohoInvoiceId = invoice.zoho_invoice_id;
+    let skipPaymentRecording = false;
+    let replacementSyncWarning: string | null = null;
 
     if (zohoInvoiceId) {
       // Update existing — remove invoice_number fields that Zoho rejects when auto-numbering is on
