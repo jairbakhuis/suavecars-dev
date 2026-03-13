@@ -291,7 +291,7 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
                     <tfoot>
                       <tr>
                         <td colSpan={3} className="text-right py-2">Subtotal:</td>
-                        <td className="text-right py-2">${(subtotal + discountAmount).toFixed(2)}</td>
+                        <td className="text-right py-2">${(subtotal + totalDiscount).toFixed(2)}</td>
                       </tr>
                       {discountAmount > 0 && (
                         <tr className="text-green-600 dark:text-green-400">
