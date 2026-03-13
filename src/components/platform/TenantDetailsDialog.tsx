@@ -205,6 +205,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
         subscription_status: subscriptionStatus as any,
         analytics_enabled: analyticsEnabled,
         integrations_enabled: integrationsEnabled,
+        zoho_export_currency: zohoExportCurrency || null,
       },
       { onSuccess: () => onOpenChange(false) }
     );
