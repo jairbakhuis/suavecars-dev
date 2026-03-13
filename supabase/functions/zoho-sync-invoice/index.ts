@@ -435,13 +435,15 @@ Deno.serve(async (req) => {
 
           // Delete each payment
           for (const pmt of payments) {
+            const pmtId = pmt.payment_id || pmt.payment_number;
             if (pmt.payment_id) {
+              // Use invoice-scoped payment deletion endpoint (not customerpayments)
               const delResp = await fetchWithRetry(
-                `${books_base_url}/v3/customerpayments/${pmt.payment_id}?${orgParam}`,
+                `${books_base_url}/v3/invoices/${zohoInvoiceId}/payments/${pmt.payment_id}?${orgParam}`,
                 { method: "DELETE", headers: zohoHeaders }
               );
               const delText = await delResp.text();
-              console.log(`Deleted Zoho payment ${pmt.payment_id}:`, delResp.status, delText);
+              console.log(`Deleted Zoho payment ${pmt.payment_id} from invoice:`, delResp.status, delText);
             }
           }
 
