@@ -11,6 +11,26 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.4.0",
+    date: "2026-03-13",
+    title: "Zoho Books Live Sync & Invoice Fixes",
+    changes: [
+      "New Zoho Books API integration — invoices are now synced in real-time to Zoho Books when created or updated, replacing manual CSV exports",
+      "Automatic contact sync — clients are pushed to Zoho as contacts (with email deduplication) before invoice sync",
+      "Payment recording — when an invoice is marked as paid, the payment is automatically recorded in Zoho Books with the correct payment method and date",
+      "Bulk sync — new 'Sync All Unsynced Invoices' action in Settings → Integrations to push all pending invoices at once (respects Zoho rate limits)",
+      "Zoho invoice number cross-reference — the auto-generated Zoho invoice number (e.g. INV-0001) is now stored and displayed in the invoice details for easy cross-referencing",
+      "Fixed Zoho auto-numbering conflict — invoices no longer fail to sync when Zoho has auto-numbering enabled (error 4097)",
+      "Fixed Zoho update rejection — updates to already-synced invoices now include a reason field required by Zoho for sent invoices (error 110701)",
+      "Fixed Zoho payment authorization — invoices are now marked as 'Sent' in Zoho before recording payments, preventing 'not authorized' errors on draft invoices",
+      "Configurable Zoho export currency — platform admins can set the export currency per tenant, with automatic conversion using configured exchange rates",
+      "Sync status tracking — each invoice shows its Zoho sync state (pending, synced, failed) with error details and manual retry option",
+      "Fixed invoice tax recalculation — tax is now correctly added to or extracted from the subtotal based on the tenant's 'Rates include tax' setting",
+      "Invoice due date defaults to 30 days from creation when not explicitly set",
+      "Test Connection button in Settings → Integrations to verify Zoho Books connectivity before syncing",
+    ],
+  },
+  {
     version: "2.3.3",
     date: "2026-03-11",
     title: "Invoice Paid Date & Zoho Export Improvements",
