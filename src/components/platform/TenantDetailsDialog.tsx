@@ -190,7 +190,8 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
     billingCurrency !== tenant.billing_currency ||
     subscriptionStatus !== tenant.subscription_status ||
     analyticsEnabled !== (tenant.analytics_enabled ?? false) ||
-    integrationsEnabled !== ((tenant as any).integrations_enabled ?? false);
+    integrationsEnabled !== ((tenant as any).integrations_enabled ?? false) ||
+    zohoExportCurrency !== ((tenant as any).zoho_export_currency || "");
 
   const handleSave = () => {
     updateTenant.mutate(
