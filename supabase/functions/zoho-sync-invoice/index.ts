@@ -419,7 +419,9 @@ Deno.serve(async (req) => {
     if (invoice.payment_status === "paid" && invoice.amount_paid && invoice.amount_paid > 0) {
       // Use the Zoho invoice balance to avoid "amount exceeds balance" errors
       const convertedAmountPaid = Math.round(invoice.amount_paid * conversionRate * 100) / 100;
-      const paymentAmount = (zohoBalance != null && zohoBalance > 0) ? Math.min(convertedAmountPaid, zohoBalance) : convertedAmountPaid;
+      const paymentAmount = zohoBalance != null
+        ? Math.max(0, Math.min(convertedAmountPaid, zohoBalance))
+        : convertedAmountPaid;
 
       if (paymentAmount <= 0) {
         console.log("Zoho invoice balance is 0 — payment already recorded, skipping");

@@ -225,7 +225,9 @@ Deno.serve(async (req) => {
     }
 
     const convertedAmountPaid = Math.round(Number(invoice.amount_paid) * conversionRate * 100) / 100;
-    const paymentAmount = (zohoBalance != null && zohoBalance > 0) ? Math.min(convertedAmountPaid, zohoBalance) : convertedAmountPaid;
+    const paymentAmount = zohoBalance != null
+      ? Math.max(0, Math.min(convertedAmountPaid, zohoBalance))
+      : convertedAmountPaid;
 
     if (paymentAmount <= 0) {
       // Already fully paid in Zoho
