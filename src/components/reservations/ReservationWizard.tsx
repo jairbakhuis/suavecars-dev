@@ -158,6 +158,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
       subtotal,
       taxRate,
       taxAmount,
+      taxResult,
       grandTotal 
     };
   };
