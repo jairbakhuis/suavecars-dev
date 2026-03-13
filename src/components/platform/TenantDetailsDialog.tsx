@@ -322,6 +322,16 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
             </div>
             <Switch checked={analyticsEnabled} onCheckedChange={setAnalyticsEnabled} />
           </div>
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div className="flex items-center gap-2">
+              <Plug className="h-4 w-4 text-muted-foreground" />
+              <div>
+                <p className="text-sm font-medium">Integrations</p>
+                <p className="text-xs text-muted-foreground">Enable third-party integrations (Zoho Books, etc.)</p>
+              </div>
+            </div>
+            <Switch checked={integrationsEnabled} onCheckedChange={setIntegrationsEnabled} />
+          </div>
         </div>
 
         <Separator />
