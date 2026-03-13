@@ -202,12 +202,9 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
   const handleCreateReservationAndContract = async () => {
     setIsSubmitting(true);
     try {
-      const { dailyRate, grandTotal, pickupFee, dropoffFee, subtotal, taxRate, taxAmount, taxResult, discountAmount } = calculateTotals();
+      const { dailyRate, grandTotal, pickupFee, dropoffFee, subtotal, subtotalBeforeDiscount, taxRate, taxAmount, taxResult, discountAmount, couponDiscountAmount } = calculateTotals();
 
-      // Calculate coupon discount
-      const couponDiscountAmount = state.appliedCoupon?.valid ? (state.appliedCoupon.discount_amount || 0) : 0;
       const totalDiscount = discountAmount + couponDiscountAmount;
-      const finalTotal = grandTotal - couponDiscountAmount;
 
       // Get deposit settings
       const depositEnabled = settings.find((s) => s.key === "deposit_enabled")?.value === "true";
@@ -229,8 +226,8 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         actual_return_date: null,
         status: settings.find((s) => s.key === "downpayment_enabled")?.value === "true" ? "pending" : "confirmed",
         daily_rate: dailyRate,
-        total_amount: finalTotal,
-        subtotal_before_discount: subtotal + discountAmount,
+        total_amount: grandTotal,
+        subtotal_before_discount: subtotalBeforeDiscount,
         coupon_id: state.appliedCoupon?.valid ? state.appliedCoupon.coupon_id : null,
         coupon_code: state.appliedCoupon?.valid ? state.appliedCoupon.coupon_code : null,
         coupon_discount_amount: couponDiscountAmount > 0 ? couponDiscountAmount : null,
