@@ -232,6 +232,18 @@ const Invoices = () => {
   const estimatedDamageCost = returnDamages.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
   const defaultDepositAmount = selectedReservation?.deposit_amount || 0;
 
+  // Auto-calculate tax helper
+  const autoCalcTax = useCallback((subtotal: number, discount: number = 0): number => {
+    if (taxRate <= 0) return 0;
+    if (ratesIncludeTax) {
+      // Inclusive: subtotal is pre-tax base, tax = base * rate / 100
+      return Math.round(subtotal * taxRate / 100 * 100) / 100;
+    } else {
+      // Exclusive: tax = subtotal * rate / 100
+      return Math.round(subtotal * taxRate / 100 * 100) / 100;
+    }
+  }, [taxRate, ratesIncludeTax]);
+
   const calculateTotal = () => {
     if (form.invoice_type === "damage" && damageFormValues) {
       return damageFormValues.amountDue;
