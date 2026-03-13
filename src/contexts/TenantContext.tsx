@@ -56,7 +56,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       // Use tenants_public view (safe column subset, no sensitive data exposed)
       let query = supabase
         .from("tenants_public" as any)
-        .select("id, name, slug, logo_url, custom_domain, subscription_status, analytics_enabled, integrations_enabled");
+        .select("id, name, slug, logo_url, custom_domain, subscription_status, analytics_enabled, integrations_enabled, zoho_connected");
 
       if (slug) {
         query = query.eq("slug", slug);
