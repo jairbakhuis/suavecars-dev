@@ -270,16 +270,33 @@ const Invoices = () => {
   const handleReservationSelect = (resId: string) => {
     const reservation = reservations.find((r) => r.id === resId);
     if (reservation) {
+      // For inclusive mode: reservation.total_amount includes tax
+      // Extract pre-tax subtotal and tax from it
+      const rawAmount = form.invoice_type === "rental" ? reservation.total_amount : 0;
+      let subtotal = rawAmount;
+      let tax = 0;
+      if (taxRate > 0 && rawAmount > 0) {
+        if (ratesIncludeTax) {
+          // Extract tax from inclusive amount
+          tax = Math.round(rawAmount * taxRate / (100 + taxRate) * 100) / 100;
+          subtotal = Math.round((rawAmount - tax) * 100) / 100;
+        } else {
+          // Add tax on top
+          subtotal = rawAmount;
+          tax = Math.round(rawAmount * taxRate / 100 * 100) / 100;
+        }
+      }
       setForm({
         ...form,
         reservation_id: resId,
         client_id: reservation.client_id,
-        subtotal: form.invoice_type === "rental" ? reservation.total_amount : 0,
+        subtotal,
+        tax_amount: tax,
       });
       // Pre-populate line items for rental
       if (form.invoice_type === "rental") {
         setLineItems([
-          { id: crypto.randomUUID(), description: "Rental fee", amount: reservation.total_amount },
+          { id: crypto.randomUUID(), description: "Rental fee", amount: subtotal },
         ]);
       } else {
         setLineItems([{ id: crypto.randomUUID(), description: "", amount: 0 }]);
