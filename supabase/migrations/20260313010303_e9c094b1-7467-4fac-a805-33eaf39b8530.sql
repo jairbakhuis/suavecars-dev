@@ -1,0 +1,1 @@
+ALTER TABLE public.tenants ADD COLUMN zoho_export_currency text DEFAULT NULL;
