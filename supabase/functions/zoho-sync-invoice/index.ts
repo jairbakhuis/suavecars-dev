@@ -359,7 +359,8 @@ Deno.serve(async (req) => {
       }
 
       zohoInvoiceId = createData.invoice.invoice_id;
-    }
+      // Capture the Zoho-generated invoice number for cross-reference
+      var zohoInvoiceNumber = createData.invoice.invoice_number || null;
 
     // Step 3: Record payment if invoice is paid
     if (invoice.payment_status === "paid" && invoice.amount_paid && invoice.amount_paid > 0) {
