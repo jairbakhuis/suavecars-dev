@@ -421,44 +421,50 @@ Deno.serve(async (req) => {
 
       // Error 4022: "payment entered is more than total amount due"
       // This happens when reducing an invoice total below existing payments.
-      // Fix: delete all payments on this invoice, then retry the update.
+      // Fix: void the old Zoho invoice and create a fresh one.
       if ((!updateResp.ok || updateData.code !== 0) && updateData.code === 4022) {
-        console.log("Zoho error 4022: existing payments exceed new total. Deleting payments and retrying...");
+        console.log("Zoho error 4022: existing payments exceed new total. Voiding old invoice and creating new one...");
         try {
-          // Fetch existing payments for this invoice
-          const paymentsResp = await fetchWithRetry(
-            `${books_base_url}/v3/invoices/${zohoInvoiceId}/payments?${orgParam}`,
-            { method: "GET", headers: zohoHeaders }
+          // Void the old invoice in Zoho
+          const voidResp = await fetchWithRetry(
+            `${books_base_url}/v3/invoices/${zohoInvoiceId}/status/void?${orgParam}`,
+            { method: "POST", headers: zohoHeaders }
           );
-          const paymentsData = await paymentsResp.json();
-          const payments = paymentsData.payments || [];
+          const voidText = await voidResp.text();
+          console.log(`Voided Zoho invoice ${zohoInvoiceId}:`, voidResp.status, voidText);
 
-          // Delete each payment
-          for (const pmt of payments) {
-            const pmtId = pmt.payment_id || pmt.payment_number;
-            if (pmt.payment_id) {
-              // Use invoice-scoped payment deletion endpoint (not customerpayments)
-              const delResp = await fetchWithRetry(
-                `${books_base_url}/v3/invoices/${zohoInvoiceId}/payments/${pmt.payment_id}?${orgParam}`,
-                { method: "DELETE", headers: zohoHeaders }
-              );
-              const delText = await delResp.text();
-              console.log(`Deleted Zoho payment ${pmt.payment_id} from invoice:`, delResp.status, delText);
+          if (voidResp.ok) {
+            // Create a fresh invoice (without invoice_number to let Zoho auto-number)
+            const freshPayload = { ...invoicePayload };
+            delete freshPayload.invoice_number;
+            delete freshPayload.reference_number;
+
+            const freshResp = await fetchWithRetry(
+              `${books_base_url}/v3/invoices?${orgParam}`,
+              { method: "POST", headers: zohoHeaders, body: JSON.stringify(freshPayload) }
+            );
+            const freshData = await freshResp.json();
+
+            if (freshResp.ok && freshData.code === 0) {
+              zohoInvoiceId = freshData.invoice.invoice_id;
+              // Mark as Sent so payments can be recorded
+              try {
+                await fetchWithRetry(
+                  `${books_base_url}/v3/invoices/${zohoInvoiceId}/status/sent?${orgParam}`,
+                  { method: "POST", headers: zohoHeaders }
+                );
+              } catch { /* non-fatal */ }
+              // Skip the error check below — we succeeded via re-creation
+              updateResp = freshResp;
+              updateData = freshData;
+            } else {
+              console.error("Failed to re-create invoice after voiding:", freshData);
+              updateResp = freshResp;
+              updateData = freshData;
             }
           }
-
-          // Retry the update
-          updateResp = await fetchWithRetry(
-            `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}&ignore_auto_number_generation=true`,
-            {
-              method: "PUT",
-              headers: zohoHeaders,
-              body: JSON.stringify({ ...updatePayload, reason: "Updated from SuaveCars" }),
-            }
-          );
-          updateData = await updateResp.json();
-        } catch (payDeleteErr) {
-          console.error("Failed to delete Zoho payments for retry:", payDeleteErr);
+        } catch (voidErr) {
+          console.error("Failed to void Zoho invoice for re-creation:", voidErr);
         }
       }
 
