@@ -416,8 +416,48 @@ Deno.serve(async (req) => {
 
       // If Zoho complains about reason for sent invoice, retry with reason
       if ((!updateResp.ok || updateData.code !== 0) && updateData.code === 110701) {
-        // Already included reason above, so this shouldn't happen — but if it does, mark as synced anyway
         console.warn("Zoho requires reason for sent invoice update, already provided");
+      }
+
+      // Error 4022: "payment entered is more than total amount due"
+      // This happens when reducing an invoice total below existing payments.
+      // Fix: delete all payments on this invoice, then retry the update.
+      if ((!updateResp.ok || updateData.code !== 0) && updateData.code === 4022) {
+        console.log("Zoho error 4022: existing payments exceed new total. Deleting payments and retrying...");
+        try {
+          // Fetch existing payments for this invoice
+          const paymentsResp = await fetchWithRetry(
+            `${books_base_url}/v3/invoices/${zohoInvoiceId}/payments?${orgParam}`,
+            { method: "GET", headers: zohoHeaders }
+          );
+          const paymentsData = await paymentsResp.json();
+          const payments = paymentsData.payments || [];
+
+          // Delete each payment
+          for (const pmt of payments) {
+            if (pmt.payment_id) {
+              const delResp = await fetchWithRetry(
+                `${books_base_url}/v3/customerpayments/${pmt.payment_id}?${orgParam}`,
+                { method: "DELETE", headers: zohoHeaders }
+              );
+              const delText = await delResp.text();
+              console.log(`Deleted Zoho payment ${pmt.payment_id}:`, delResp.status, delText);
+            }
+          }
+
+          // Retry the update
+          updateResp = await fetchWithRetry(
+            `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}&ignore_auto_number_generation=true`,
+            {
+              method: "PUT",
+              headers: zohoHeaders,
+              body: JSON.stringify({ ...updatePayload, reason: "Updated from SuaveCars" }),
+            }
+          );
+          updateData = await updateResp.json();
+        } catch (payDeleteErr) {
+          console.error("Failed to delete Zoho payments for retry:", payDeleteErr);
+        }
       }
 
       if (!updateResp.ok || updateData.code !== 0) {
