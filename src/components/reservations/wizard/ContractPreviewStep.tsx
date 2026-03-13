@@ -381,7 +381,7 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
             </CardHeader>
             <CardContent>
               <CouponInput
-                subtotal={subtotal + discountAmount}
+                subtotal={subtotal + totalDiscount}
                 rentalDays={rentalDays}
                 dailyRate={dailyRate}
                 rentalStartDate={state.start_date ? format(state.start_date, "yyyy-MM-dd") : undefined}
