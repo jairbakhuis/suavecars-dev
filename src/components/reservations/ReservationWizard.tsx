@@ -331,7 +331,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         total_amount: finalTotal,
         amount_paid: 0,
         payment_status: "pending",
-        due_date: null,
+        due_date: undefined,
         paid_at: null,
         payment_method: null,
         notes: discountLabel,

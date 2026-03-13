@@ -566,7 +566,7 @@ export function VehiclePickupReturn({
             total_amount: pickupTotal,
             amount_paid: amountPaidValue,
             payment_status: computedPaymentStatus,
-            due_date: null,
+            due_date: undefined,
             paid_at: computedPaymentStatus === "paid" ? new Date().toISOString() : null,
             payment_method:
               computedPaymentStatus === "pending" ? null : paymentForm.paymentMethod || null,
