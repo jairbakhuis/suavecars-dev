@@ -1385,60 +1385,77 @@ export function InvoiceDetailsDialog({
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-2 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Subtotal</span>
-                      <span>{formatCurrency(invoice.subtotal)}</span>
-                    </div>
-                    {invoice.tax_amount != null && invoice.tax_amount > 0 && (
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                        <span>{formatCurrency(invoice.tax_amount)}</span>
-                      </div>
-                    )}
-                    {(invoice.tax_amount == null || invoice.tax_amount === 0) && taxRate > 0 && invoice.subtotal > 0 && canRecordPayments && !readOnly && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full"
-                        onClick={handleRecalculateTax}
-                        disabled={updateInvoice.isPending}
-                      >
-                        <RefreshCw className="h-3 w-3 mr-1" />
-                        Recalculate Tax ({taxRate}%)
-                      </Button>
-                    )}
-                    {invoice.discount_amount != null && invoice.discount_amount > 0 && (
-                      <div className="flex justify-between text-green-600">
-                        <span>Discount</span>
-                        <span>-{formatCurrency(invoice.discount_amount)}</span>
-                      </div>
-                    )}
-                    {invoice.invoice_type === "damage" && invoice.deposit_applied != null && invoice.deposit_applied > 0 && (
-                      <div className="flex justify-between text-green-600">
-                        <span>Deposit Applied</span>
-                        <span>-{formatCurrency(invoice.deposit_applied)}</span>
-                      </div>
-                    )}
-                    <Separator />
-                    <div className="flex justify-between font-semibold text-lg">
-                      <span>Total</span>
-                      <span>{formatCurrency(invoice.total_amount)}</span>
-                    </div>
+                  {(() => {
+                    const showInclBreakdown = ratesIncludeTax && taxRate > 0;
+                    // For inclusive: show subtotal as ex-tax, then tax, then total (incl. tax)
+                    const grossTotal = invoice.total_amount + (invoice.discount_amount || 0);
+                    const inclusiveInfo = showInclBreakdown ? extractTaxFromInclusive(grossTotal, taxRate) : null;
                     
-                    {/* Payment Summary */}
-                    <Separator />
-                    <div className="flex justify-between text-green-600">
-                      <span>Amount Paid</span>
-                      <span className="font-medium">{formatCurrency(amountPaid)}</span>
-                    </div>
-                    {remainingBalance > 0 && (
-                      <div className="flex justify-between text-amber-600 font-medium">
-                        <span>Remaining Balance</span>
-                        <span>{formatCurrency(remainingBalance)}</span>
+                    return (
+                      <div className="space-y-2 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">
+                            {showInclBreakdown ? "Subtotal (excl. tax)" : "Subtotal"}
+                          </span>
+                          <span>{formatCurrency(showInclBreakdown ? inclusiveInfo!.exTax : invoice.subtotal)}</span>
+                        </div>
+                        {showInclBreakdown && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                            <span>{formatCurrency(inclusiveInfo!.tax)}</span>
+                          </div>
+                        )}
+                        {!showInclBreakdown && invoice.tax_amount != null && invoice.tax_amount > 0 && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                            <span>{formatCurrency(invoice.tax_amount)}</span>
+                          </div>
+                        )}
+                        {(invoice.tax_amount == null || invoice.tax_amount === 0) && taxRate > 0 && invoice.subtotal > 0 && !showInclBreakdown && canRecordPayments && !readOnly && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="w-full"
+                            onClick={handleRecalculateTax}
+                            disabled={updateInvoice.isPending}
+                          >
+                            <RefreshCw className="h-3 w-3 mr-1" />
+                            Recalculate Tax ({taxRate}%)
+                          </Button>
+                        )}
+                        {invoice.discount_amount != null && invoice.discount_amount > 0 && (
+                          <div className="flex justify-between text-green-600">
+                            <span>Discount</span>
+                            <span>-{formatCurrency(invoice.discount_amount)}</span>
+                          </div>
+                        )}
+                        {invoice.invoice_type === "damage" && invoice.deposit_applied != null && invoice.deposit_applied > 0 && (
+                          <div className="flex justify-between text-green-600">
+                            <span>Deposit Applied</span>
+                            <span>-{formatCurrency(invoice.deposit_applied)}</span>
+                          </div>
+                        )}
+                        <Separator />
+                        <div className="flex justify-between font-semibold text-lg">
+                          <span>{showInclBreakdown ? "Total (incl. tax)" : "Total"}</span>
+                          <span>{formatCurrency(invoice.total_amount)}</span>
+                        </div>
+                        
+                        {/* Payment Summary */}
+                        <Separator />
+                        <div className="flex justify-between text-green-600">
+                          <span>Amount Paid</span>
+                          <span className="font-medium">{formatCurrency(amountPaid)}</span>
+                        </div>
+                        {remainingBalance > 0 && (
+                          <div className="flex justify-between text-amber-600 font-medium">
+                            <span>Remaining Balance</span>
+                            <span>{formatCurrency(remainingBalance)}</span>
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
+                    );
+                  })()}
                 </CardContent>
               </Card>
             )}
