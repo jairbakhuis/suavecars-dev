@@ -51,11 +51,9 @@ function parseLocalizedNumber(value: string): number {
  * Notes format: "Item A: 10.00; Item B: 20.00"
  */
 function parseLineItems(
-  invoice: any,
-  ratesIncludeTax: boolean
+  invoice: any
 ): Array<{ name: string; description: string; rate: number; quantity: number }> {
   const items: Array<{ name: string; description: string; rate: number; quantity: number }> = [];
-  const round2 = (n: number) => Math.round(n * 100) / 100;
 
   // Try to parse from notes (semicolon-separated line items)
   if (invoice.notes) {
@@ -72,41 +70,34 @@ function parseLineItems(
     }
   }
 
-  // If tenant uses inclusive tax and notes look pre-tax, upscale to gross total
-  if (items.length > 0 && ratesIncludeTax) {
-    const positiveSum = items.filter((i) => i.rate > 0).reduce((sum, i) => sum + Number(i.rate || 0), 0);
-    const targetPositive = Number(invoice.total_amount || 0) + Number(invoice.discount_amount || 0);
+  // If notes-parsed items don't match subtotal, normalize them proportionally
+  if (items.length > 0) {
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+    const positiveSum = items.filter((i) => i.rate > 0).reduce((sum, i) => sum + i.rate, 0);
+    const targetSubtotal = Number(invoice.subtotal || 0);
 
-    if (positiveSum > 0 && targetPositive > 0 && Math.abs(positiveSum - targetPositive) > 0.01) {
-      const scale = targetPositive / positiveSum;
+    if (positiveSum > 0 && targetSubtotal > 0 && Math.abs(positiveSum - targetSubtotal) > 0.01) {
+      const scale = targetSubtotal / positiveSum;
       items.forEach((item) => {
-        if (item.rate > 0) item.rate = round2(Number(item.rate) * scale);
+        if (item.rate > 0) item.rate = round2(item.rate * scale);
       });
-
-      // Absorb rounding drift into the last positive item
-      const adjustedPositive = items.filter((i) => i.rate > 0).reduce((sum, i) => sum + Number(i.rate || 0), 0);
-      const drift = round2(targetPositive - adjustedPositive);
+      // Absorb rounding drift
+      const adjusted = items.filter((i) => i.rate > 0).reduce((sum, i) => sum + i.rate, 0);
+      const drift = round2(targetSubtotal - adjusted);
       if (Math.abs(drift) >= 0.01) {
         for (let i = items.length - 1; i >= 0; i--) {
-          if (items[i].rate > 0) {
-            items[i].rate = round2(items[i].rate + drift);
-            break;
-          }
+          if (items[i].rate > 0) { items[i].rate = round2(items[i].rate + drift); break; }
         }
       }
     }
   }
 
-  // Fallback: single line item from total model based on tenant tax mode
+  // Fallback: single line item with subtotal
   if (items.length === 0) {
-    const fallbackRate = ratesIncludeTax
-      ? Number(invoice.total_amount || 0)
-      : Number(invoice.subtotal || invoice.total_amount || 0);
-
     items.push({
       name: `Invoice ${invoice.invoice_number}`,
       description: `${invoice.invoice_type} invoice`,
-      rate: fallbackRate,
+      rate: Number(invoice.subtotal || invoice.total_amount || 0),
       quantity: 1,
     });
   }
@@ -253,7 +244,7 @@ Deno.serve(async (req) => {
       .from("business_settings")
       .select("key, value")
       .eq("tenant_id", tenantId)
-      .in("key", ["currency", "dual_currency_enabled", "dual_currency_code", `exchange_rate_${zohoExportCurrency}`, "zoho_tax_name", "rates_include_tax"]);
+      .in("key", ["currency", "dual_currency_enabled", "dual_currency_code", `exchange_rate_${zohoExportCurrency}`, "zoho_tax_name"]);
 
     const tenantBaseCurrency = bizSettings?.find((s: any) => s.key === "currency")?.value || "EUR";
     const dualEnabled = bizSettings?.find((s: any) => s.key === "dual_currency_enabled")?.value === "true";
@@ -330,10 +321,8 @@ Deno.serve(async (req) => {
     // Step 2: Create or update the invoice in Zoho
     // Get Zoho tax configuration
     const configuredZohoTaxName = (bizSettings?.find((s: any) => s.key === "zoho_tax_name")?.value || "").trim();
-    const ratesIncludeTax = bizSettings?.find((s: any) => s.key === "rates_include_tax")?.value === "true";
 
     let zohoTaxId: string | null = null;
-    let resolvedZohoTaxName = configuredZohoTaxName;
 
     if (configuredZohoTaxName) {
       const taxResp = await fetchWithRetry(
@@ -365,11 +354,10 @@ Deno.serve(async (req) => {
       }
 
       zohoTaxId = matchedTax.tax_id;
-      resolvedZohoTaxName = matchedTax.tax_name || configuredZohoTaxName;
     }
 
-    // Apply conversion rate to line items, and attach Zoho tax if configured
-    const lineItems = parseLineItems(invoice, ratesIncludeTax).map((item) => {
+    // Always send subtotal (pre-tax) as line item rates — Zoho calculates tax on top
+    const lineItems = parseLineItems(invoice).map((item) => {
       const mapped: Record<string, unknown> = {
         ...item,
         rate: Math.round(item.rate * conversionRate * 100) / 100,
@@ -390,13 +378,9 @@ Deno.serve(async (req) => {
       line_items: lineItems,
       notes: invoice.notes || undefined,
       reference_number: invoice.invoice_number,
+      // Always exclusive: we send subtotal, Zoho adds tax on top
+      is_inclusive_tax: false,
     };
-
-    // Set tax inclusive/exclusive mode if tax is configured
-    if (zohoTaxId) {
-      invoicePayload.is_inclusive_tax = ratesIncludeTax;
-      invoicePayload.tax_name = resolvedZohoTaxName;
-    }
 
 
     let zohoInvoiceId = invoice.zoho_invoice_id;
