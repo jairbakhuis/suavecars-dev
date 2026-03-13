@@ -156,7 +156,8 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
     billingEmail !== (tenant.billing_email || "") ||
     billingCurrency !== tenant.billing_currency ||
     subscriptionStatus !== tenant.subscription_status ||
-    analyticsEnabled !== (tenant.analytics_enabled ?? false);
+    analyticsEnabled !== (tenant.analytics_enabled ?? false) ||
+    integrationsEnabled !== ((tenant as any).integrations_enabled ?? false);
 
   const handleSave = () => {
     updateTenant.mutate(
