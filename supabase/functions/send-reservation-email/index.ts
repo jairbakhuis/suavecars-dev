@@ -516,53 +516,115 @@ function generateInvoicePDF(data: {
   // ── TOTALS ─────────────────────────────────────────────────
   const totalsLabelX = col3X - 10;
 
-  // Subtotal
-  doc.setFontSize(8.5);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(...DARK_GRAY);
-  doc.text("Subtotal", totalsLabelX, y, { align: "right" });
-  doc.setTextColor(...BLACK);
-  doc.text(fmt(data.subtotal), col4X - 3, y, { align: "right" });
-  y += 6;
+  // Tax-inclusive display mode
+  const showInclusiveBreakdown = data.ratesIncludeTax && data.taxRate > 0;
 
-  // Discount
-  if (data.discountAmount > 0) {
-    doc.setTextColor(22, 101, 52);
-    doc.text("Discount", totalsLabelX, y, { align: "right" });
-    doc.text(`-${fmt(data.discountAmount)}`, col4X - 3, y, { align: "right" });
-    y += 6;
+  // Helper: extract tax from inclusive amount (server-side equivalent of extractTaxFromInclusive)
+  const extractTaxServer = (inclusiveAmount: number, taxRate: number) => {
+    if (taxRate <= 0 || inclusiveAmount === 0) return { exTax: inclusiveAmount, tax: 0, total: inclusiveAmount };
+    const tax = inclusiveAmount - inclusiveAmount / (1 + taxRate / 100);
+    const taxRounded = Math.round(tax * 100) / 100;
+    const exTax = Math.round((inclusiveAmount - taxRounded) * 100) / 100;
+    return { exTax, tax: taxRounded, total: inclusiveAmount };
+  };
+
+  if (showInclusiveBreakdown) {
+    // Inclusive mode: Subtotal (excl. tax), Tax (X%), Total (incl. tax)
+    const inclusiveInfo = extractTaxServer(data.totalAmount, data.taxRate);
+
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal");
     doc.setTextColor(...DARK_GRAY);
-  }
+    doc.text("Subtotal (excl. tax)", totalsLabelX, y, { align: "right" });
+    doc.setTextColor(...BLACK);
+    doc.text(fmt(inclusiveInfo.exTax), col4X - 3, y, { align: "right" });
+    y += 6;
 
-  // Tax — only show as additive line when exclusive
-  if (!data.ratesIncludeTax && data.taxRate > 0 && data.taxAmount > 0) {
     doc.setTextColor(...DARK_GRAY);
     doc.text(`Tax (${data.taxRate}%)`, totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(data.taxAmount), col4X - 3, y, { align: "right" });
+    doc.text(fmt(inclusiveInfo.tax), col4X - 3, y, { align: "right" });
     y += 6;
-  }
 
-  // TOTAL DUE — bold line + larger text
-  y += 1;
-  doc.setDrawColor(...BLACK);
-  doc.setLineWidth(0.6);
-  doc.line(totalsLabelX - 30, y, pageWidth - margin, y);
-  y += 7;
+    // Discount
+    if (data.discountAmount > 0) {
+      doc.setTextColor(22, 101, 52);
+      doc.text("Discount", totalsLabelX, y, { align: "right" });
+      doc.text(`-${fmt(data.discountAmount)}`, col4X - 3, y, { align: "right" });
+      y += 6;
+      doc.setTextColor(...DARK_GRAY);
+    }
 
-  doc.setFontSize(11);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(...BLACK);
-  doc.text("TOTAL DUE", totalsLabelX, y, { align: "right" });
-  doc.text(fmt(data.totalAmount), col4X - 3, y, { align: "right" });
-  if (fmtDual) {
-    y += 5;
+    // TOTAL DUE — bold line + larger text
+    y += 1;
+    doc.setDrawColor(...BLACK);
+    doc.setLineWidth(0.6);
+    doc.line(totalsLabelX - 30, y, pageWidth - margin, y);
+    y += 7;
+
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...BLACK);
+    doc.text("TOTAL (incl. tax)", totalsLabelX, y, { align: "right" });
+    doc.text(fmt(data.totalAmount), col4X - 3, y, { align: "right" });
+    if (fmtDual) {
+      y += 5;
+      doc.setFontSize(8.5);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...MID_GRAY);
+      doc.text(`(${fmtDual(data.totalAmount)})`, col4X - 3, y, { align: "right" });
+    }
+    y += 10;
+  } else {
+    // Exclusive mode (original logic)
+    // Subtotal
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
-    doc.setTextColor(...MID_GRAY);
-    doc.text(`(${fmtDual(data.totalAmount)})`, col4X - 3, y, { align: "right" });
+    doc.setTextColor(...DARK_GRAY);
+    doc.text("Subtotal", totalsLabelX, y, { align: "right" });
+    doc.setTextColor(...BLACK);
+    doc.text(fmt(data.subtotal), col4X - 3, y, { align: "right" });
+    y += 6;
+
+    // Discount
+    if (data.discountAmount > 0) {
+      doc.setTextColor(22, 101, 52);
+      doc.text("Discount", totalsLabelX, y, { align: "right" });
+      doc.text(`-${fmt(data.discountAmount)}`, col4X - 3, y, { align: "right" });
+      y += 6;
+      doc.setTextColor(...DARK_GRAY);
+    }
+
+    // Tax — only show as additive line when exclusive
+    if (!data.ratesIncludeTax && data.taxRate > 0 && data.taxAmount > 0) {
+      doc.setTextColor(...DARK_GRAY);
+      doc.text(`Tax (${data.taxRate}%)`, totalsLabelX, y, { align: "right" });
+      doc.setTextColor(...BLACK);
+      doc.text(fmt(data.taxAmount), col4X - 3, y, { align: "right" });
+      y += 6;
+    }
+
+    // TOTAL DUE — bold line + larger text
+    y += 1;
+    doc.setDrawColor(...BLACK);
+    doc.setLineWidth(0.6);
+    doc.line(totalsLabelX - 30, y, pageWidth - margin, y);
+    y += 7;
+
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...BLACK);
+    doc.text("TOTAL DUE", totalsLabelX, y, { align: "right" });
+    doc.text(fmt(data.totalAmount), col4X - 3, y, { align: "right" });
+    if (fmtDual) {
+      y += 5;
+      doc.setFontSize(8.5);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...MID_GRAY);
+      doc.text(`(${fmtDual(data.totalAmount)})`, col4X - 3, y, { align: "right" });
+    }
+    y += 10;
   }
-  y += 10;
 
   // Payment status
   const paidAmount = data.amountPaid || 0;
