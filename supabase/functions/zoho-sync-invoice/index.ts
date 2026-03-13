@@ -367,18 +367,67 @@ Deno.serve(async (req) => {
       zohoTaxId = matchedTax.tax_id;
     }
 
-    // Always send subtotal (pre-tax) as line item rates — Zoho calculates tax on top
-    const lineItems = parseLineItems(invoice).map((item) => {
+    // Determine if this is a settlement invoice and if rates include tax
+    const isSettlement = invoice.invoice_type === "settlement";
+    const ratesIncludeTax = bizSettings?.find((s: any) => s.key === "rates_include_tax")?.value === "true";
+    const invoiceTaxAmount = Number(invoice.tax_amount || 0);
+
+    // For settlements: use subtotal (gross charges) as the Zoho invoice total,
+    // NOT total_amount (which is net after deposit deduction).
+    // The deposit_applied will be recorded as a separate payment.
+    const effectiveInvoice = isSettlement
+      ? {
+          ...invoice,
+          // Override total_amount to gross charges so Zoho sees the full income
+          total_amount: Number(invoice.subtotal || 0),
+          // Settlements have no tax — charges are gross amounts
+          tax_amount: 0,
+        }
+      : invoice;
+
+    // Build line items — for settlements, skip tax; for regular invoices, apply tax
+    const lineItems = parseLineItems(effectiveInvoice).map((item) => {
       const mapped: Record<string, unknown> = {
         ...item,
         rate: Math.round(item.rate * conversionRate * 100) / 100,
       };
-      // Only apply tax to positive line items (not discounts)
-      if (zohoTaxId && item.rate > 0) {
+      // Only apply tax to positive line items on non-settlement invoices that have tax
+      if (zohoTaxId && item.rate > 0 && !isSettlement && invoiceTaxAmount > 0) {
         mapped.tax_id = zohoTaxId;
       }
       return mapped;
     });
+
+    // For tax-inclusive tenants with actual tax, send is_inclusive_tax: true
+    // so Zoho knows the line item rates already include tax.
+    // For settlements (no tax) or tax-exclusive tenants, use false.
+    const isInclusiveTax = !isSettlement && ratesIncludeTax && invoiceTaxAmount > 0;
+
+    // When tax-inclusive, line item rates should be the tax-included amounts
+    // Recalculate line items for inclusive: use total_amount instead of pre-tax subtotal
+    let finalLineItems = lineItems;
+    if (isInclusiveTax) {
+      // For inclusive tax, send the total (tax-included) amounts as line item rates
+      // parseLineItems already derived pre-tax rates; we need to scale them up
+      const totalAmt = Number(invoice.total_amount || 0);
+      const discountAmt = Number(invoice.discount_amount || 0);
+      const preTaxBase = totalAmt + discountAmt - invoiceTaxAmount;
+      const taxInclusiveTotal = totalAmt + discountAmt; // total before discount removal
+
+      if (preTaxBase > 0) {
+        const inclusiveScale = taxInclusiveTotal / preTaxBase;
+        finalLineItems = lineItems.map((item: any) => {
+          if (item.rate > 0) {
+            return { ...item, rate: Math.round(item.rate * inclusiveScale * 100) / 100 };
+          }
+          // Scale discount line too
+          if (item.rate < 0) {
+            return { ...item, rate: Math.round(item.rate * inclusiveScale * 100) / 100 };
+          }
+          return item;
+        });
+      }
+    }
 
     const invoicePayload: Record<string, unknown> = {
       customer_id: zohoContactId,
@@ -386,11 +435,10 @@ Deno.serve(async (req) => {
       currency_code: zohoExportCurrency,
       date: invoice.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
       due_date: invoice.due_date || undefined,
-      line_items: lineItems,
+      line_items: finalLineItems,
       notes: invoice.notes || undefined,
       reference_number: invoice.invoice_number,
-      // Always exclusive: we send subtotal, Zoho adds tax on top
-      is_inclusive_tax: false,
+      is_inclusive_tax: isInclusiveTax,
     };
 
 
