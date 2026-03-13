@@ -760,6 +760,53 @@ const Invoices = () => {
       hidden: !showExportStatusColumn,
     },
     {
+      header: "Zoho",
+      accessorKey: "zoho_sync_status" as const,
+      cell: (row: Invoice) => {
+        const status = row.zoho_sync_status || "not_connected";
+        if (status === "not_connected") return <span className="text-muted-foreground text-xs">—</span>;
+        if (status === "synced") {
+          return (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger>
+                  <Badge className="text-xs bg-green-600 hover:bg-green-700 border-green-600">
+                    <Check className="h-3 w-3 mr-0.5" /> Synced
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {row.zoho_synced_at ? `Synced: ${format(new Date(row.zoho_synced_at), "MMM d, yyyy HH:mm")}` : "Synced"}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          );
+        }
+        if (status === "failed") {
+          return (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger>
+                  <Badge variant="destructive" className="text-xs">
+                    <AlertTriangle className="h-3 w-3 mr-0.5" /> Failed
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-xs">
+                  {row.zoho_sync_error || "Sync failed"}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          );
+        }
+        return (
+          <Badge variant="secondary" className="text-xs">
+            <Clock className="h-3 w-3 mr-0.5" /> Pending
+          </Badge>
+        );
+      },
+      sortable: true,
+      hidden: !showZohoColumn,
+    },
+    {
       header: "Date",
       accessorKey: "created_at" as const,
       cell: (row: Invoice) => (
