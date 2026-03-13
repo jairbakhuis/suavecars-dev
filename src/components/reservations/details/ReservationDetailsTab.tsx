@@ -246,9 +246,14 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       monthlyRate: selectedModel?.monthly_rate,
     });
     const newSubtotalBeforeDiscount = tiered.rentalTotal + newPickupFee + newDropoffFee + newExtrasTotal;
+    
+    // Calculate tax-inclusive total (consistent with Checkout and Wizard creation flows)
+    const newTaxResult = calculateTax(newSubtotalBeforeDiscount - currentDiscountAmount, taxRate, ratesIncludeTax);
+    const newGrandTotal = newTaxResult.total;
+    
     const totalAmount = (vehicleChanged && keepPricing && !datesChanged)
       ? reservation.total_amount
-      : newSubtotalBeforeDiscount - currentDiscountAmount;
+      : newGrandTotal;
 
     try {
       await updateReservation.mutateAsync({
@@ -285,11 +290,11 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
       // Sync rental invoice totals with updated reservation
       if (rentalInvoice && !(vehicleChanged && keepPricing && !datesChanged)) {
-        const newTaxResult = calculateTax(newSubtotalBeforeDiscount - currentDiscountAmount, taxRate, ratesIncludeTax);
-        const newGrandTotal = newTaxResult.total;
+        // Invoice subtotal should be pre-tax (consistent with Wizard creation)
+        const preTaxSubtotal = Math.round((newTaxResult.subtotal + currentDiscountAmount) * 100) / 100;
         await updateInvoice.mutateAsync({
           id: rentalInvoice.id,
-          subtotal: newSubtotalBeforeDiscount,
+          subtotal: preTaxSubtotal,
           discount_amount: currentDiscountAmount > 0 ? currentDiscountAmount : null,
           tax_amount: newTaxResult.taxAmount,
           total_amount: newGrandTotal,
