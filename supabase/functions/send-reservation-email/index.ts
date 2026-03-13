@@ -1282,49 +1282,107 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
   y += 6;
 
   const totalsLabelX = col3X - 10;
-  doc.setFontSize(8.5);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(...DARK_GRAY);
-  doc.text("Subtotal", totalsLabelX, y, { align: "right" });
-  doc.setTextColor(...BLACK);
-  doc.text(fmt(invoiceData.subtotal), col4X - 3, y, { align: "right" });
-  y += 6;
 
-  if (invoiceData.discountAmount > 0) {
-    doc.setTextColor(22, 101, 52);
-    doc.text("Discount", totalsLabelX, y, { align: "right" });
-    doc.text(`-${fmt(invoiceData.discountAmount)}`, col4X - 3, y, { align: "right" });
-    y += 6;
+  // Tax-inclusive display mode (merged)
+  const showInclusiveBreakdownMerged = invoiceData.ratesIncludeTax && invoiceData.taxRate > 0;
+
+  const extractTaxMerged = (inclusiveAmount: number, taxRate: number) => {
+    if (taxRate <= 0 || inclusiveAmount === 0) return { exTax: inclusiveAmount, tax: 0, total: inclusiveAmount };
+    const tax = inclusiveAmount - inclusiveAmount / (1 + taxRate / 100);
+    const taxRounded = Math.round(tax * 100) / 100;
+    const exTax = Math.round((inclusiveAmount - taxRounded) * 100) / 100;
+    return { exTax, tax: taxRounded, total: inclusiveAmount };
+  };
+
+  if (showInclusiveBreakdownMerged) {
+    const inclusiveInfo = extractTaxMerged(invoiceData.totalAmount, invoiceData.taxRate);
+
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal");
     doc.setTextColor(...DARK_GRAY);
-  }
+    doc.text("Subtotal (excl. tax)", totalsLabelX, y, { align: "right" });
+    doc.setTextColor(...BLACK);
+    doc.text(fmt(inclusiveInfo.exTax), col4X - 3, y, { align: "right" });
+    y += 6;
 
-  if (!invoiceData.ratesIncludeTax && invoiceData.taxRate > 0 && invoiceData.taxAmount > 0) {
     doc.setTextColor(...DARK_GRAY);
     doc.text(`Tax (${invoiceData.taxRate}%)`, totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(invoiceData.taxAmount), col4X - 3, y, { align: "right" });
+    doc.text(fmt(inclusiveInfo.tax), col4X - 3, y, { align: "right" });
     y += 6;
-  }
 
-  y += 1;
-  doc.setDrawColor(...BLACK);
-  doc.setLineWidth(0.6);
-  doc.line(totalsLabelX - 30, y, pageWidth - margin, y);
-  y += 7;
+    if (invoiceData.discountAmount > 0) {
+      doc.setTextColor(22, 101, 52);
+      doc.text("Discount", totalsLabelX, y, { align: "right" });
+      doc.text(`-${fmt(invoiceData.discountAmount)}`, col4X - 3, y, { align: "right" });
+      y += 6;
+      doc.setTextColor(...DARK_GRAY);
+    }
 
-  doc.setFontSize(11);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(...BLACK);
-  doc.text("TOTAL DUE", totalsLabelX, y, { align: "right" });
-  doc.text(fmt(invoiceData.totalAmount), col4X - 3, y, { align: "right" });
-  if (fmtDual) {
-    y += 5;
+    y += 1;
+    doc.setDrawColor(...BLACK);
+    doc.setLineWidth(0.6);
+    doc.line(totalsLabelX - 30, y, pageWidth - margin, y);
+    y += 7;
+
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...BLACK);
+    doc.text("TOTAL (incl. tax)", totalsLabelX, y, { align: "right" });
+    doc.text(fmt(invoiceData.totalAmount), col4X - 3, y, { align: "right" });
+    if (fmtDual) {
+      y += 5;
+      doc.setFontSize(8.5);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...MID_GRAY);
+      doc.text(`(${fmtDual(invoiceData.totalAmount)})`, col4X - 3, y, { align: "right" });
+    }
+    y += 10;
+  } else {
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
-    doc.setTextColor(...MID_GRAY);
-    doc.text(`(${fmtDual(invoiceData.totalAmount)})`, col4X - 3, y, { align: "right" });
+    doc.setTextColor(...DARK_GRAY);
+    doc.text("Subtotal", totalsLabelX, y, { align: "right" });
+    doc.setTextColor(...BLACK);
+    doc.text(fmt(invoiceData.subtotal), col4X - 3, y, { align: "right" });
+    y += 6;
+
+    if (invoiceData.discountAmount > 0) {
+      doc.setTextColor(22, 101, 52);
+      doc.text("Discount", totalsLabelX, y, { align: "right" });
+      doc.text(`-${fmt(invoiceData.discountAmount)}`, col4X - 3, y, { align: "right" });
+      y += 6;
+      doc.setTextColor(...DARK_GRAY);
+    }
+
+    if (!invoiceData.ratesIncludeTax && invoiceData.taxRate > 0 && invoiceData.taxAmount > 0) {
+      doc.setTextColor(...DARK_GRAY);
+      doc.text(`Tax (${invoiceData.taxRate}%)`, totalsLabelX, y, { align: "right" });
+      doc.setTextColor(...BLACK);
+      doc.text(fmt(invoiceData.taxAmount), col4X - 3, y, { align: "right" });
+      y += 6;
+    }
+
+    y += 1;
+    doc.setDrawColor(...BLACK);
+    doc.setLineWidth(0.6);
+    doc.line(totalsLabelX - 30, y, pageWidth - margin, y);
+    y += 7;
+
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...BLACK);
+    doc.text("TOTAL DUE", totalsLabelX, y, { align: "right" });
+    doc.text(fmt(invoiceData.totalAmount), col4X - 3, y, { align: "right" });
+    if (fmtDual) {
+      y += 5;
+      doc.setFontSize(8.5);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...MID_GRAY);
+      doc.text(`(${fmtDual(invoiceData.totalAmount)})`, col4X - 3, y, { align: "right" });
+    }
+    y += 10;
   }
-  y += 10;
 
   // Payment status
   const paidAmount = invoiceData.amountPaid || 0;
