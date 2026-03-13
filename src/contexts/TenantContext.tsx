@@ -100,6 +100,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         tenantCustomDomain: tenant.custom_domain || null,
         subscriptionStatus: tenant.subscription_status,
         analyticsEnabled: tenant.analytics_enabled ?? false,
+        integrationsEnabled: tenant.integrations_enabled ?? false,
         isLoading: false,
         error: null,
       });
