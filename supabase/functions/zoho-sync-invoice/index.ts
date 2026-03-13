@@ -162,6 +162,67 @@ async function fetchWithRetry(
   throw lastError || new Error("Max retries exceeded");
 }
 
+async function deleteZohoInvoicePayments(
+  booksBaseUrl: string,
+  orgParam: string,
+  zohoHeaders: Record<string, string>,
+  zohoInvoiceId: string
+): Promise<{ removed: number; total: number; errors: string[] }> {
+  const errors: string[] = [];
+
+  const listResp = await fetchWithRetry(
+    `${booksBaseUrl}/v3/invoices/${zohoInvoiceId}/payments?${orgParam}`,
+    { method: "GET", headers: zohoHeaders }
+  );
+
+  let listData: any = {};
+  try {
+    listData = await listResp.json();
+  } catch {
+    listData = {};
+  }
+
+  if (!listResp.ok || listData.code !== 0) {
+    return {
+      removed: 0,
+      total: 0,
+      errors: [listData.message || `Failed to fetch invoice payments (HTTP ${listResp.status})`],
+    };
+  }
+
+  const payments = Array.isArray(listData.payments) ? listData.payments : [];
+  let removed = 0;
+
+  for (const payment of payments) {
+    const paymentId = payment?.payment_id;
+    if (!paymentId) continue;
+
+    try {
+      const delResp = await fetchWithRetry(
+        `${booksBaseUrl}/v3/invoices/${zohoInvoiceId}/payments/${paymentId}?${orgParam}`,
+        { method: "DELETE", headers: zohoHeaders }
+      );
+
+      let delData: any = {};
+      try {
+        delData = await delResp.json();
+      } catch {
+        delData = {};
+      }
+
+      if (delResp.ok && delData.code === 0) {
+        removed += 1;
+      } else {
+        errors.push(delData.message || `Failed to delete payment ${paymentId} (HTTP ${delResp.status})`);
+      }
+    } catch (err) {
+      errors.push(`Failed to delete payment ${paymentId}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  return { removed, total: payments.length, errors };
+}
+
 /**
  * Zoho Sync Invoice Edge Function
  *
@@ -445,6 +506,8 @@ Deno.serve(async (req) => {
 
 
     let zohoInvoiceId = invoice.zoho_invoice_id;
+    let skipPaymentRecording = false;
+    let replacementSyncWarning: string | null = null;
 
     if (zohoInvoiceId) {
       // Update existing — remove invoice_number fields that Zoho rejects when auto-numbering is on
@@ -452,77 +515,163 @@ Deno.serve(async (req) => {
       delete updatePayload.invoice_number;
       delete updatePayload.reference_number;
 
-      // Include ignore_auto_number_generation to avoid numbering conflicts,
-      // and reason param required for updating sent invoices
-      let updateResp = await fetchWithRetry(
-        `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}&ignore_auto_number_generation=true`,
-        {
-          method: "PUT",
-          headers: zohoHeaders,
-          body: JSON.stringify({ ...updatePayload, reason: "Updated from SuaveCars" }),
-        }
-      );
-      let updateData = await updateResp.json();
+      const sendUpdateRequest = async () => {
+        const resp = await fetchWithRetry(
+          `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}&ignore_auto_number_generation=true`,
+          {
+            method: "PUT",
+            headers: zohoHeaders,
+            body: JSON.stringify({ ...updatePayload, reason: "Updated from SuaveCars" }),
+          }
+        );
 
-      // If Zoho complains about reason for sent invoice, retry with reason
+        let data: any = {};
+        try {
+          data = await resp.json();
+        } catch {
+          data = {};
+        }
+
+        return { resp, data };
+      };
+
+      let { resp: updateResp, data: updateData } = await sendUpdateRequest();
+      let paymentCleanupErrors: string[] = [];
+
       if ((!updateResp.ok || updateData.code !== 0) && updateData.code === 110701) {
         console.warn("Zoho requires reason for sent invoice update, already provided");
       }
 
-      // Error 4022: "payment entered is more than total amount due"
-      // This happens when reducing an invoice total below existing payments.
-      // Fix: void the old Zoho invoice and create a fresh one.
+      // Error 4022: payments exceed new invoice total.
+      // Recovery strategy:
+      // 1) Remove existing payments on this Zoho invoice
+      // 2) Retry invoice update
+      // 3) If still blocked, try void + recreate
       if ((!updateResp.ok || updateData.code !== 0) && updateData.code === 4022) {
-        console.log("Zoho error 4022: existing payments exceed new total. Voiding old invoice and creating new one...");
+        console.log("Zoho error 4022: trying payment cleanup before retrying invoice update...");
+
         try {
-          // Void the old invoice in Zoho
-          const voidResp = await fetchWithRetry(
-            `${books_base_url}/v3/invoices/${zohoInvoiceId}/status/void?${orgParam}`,
-            { method: "POST", headers: zohoHeaders }
-          );
-          const voidText = await voidResp.text();
-          console.log(`Voided Zoho invoice ${zohoInvoiceId}:`, voidResp.status, voidText);
+          const cleanup = await deleteZohoInvoicePayments(books_base_url, orgParam, zohoHeaders, zohoInvoiceId);
+          paymentCleanupErrors = cleanup.errors;
 
-          if (voidResp.ok) {
-            // Create a fresh invoice (without invoice_number to let Zoho auto-number)
-            const freshPayload = { ...invoicePayload };
-            delete freshPayload.invoice_number;
-            delete freshPayload.reference_number;
+          if (cleanup.total > 0) {
+            console.log(`Zoho payment cleanup: removed ${cleanup.removed}/${cleanup.total} payment(s) for invoice ${zohoInvoiceId}`);
+          }
+          if (cleanup.errors.length > 0) {
+            console.warn("Zoho payment cleanup issues:", cleanup.errors);
+          }
 
-            const freshResp = await fetchWithRetry(
-              `${books_base_url}/v3/invoices?${orgParam}`,
-              { method: "POST", headers: zohoHeaders, body: JSON.stringify(freshPayload) }
+          if (cleanup.removed > 0) {
+            const retryResult = await sendUpdateRequest();
+            updateResp = retryResult.resp;
+            updateData = retryResult.data;
+          }
+        } catch (cleanupErr) {
+          paymentCleanupErrors = [cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr)];
+          console.warn("Zoho payment cleanup failed:", paymentCleanupErrors);
+        }
+
+        if ((!updateResp.ok || updateData.code !== 0) && updateData.code === 4022) {
+          console.log("Zoho error 4022 persists after cleanup. Trying void + recreate fallback...");
+          try {
+            const voidResp = await fetchWithRetry(
+              `${books_base_url}/v3/invoices/${zohoInvoiceId}/status/void?${orgParam}`,
+              { method: "POST", headers: zohoHeaders }
             );
-            const freshData = await freshResp.json();
 
-            if (freshResp.ok && freshData.code === 0) {
-              zohoInvoiceId = freshData.invoice.invoice_id;
-              // Mark as Sent so payments can be recorded
+            let voidData: any = {};
+            try {
+              voidData = await voidResp.json();
+            } catch {
+              voidData = {};
+            }
+
+            console.log(`Voided Zoho invoice ${zohoInvoiceId}:`, voidResp.status, JSON.stringify(voidData));
+
+            if (voidResp.ok && voidData.code === 0) {
+              const freshPayload = { ...invoicePayload };
+              delete freshPayload.invoice_number;
+              delete freshPayload.reference_number;
+
+              const freshResp = await fetchWithRetry(
+                `${books_base_url}/v3/invoices?${orgParam}`,
+                { method: "POST", headers: zohoHeaders, body: JSON.stringify(freshPayload) }
+              );
+              const freshData = await freshResp.json();
+
+              if (freshResp.ok && freshData.code === 0) {
+                zohoInvoiceId = freshData.invoice.invoice_id;
+                try {
+                  await fetchWithRetry(
+                    `${books_base_url}/v3/invoices/${zohoInvoiceId}/status/sent?${orgParam}`,
+                    { method: "POST", headers: zohoHeaders }
+                  );
+                } catch {
+                  // non-fatal
+                }
+
+                updateResp = freshResp;
+                updateData = freshData;
+              } else {
+                console.error("Failed to re-create invoice after voiding:", freshData);
+                updateResp = freshResp;
+                updateData = freshData;
+              }
+            }
+          } catch (voidErr) {
+            console.error("Failed to void Zoho invoice for re-creation:", voidErr);
+          }
+        }
+
+        // Last-resort fallback: if 4022 still persists (often due insufficient permission
+        // to delete payments), create a replacement invoice so sync can proceed.
+        if ((!updateResp.ok || updateData.code !== 0) && updateData.code === 4022) {
+          console.warn("Zoho 4022 unresolved; creating replacement invoice without voiding original invoice.");
+          try {
+            const replacementPayload = { ...invoicePayload };
+            delete replacementPayload.invoice_number;
+            delete replacementPayload.reference_number;
+
+            const replacementResp = await fetchWithRetry(
+              `${books_base_url}/v3/invoices?${orgParam}`,
+              { method: "POST", headers: zohoHeaders, body: JSON.stringify(replacementPayload) }
+            );
+            const replacementData = await replacementResp.json();
+
+            if (replacementResp.ok && replacementData.code === 0) {
+              zohoInvoiceId = replacementData.invoice.invoice_id;
+              skipPaymentRecording = true;
+              replacementSyncWarning = "A replacement invoice was created because Zoho rejected updates to the original paid invoice (4022). Please archive/adjust the original invoice manually in Zoho.";
+
               try {
                 await fetchWithRetry(
                   `${books_base_url}/v3/invoices/${zohoInvoiceId}/status/sent?${orgParam}`,
                   { method: "POST", headers: zohoHeaders }
                 );
-              } catch { /* non-fatal */ }
-              // Skip the error check below — we succeeded via re-creation
-              updateResp = freshResp;
-              updateData = freshData;
+              } catch {
+                // non-fatal
+              }
+
+              updateResp = replacementResp;
+              updateData = replacementData;
             } else {
-              console.error("Failed to re-create invoice after voiding:", freshData);
-              updateResp = freshResp;
-              updateData = freshData;
+              updateResp = replacementResp;
+              updateData = replacementData;
             }
+          } catch (replacementErr) {
+            console.error("Failed to create replacement invoice for unresolved 4022:", replacementErr);
           }
-        } catch (voidErr) {
-          console.error("Failed to void Zoho invoice for re-creation:", voidErr);
         }
       }
 
       if (!updateResp.ok || updateData.code !== 0) {
         console.error("Zoho invoice update failed:", updateData);
-        await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", updateData.message || "Invoice update failed");
+        const syncError = paymentCleanupErrors.length > 0
+          ? `${updateData.message || "Invoice update failed"}. Payment cleanup errors: ${paymentCleanupErrors.join(" | ")}`
+          : updateData.message || "Invoice update failed";
+        await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", syncError);
         return new Response(
-          JSON.stringify({ error: "Failed to update invoice in Zoho", details: updateData.message }),
+          JSON.stringify({ error: "Failed to update invoice in Zoho", details: syncError }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -618,48 +767,52 @@ Deno.serve(async (req) => {
       });
     }
 
-    for (const pmt of paymentsToRecord) {
-      // Refresh balance before each payment
-      try {
-        const balResp = await fetchWithRetry(
-          `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}`,
-          { method: "GET", headers: zohoHeaders }
-        );
-        const balData = await balResp.json();
-        if (balResp.ok && balData.code === 0) {
-          zohoBalance = balData.invoice?.balance != null ? Number(balData.invoice.balance) : null;
+    if (skipPaymentRecording) {
+      console.warn("Skipping payment recording for replacement invoice to avoid duplicate payment entries.");
+    } else {
+      for (const pmt of paymentsToRecord) {
+        // Refresh balance before each payment
+        try {
+          const balResp = await fetchWithRetry(
+            `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}`,
+            { method: "GET", headers: zohoHeaders }
+          );
+          const balData = await balResp.json();
+          if (balResp.ok && balData.code === 0) {
+            zohoBalance = balData.invoice?.balance != null ? Number(balData.invoice.balance) : null;
+          }
+        } catch { /* non-fatal */ }
+
+        const paymentAmount = zohoBalance != null
+          ? Math.max(0, Math.min(pmt.amount, zohoBalance))
+          : pmt.amount;
+
+        if (paymentAmount <= 0) {
+          console.log("Zoho invoice balance is 0 — payment already recorded, skipping");
+          continue;
         }
-      } catch { /* non-fatal */ }
 
-      const paymentAmount = zohoBalance != null
-        ? Math.max(0, Math.min(pmt.amount, zohoBalance))
-        : pmt.amount;
+        try {
+          const paymentPayload: Record<string, unknown> = {
+            customer_id: zohoContactId,
+            payment_mode: pmt.mode,
+            amount: paymentAmount,
+            date: pmt.date,
+            invoices: [{ invoice_id: zohoInvoiceId, amount_applied: paymentAmount }],
+          };
+          if (pmt.description) paymentPayload.description = pmt.description;
 
-      if (paymentAmount <= 0) {
-        console.log("Zoho invoice balance is 0 — payment already recorded, skipping");
-        continue;
-      }
-
-      try {
-        const paymentPayload: Record<string, unknown> = {
-          customer_id: zohoContactId,
-          payment_mode: pmt.mode,
-          amount: paymentAmount,
-          date: pmt.date,
-          invoices: [{ invoice_id: zohoInvoiceId, amount_applied: paymentAmount }],
-        };
-        if (pmt.description) paymentPayload.description = pmt.description;
-
-        const payResp = await fetchWithRetry(
-          `${books_base_url}/v3/customerpayments?${orgParam}`,
-          { method: "POST", headers: zohoHeaders, body: JSON.stringify(paymentPayload) }
-        );
-        const payData = await payResp.json();
-        if (!payResp.ok || payData.code !== 0) {
-          console.warn("Zoho payment recording failed (non-fatal):", payData);
+          const payResp = await fetchWithRetry(
+            `${books_base_url}/v3/customerpayments?${orgParam}`,
+            { method: "POST", headers: zohoHeaders, body: JSON.stringify(paymentPayload) }
+          );
+          const payData = await payResp.json();
+          if (!payResp.ok || payData.code !== 0) {
+            console.warn("Zoho payment recording failed (non-fatal):", payData);
+          }
+        } catch (payErr) {
+          console.warn("Payment recording error (non-fatal):", payErr);
         }
-      } catch (payErr) {
-        console.warn("Payment recording error (non-fatal):", payErr);
       }
     }
 
@@ -677,6 +830,7 @@ Deno.serve(async (req) => {
         success: true,
         zoho_invoice_id: zohoInvoiceId,
         zoho_contact_id: zohoContactId,
+        warning: replacementSyncWarning || undefined,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
