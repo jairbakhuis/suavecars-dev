@@ -430,11 +430,21 @@ const Invoices = () => {
     setWizardStep(2);
     setEditPaidDate(invoice.paid_date || null);
     setShowEditPaidDatePicker(false);
+
+    // In tax-inclusive mode, edit subtotal input represents tax-included amount.
+    const displaySubtotal = ratesIncludeTax
+      ? Number(invoice.subtotal || 0) + Number(invoice.tax_amount || 0)
+      : Number(invoice.subtotal || 0);
+
+    const inferredTax = Number(invoice.tax_amount || 0) > 0
+      ? Number(invoice.tax_amount || 0)
+      : autoCalcTax(displaySubtotal);
+
     setForm({
       reservation_id: invoice.reservation_id,
       client_id: invoice.client_id,
-      subtotal: invoice.subtotal,
-      tax_amount: invoice.tax_amount || 0,
+      subtotal: displaySubtotal,
+      tax_amount: inferredTax,
       discount_amount: invoice.discount_amount || 0,
       amount_paid: invoice.amount_paid || 0,
       payment_status: invoice.payment_status,
