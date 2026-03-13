@@ -1216,6 +1216,14 @@ export function InvoiceDetailsDialog({
                             <span>Total charges:</span>
                             <span>{formatCurrency(totalCharges)}</span>
                           </div>
+                          {invoice.tax_amount != null && invoice.tax_amount > 0 && (
+                            <div className="flex justify-between mt-1">
+                              <span className="text-muted-foreground">
+                                {ratesIncludeTax ? `Incl. Tax (${taxRate}%)` : `Tax (${taxRate}%)`}
+                              </span>
+                              <span>{ratesIncludeTax ? "" : "+"}{formatCurrency(invoice.tax_amount)}</span>
+                            </div>
+                          )}
                         </div>
                         
                         <Separator />
