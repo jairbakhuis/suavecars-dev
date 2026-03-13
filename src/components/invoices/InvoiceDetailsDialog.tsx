@@ -456,6 +456,41 @@ export function InvoiceDetailsDialog({
     }
   };
 
+  const handleRecalculateTax = async () => {
+    if (!invoice) return;
+    const subtotal = invoice.subtotal;
+    if (subtotal <= 0 || taxRate <= 0) {
+      toast.error("Cannot recalculate: subtotal or tax rate is zero");
+      return;
+    }
+    try {
+      const taxCalc = calculateTax(subtotal, taxRate, ratesIncludeTax);
+      // If inclusive: subtotal already contains tax, so we need to split it
+      // If exclusive: subtotal is pre-tax, tax is added on top
+      const newSubtotal = taxCalc.subtotal;
+      const newTaxAmount = taxCalc.taxAmount;
+      const newTotal = invoice.invoice_type === "settlement"
+        // For settlements, total_amount is the net amount due (after deposit), not gross
+        // So we only update subtotal and tax_amount, recalculate total as: gross - deposit_applied
+        ? Math.max(0, taxCalc.total - (invoice.deposit_applied || 0))
+        : taxCalc.total - (invoice.discount_amount || 0);
+
+      await updateInvoice.mutateAsync({
+        id: invoice.id,
+        subtotal: newSubtotal,
+        tax_amount: newTaxAmount,
+        total_amount: newTotal,
+        // If settlement was auto-paid at 0, update amount_paid too
+        ...(invoice.invoice_type === "settlement" && invoice.payment_status === "paid" && invoice.amount_paid === 0 && newTotal === 0
+          ? { amount_paid: 0 }
+          : {}),
+      } as any);
+      toast.success(`Tax recalculated: ${formatCurrency(newTaxAmount)} (${taxRate}%${ratesIncludeTax ? " inclusive" : ""})`);
+    } catch (error) {
+      toast.error("Failed to recalculate tax");
+    }
+  };
+
   const exportStatus = invoice ? getExportStatus(invoice) : "never";
 
   const handleDepositToggle = async (received: boolean) => {
