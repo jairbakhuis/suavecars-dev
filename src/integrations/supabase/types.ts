@@ -2928,6 +2928,7 @@ export type Database = {
           subscription_status:
             | Database["public"]["Enums"]["subscription_status"]
             | null
+          zoho_connected: boolean | null
         }
         Insert: {
           analytics_enabled?: boolean | null
@@ -2942,6 +2943,7 @@ export type Database = {
           subscription_status?:
             | Database["public"]["Enums"]["subscription_status"]
             | null
+          zoho_connected?: boolean | null
         }
         Update: {
           analytics_enabled?: boolean | null
@@ -2956,6 +2958,7 @@ export type Database = {
           subscription_status?:
             | Database["public"]["Enums"]["subscription_status"]
             | null
+          zoho_connected?: boolean | null
         }
         Relationships: []
       }
