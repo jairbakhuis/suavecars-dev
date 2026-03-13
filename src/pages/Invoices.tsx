@@ -238,15 +238,33 @@ const Invoices = () => {
   const estimatedDamageCost = returnDamages.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
   const defaultDepositAmount = selectedReservation?.deposit_amount || 0;
 
+  // Tax settings
+  const taxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
+  const ratesIncludeTax = businessSettings.find((s) => s.key === "rates_include_tax")?.value === "true";
+
+  // Auto-calculate tax from entered subtotal amount.
+  // In inclusive mode, tax is extracted; in exclusive mode, tax is added.
+  const autoCalcTax = useCallback((amount: number): number => {
+    if (taxRate <= 0 || amount <= 0) return 0;
+    return calculateTax(amount, taxRate, ratesIncludeTax).taxAmount;
+  }, [taxRate, ratesIncludeTax]);
+
   const calculateTotal = () => {
     if (form.invoice_type === "damage" && damageFormValues) {
       return damageFormValues.amountDue;
     }
-    // When editing, use form.subtotal directly (line items aren't used in edit mode)
+
+    // In edit mode with tax-inclusive pricing, the subtotal input is tax-included.
+    // So total is subtotal minus discount (tax is informational and extracted).
+    if (editingId && ratesIncludeTax) {
+      return Math.max(0, form.subtotal - form.discount_amount);
+    }
+
+    // Default: subtotal is pre-tax, so total = subtotal + tax - discount
     const subtotal = editingId
       ? form.subtotal
       : lineItems.reduce((sum, item) => sum + (item.amount || 0), 0);
-    return subtotal + form.tax_amount - form.discount_amount;
+    return Math.max(0, subtotal + form.tax_amount - form.discount_amount);
   };
 
   // Get reservations that don't have an invoice of the same type yet
@@ -332,9 +350,13 @@ const Invoices = () => {
           return;
         }
 
+        const normalizedSubtotal = ratesIncludeTax
+          ? Math.max(0, form.subtotal - (form.tax_amount || 0))
+          : form.subtotal;
+
         await updateInvoice.mutateAsync({
           id: editingId,
-          subtotal: form.subtotal,
+          subtotal: normalizedSubtotal,
           tax_amount: form.tax_amount || null,
           discount_amount: form.discount_amount || null,
           total_amount: total,
@@ -423,11 +445,21 @@ const Invoices = () => {
     setWizardStep(2);
     setEditPaidDate(invoice.paid_date || null);
     setShowEditPaidDatePicker(false);
+
+    // In tax-inclusive mode, edit subtotal input represents tax-included amount.
+    const displaySubtotal = ratesIncludeTax
+      ? Number(invoice.subtotal || 0) + Number(invoice.tax_amount || 0)
+      : Number(invoice.subtotal || 0);
+
+    const inferredTax = Number(invoice.tax_amount || 0) > 0
+      ? Number(invoice.tax_amount || 0)
+      : autoCalcTax(displaySubtotal);
+
     setForm({
       reservation_id: invoice.reservation_id,
       client_id: invoice.client_id,
-      subtotal: invoice.subtotal,
-      tax_amount: invoice.tax_amount || 0,
+      subtotal: displaySubtotal,
+      tax_amount: inferredTax,
       discount_amount: invoice.discount_amount || 0,
       amount_paid: invoice.amount_paid || 0,
       payment_status: invoice.payment_status,
@@ -451,17 +483,13 @@ const Invoices = () => {
   };
 
   // Count invoices missing tax for the recalculate button
-  const taxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
-  const ratesIncludeTax = businessSettings.find((s) => s.key === "rates_include_tax")?.value === "true";
-
-  // Auto-calculate tax from pre-tax subtotal
-  const autoCalcTax = useCallback((subtotal: number): number => {
-    if (taxRate <= 0) return 0;
-    return Math.round(subtotal * taxRate / 100 * 100) / 100;
-  }, [taxRate]);
-  const invoicesMissingTax = invoices.filter(
-    (i) => i.invoice_type !== "settlement" && (!i.tax_amount || i.tax_amount === 0) && i.total_amount > 0
-  );
+  const invoicesMissingTax = invoices.filter((i) => {
+    if (Number(i.tax_amount || 0) > 0) return false;
+    if (i.invoice_type === "settlement") {
+      return Number(i.subtotal || 0) > 0;
+    }
+    return Number(i.total_amount || 0) > 0;
+  });
 
   const handleRecalculateTax = async () => {
     if (taxRate <= 0) {
@@ -480,29 +508,37 @@ const Invoices = () => {
 
     for (const invoice of invoicesMissingTax) {
       try {
-        // For tax-inclusive: total stays the same, we extract tax from it
-        // For tax-exclusive: the original total was really a subtotal, tax should be added
-        // Since these invoices were created WITHOUT tax, the total_amount IS the subtotal
-        // So we treat the existing total_amount as the base (subtotal) and apply tax
+        // Settlement invoices can have total_amount = 0 (deposit fully covered),
+        // so use subtotal as the source amount in that case.
+        const sourceAmount = invoice.invoice_type === "settlement"
+          ? Number(invoice.subtotal || 0)
+          : Number(invoice.total_amount || 0);
+
+        if (sourceAmount <= 0) {
+          failed++;
+          continue;
+        }
+
         if (ratesIncludeTax) {
-          // Rates include tax: the total_amount already includes tax, we just extract/split it
-          const result = calculateTax(invoice.total_amount, taxRate, true);
+          // Inclusive: source amount already includes tax → extract it.
+          const result = calculateTax(sourceAmount, taxRate, true);
           await updateInvoice.mutateAsync({
             id: invoice.id,
             subtotal: result.subtotal,
             tax_amount: result.taxAmount,
-            // total_amount stays the same since tax was already included in the price
+            ...(invoice.invoice_type !== "settlement" ? { total_amount: sourceAmount } : {}),
           });
         } else {
-          // Rates exclude tax: total_amount was just the subtotal, add tax on top
-          const result = calculateTax(invoice.total_amount, taxRate, false);
+          // Exclusive: source amount is pre-tax → add tax on top.
+          const result = calculateTax(sourceAmount, taxRate, false);
           await updateInvoice.mutateAsync({
             id: invoice.id,
-            subtotal: invoice.total_amount,
+            subtotal: sourceAmount,
             tax_amount: result.taxAmount,
-            total_amount: result.total,
+            ...(invoice.invoice_type !== "settlement" ? { total_amount: result.total } : {}),
           });
         }
+
         updated++;
       } catch (err) {
         console.error(`Failed to recalculate tax for invoice ${invoice.invoice_number}:`, err);
@@ -866,7 +902,7 @@ const Invoices = () => {
         <div className="grid gap-4 py-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label>Subtotal {ratesIncludeTax ? "(pre-tax)" : ""}</Label>
+              <Label>Subtotal {ratesIncludeTax ? "(tax-incl.)" : ""}</Label>
               <Input
                 type="number"
                 value={form.subtotal}

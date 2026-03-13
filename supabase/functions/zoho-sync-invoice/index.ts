@@ -470,8 +470,10 @@ Deno.serve(async (req) => {
     if (isInclusiveTax) {
       // For inclusive tax, send the total (tax-included) amounts as line item rates
       // parseLineItems already derived pre-tax rates; we need to scale them up
-      const totalAmt = Number(invoice.total_amount || 0);
-      const discountAmt = Number(invoice.discount_amount || 0);
+      // Use effectiveInvoice totals so settlement invoices (net total can be 0)
+      // still scale correctly using gross charges (subtotal + tax).
+      const totalAmt = Number(effectiveInvoice.total_amount || 0);
+      const discountAmt = Number(effectiveInvoice.discount_amount || 0);
       const preTaxBase = totalAmt + discountAmt - invoiceTaxAmount;
       const taxInclusiveTotal = totalAmt + discountAmt; // total before discount removal
 
