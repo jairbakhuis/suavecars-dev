@@ -459,38 +459,9 @@ Deno.serve(async (req) => {
       return mapped;
     });
 
-    // For tax-inclusive tenants with actual tax, send is_inclusive_tax: true
-    // so Zoho knows the line item rates already include tax.
-    // For tax-exclusive tenants, use false.
-    const isInclusiveTax = ratesIncludeTax && invoiceTaxAmount > 0;
-
-    // When tax-inclusive, line item rates should be the tax-included amounts
-    // Recalculate line items for inclusive: use total_amount instead of pre-tax subtotal
-    let finalLineItems = lineItems;
-    if (isInclusiveTax) {
-      // For inclusive tax, send the total (tax-included) amounts as line item rates
-      // parseLineItems already derived pre-tax rates; we need to scale them up
-      // Use effectiveInvoice totals so settlement invoices (net total can be 0)
-      // still scale correctly using gross charges (subtotal + tax).
-      const totalAmt = Number(effectiveInvoice.total_amount || 0);
-      const discountAmt = Number(effectiveInvoice.discount_amount || 0);
-      const preTaxBase = totalAmt + discountAmt - invoiceTaxAmount;
-      const taxInclusiveTotal = totalAmt + discountAmt; // total before discount removal
-
-      if (preTaxBase > 0) {
-        const inclusiveScale = taxInclusiveTotal / preTaxBase;
-        finalLineItems = lineItems.map((item: any) => {
-          if (item.rate > 0) {
-            return { ...item, rate: Math.round(item.rate * inclusiveScale * 100) / 100 };
-          }
-          // Scale discount line too
-          if (item.rate < 0) {
-            return { ...item, rate: Math.round(item.rate * inclusiveScale * 100) / 100 };
-          }
-          return item;
-        });
-      }
-    }
+    // Always send line items at their pre-tax rates (parseLineItems already derives pre-tax amounts).
+    // Set is_inclusive_tax: false so Zoho calculates tax on top, arriving at the correct inclusive total.
+    // This approach works consistently for both tax-inclusive and tax-exclusive tenants.
 
     const invoicePayload: Record<string, unknown> = {
       customer_id: zohoContactId,
@@ -498,10 +469,10 @@ Deno.serve(async (req) => {
       currency_code: zohoExportCurrency,
       date: invoice.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
       due_date: invoice.due_date || undefined,
-      line_items: finalLineItems,
+      line_items: lineItems,
       notes: invoice.notes || undefined,
       reference_number: invoice.invoice_number,
-      is_inclusive_tax: isInclusiveTax,
+      is_inclusive_tax: false,
     };
 
 

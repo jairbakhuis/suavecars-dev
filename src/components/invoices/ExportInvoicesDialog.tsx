@@ -36,6 +36,7 @@ import {
 } from "@/lib/export/export-hash";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useSettings } from "@/hooks/use-settings";
 
 interface ExportInvoicesDialogProps {
   open: boolean;
@@ -50,6 +51,9 @@ export function ExportInvoicesDialog({
   invoices,
   currencyCode,
 }: ExportInvoicesDialogProps) {
+  const { getSetting } = useSettings();
+  const ratesIncludeTax = getSetting("rates_include_tax") === "true";
+
   const [startDate, setStartDate] = useState<Date>(startOfMonth(new Date()));
   const [endDate, setEndDate] = useState<Date>(endOfMonth(new Date()));
   const [formatId, setFormatId] = useState(EXPORT_FORMATS[0].id);
@@ -90,7 +94,7 @@ export function ExportInvoicesDialog({
   const proceedWithExport = async (invoicesToExport: Invoice[]) => {
     setIsExporting(true);
     try {
-      selectedFormat.exportFn(invoicesToExport, currencyCode);
+      selectedFormat.exportFn(invoicesToExport, currencyCode, ratesIncludeTax);
 
       // Update last_exported_at and export_hash for exported invoices
       const now = new Date().toISOString();
