@@ -1260,6 +1260,19 @@ export function InvoiceDetailsDialog({
                               <span>{ratesIncludeTax ? "" : "+"}{formatCurrency(invoice.tax_amount)}</span>
                             </div>
                           )}
+                          {/* Recalculate tax button for invoices missing tax */}
+                          {(invoice.tax_amount == null || invoice.tax_amount === 0) && taxRate > 0 && totalCharges > 0 && canRecordPayments && !readOnly && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="mt-2 w-full"
+                              onClick={handleRecalculateTax}
+                              disabled={updateInvoice.isPending}
+                            >
+                              <RefreshCw className="h-3 w-3 mr-1" />
+                              Recalculate Tax ({taxRate}%)
+                            </Button>
+                          )}
                         </div>
                         
                         <Separator />
