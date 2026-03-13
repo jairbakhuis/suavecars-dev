@@ -379,8 +379,9 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Fetch the Zoho invoice number for cross-reference
+    // Fetch the Zoho invoice details (number + balance for payment recording)
     let zohoInvoiceNumber: string | null = null;
+    let zohoBalance: number | null = null;
     try {
       const detailResp = await fetchWithRetry(
         `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}`,
@@ -389,6 +390,7 @@ Deno.serve(async (req) => {
       const detailData = await detailResp.json();
       if (detailResp.ok && detailData.code === 0) {
         zohoInvoiceNumber = detailData.invoice?.invoice_number || null;
+        zohoBalance = detailData.invoice?.balance != null ? Number(detailData.invoice.balance) : null;
       }
     } catch {
       // Non-fatal
