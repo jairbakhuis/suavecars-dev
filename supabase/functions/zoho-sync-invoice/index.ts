@@ -162,6 +162,22 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
+    // Fetch tenant's zoho_export_currency
+    const { data: tenantRow, error: tenantErr } = await adminClient
+      .from("tenants")
+      .select("zoho_export_currency")
+      .eq("id", tenantId)
+      .single();
+
+    const zohoExportCurrency = tenantRow?.zoho_export_currency;
+
+    if (!zohoExportCurrency) {
+      return new Response(
+        JSON.stringify({ error: "Zoho export currency has not been configured by the platform administrator. Please contact support." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const { data: invoice, error: invErr } = await adminClient
       .from("invoices")
       .select("*, clients(*)")
@@ -172,6 +188,26 @@ Deno.serve(async (req) => {
       return new Response(
         JSON.stringify({ error: "Invoice not found" }),
         { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Fetch tenant's base currency from business_settings
+    const { data: currSetting } = await adminClient
+      .from("business_settings")
+      .select("value")
+      .eq("tenant_id", tenantId)
+      .eq("key", "currency")
+      .single();
+    const tenantBaseCurrency = currSetting?.value || "EUR";
+
+    // Verify invoice currency matches zoho export currency
+    // The invoice is always stored in the tenant's base currency.
+    // If zoho_export_currency differs from base, the invoice doesn't have that amount — block sync.
+    if (zohoExportCurrency !== tenantBaseCurrency) {
+      await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", "Invoice currency does not match the configured Zoho export currency. Please check your invoice or contact your platform administrator.");
+      return new Response(
+        JSON.stringify({ error: "Invoice currency does not match the configured Zoho export currency. Please check your invoice or contact your platform administrator." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -222,6 +258,7 @@ Deno.serve(async (req) => {
     const invoicePayload: Record<string, unknown> = {
       customer_id: zohoContactId,
       invoice_number: invoice.invoice_number,
+      currency_code: zohoExportCurrency,
       date: invoice.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
       due_date: invoice.due_date || undefined,
       line_items: lineItems,

@@ -2094,6 +2094,7 @@ export type Database = {
           zoho_access_token: string | null
           zoho_connected: boolean
           zoho_connected_at: string | null
+          zoho_export_currency: string | null
           zoho_last_sync_at: string | null
           zoho_organization_id: string | null
           zoho_refresh_token: string | null
@@ -2122,6 +2123,7 @@ export type Database = {
           zoho_access_token?: string | null
           zoho_connected?: boolean
           zoho_connected_at?: string | null
+          zoho_export_currency?: string | null
           zoho_last_sync_at?: string | null
           zoho_organization_id?: string | null
           zoho_refresh_token?: string | null
@@ -2150,6 +2152,7 @@ export type Database = {
           zoho_access_token?: string | null
           zoho_connected?: boolean
           zoho_connected_at?: string | null
+          zoho_export_currency?: string | null
           zoho_last_sync_at?: string | null
           zoho_organization_id?: string | null
           zoho_refresh_token?: string | null

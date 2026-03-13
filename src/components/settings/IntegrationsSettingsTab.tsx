@@ -32,6 +32,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useTestZohoConnection, useBulkSyncToZoho } from "@/hooks/use-zoho-sync";
 import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import {
   CheckCircle2,
   XCircle,
@@ -42,6 +43,7 @@ import {
   Plug,
   RefreshCw,
   Zap,
+  AlertTriangle,
 } from "lucide-react";
 
 interface ZohoStatus {
@@ -62,6 +64,23 @@ export function IntegrationsSettingsTab() {
   const { t } = useTranslation();
   const { tenantId } = useTenant();
   const [searchParams] = useSearchParams();
+
+  // Check if zoho_export_currency is configured for this tenant
+  const { data: tenantData } = useQuery({
+    queryKey: ["tenant-zoho-export-currency", tenantId],
+    queryFn: async () => {
+      if (!tenantId) return null;
+      const { data, error } = await supabase
+        .from("tenants" as any)
+        .select("zoho_export_currency")
+        .eq("id", tenantId)
+        .single();
+      if (error) return null;
+      return data as unknown as { zoho_export_currency: string | null } | null;
+    },
+    enabled: !!tenantId,
+  });
+  const zohoExportCurrencyMissing = !tenantData?.zoho_export_currency;
 
   const [zohoStatus, setZohoStatus] = useState<ZohoStatus | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(false);
@@ -202,6 +221,15 @@ export function IntegrationsSettingsTab() {
             </div>
           ) : zohoStatus?.connected ? (
             <div className="space-y-4">
+              {/* Warning if zoho export currency not configured */}
+              {zohoExportCurrencyMissing && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 dark:bg-amber-950/20 dark:border-amber-800">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
+                  <p className="text-sm text-amber-700 dark:text-amber-400">
+                    Zoho export currency has not been configured. Invoice syncing is blocked. Please contact support.
+                  </p>
+                </div>
+              )}
               {/* Connected state */}
               <div className="flex items-center gap-3 p-4 rounded-lg bg-green-50 border border-green-200 dark:bg-green-950/20 dark:border-green-800">
                 <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" />

@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { useQuery } from "@tanstack/react-query";
 import { Separator } from "@/components/ui/separator";
 import { useUpdateTenant } from "@/hooks/use-tenants";
-import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn, FileText, Download, Shield, Send, Eye, MailPlus, BarChart2, Plug } from "lucide-react";
+import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn, FileText, Download, Shield, Send, Eye, MailPlus, BarChart2, Plug, AlertTriangle, BookOpen } from "lucide-react";
 import { format } from "date-fns";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useNavigate } from "react-router-dom";
@@ -57,6 +57,38 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
   const [pdfViewerOpen, setPdfViewerOpen] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [isLoadingPdf, setIsLoadingPdf] = useState(false);
+  const [zohoExportCurrency, setZohoExportCurrency] = useState<string>("");
+
+  // Fetch tenant's business settings to determine available currencies
+  const { data: tenantSettings } = useQuery({
+    queryKey: ["tenant-business-settings", tenant?.id],
+    queryFn: async () => {
+      if (!tenant) return [];
+      const { data, error } = await supabase
+        .from("business_settings")
+        .select("key, value")
+        .eq("tenant_id", tenant.id)
+        .in("key", ["currency", "dual_currency_enabled", "dual_currency_code"]);
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!tenant?.id,
+  });
+
+  // Compute available Zoho export currencies from tenant's configured currencies
+  const tenantBaseCurrency = tenantSettings?.find((s) => s.key === "currency")?.value || "EUR";
+  const dualEnabled = tenantSettings?.find((s) => s.key === "dual_currency_enabled")?.value === "true";
+  const dualCode = tenantSettings?.find((s) => s.key === "dual_currency_code")?.value || "";
+  const availableZohoCurrencies = (() => {
+    const currencies = [tenantBaseCurrency];
+    if (dualEnabled && dualCode && dualCode !== tenantBaseCurrency) {
+      currencies.push(dualCode);
+    }
+    return currencies.filter((c) => ["USD", "EUR", "XCG"].includes(c));
+  })();
+
+  // Warning: zoho_export_currency is set but no longer in tenant's configured currencies
+  const zohoExportCurrencyMismatch = zohoExportCurrency && !availableZohoCurrencies.includes(zohoExportCurrency);
 
   // Fetch the owner email for this tenant
   const { data: ownerEmail } = useQuery({
@@ -144,6 +176,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
       setSubscriptionStatus(tenant.subscription_status);
       setAnalyticsEnabled(tenant.analytics_enabled ?? false);
       setIntegrationsEnabled((tenant as any).integrations_enabled ?? false);
+      setZohoExportCurrency((tenant as any).zoho_export_currency || "");
     }
   }, [tenant]);
 
@@ -157,7 +190,8 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
     billingCurrency !== tenant.billing_currency ||
     subscriptionStatus !== tenant.subscription_status ||
     analyticsEnabled !== (tenant.analytics_enabled ?? false) ||
-    integrationsEnabled !== ((tenant as any).integrations_enabled ?? false);
+    integrationsEnabled !== ((tenant as any).integrations_enabled ?? false) ||
+    zohoExportCurrency !== ((tenant as any).zoho_export_currency || "");
 
   const handleSave = () => {
     updateTenant.mutate(
@@ -171,6 +205,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
         subscription_status: subscriptionStatus as any,
         analytics_enabled: analyticsEnabled,
         integrations_enabled: integrationsEnabled,
+        zoho_export_currency: zohoExportCurrency || null,
       },
       { onSuccess: () => onOpenChange(false) }
     );
@@ -330,7 +365,50 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
                 <p className="text-xs text-muted-foreground">Enable third-party integrations (Zoho Books, etc.)</p>
               </div>
             </div>
-            <Switch checked={integrationsEnabled} onCheckedChange={setIntegrationsEnabled} />
+            <Switch
+              checked={integrationsEnabled}
+              onCheckedChange={(checked) => {
+                // Block enabling integrations without zoho export currency
+                if (checked && !zohoExportCurrency) {
+                  toast.error("Please set a Zoho Export Currency before enabling integrations.");
+                  return;
+                }
+                setIntegrationsEnabled(checked);
+              }}
+            />
+          </div>
+
+          {/* Zoho Export Currency */}
+          <div className="space-y-1.5">
+            <Label className="flex items-center gap-1.5">
+              <BookOpen className="h-3.5 w-3.5" /> Zoho Export Currency
+              <span className="text-xs text-muted-foreground font-normal">(required for Zoho sync)</span>
+            </Label>
+            <Select value={zohoExportCurrency} onValueChange={setZohoExportCurrency}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select currency…" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableZohoCurrencies.map((code) => (
+                  <SelectItem key={code} value={code}>
+                    {code}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {availableZohoCurrencies.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                No currencies configured for this tenant yet.
+              </p>
+            )}
+            {zohoExportCurrencyMismatch && (
+              <div className="flex items-start gap-1.5 rounded-md bg-amber-50 border border-amber-200 p-2 dark:bg-amber-950/20 dark:border-amber-800">
+                <AlertTriangle className="h-3.5 w-3.5 text-amber-600 mt-0.5 shrink-0" />
+                <p className="text-xs text-amber-700 dark:text-amber-400">
+                  This tenant's Zoho export currency ({zohoExportCurrency}) is no longer configured in their SuaveCars settings. Please review.
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
