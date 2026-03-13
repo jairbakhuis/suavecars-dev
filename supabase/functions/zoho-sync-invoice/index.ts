@@ -830,6 +830,7 @@ Deno.serve(async (req) => {
         success: true,
         zoho_invoice_id: zohoInvoiceId,
         zoho_contact_id: zohoContactId,
+        warning: replacementSyncWarning || undefined,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
