@@ -142,7 +142,12 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
     // Get tax rate from settings
     const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
     const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
-    const subtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal - discountAmount;
+    
+    // Coupon discount must be included before tax calculation (consistent with client checkout)
+    const couponDiscountAmount = state.appliedCoupon?.valid ? (state.appliedCoupon.discount_amount || 0) : 0;
+    const subtotalBeforeDiscount = rentalSubtotal + pickupFee + dropoffFee + extrasTotal;
+    const totalDiscount = discountAmount + couponDiscountAmount;
+    const subtotal = subtotalBeforeDiscount - totalDiscount;
     const taxResult = calculateTax(subtotal, taxRate, ratesIncludeTax);
     const taxAmount = taxResult.taxAmount;
     const grandTotal = taxResult.total;
@@ -155,6 +160,8 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
       dropoffFee, 
       extrasTotal, 
       discountAmount,
+      couponDiscountAmount,
+      subtotalBeforeDiscount,
       subtotal,
       taxRate,
       taxAmount,
