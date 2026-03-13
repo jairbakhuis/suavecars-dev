@@ -652,19 +652,7 @@ function generateInvoicePDF(data: {
     }
   }
 
-  // Tax-inclusive info (show tax amount + note when inclusive)
-  if (data.ratesIncludeTax && data.taxRate > 0 && data.taxAmount > 0) {
-    doc.setFontSize(8.5);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(...MID_GRAY);
-    doc.text(`Incl. Tax (${data.taxRate}%): ${fmt(data.taxAmount)}`, col4X - 3, y, { align: "right" });
-    y += 5;
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "italic");
-    doc.text(`All rates are inclusive of ${data.taxRate}% tax`, margin, y);
-    doc.setFont("helvetica", "normal");
-    y += 6;
-  }
+  // (Tax-inclusive breakdown is now shown in the totals section above)
 
   // Security deposit note
   if (data.depositEnabled && data.depositAmount > 0) {
