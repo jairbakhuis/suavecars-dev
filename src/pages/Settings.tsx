@@ -16,11 +16,14 @@ import { WebsiteSettingsTab } from "@/components/settings/WebsiteSettingsTab";
 import { CommunicationSettingsTab } from "@/components/settings/CommunicationSettingsTab";
 import { PaymentSettingsTab } from "@/components/settings/PaymentSettingsTab";
 import { IntegrationsSettingsTab } from "@/components/settings/IntegrationsSettingsTab";
+import { IntegrationsPaywall } from "@/components/settings/IntegrationsPaywall";
+import { useTenant } from "@/contexts/TenantContext";
 
 export default function Settings() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get("tab") || "general";
+  const { integrationsEnabled } = useTenant();
 
   const handleTabChange = (value: string) => {
     setSearchParams({ tab: value }, { replace: true });
@@ -62,7 +65,9 @@ export default function Settings() {
         <TabsContent value="options"><ConfigOptionsTab /></TabsContent>
         <TabsContent value="seasons"><SeasonsTab /></TabsContent>
         <TabsContent value="users"><AdminManagementTab /></TabsContent>
-        <TabsContent value="integrations"><IntegrationsSettingsTab /></TabsContent>
+        <TabsContent value="integrations">
+          {integrationsEnabled ? <IntegrationsSettingsTab /> : <IntegrationsPaywall />}
+        </TabsContent>
       </Tabs>
     </AppLayout>
   );
