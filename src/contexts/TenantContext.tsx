@@ -103,6 +103,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         subscriptionStatus: tenant.subscription_status,
         analyticsEnabled: tenant.analytics_enabled ?? false,
         integrationsEnabled: tenant.integrations_enabled ?? false,
+        zohoConnected: tenant.zoho_connected ?? false,
         isLoading: false,
         error: null,
       });
