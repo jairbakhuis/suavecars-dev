@@ -379,8 +379,9 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Fetch the Zoho invoice number for cross-reference
+    // Fetch the Zoho invoice details (number + balance for payment recording)
     let zohoInvoiceNumber: string | null = null;
+    let zohoBalance: number | null = null;
     try {
       const detailResp = await fetchWithRetry(
         `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}`,
@@ -389,6 +390,7 @@ Deno.serve(async (req) => {
       const detailData = await detailResp.json();
       if (detailResp.ok && detailData.code === 0) {
         zohoInvoiceNumber = detailData.invoice?.invoice_number || null;
+        zohoBalance = detailData.invoice?.balance != null ? Number(detailData.invoice.balance) : null;
       }
     } catch {
       // Non-fatal
@@ -396,17 +398,23 @@ Deno.serve(async (req) => {
 
     // Step 3: Record payment if invoice is paid
     if (invoice.payment_status === "paid" && invoice.amount_paid && invoice.amount_paid > 0) {
+      // Use the Zoho invoice balance to avoid "amount exceeds balance" errors
+      const convertedAmountPaid = Math.round(invoice.amount_paid * conversionRate * 100) / 100;
+      const paymentAmount = (zohoBalance != null && zohoBalance > 0) ? Math.min(convertedAmountPaid, zohoBalance) : convertedAmountPaid;
+
+      if (paymentAmount <= 0) {
+        console.log("Zoho invoice balance is 0 — payment already recorded, skipping");
+      } else {
       try {
-        const convertedAmountPaid = Math.round(invoice.amount_paid * conversionRate * 100) / 100;
         const paymentPayload = {
           customer_id: zohoContactId,
           payment_mode: mapPaymentMode(invoice.payment_method),
-          amount: convertedAmountPaid,
+          amount: paymentAmount,
           date: invoice.paid_date || invoice.paid_at?.split("T")[0] || new Date().toISOString().split("T")[0],
           invoices: [
             {
               invoice_id: zohoInvoiceId,
-              amount_applied: convertedAmountPaid,
+              amount_applied: paymentAmount,
             },
           ],
         };
@@ -426,6 +434,7 @@ Deno.serve(async (req) => {
       } catch (payErr) {
         console.warn("Payment recording error (non-fatal):", payErr);
       }
+      } // end if paymentAmount > 0
     }
 
     // Update invoice with sync status
