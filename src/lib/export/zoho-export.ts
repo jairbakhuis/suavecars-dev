@@ -137,7 +137,7 @@ export function exportZohoCSV(invoices: Invoice[], currencyCode: string, ratesIn
       "1", // Usage unit
       discountAmount !== "0.00" ? discountAmount : "0",
       "", // Expense Reference ID
-      "TRUE", // Is Inclusive Tax
+      ratesIncludeTax ? "TRUE" : "FALSE", // Is Inclusive Tax
       discountAmount,
       taxPct !== "0" ? "Tax" : "",
       taxPct !== "0" ? "ItemAmount" : "",
