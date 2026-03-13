@@ -155,6 +155,7 @@ const Invoices = () => {
   const [showExportStatusColumn, setShowExportStatusColumn] = useState(false);
   const [showZohoColumn, setShowZohoColumn] = useState(false);
   const [zohoSyncFilter, setZohoSyncFilter] = useState<string>("all");
+  const [exportStatusFilter, setExportStatusFilter] = useState<ExportStatus | "all">("all");
 
   // Callback for filtered invoices
   const handleFilteredInvoicesChange = useCallback((data: Invoice[]) => {
