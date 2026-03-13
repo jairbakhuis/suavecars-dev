@@ -10,6 +10,7 @@ interface TenantContextType {
   tenantCustomDomain: string | null;
   subscriptionStatus: string | null;
   analyticsEnabled: boolean;
+  integrationsEnabled: boolean;
   isLoading: boolean;
   error: string | null;
 }
