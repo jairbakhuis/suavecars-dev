@@ -137,7 +137,9 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
   };
 
   const discountAmount = calculateDiscountAmount();
-  const subtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal - discountAmount;
+  const couponDiscountAmount = state.appliedCoupon?.valid ? (state.appliedCoupon.discount_amount || 0) : 0;
+  const totalDiscount = discountAmount + couponDiscountAmount;
+  const subtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal - totalDiscount;
   const taxResult = calculateTax(subtotal, taxRate, ratesIncludeTax);
   const taxAmount = taxResult.taxAmount;
   const grandTotal = taxResult.total;
@@ -289,14 +291,14 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
                     <tfoot>
                       <tr>
                         <td colSpan={3} className="text-right py-2">Subtotal:</td>
-                        <td className="text-right py-2">${(subtotal + discountAmount).toFixed(2)}</td>
+                        <td className="text-right py-2">${(subtotal + totalDiscount).toFixed(2)}</td>
                       </tr>
-                      {discountAmount > 0 && (
+                      {totalDiscount > 0 && (
                         <tr className="text-green-600 dark:text-green-400">
                           <td colSpan={3} className="text-right py-2">
                             Discount:
                           </td>
-                          <td className="text-right py-2">-${discountAmount.toFixed(2)}</td>
+                          <td className="text-right py-2">-${totalDiscount.toFixed(2)}</td>
                         </tr>
                       )}
                       {taxRate > 0 && (
@@ -379,7 +381,7 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
             </CardHeader>
             <CardContent>
               <CouponInput
-                subtotal={subtotal + discountAmount}
+                subtotal={subtotal + totalDiscount}
                 rentalDays={rentalDays}
                 dailyRate={dailyRate}
                 rentalStartDate={state.start_date ? format(state.start_date, "yyyy-MM-dd") : undefined}
@@ -408,20 +410,20 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
                 </div>
               ))}
               <Separator />
-              {(discountAmount > 0 || state.appliedCoupon?.valid) && (
+              {totalDiscount > 0 && (
                 <div className="flex justify-between text-green-600 dark:text-green-400">
                   <span>
                     Discount
                     {state.appliedCoupon?.valid && ` (${state.appliedCoupon.coupon_code})`}
                   </span>
-                  <span>-${((discountAmount) + (state.appliedCoupon?.discount_amount || 0)).toFixed(2)}</span>
+                  <span>-${totalDiscount.toFixed(2)}</span>
                 </div>
               )}
-              {(taxRate > 0 || discountAmount > 0 || state.appliedCoupon?.valid) ? (
+              {(taxRate > 0 || totalDiscount > 0) ? (
                 <>
                   <div className="flex justify-between">
                     <span>Subtotal</span>
-                    <span>${(subtotal - (state.appliedCoupon?.discount_amount || 0)).toFixed(2)}</span>
+                    <span>${subtotal.toFixed(2)}</span>
                   </div>
                   {taxRate > 0 && (
                     <div className="flex justify-between text-muted-foreground">
@@ -431,7 +433,7 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
                   )}
                   <div className="flex justify-between text-lg font-bold">
                     <span>TOTAL</span>
-                    <span>${(grandTotal - (state.appliedCoupon?.discount_amount || 0)).toFixed(2)}</span>
+                    <span>${grandTotal.toFixed(2)}</span>
                   </div>
                 </>
               ) : (
