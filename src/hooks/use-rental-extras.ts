@@ -159,6 +159,37 @@ export function useAddReservationExtra() {
   });
 }
 
+export function useUpdateReservationExtra() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      reservationId,
+      ...updates
+    }: {
+      id: string;
+      reservationId: string;
+      unit_price?: number;
+      total_price?: number;
+      quantity?: number;
+    }) => {
+      const { data, error } = await supabase
+        .from("reservation_extras")
+        .update(updates)
+        .eq("id", id)
+        .select()
+        .single();
+      if (error) throw error;
+      return { ...data, reservationId };
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({
+        queryKey: ["reservation-extras", data.reservationId],
+      });
+    },
+  });
+}
+
 export function useRemoveReservationExtra() {
   const queryClient = useQueryClient();
   return useMutation({
