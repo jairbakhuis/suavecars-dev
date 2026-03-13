@@ -23,6 +23,30 @@ function mapPaymentMode(method: string | null): string {
 }
 
 /**
+ * Parse number strings safely across locales (e.g. 1,234.56 or 1.234,56).
+ */
+function parseLocalizedNumber(value: string): number {
+  if (!value) return NaN;
+
+  let str = String(value).trim();
+  str = str.replace(/[¤$€£¥\s]/g, "");
+
+  const lastComma = str.lastIndexOf(",");
+  const lastDot = str.lastIndexOf(".");
+  const isCommaDecimal = lastComma > lastDot;
+
+  if (isCommaDecimal) {
+    str = str.replace(/\./g, "");
+    str = str.replace(",", ".");
+  } else {
+    str = str.replace(/,/g, "");
+  }
+
+  const parsed = Number(str);
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
+
+/**
  * Parses line items from invoice notes field.
  * Notes format: "Item A: 10.00; Item B: 20.00"
  */
@@ -31,6 +55,7 @@ function parseLineItems(
   ratesIncludeTax: boolean
 ): Array<{ name: string; description: string; rate: number; quantity: number }> {
   const items: Array<{ name: string; description: string; rate: number; quantity: number }> = [];
+  const round2 = (n: number) => Math.round(n * 100) / 100;
 
   // Try to parse from notes (semicolon-separated line items)
   if (invoice.notes) {
@@ -39,9 +64,34 @@ function parseLineItems(
       const colonIdx = part.lastIndexOf(":");
       if (colonIdx > 0) {
         const desc = part.substring(0, colonIdx).trim();
-        const amount = parseFloat(part.substring(colonIdx + 1).trim());
+        const amount = parseLocalizedNumber(part.substring(colonIdx + 1).trim());
         if (!isNaN(amount) && desc) {
           items.push({ name: desc, description: `${invoice.invoice_type} — ${desc}`, rate: amount, quantity: 1 });
+        }
+      }
+    }
+  }
+
+  // If tenant uses inclusive tax and notes look pre-tax, upscale to gross total
+  if (items.length > 0 && ratesIncludeTax) {
+    const positiveSum = items.filter((i) => i.rate > 0).reduce((sum, i) => sum + Number(i.rate || 0), 0);
+    const targetPositive = Number(invoice.total_amount || 0) + Number(invoice.discount_amount || 0);
+
+    if (positiveSum > 0 && targetPositive > 0 && Math.abs(positiveSum - targetPositive) > 0.01) {
+      const scale = targetPositive / positiveSum;
+      items.forEach((item) => {
+        if (item.rate > 0) item.rate = round2(Number(item.rate) * scale);
+      });
+
+      // Absorb rounding drift into the last positive item
+      const adjustedPositive = items.filter((i) => i.rate > 0).reduce((sum, i) => sum + Number(i.rate || 0), 0);
+      const drift = round2(targetPositive - adjustedPositive);
+      if (Math.abs(drift) >= 0.01) {
+        for (let i = items.length - 1; i >= 0; i--) {
+          if (items[i].rate > 0) {
+            items[i].rate = round2(items[i].rate + drift);
+            break;
+          }
         }
       }
     }
