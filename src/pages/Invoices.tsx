@@ -339,9 +339,13 @@ const Invoices = () => {
           return;
         }
 
+        const normalizedSubtotal = ratesIncludeTax
+          ? Math.max(0, form.subtotal - (form.tax_amount || 0))
+          : form.subtotal;
+
         await updateInvoice.mutateAsync({
           id: editingId,
-          subtotal: form.subtotal,
+          subtotal: normalizedSubtotal,
           tax_amount: form.tax_amount || null,
           discount_amount: form.discount_amount || null,
           total_amount: total,
