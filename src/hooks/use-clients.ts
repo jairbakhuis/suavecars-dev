@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
+import { useZohoAutoSync } from "@/hooks/use-zoho-sync";
 
 export interface Client {
   id: string;
@@ -54,6 +55,8 @@ export function useClient(id: string) {
 export function useCreateClient() {
   const queryClient = useQueryClient();
   const { tenantId } = useTenant();
+  const { syncContact, isConnected } = useZohoAutoSync();
+
   return useMutation({
     mutationFn: async (client: Omit<Client, "id" | "created_at" | "updated_at" | "tenant_id" | "zoho_contact_id">) => {
       const { data, error } = await supabase
@@ -64,8 +67,12 @@ export function useCreateClient() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["clients"] });
+      // Auto-sync new client to Zoho (fire-and-forget)
+      if (isConnected && data?.id) {
+        syncContact(data.id);
+      }
     },
   });
 }

@@ -81,3 +81,68 @@ export function useSyncContactToZoho() {
     },
   });
 }
+
+export function useRecordPaymentToZoho() {
+  const { tenantId } = useTenant();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (invoiceId: string) => {
+      const { data, error } = await supabase.functions.invoke("zoho-record-payment", {
+        body: { tenantId, invoiceId },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+    },
+    onError: (err: Error) => {
+      console.warn("Zoho payment recording failed (non-blocking):", err.message);
+    },
+  });
+}
+
+/**
+ * Fire-and-forget Zoho sync for background auto-triggers.
+ * Does not show toast or block UI — errors are silently logged.
+ */
+export function useZohoAutoSync() {
+  const { tenantId, zohoConnected } = useTenant();
+
+  const syncContact = async (clientId: string) => {
+    if (!zohoConnected || !tenantId) return;
+    try {
+      await supabase.functions.invoke("zoho-sync-contact", {
+        body: { tenantId, clientId },
+      });
+    } catch (err) {
+      console.warn("Auto zoho-sync-contact failed:", err);
+    }
+  };
+
+  const syncInvoice = async (invoiceId: string) => {
+    if (!zohoConnected || !tenantId) return;
+    try {
+      await supabase.functions.invoke("zoho-sync-invoice", {
+        body: { tenantId, invoiceId },
+      });
+    } catch (err) {
+      console.warn("Auto zoho-sync-invoice failed:", err);
+    }
+  };
+
+  const recordPayment = async (invoiceId: string) => {
+    if (!zohoConnected || !tenantId) return;
+    try {
+      await supabase.functions.invoke("zoho-record-payment", {
+        body: { tenantId, invoiceId },
+      });
+    } catch (err) {
+      console.warn("Auto zoho-record-payment failed:", err);
+    }
+  };
+
+  return { syncContact, syncInvoice, recordPayment, isConnected: !!zohoConnected };
+}

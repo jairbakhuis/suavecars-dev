@@ -6,6 +6,101 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+const MAX_RETRIES = 3;
+
+/**
+ * Maps SuaveCars payment methods to Zoho Books payment modes.
+ */
+function mapPaymentMode(method: string | null): string {
+  if (!method) return "cash";
+  const lower = method.toLowerCase().trim();
+  if (lower.includes("credit") || lower.includes("card") || lower.includes("pin")) return "creditcard";
+  if (lower.includes("bank") || lower.includes("transfer") || lower.includes("wire")) return "bank_transfer";
+  if (lower.includes("check") || lower.includes("cheque")) return "check";
+  if (lower.includes("paypal")) return "paypal";
+  if (lower.includes("stripe")) return "stripe";
+  return "cash";
+}
+
+/**
+ * Parses line items from invoice notes field.
+ * Notes format: "Item A: 10.00; Item B: 20.00"
+ */
+function parseLineItems(invoice: any): Array<{ name: string; description: string; rate: number; quantity: number }> {
+  const items: Array<{ name: string; description: string; rate: number; quantity: number }> = [];
+
+  // Try to parse from notes (semicolon-separated line items)
+  if (invoice.notes) {
+    const parts = invoice.notes.split(";").map((s: string) => s.trim()).filter(Boolean);
+    for (const part of parts) {
+      const colonIdx = part.lastIndexOf(":");
+      if (colonIdx > 0) {
+        const desc = part.substring(0, colonIdx).trim();
+        const amount = parseFloat(part.substring(colonIdx + 1).trim());
+        if (!isNaN(amount) && desc) {
+          items.push({ name: desc, description: `${invoice.invoice_type} — ${desc}`, rate: amount, quantity: 1 });
+        }
+      }
+    }
+  }
+
+  // Fallback: single line item with subtotal
+  if (items.length === 0) {
+    items.push({
+      name: `Invoice ${invoice.invoice_number}`,
+      description: `${invoice.invoice_type} invoice`,
+      rate: invoice.subtotal || invoice.total_amount,
+      quantity: 1,
+    });
+  }
+
+  // Add discount as negative line if applicable
+  if (invoice.discount_amount && invoice.discount_amount > 0) {
+    items.push({
+      name: "Discount",
+      description: "Applied discount",
+      rate: -invoice.discount_amount,
+      quantity: 1,
+    });
+  }
+
+  return items;
+}
+
+/**
+ * Retries a fetch call up to maxRetries times on failure.
+ */
+async function fetchWithRetry(
+  url: string,
+  options: RequestInit,
+  maxRetries: number = MAX_RETRIES
+): Promise<Response> {
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      const resp = await fetch(url, options);
+      // Don't retry on 4xx client errors (except 429 rate limit)
+      if (resp.ok || (resp.status >= 400 && resp.status < 500 && resp.status !== 429)) {
+        return resp;
+      }
+      // Retry on 5xx or 429
+      if (attempt < maxRetries - 1) {
+        const delay = Math.min(1000 * Math.pow(2, attempt), 5000);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        continue;
+      }
+      return resp;
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxRetries - 1) {
+        const delay = Math.min(1000 * Math.pow(2, attempt), 5000);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+    }
+  }
+  throw lastError || new Error("Max retries exceeded");
+}
+
 /**
  * Zoho Sync Invoice Edge Function
  *
@@ -94,82 +189,35 @@ Deno.serve(async (req) => {
     };
     const orgParam = `organization_id=${organization_id}`;
 
-    // Step 1: Upsert client as Zoho contact
+    // Step 1: Ensure client exists as Zoho contact
     let zohoContactId = client.zoho_contact_id;
 
     if (!zohoContactId) {
-      // Search for existing contact by email
-      if (client.email) {
-        const searchResp = await fetch(
-          `${books_base_url}/api/v3/contacts?${orgParam}&email=${encodeURIComponent(client.email)}`,
-          { headers: zohoHeaders }
+      // Call zoho-sync-contact to handle contact creation
+      const contactResp = await fetch(`${supabaseUrl}/functions/v1/zoho-sync-contact`, {
+        method: "POST",
+        headers: {
+          Authorization: authHeader,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ tenantId, clientId: client.id }),
+      });
+      const contactData = await contactResp.json();
+
+      if (!contactResp.ok || contactData.error) {
+        console.error("Contact sync failed:", contactData);
+        await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", contactData.error || "Contact sync failed");
+        return new Response(
+          JSON.stringify({ error: "Failed to sync contact to Zoho", details: contactData }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
-        const searchData = await searchResp.json();
-        if (searchData.contacts?.length > 0) {
-          zohoContactId = searchData.contacts[0].contact_id;
-        }
       }
 
-      if (!zohoContactId) {
-        // Create new contact
-        const contactPayload = {
-          contact_name: `${client.first_name} ${client.last_name}`,
-          contact_type: "customer",
-          email: client.email || undefined,
-          phone: client.phone || undefined,
-          billing_address: client.address
-            ? { address: client.address, city: client.city || "", country: client.country || "" }
-            : undefined,
-        };
-
-        const createResp = await fetch(
-          `${books_base_url}/api/v3/contacts?${orgParam}`,
-          {
-            method: "POST",
-            headers: zohoHeaders,
-            body: JSON.stringify(contactPayload),
-          }
-        );
-        const createData = await createResp.json();
-
-        if (!createResp.ok || createData.code !== 0) {
-          console.error("Zoho contact creation failed:", createData);
-          await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", createData.message || "Contact creation failed");
-          return new Response(
-            JSON.stringify({ error: "Failed to create contact in Zoho", details: createData.message }),
-            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-
-        zohoContactId = createData.contact.contact_id;
-      }
-
-      // Save zoho_contact_id on the client
-      await adminClient
-        .from("clients")
-        .update({ zoho_contact_id: zohoContactId })
-        .eq("id", client.id);
+      zohoContactId = contactData.zoho_contact_id;
     }
 
     // Step 2: Create or update the invoice in Zoho
-    const lineItems = [
-      {
-        name: `Invoice ${invoice.invoice_number}`,
-        description: `${invoice.invoice_type} invoice`,
-        rate: invoice.subtotal || invoice.total_amount,
-        quantity: 1,
-      },
-    ];
-
-    // If there's a discount, add as negative line
-    if (invoice.discount_amount && invoice.discount_amount > 0) {
-      lineItems.push({
-        name: "Discount",
-        description: "Applied discount",
-        rate: -invoice.discount_amount,
-        quantity: 1,
-      });
-    }
+    const lineItems = parseLineItems(invoice);
 
     const invoicePayload: Record<string, unknown> = {
       customer_id: zohoContactId,
@@ -190,7 +238,7 @@ Deno.serve(async (req) => {
 
     if (zohoInvoiceId) {
       // Update existing
-      const updateResp = await fetch(
+      const updateResp = await fetchWithRetry(
         `${books_base_url}/api/v3/invoices/${zohoInvoiceId}?${orgParam}`,
         {
           method: "PUT",
@@ -210,7 +258,7 @@ Deno.serve(async (req) => {
       }
     } else {
       // Create new
-      const createResp = await fetch(
+      const createResp = await fetchWithRetry(
         `${books_base_url}/api/v3/invoices?${orgParam}`,
         {
           method: "POST",
@@ -237,7 +285,7 @@ Deno.serve(async (req) => {
       try {
         const paymentPayload = {
           customer_id: zohoContactId,
-          payment_mode: invoice.payment_method || "Cash",
+          payment_mode: mapPaymentMode(invoice.payment_method),
           amount: invoice.amount_paid,
           date: invoice.paid_date || invoice.paid_at?.split("T")[0] || new Date().toISOString().split("T")[0],
           invoices: [
@@ -248,7 +296,7 @@ Deno.serve(async (req) => {
           ],
         };
 
-        const payResp = await fetch(
+        const payResp = await fetchWithRetry(
           `${books_base_url}/api/v3/customerpayments?${orgParam}`,
           {
             method: "POST",
@@ -257,7 +305,7 @@ Deno.serve(async (req) => {
           }
         );
         const payData = await payResp.json();
-        if (!payResp.ok) {
+        if (!payResp.ok || payData.code !== 0) {
           console.warn("Zoho payment recording failed (non-fatal):", payData);
         }
       } catch (payErr) {

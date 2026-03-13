@@ -70,6 +70,7 @@ Deno.serve(async (req) => {
         "ZohoBooks.contacts.CREATE",
         "ZohoBooks.contacts.UPDATE",
         "ZohoBooks.contacts.READ",
+        "ZohoBooks.customerpayments.CREATE",
         "ZohoBooks.settings.READ",
       ].join(",");
 
