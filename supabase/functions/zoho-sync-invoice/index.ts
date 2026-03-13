@@ -329,18 +329,54 @@ Deno.serve(async (req) => {
 
     // Step 2: Create or update the invoice in Zoho
     // Get Zoho tax configuration
-    const zohoTaxName = bizSettings?.find((s: any) => s.key === "zoho_tax_name")?.value || "";
+    const configuredZohoTaxName = (bizSettings?.find((s: any) => s.key === "zoho_tax_name")?.value || "").trim();
     const ratesIncludeTax = bizSettings?.find((s: any) => s.key === "rates_include_tax")?.value === "true";
 
-    // Apply conversion rate to line items, and attach tax_name if configured
+    let zohoTaxId: string | null = null;
+    let resolvedZohoTaxName = configuredZohoTaxName;
+
+    if (configuredZohoTaxName) {
+      const taxResp = await fetchWithRetry(
+        `${books_base_url}/v3/settings/taxes?${orgParam}`,
+        { method: "GET", headers: zohoHeaders }
+      );
+      const taxData = await taxResp.json();
+
+      if (!taxResp.ok || taxData.code !== 0) {
+        await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", taxData.message || "Failed to load Zoho taxes");
+        return new Response(
+          JSON.stringify({ error: "Failed to load Zoho taxes", details: taxData.message }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const taxes = Array.isArray(taxData.taxes) ? taxData.taxes : [];
+      const normalized = configuredZohoTaxName.toLowerCase();
+      const matchedTax =
+        taxes.find((t: any) => String(t.tax_name || "").toLowerCase() === normalized) ||
+        taxes.find((t: any) => String(t.tax_name || "").toLowerCase().includes(normalized) || normalized.includes(String(t.tax_name || "").toLowerCase()));
+
+      if (!matchedTax?.tax_id) {
+        await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", `Zoho tax '${configuredZohoTaxName}' not found. Use the exact tax name from Zoho Tax settings.`);
+        return new Response(
+          JSON.stringify({ error: `Zoho tax '${configuredZohoTaxName}' not found. Use the exact tax name from Zoho Tax settings.` }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      zohoTaxId = matchedTax.tax_id;
+      resolvedZohoTaxName = matchedTax.tax_name || configuredZohoTaxName;
+    }
+
+    // Apply conversion rate to line items, and attach Zoho tax if configured
     const lineItems = parseLineItems(invoice, ratesIncludeTax).map((item) => {
       const mapped: Record<string, unknown> = {
         ...item,
         rate: Math.round(item.rate * conversionRate * 100) / 100,
       };
       // Only apply tax to positive line items (not discounts)
-      if (zohoTaxName && item.rate > 0) {
-        mapped.tax_name = zohoTaxName;
+      if (zohoTaxId && item.rate > 0) {
+        mapped.tax_id = zohoTaxId;
       }
       return mapped;
     });
@@ -357,8 +393,9 @@ Deno.serve(async (req) => {
     };
 
     // Set tax inclusive/exclusive mode if tax is configured
-    if (zohoTaxName) {
+    if (zohoTaxId) {
       invoicePayload.is_inclusive_tax = ratesIncludeTax;
+      invoicePayload.tax_name = resolvedZohoTaxName;
     }
 
 
