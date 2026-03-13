@@ -236,7 +236,10 @@ const Invoices = () => {
     if (form.invoice_type === "damage" && damageFormValues) {
       return damageFormValues.amountDue;
     }
-    const subtotal = lineItems.reduce((sum, item) => sum + (item.amount || 0), 0);
+    // When editing, use form.subtotal directly (line items aren't used in edit mode)
+    const subtotal = editingId
+      ? form.subtotal
+      : lineItems.reduce((sum, item) => sum + (item.amount || 0), 0);
     return subtotal + form.tax_amount - form.discount_amount;
   };
 
