@@ -330,7 +330,31 @@ export function IntegrationsSettingsTab() {
 
               <Separator />
 
-              {/* Action buttons */}
+              {/* Zoho Tax Name */}
+              <div className="space-y-2">
+                <Label htmlFor="zoho-tax-name">Zoho Tax Name</Label>
+                <div className="flex items-center gap-2 max-w-xs">
+                  <Input
+                    id="zoho-tax-name"
+                    value={zohoTaxName}
+                    onChange={(e) => setZohoTaxName(e.target.value)}
+                    placeholder="e.g. OB 7%"
+                  />
+                  <Button
+                    size="sm"
+                    onClick={handleSaveZohoTaxName}
+                    disabled={savingTaxName}
+                  >
+                    {savingTaxName ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Enter the exact tax name from Zoho Books → Settings → Taxes. This tax will be applied to all synced invoice line items. Leave empty to skip tax.
+                </p>
+              </div>
+
+              <Separator />
+
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
