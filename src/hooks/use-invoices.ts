@@ -112,12 +112,28 @@ export function useUpdateInvoice() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<Omit<Invoice, "reservations" | "clients">> & { id: string }) => {
+      // Auto-set amount_paid to total when marking as paid (safety net)
+      if (updates.payment_status === "paid" && (updates.amount_paid === undefined || updates.amount_paid === 0)) {
+        const { data: existing } = await supabase.from("invoices").select("total_amount, paid_date").eq("id", id).single();
+        if (existing) {
+          if (updates.amount_paid === undefined || updates.amount_paid === 0) {
+            updates.amount_paid = existing.total_amount;
+          }
+          if (updates.paid_date === undefined && !existing.paid_date) {
+            updates.paid_date = new Date().toISOString().split("T")[0];
+          }
+        }
+      }
       // Auto-set paid_date when marking as paid if not already provided
       if (updates.payment_status === "paid" && updates.paid_date === undefined) {
         const { data: existing } = await supabase.from("invoices").select("paid_date").eq("id", id).single();
         if (!existing?.paid_date) {
           updates.paid_date = new Date().toISOString().split("T")[0];
         }
+      }
+      // Auto-reset amount_paid when marking as pending
+      if (updates.payment_status === "pending" && updates.amount_paid === undefined) {
+        updates.amount_paid = 0;
       }
       // Clear paid_date when status moves away from paid (caller must explicitly pass null)
       const { zoho_sync_status, ...dbUpdates } = updates as any;
