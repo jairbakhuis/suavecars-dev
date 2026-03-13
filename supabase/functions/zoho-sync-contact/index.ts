@@ -153,7 +153,7 @@ Deno.serve(async (req) => {
       // Search by email first for deduplication
       if (client.email) {
         const searchResp = await fetchWithRetry(
-          `${books_base_url}/api/v3/contacts?${orgParam}&email=${encodeURIComponent(client.email)}`,
+          `${books_base_url}/v3/contacts?${orgParam}&email=${encodeURIComponent(client.email)}`,
           { headers: zohoHeaders }
         );
         const searchData = await searchResp.json();
