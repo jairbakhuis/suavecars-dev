@@ -100,7 +100,7 @@ function getNotes(invoice: Invoice): string {
   return parts.join(". ") || "Thanks for your business.";
 }
 
-export function exportZohoCSV(invoices: Invoice[], currencyCode: string): void {
+export function exportZohoCSV(invoices: Invoice[], currencyCode: string, ratesIncludeTax?: boolean): void {
   const rows = invoices.map((inv) => {
     const customer = inv.clients
       ? `${inv.clients.first_name} ${inv.clients.last_name}`
