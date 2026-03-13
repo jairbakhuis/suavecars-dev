@@ -161,7 +161,7 @@ const Invoices = () => {
     setFilteredInvoices(data);
   }, []);
 
-  // Pre-filter invoices by active tab and hide-paid toggle
+  // Pre-filter invoices by active tab, hide-paid toggle, and zoho sync filter
   const tabFilteredInvoices = useMemo(() => {
     let filtered = invoices;
     if (activeTab === "settlements") {
@@ -175,8 +175,11 @@ const Invoices = () => {
     if (exportStatusFilter !== "all") {
       filtered = filtered.filter((i) => getExportStatus(i) === exportStatusFilter);
     }
+    if (zohoSyncFilter !== "all") {
+      filtered = filtered.filter((i) => i.zoho_sync_status === zohoSyncFilter);
+    }
     return filtered;
-  }, [invoices, activeTab, hidePaid, exportStatusFilter]);
+  }, [invoices, activeTab, hidePaid, exportStatusFilter, zohoSyncFilter]);
 
   // Build reservation-level aggregate totals (excluding settlements)
   const reservationTotals = useMemo(() => {
