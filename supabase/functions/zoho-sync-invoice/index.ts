@@ -513,77 +513,123 @@ Deno.serve(async (req) => {
       delete updatePayload.invoice_number;
       delete updatePayload.reference_number;
 
-      // Include ignore_auto_number_generation to avoid numbering conflicts,
-      // and reason param required for updating sent invoices
-      let updateResp = await fetchWithRetry(
-        `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}&ignore_auto_number_generation=true`,
-        {
-          method: "PUT",
-          headers: zohoHeaders,
-          body: JSON.stringify({ ...updatePayload, reason: "Updated from SuaveCars" }),
-        }
-      );
-      let updateData = await updateResp.json();
+      const sendUpdateRequest = async () => {
+        const resp = await fetchWithRetry(
+          `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}&ignore_auto_number_generation=true`,
+          {
+            method: "PUT",
+            headers: zohoHeaders,
+            body: JSON.stringify({ ...updatePayload, reason: "Updated from SuaveCars" }),
+          }
+        );
 
-      // If Zoho complains about reason for sent invoice, retry with reason
+        let data: any = {};
+        try {
+          data = await resp.json();
+        } catch {
+          data = {};
+        }
+
+        return { resp, data };
+      };
+
+      let { resp: updateResp, data: updateData } = await sendUpdateRequest();
+      let paymentCleanupErrors: string[] = [];
+
       if ((!updateResp.ok || updateData.code !== 0) && updateData.code === 110701) {
         console.warn("Zoho requires reason for sent invoice update, already provided");
       }
 
-      // Error 4022: "payment entered is more than total amount due"
-      // This happens when reducing an invoice total below existing payments.
-      // Fix: void the old Zoho invoice and create a fresh one.
+      // Error 4022: payments exceed new invoice total.
+      // Recovery strategy:
+      // 1) Remove existing payments on this Zoho invoice
+      // 2) Retry invoice update
+      // 3) If still blocked, try void + recreate
       if ((!updateResp.ok || updateData.code !== 0) && updateData.code === 4022) {
-        console.log("Zoho error 4022: existing payments exceed new total. Voiding old invoice and creating new one...");
+        console.log("Zoho error 4022: trying payment cleanup before retrying invoice update...");
+
         try {
-          // Void the old invoice in Zoho
-          const voidResp = await fetchWithRetry(
-            `${books_base_url}/v3/invoices/${zohoInvoiceId}/status/void?${orgParam}`,
-            { method: "POST", headers: zohoHeaders }
-          );
-          const voidText = await voidResp.text();
-          console.log(`Voided Zoho invoice ${zohoInvoiceId}:`, voidResp.status, voidText);
+          const cleanup = await deleteZohoInvoicePayments(books_base_url, orgParam, zohoHeaders, zohoInvoiceId);
+          paymentCleanupErrors = cleanup.errors;
 
-          if (voidResp.ok) {
-            // Create a fresh invoice (without invoice_number to let Zoho auto-number)
-            const freshPayload = { ...invoicePayload };
-            delete freshPayload.invoice_number;
-            delete freshPayload.reference_number;
-
-            const freshResp = await fetchWithRetry(
-              `${books_base_url}/v3/invoices?${orgParam}`,
-              { method: "POST", headers: zohoHeaders, body: JSON.stringify(freshPayload) }
-            );
-            const freshData = await freshResp.json();
-
-            if (freshResp.ok && freshData.code === 0) {
-              zohoInvoiceId = freshData.invoice.invoice_id;
-              // Mark as Sent so payments can be recorded
-              try {
-                await fetchWithRetry(
-                  `${books_base_url}/v3/invoices/${zohoInvoiceId}/status/sent?${orgParam}`,
-                  { method: "POST", headers: zohoHeaders }
-                );
-              } catch { /* non-fatal */ }
-              // Skip the error check below — we succeeded via re-creation
-              updateResp = freshResp;
-              updateData = freshData;
-            } else {
-              console.error("Failed to re-create invoice after voiding:", freshData);
-              updateResp = freshResp;
-              updateData = freshData;
-            }
+          if (cleanup.total > 0) {
+            console.log(`Zoho payment cleanup: removed ${cleanup.removed}/${cleanup.total} payment(s) for invoice ${zohoInvoiceId}`);
           }
-        } catch (voidErr) {
-          console.error("Failed to void Zoho invoice for re-creation:", voidErr);
+          if (cleanup.errors.length > 0) {
+            console.warn("Zoho payment cleanup issues:", cleanup.errors);
+          }
+
+          if (cleanup.removed > 0) {
+            const retryResult = await sendUpdateRequest();
+            updateResp = retryResult.resp;
+            updateData = retryResult.data;
+          }
+        } catch (cleanupErr) {
+          paymentCleanupErrors = [cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr)];
+          console.warn("Zoho payment cleanup failed:", paymentCleanupErrors);
+        }
+
+        if ((!updateResp.ok || updateData.code !== 0) && updateData.code === 4022) {
+          console.log("Zoho error 4022 persists after cleanup. Trying void + recreate fallback...");
+          try {
+            const voidResp = await fetchWithRetry(
+              `${books_base_url}/v3/invoices/${zohoInvoiceId}/status/void?${orgParam}`,
+              { method: "POST", headers: zohoHeaders }
+            );
+
+            let voidData: any = {};
+            try {
+              voidData = await voidResp.json();
+            } catch {
+              voidData = {};
+            }
+
+            console.log(`Voided Zoho invoice ${zohoInvoiceId}:`, voidResp.status, JSON.stringify(voidData));
+
+            if (voidResp.ok && voidData.code === 0) {
+              const freshPayload = { ...invoicePayload };
+              delete freshPayload.invoice_number;
+              delete freshPayload.reference_number;
+
+              const freshResp = await fetchWithRetry(
+                `${books_base_url}/v3/invoices?${orgParam}`,
+                { method: "POST", headers: zohoHeaders, body: JSON.stringify(freshPayload) }
+              );
+              const freshData = await freshResp.json();
+
+              if (freshResp.ok && freshData.code === 0) {
+                zohoInvoiceId = freshData.invoice.invoice_id;
+                try {
+                  await fetchWithRetry(
+                    `${books_base_url}/v3/invoices/${zohoInvoiceId}/status/sent?${orgParam}`,
+                    { method: "POST", headers: zohoHeaders }
+                  );
+                } catch {
+                  // non-fatal
+                }
+
+                updateResp = freshResp;
+                updateData = freshData;
+              } else {
+                console.error("Failed to re-create invoice after voiding:", freshData);
+                updateResp = freshResp;
+                updateData = freshData;
+              }
+            }
+          } catch (voidErr) {
+            console.error("Failed to void Zoho invoice for re-creation:", voidErr);
+          }
         }
       }
 
       if (!updateResp.ok || updateData.code !== 0) {
         console.error("Zoho invoice update failed:", updateData);
-        await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", updateData.message || "Invoice update failed");
+        const syncError = paymentCleanupErrors.length > 0
+          ? `${updateData.message || "Invoice update failed"}. Payment cleanup errors: ${paymentCleanupErrors.join(" | ")}`
+          : updateData.message || "Invoice update failed";
+        await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", syncError);
         return new Response(
-          JSON.stringify({ error: "Failed to update invoice in Zoho", details: updateData.message }),
+          JSON.stringify({ error: "Failed to update invoice in Zoho", details: syncError }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
