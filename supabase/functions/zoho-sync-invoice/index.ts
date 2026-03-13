@@ -23,6 +23,30 @@ function mapPaymentMode(method: string | null): string {
 }
 
 /**
+ * Parse number strings safely across locales (e.g. 1,234.56 or 1.234,56).
+ */
+function parseLocalizedNumber(value: string): number {
+  if (!value) return NaN;
+
+  let str = String(value).trim();
+  str = str.replace(/[¤$€£¥\s]/g, "");
+
+  const lastComma = str.lastIndexOf(",");
+  const lastDot = str.lastIndexOf(".");
+  const isCommaDecimal = lastComma > lastDot;
+
+  if (isCommaDecimal) {
+    str = str.replace(/\./g, "");
+    str = str.replace(",", ".");
+  } else {
+    str = str.replace(/,/g, "");
+  }
+
+  const parsed = Number(str);
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
+
+/**
  * Parses line items from invoice notes field.
  * Notes format: "Item A: 10.00; Item B: 20.00"
  */
@@ -31,6 +55,7 @@ function parseLineItems(
   ratesIncludeTax: boolean
 ): Array<{ name: string; description: string; rate: number; quantity: number }> {
   const items: Array<{ name: string; description: string; rate: number; quantity: number }> = [];
+  const round2 = (n: number) => Math.round(n * 100) / 100;
 
   // Try to parse from notes (semicolon-separated line items)
   if (invoice.notes) {
@@ -39,9 +64,34 @@ function parseLineItems(
       const colonIdx = part.lastIndexOf(":");
       if (colonIdx > 0) {
         const desc = part.substring(0, colonIdx).trim();
-        const amount = parseFloat(part.substring(colonIdx + 1).trim());
+        const amount = parseLocalizedNumber(part.substring(colonIdx + 1).trim());
         if (!isNaN(amount) && desc) {
           items.push({ name: desc, description: `${invoice.invoice_type} — ${desc}`, rate: amount, quantity: 1 });
+        }
+      }
+    }
+  }
+
+  // If tenant uses inclusive tax and notes look pre-tax, upscale to gross total
+  if (items.length > 0 && ratesIncludeTax) {
+    const positiveSum = items.filter((i) => i.rate > 0).reduce((sum, i) => sum + Number(i.rate || 0), 0);
+    const targetPositive = Number(invoice.total_amount || 0) + Number(invoice.discount_amount || 0);
+
+    if (positiveSum > 0 && targetPositive > 0 && Math.abs(positiveSum - targetPositive) > 0.01) {
+      const scale = targetPositive / positiveSum;
+      items.forEach((item) => {
+        if (item.rate > 0) item.rate = round2(Number(item.rate) * scale);
+      });
+
+      // Absorb rounding drift into the last positive item
+      const adjustedPositive = items.filter((i) => i.rate > 0).reduce((sum, i) => sum + Number(i.rate || 0), 0);
+      const drift = round2(targetPositive - adjustedPositive);
+      if (Math.abs(drift) >= 0.01) {
+        for (let i = items.length - 1; i >= 0; i--) {
+          if (items[i].rate > 0) {
+            items[i].rate = round2(items[i].rate + drift);
+            break;
+          }
         }
       }
     }
@@ -279,18 +329,54 @@ Deno.serve(async (req) => {
 
     // Step 2: Create or update the invoice in Zoho
     // Get Zoho tax configuration
-    const zohoTaxName = bizSettings?.find((s: any) => s.key === "zoho_tax_name")?.value || "";
+    const configuredZohoTaxName = (bizSettings?.find((s: any) => s.key === "zoho_tax_name")?.value || "").trim();
     const ratesIncludeTax = bizSettings?.find((s: any) => s.key === "rates_include_tax")?.value === "true";
 
-    // Apply conversion rate to line items, and attach tax_name if configured
+    let zohoTaxId: string | null = null;
+    let resolvedZohoTaxName = configuredZohoTaxName;
+
+    if (configuredZohoTaxName) {
+      const taxResp = await fetchWithRetry(
+        `${books_base_url}/v3/settings/taxes?${orgParam}`,
+        { method: "GET", headers: zohoHeaders }
+      );
+      const taxData = await taxResp.json();
+
+      if (!taxResp.ok || taxData.code !== 0) {
+        await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", taxData.message || "Failed to load Zoho taxes");
+        return new Response(
+          JSON.stringify({ error: "Failed to load Zoho taxes", details: taxData.message }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const taxes = Array.isArray(taxData.taxes) ? taxData.taxes : [];
+      const normalized = configuredZohoTaxName.toLowerCase();
+      const matchedTax =
+        taxes.find((t: any) => String(t.tax_name || "").toLowerCase() === normalized) ||
+        taxes.find((t: any) => String(t.tax_name || "").toLowerCase().includes(normalized) || normalized.includes(String(t.tax_name || "").toLowerCase()));
+
+      if (!matchedTax?.tax_id) {
+        await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", `Zoho tax '${configuredZohoTaxName}' not found. Use the exact tax name from Zoho Tax settings.`);
+        return new Response(
+          JSON.stringify({ error: `Zoho tax '${configuredZohoTaxName}' not found. Use the exact tax name from Zoho Tax settings.` }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      zohoTaxId = matchedTax.tax_id;
+      resolvedZohoTaxName = matchedTax.tax_name || configuredZohoTaxName;
+    }
+
+    // Apply conversion rate to line items, and attach Zoho tax if configured
     const lineItems = parseLineItems(invoice, ratesIncludeTax).map((item) => {
       const mapped: Record<string, unknown> = {
         ...item,
         rate: Math.round(item.rate * conversionRate * 100) / 100,
       };
       // Only apply tax to positive line items (not discounts)
-      if (zohoTaxName && item.rate > 0) {
-        mapped.tax_name = zohoTaxName;
+      if (zohoTaxId && item.rate > 0) {
+        mapped.tax_id = zohoTaxId;
       }
       return mapped;
     });
@@ -307,8 +393,9 @@ Deno.serve(async (req) => {
     };
 
     // Set tax inclusive/exclusive mode if tax is configured
-    if (zohoTaxName) {
+    if (zohoTaxId) {
       invoicePayload.is_inclusive_tax = ratesIncludeTax;
+      invoicePayload.tax_name = resolvedZohoTaxName;
     }
 
 
