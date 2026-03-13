@@ -51,6 +51,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
   const [billingCurrency, setBillingCurrency] = useState("USD");
   const [subscriptionStatus, setSubscriptionStatus] = useState("trial");
   const [analyticsEnabled, setAnalyticsEnabled] = useState(false);
+  const [integrationsEnabled, setIntegrationsEnabled] = useState(false);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [isResendingInvite, setIsResendingInvite] = useState(false);
   const [pdfViewerOpen, setPdfViewerOpen] = useState(false);
