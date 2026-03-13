@@ -361,6 +361,21 @@ Deno.serve(async (req) => {
       zohoInvoiceId = createData.invoice.invoice_id;
     }
 
+    // Fetch the Zoho invoice number for cross-reference
+    let zohoInvoiceNumber: string | null = null;
+    try {
+      const detailResp = await fetchWithRetry(
+        `${books_base_url}/v3/invoices/${zohoInvoiceId}?${orgParam}`,
+        { method: "GET", headers: zohoHeaders }
+      );
+      const detailData = await detailResp.json();
+      if (detailResp.ok && detailData.code === 0) {
+        zohoInvoiceNumber = detailData.invoice?.invoice_number || null;
+      }
+    } catch {
+      // Non-fatal
+    }
+
     // Step 3: Record payment if invoice is paid
     if (invoice.payment_status === "paid" && invoice.amount_paid && invoice.amount_paid > 0) {
       try {
@@ -396,7 +411,7 @@ Deno.serve(async (req) => {
     }
 
     // Update invoice with sync status
-    await updateInvoiceSyncStatus(adminClient, invoiceId, "synced", null, zohoInvoiceId);
+    await updateInvoiceSyncStatus(adminClient, invoiceId, "synced", null, zohoInvoiceId, zohoInvoiceNumber || undefined);
 
     // Update tenant last_sync_at
     await adminClient
@@ -426,7 +441,8 @@ async function updateInvoiceSyncStatus(
   invoiceId: string,
   status: string,
   error?: string | null,
-  zohoInvoiceId?: string
+  zohoInvoiceId?: string,
+  zohoInvoiceNumber?: string
 ) {
   const updates: Record<string, unknown> = {
     zoho_sync_status: status,
@@ -434,6 +450,7 @@ async function updateInvoiceSyncStatus(
     zoho_synced_at: status === "synced" ? new Date().toISOString() : undefined,
   };
   if (zohoInvoiceId) updates.zoho_invoice_id = zohoInvoiceId;
+  if (zohoInvoiceNumber) updates.zoho_invoice_number = zohoInvoiceNumber;
 
   await adminClient.from("invoices").update(updates).eq("id", invoiceId);
 }
