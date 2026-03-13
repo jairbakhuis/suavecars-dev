@@ -195,7 +195,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
   const handleCreateReservationAndContract = async () => {
     setIsSubmitting(true);
     try {
-      const { dailyRate, grandTotal, pickupFee, dropoffFee, subtotal, taxRate, taxAmount, discountAmount } = calculateTotals();
+      const { dailyRate, grandTotal, pickupFee, dropoffFee, subtotal, taxRate, taxAmount, taxResult, discountAmount } = calculateTotals();
 
       // Calculate coupon discount
       const couponDiscountAmount = state.appliedCoupon?.valid ? (state.appliedCoupon.discount_amount || 0) : 0;
