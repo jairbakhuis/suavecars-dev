@@ -483,15 +483,6 @@ const Invoices = () => {
   };
 
   // Count invoices missing tax for the recalculate button
-  const taxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
-  const ratesIncludeTax = businessSettings.find((s) => s.key === "rates_include_tax")?.value === "true";
-
-  // Auto-calculate tax from entered subtotal amount.
-  // In inclusive mode, tax is extracted; in exclusive mode, tax is added.
-  const autoCalcTax = useCallback((amount: number): number => {
-    if (taxRate <= 0 || amount <= 0) return 0;
-    return calculateTax(amount, taxRate, ratesIncludeTax).taxAmount;
-  }, [taxRate, ratesIncludeTax]);
   const invoicesMissingTax = invoices.filter(
     (i) => i.invoice_type !== "settlement" && (!i.tax_amount || i.tax_amount === 0) && i.total_amount > 0
   );
