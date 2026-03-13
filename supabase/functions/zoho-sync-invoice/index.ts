@@ -55,9 +55,11 @@ function parseLineItems(
 ): Array<{ name: string; description: string; rate: number; quantity: number }> {
   const items: Array<{ name: string; description: string; rate: number; quantity: number }> = [];
 
-  // Try to parse from notes (semicolon-separated line items)
+  // Try to parse from notes (semicolon-separated line items on the first line)
   if (invoice.notes) {
-    const parts = invoice.notes.split(";").map((s: string) => s.trim()).filter(Boolean);
+    // Use only the first line (before any newline or "---" separator) for parsing
+    const firstLine = invoice.notes.split("\n")[0].split("---")[0].trim();
+    const parts = firstLine.split(";").map((s: string) => s.trim()).filter(Boolean);
     for (const part of parts) {
       const colonIdx = part.lastIndexOf(":");
       if (colonIdx > 0) {
