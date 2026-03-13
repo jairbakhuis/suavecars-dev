@@ -191,19 +191,37 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Fetch tenant's base currency from business_settings
-    const { data: currSetting } = await adminClient
+    // Fetch tenant's base currency and exchange rates from business_settings
+    const { data: bizSettings } = await adminClient
       .from("business_settings")
-      .select("value")
+      .select("key, value")
       .eq("tenant_id", tenantId)
-      .eq("key", "currency")
-      .single();
-    const tenantBaseCurrency = currSetting?.value || "EUR";
+      .in("key", ["currency", "dual_currency_enabled", "dual_currency_code", `exchange_rate_${zohoExportCurrency}`]);
 
-    // Verify invoice currency matches zoho export currency
-    // The invoice is always stored in the tenant's base currency.
-    // If zoho_export_currency differs from base, the invoice doesn't have that amount — block sync.
-    if (zohoExportCurrency !== tenantBaseCurrency) {
+    const tenantBaseCurrency = bizSettings?.find((s: any) => s.key === "currency")?.value || "EUR";
+    const dualEnabled = bizSettings?.find((s: any) => s.key === "dual_currency_enabled")?.value === "true";
+    const dualCode = bizSettings?.find((s: any) => s.key === "dual_currency_code")?.value || "";
+
+    // Determine conversion factor
+    let conversionRate = 1; // default: no conversion when export currency === base currency
+
+    if (zohoExportCurrency === tenantBaseCurrency) {
+      // Export in base currency — amounts used as-is
+      conversionRate = 1;
+    } else if (dualEnabled && dualCode === zohoExportCurrency) {
+      // Export in secondary currency — convert using configured exchange rate
+      const rateSetting = bizSettings?.find((s: any) => s.key === `exchange_rate_${zohoExportCurrency}`)?.value;
+      const rate = rateSetting ? parseFloat(rateSetting) : 0;
+      if (!rate || rate <= 0) {
+        await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", `No exchange rate configured for ${zohoExportCurrency}. Cannot convert invoice amounts for Zoho export.`);
+        return new Response(
+          JSON.stringify({ error: `No exchange rate configured for ${zohoExportCurrency}. Cannot convert invoice amounts for Zoho export.` }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      conversionRate = rate;
+    } else {
+      // Export currency is neither base nor secondary — block
       await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", "Invoice currency does not match the configured Zoho export currency. Please check your invoice or contact your platform administrator.");
       return new Response(
         JSON.stringify({ error: "Invoice currency does not match the configured Zoho export currency. Please check your invoice or contact your platform administrator." }),
@@ -253,7 +271,11 @@ Deno.serve(async (req) => {
     }
 
     // Step 2: Create or update the invoice in Zoho
-    const lineItems = parseLineItems(invoice);
+    // Apply conversion rate to line items
+    const lineItems = parseLineItems(invoice).map((item) => ({
+      ...item,
+      rate: Math.round(item.rate * conversionRate * 100) / 100,
+    }));
 
     const invoicePayload: Record<string, unknown> = {
       customer_id: zohoContactId,
