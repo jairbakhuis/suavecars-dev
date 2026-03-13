@@ -11,6 +11,7 @@ interface TenantContextType {
   subscriptionStatus: string | null;
   analyticsEnabled: boolean;
   integrationsEnabled: boolean;
+  zohoConnected: boolean;
   isLoading: boolean;
   error: string | null;
 }
