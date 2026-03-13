@@ -437,6 +437,7 @@ export function VehiclePickupReturn({
 
           // Create Final Settlement invoice
           const returnTaxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
+          const returnRatesIncludeTax = businessSettings.find((s) => s.key === "rates_include_tax")?.value === "true";
           const totalDamageCost = damageMarkers.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
           const totalExtraCharges = returnPaymentForm.extraCharges.reduce((sum, ec) => sum + (ec.amount || 0), 0);
           const depositAppliedToDamages = returnPaymentForm.applyDepositToDamages ? returnPaymentForm.depositAppliedAmount : 0;
@@ -451,9 +452,14 @@ export function VehiclePickupReturn({
 
           if (hasSomethingToSettle) {
             try {
-              const settlementSubtotal = totalCharges;
-              // No tax on settlement deductions — charges are gross amounts
-              const grossTotal = settlementSubtotal;
+              // Calculate tax on settlement charges
+              // If rates_include_tax: charge amounts already include tax → extract
+              // If rates exclude tax: charge amounts are pre-tax → add tax on top
+              const taxCalc = calculateTax(totalCharges, returnTaxRate, returnRatesIncludeTax);
+              const settlementSubtotal = taxCalc.subtotal; // always pre-tax
+              const settlementTaxAmount = taxCalc.taxAmount;
+              // grossTotal = subtotal + tax (the full amount of charges including tax)
+              const grossTotal = taxCalc.total;
               const netAmount = grossTotal - totalDepositApplied;
               // Positive = customer owes, Negative = refund due
               const totalAmount = Math.max(0, netAmount);
@@ -487,6 +493,7 @@ export function VehiclePickupReturn({
               if (fuelCharge > 0) noteLines.push(`Fuel surcharge: ${fuelCharge} (${pickupFuelLabel} to ${returnFuelLabel}, ${fuelDifferenceEighths} x 1/8 tank)`);
               if (totalDamageCost > 0) noteLines.push(`Damage costs: ${totalDamageCost} (${damageMarkers.length} item(s))`);
               if (totalExtraCharges > 0) noteLines.push(`Extra charges total: ${totalExtraCharges}`);
+              if (settlementTaxAmount > 0) noteLines.push(`Tax (${returnTaxRate}%${returnRatesIncludeTax ? " incl." : ""}): ${Math.round(settlementTaxAmount * 100) / 100}`);
               if (totalDepositApplied > 0) noteLines.push(`Deposit applied to charges: ${totalDepositApplied}`);
               if (depositRefunded > 0) noteLines.push(`Deposit refunded: ${depositRefunded} via ${returnPaymentForm.paymentMethod || "n/a"}`);
               if (totalAmount > 0 && totalPaymentReceived > 0) noteLines.push(`Amount collected from customer: ${totalPaymentReceived} via ${returnPaymentForm.paymentMethod || "n/a"}`);
@@ -496,7 +503,7 @@ export function VehiclePickupReturn({
                 reservation_id: reservation.id,
                 client_id: reservation.client_id,
                 subtotal: settlementSubtotal,
-                tax_amount: 0,
+                tax_amount: settlementTaxAmount,
                 discount_amount: 0,
                 total_amount: totalAmount,
                 amount_paid: totalPaymentReceived,

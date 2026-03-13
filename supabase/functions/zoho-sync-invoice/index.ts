@@ -435,27 +435,25 @@ Deno.serve(async (req) => {
     const ratesIncludeTax = bizSettings?.find((s: any) => s.key === "rates_include_tax")?.value === "true";
     const invoiceTaxAmount = Number(invoice.tax_amount || 0);
 
-    // For settlements: use subtotal (gross charges) as the Zoho invoice total,
+    // For settlements: use subtotal + tax (gross charges) as the Zoho invoice total,
     // NOT total_amount (which is net after deposit deduction).
     // The deposit_applied will be recorded as a separate payment.
     const effectiveInvoice = isSettlement
       ? {
           ...invoice,
-          // Override total_amount to gross charges so Zoho sees the full income
-          total_amount: Number(invoice.subtotal || 0),
-          // Settlements have no tax — charges are gross amounts
-          tax_amount: 0,
+          // Override total_amount to gross charges (subtotal + tax) so Zoho sees the full income
+          total_amount: Number(invoice.subtotal || 0) + Number(invoice.tax_amount || 0),
         }
       : invoice;
 
-    // Build line items — for settlements, skip tax; for regular invoices, apply tax
+    // Build line items — apply tax when invoice has tax_amount > 0
     const lineItems = parseLineItems(effectiveInvoice).map((item) => {
       const mapped: Record<string, unknown> = {
         ...item,
         rate: Math.round(item.rate * conversionRate * 100) / 100,
       };
-      // Only apply tax to positive line items on non-settlement invoices that have tax
-      if (zohoTaxId && item.rate > 0 && !isSettlement && invoiceTaxAmount > 0) {
+      // Apply tax to positive line items when invoice has tax
+      if (zohoTaxId && item.rate > 0 && invoiceTaxAmount > 0) {
         mapped.tax_id = zohoTaxId;
       }
       return mapped;
@@ -463,8 +461,8 @@ Deno.serve(async (req) => {
 
     // For tax-inclusive tenants with actual tax, send is_inclusive_tax: true
     // so Zoho knows the line item rates already include tax.
-    // For settlements (no tax) or tax-exclusive tenants, use false.
-    const isInclusiveTax = !isSettlement && ratesIncludeTax && invoiceTaxAmount > 0;
+    // For tax-exclusive tenants, use false.
+    const isInclusiveTax = ratesIncludeTax && invoiceTaxAmount > 0;
 
     // When tax-inclusive, line item rates should be the tax-included amounts
     // Recalculate line items for inclusive: use total_amount instead of pre-tax subtotal
