@@ -92,12 +92,19 @@ function parseLineItems(
     }
   }
 
-  // Fallback: single line item with subtotal
+  // Fallback: single line item with pre-tax amount
+  // Always derive pre-tax base from total_amount - tax_amount to be resilient
+  // against cases where subtotal was stored incorrectly (e.g. including tax)
   if (items.length === 0) {
+    const totalAmt = Number(invoice.total_amount || 0);
+    const taxAmt = Number(invoice.tax_amount || 0);
+    const discountAmt = Number(invoice.discount_amount || 0);
+    // Pre-tax, pre-discount base: total + discount - tax
+    const preTaxBase = totalAmt + discountAmt - taxAmt;
     items.push({
       name: `Invoice ${invoice.invoice_number}`,
       description: `${invoice.invoice_type} invoice`,
-      rate: Number(invoice.subtotal || invoice.total_amount || 0),
+      rate: Math.round(preTaxBase * 100) / 100,
       quantity: 1,
     });
   }

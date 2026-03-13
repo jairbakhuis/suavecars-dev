@@ -395,7 +395,7 @@ export default function Checkout() {
       reservation_id: reservationId,
       client_id: clientId,
       invoice_type: "rental",
-      subtotal: subtotalAmount,
+      subtotal: Math.round(taxResult.subtotal * 100) / 100,
       tax_amount: taxAmount,
       discount_amount: couponDiscountAmount > 0 ? couponDiscountAmount : null,
       total_amount: totalAmount,
