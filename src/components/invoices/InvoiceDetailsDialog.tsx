@@ -1109,59 +1109,222 @@ export function InvoiceDetailsDialog({
               </Card>
             </div>
 
-            {/* Amount Breakdown */}
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm flex items-center gap-2">
-                  <DollarSign className="h-4 w-4" />
-                  Amount Details
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Subtotal</span>
-                    <span>{formatCurrency(invoice.subtotal)}</span>
-                  </div>
-                  {invoice.tax_amount != null && invoice.tax_amount > 0 && (
+            {/* Amount Breakdown — Settlement gets a special breakdown view */}
+            {invoice.invoice_type === "settlement" ? (
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <DollarSign className="h-4 w-4" />
+                    Settlement Breakdown
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {(() => {
+                    // Parse settlement details from notes
+                    const notes = invoice.notes || "";
+                    const lines = notes.split("\n");
+                    
+                    // Parse structured data from notes
+                    const depositHeld = invoice.deposit_received || 0;
+                    const totalCharges = invoice.subtotal || 0;
+                    const depositApplied = invoice.deposit_applied || 0;
+                    
+                    // Extract individual charges from the first line (semicolon-separated)
+                    const chargeItems: { label: string; amount: number }[] = [];
+                    if (lines.length > 0 && lines[0].includes(";")) {
+                      const parts = lines[0].split(";").map(p => p.trim());
+                      for (const part of parts) {
+                        const match = part.match(/^(.+?):\s*([\d.]+)$/);
+                        if (match) {
+                          chargeItems.push({ label: match[1].trim(), amount: parseFloat(match[2]) });
+                        }
+                      }
+                    }
+                    
+                    // Extract deposit refund and amount collected from human-readable notes
+                    let depositRefunded = 0;
+                    let refundMethod = "";
+                    let amountCollected = 0;
+                    let amountStillDue = 0;
+                    
+                    for (const line of lines) {
+                      const refundMatch = line.match(/Deposit refunded:\s*([\d.]+)\s*via\s*(.+)/);
+                      if (refundMatch) {
+                        depositRefunded = parseFloat(refundMatch[1]);
+                        refundMethod = refundMatch[2].trim();
+                      }
+                      const collectedMatch = line.match(/Amount collected from customer:\s*([\d.]+)/);
+                      if (collectedMatch) {
+                        amountCollected = parseFloat(collectedMatch[1]);
+                      }
+                      const dueMatch = line.match(/Amount still due from customer:\s*([\d.]+)/);
+                      if (dueMatch) {
+                        amountStillDue = parseFloat(dueMatch[1]);
+                      }
+                    }
+                    
+                    // If no refund parsed from notes, calculate it
+                    if (depositRefunded === 0 && depositHeld > depositApplied && totalCharges <= depositHeld) {
+                      depositRefunded = depositHeld - depositApplied;
+                    }
+                    
+                    return (
+                      <div className="space-y-3 text-sm">
+                        {/* Deposit held */}
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Deposit held:</span>
+                          <span>{formatCurrency(depositHeld)}</span>
+                        </div>
+                        
+                        <Separator />
+                        
+                        {/* Charges */}
+                        <div>
+                          <p className="font-semibold mb-1">Charges:</p>
+                          {chargeItems.length > 0 ? (
+                            chargeItems.map((item, idx) => (
+                              <div key={idx} className="flex justify-between pl-2 text-destructive">
+                                <span>{item.label}</span>
+                                <span>{formatCurrency(item.amount)}</span>
+                              </div>
+                            ))
+                          ) : totalCharges > 0 ? (
+                            <div className="flex justify-between pl-2 text-destructive">
+                              <span>Total charges</span>
+                              <span>{formatCurrency(totalCharges)}</span>
+                            </div>
+                          ) : (
+                            <div className="flex justify-between pl-2">
+                              <span className="text-muted-foreground">No charges</span>
+                              <span>{formatCurrency(0)}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between font-semibold mt-1">
+                            <span>Total charges:</span>
+                            <span>{formatCurrency(totalCharges)}</span>
+                          </div>
+                        </div>
+                        
+                        <Separator />
+                        
+                        {/* Settlement outcome */}
+                        {depositApplied > 0 && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Deposit applied to charges:</span>
+                            <span>{formatCurrency(depositApplied)}</span>
+                          </div>
+                        )}
+                        
+                        {depositRefunded > 0 && (
+                          <div className="flex justify-between text-green-600 font-semibold">
+                            <span>Deposit refunded{refundMethod ? ` (${refundMethod})` : ""}:</span>
+                            <span>{formatCurrency(depositRefunded)}
+                              {showDual && formatDual(depositRefunded) && (
+                                <span className="ml-1 text-xs font-normal">({formatDual(depositRefunded)})</span>
+                              )}
+                            </span>
+                          </div>
+                        )}
+                        
+                        {invoice.total_amount > 0 && (
+                          <>
+                            <Separator />
+                            <div className="flex justify-between font-semibold text-lg text-destructive">
+                              <span>Amount due from customer:</span>
+                              <span>{formatCurrency(invoice.total_amount)}
+                                {showDual && formatDual(invoice.total_amount) && (
+                                  <span className="ml-1 text-sm font-normal">({formatDual(invoice.total_amount)})</span>
+                                )}
+                              </span>
+                            </div>
+                            
+                            {amountPaid > 0 && (
+                              <div className="flex justify-between text-green-600">
+                                <span>Amount collected:</span>
+                                <span className="font-medium">{formatCurrency(amountPaid)}</span>
+                              </div>
+                            )}
+                            {remainingBalance > 0 && (
+                              <div className="flex justify-between text-amber-600 font-medium">
+                                <span>Still to collect:</span>
+                                <span>{formatCurrency(remainingBalance)}</span>
+                              </div>
+                            )}
+                          </>
+                        )}
+                        
+                        {invoice.total_amount === 0 && totalCharges > 0 && (
+                          <div className="flex items-center gap-2 text-green-600 font-medium mt-1">
+                            <Check className="h-4 w-4" />
+                            Fully covered by deposit
+                          </div>
+                        )}
+                        
+                        {invoice.total_amount === 0 && totalCharges === 0 && depositRefunded > 0 && (
+                          <div className="flex items-center gap-2 text-green-600 font-medium mt-1">
+                            <Check className="h-4 w-4" />
+                            No charges — full deposit refunded
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </CardContent>
+              </Card>
+            ) : (
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <DollarSign className="h-4 w-4" />
+                    Amount Details
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2 text-sm">
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                      <span>{formatCurrency(invoice.tax_amount)}</span>
+                      <span className="text-muted-foreground">Subtotal</span>
+                      <span>{formatCurrency(invoice.subtotal)}</span>
                     </div>
-                  )}
-                  {invoice.discount_amount != null && invoice.discount_amount > 0 && (
+                    {invoice.tax_amount != null && invoice.tax_amount > 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                        <span>{formatCurrency(invoice.tax_amount)}</span>
+                      </div>
+                    )}
+                    {invoice.discount_amount != null && invoice.discount_amount > 0 && (
+                      <div className="flex justify-between text-green-600">
+                        <span>Discount</span>
+                        <span>-{formatCurrency(invoice.discount_amount)}</span>
+                      </div>
+                    )}
+                    {invoice.invoice_type === "damage" && invoice.deposit_applied != null && invoice.deposit_applied > 0 && (
+                      <div className="flex justify-between text-green-600">
+                        <span>Deposit Applied</span>
+                        <span>-{formatCurrency(invoice.deposit_applied)}</span>
+                      </div>
+                    )}
+                    <Separator />
+                    <div className="flex justify-between font-semibold text-lg">
+                      <span>Total</span>
+                      <span>{formatCurrency(invoice.total_amount)}</span>
+                    </div>
+                    
+                    {/* Payment Summary */}
+                    <Separator />
                     <div className="flex justify-between text-green-600">
-                      <span>Discount</span>
-                      <span>-{formatCurrency(invoice.discount_amount)}</span>
+                      <span>Amount Paid</span>
+                      <span className="font-medium">{formatCurrency(amountPaid)}</span>
                     </div>
-                  )}
-                  {(invoice.invoice_type === "damage" || invoice.invoice_type === "settlement") && invoice.deposit_applied != null && invoice.deposit_applied > 0 && (
-                    <div className="flex justify-between text-green-600">
-                      <span>Deposit Applied</span>
-                      <span>-{formatCurrency(invoice.deposit_applied)}</span>
-                    </div>
-                  )}
-                  <Separator />
-                  <div className="flex justify-between font-semibold text-lg">
-                    <span>Total</span>
-                    <span>{formatCurrency(invoice.total_amount)}</span>
+                    {remainingBalance > 0 && (
+                      <div className="flex justify-between text-amber-600 font-medium">
+                        <span>Remaining Balance</span>
+                        <span>{formatCurrency(remainingBalance)}</span>
+                      </div>
+                    )}
                   </div>
-                  
-                  {/* Payment Summary */}
-                  <Separator />
-                  <div className="flex justify-between text-green-600">
-                    <span>Amount Paid</span>
-                    <span className="font-medium">{formatCurrency(amountPaid)}</span>
-                  </div>
-                  {remainingBalance > 0 && (
-                    <div className="flex justify-between text-amber-600 font-medium">
-                      <span>Remaining Balance</span>
-                      <span>{formatCurrency(remainingBalance)}</span>
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            )}
 
             {/* Notes */}
             {invoice.notes && (
