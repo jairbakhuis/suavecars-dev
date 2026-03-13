@@ -57,6 +57,38 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
   const [pdfViewerOpen, setPdfViewerOpen] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [isLoadingPdf, setIsLoadingPdf] = useState(false);
+  const [zohoExportCurrency, setZohoExportCurrency] = useState<string>("");
+
+  // Fetch tenant's business settings to determine available currencies
+  const { data: tenantSettings } = useQuery({
+    queryKey: ["tenant-business-settings", tenant?.id],
+    queryFn: async () => {
+      if (!tenant) return [];
+      const { data, error } = await supabase
+        .from("business_settings")
+        .select("key, value")
+        .eq("tenant_id", tenant.id)
+        .in("key", ["currency", "dual_currency_enabled", "dual_currency_code"]);
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!tenant?.id,
+  });
+
+  // Compute available Zoho export currencies from tenant's configured currencies
+  const tenantBaseCurrency = tenantSettings?.find((s) => s.key === "currency")?.value || "EUR";
+  const dualEnabled = tenantSettings?.find((s) => s.key === "dual_currency_enabled")?.value === "true";
+  const dualCode = tenantSettings?.find((s) => s.key === "dual_currency_code")?.value || "";
+  const availableZohoCurrencies = (() => {
+    const currencies = [tenantBaseCurrency];
+    if (dualEnabled && dualCode && dualCode !== tenantBaseCurrency) {
+      currencies.push(dualCode);
+    }
+    return currencies.filter((c) => ["USD", "EUR", "XCG"].includes(c));
+  })();
+
+  // Warning: zoho_export_currency is set but no longer in tenant's configured currencies
+  const zohoExportCurrencyMismatch = zohoExportCurrency && !availableZohoCurrencies.includes(zohoExportCurrency);
 
   // Fetch the owner email for this tenant
   const { data: ownerEmail } = useQuery({
