@@ -47,7 +47,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { useTenant } from "@/contexts/TenantContext";
 import { TenantSwitcher } from "./TenantSwitcher";
-import { useZohoStatus } from "@/hooks/use-zoho-sync";
 import { useAdminBasePath, usePublicSiteUrl } from "@/hooks/use-base-path";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
