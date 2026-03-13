@@ -434,51 +434,75 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
               </CardTitle>
             </CardHeader>
             <CardContent className="text-sm space-y-2">
-              {lineItems.map((item, idx) => (
-                <div key={idx} className="flex justify-between">
-                  <span>{item.description}</span>
-                  <span>${item.total.toFixed(2)}</span>
-                </div>
-              ))}
-              <Separator />
-              {totalDiscount > 0 && (
-                <div className="flex justify-between text-green-600 dark:text-green-400">
-                  <span>
-                    Discount
-                    {state.appliedCoupon?.valid && ` (${state.appliedCoupon.coupon_code})`}
-                  </span>
-                  <span>-${totalDiscount.toFixed(2)}</span>
-                </div>
-              )}
-              {(taxRate > 0 || totalDiscount > 0) ? (
-                <>
-                  <div className="flex justify-between">
-                    <span>Subtotal</span>
-                    <span>${subtotal.toFixed(2)}</span>
-                  </div>
-                  {taxRate > 0 && (
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>Tax ({taxRate}%)</span>
-                      <span>${taxAmount.toFixed(2)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-lg font-bold">
-                    <span>TOTAL</span>
-                    <span>${grandTotal.toFixed(2)}</span>
-                  </div>
-                </>
-              ) : (
-                <div className="flex justify-between text-lg font-bold">
-                  <span>TOTAL</span>
-                  <span>${grandTotal.toFixed(2)}</span>
-                </div>
-              )}
-              {depositEnabled && depositAmount > 0 && (
-                <div className="flex justify-between text-muted-foreground text-xs pt-2">
-                  <span>Security Deposit (refundable)</span>
-                  <span>${depositAmount.toFixed(2)}</span>
-                </div>
-              )}
+              {(() => {
+                const showInclBreakdown = ratesIncludeTax && taxRate > 0;
+                const getExTax = (amt: number) => showInclBreakdown ? extractTaxFromInclusive(amt, taxRate).exTax : amt;
+                const inclusiveInfo = showInclBreakdown ? extractTaxFromInclusive(grandTotal, taxRate) : null;
+                return (
+                  <>
+                    {lineItems.map((item, idx) => (
+                      <div key={idx} className="flex justify-between">
+                        <span>{item.description}</span>
+                        <span>${getExTax(item.total).toFixed(2)}</span>
+                      </div>
+                    ))}
+                    <Separator />
+                    {totalDiscount > 0 && !showInclBreakdown && (
+                      <div className="flex justify-between text-green-600 dark:text-green-400">
+                        <span>
+                          Discount
+                          {state.appliedCoupon?.valid && ` (${state.appliedCoupon.coupon_code})`}
+                        </span>
+                        <span>-${totalDiscount.toFixed(2)}</span>
+                      </div>
+                    )}
+                    {showInclBreakdown ? (
+                      <>
+                        <div className="flex justify-between">
+                          <span>Subtotal (excl. tax)</span>
+                          <span>${inclusiveInfo!.exTax.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between text-muted-foreground">
+                          <span>Tax ({taxRate}%)</span>
+                          <span>${inclusiveInfo!.tax.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between text-lg font-bold">
+                          <span>TOTAL (incl. tax)</span>
+                          <span>${grandTotal.toFixed(2)}</span>
+                        </div>
+                      </>
+                    ) : (taxRate > 0 || totalDiscount > 0) ? (
+                      <>
+                        <div className="flex justify-between">
+                          <span>Subtotal</span>
+                          <span>${subtotal.toFixed(2)}</span>
+                        </div>
+                        {taxRate > 0 && (
+                          <div className="flex justify-between text-muted-foreground">
+                            <span>Tax ({taxRate}%)</span>
+                            <span>${taxAmount.toFixed(2)}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between text-lg font-bold">
+                          <span>TOTAL</span>
+                          <span>${grandTotal.toFixed(2)}</span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex justify-between text-lg font-bold">
+                        <span>TOTAL</span>
+                        <span>${grandTotal.toFixed(2)}</span>
+                      </div>
+                    )}
+                    {depositEnabled && depositAmount > 0 && (
+                      <div className="flex justify-between text-muted-foreground text-xs pt-2">
+                        <span>Security Deposit (refundable)</span>
+                        <span>${depositAmount.toFixed(2)}</span>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </CardContent>
           </Card>
         </TabsContent>

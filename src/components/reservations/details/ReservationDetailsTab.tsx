@@ -1440,95 +1440,146 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="space-y-2">
-            {/* Base Rental */}
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">
-                Vehicle Rental ({rentalDays} days × ${reservation.daily_rate}/day)
-              </span>
-              <span>${baseRentalCost.toFixed(2)}</span>
-            </div>
+          {(() => {
+            const showInclBreakdown = ratesIncludeTax && taxRate > 0;
+            const getExTax = (amt: number) => showInclBreakdown ? extractTaxFromInclusive(amt, taxRate).exTax : amt;
+            const inclusiveInfo = showInclBreakdown ? extractTaxFromInclusive(reservation.total_amount, taxRate) : null;
 
-            {/* Location Fees */}
-            {pickupFee > 0 && (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Pickup Fee</span>
-                <span>${pickupFee.toFixed(2)}</span>
-              </div>
-            )}
-            {dropoffFee > 0 && (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Drop-off Fee</span>
-                <span>${dropoffFee.toFixed(2)}</span>
-              </div>
-            )}
-
-            {/* Extras */}
-            {reservationExtras.length > 0 && (
-              <>
-                <Separator className="my-2" />
-                <div className="text-sm font-medium text-muted-foreground mb-1">Extras</div>
-                {reservationExtras.map((resExtra) => (
-                  <div key={resExtra.id} className="flex justify-between text-sm">
-                    <span className="text-muted-foreground pl-2">
-                      {resExtra.rental_extras?.name}
-                      {resExtra.quantity > 1 ? ` (×${resExtra.quantity})` : ""}
-                    </span>
-                    <span>${resExtra.total_price.toFixed(2)}</span>
-                  </div>
-                ))}
-              </>
-            )}
-
-            {/* Discount */}
-            {currentDiscountAmount > 0 && (
-              <>
-                <Separator className="my-2" />
-                <div className="flex justify-between text-sm text-green-600">
-                  <span>Discount {currentDiscountLabel ? `(${currentDiscountLabel})` : ""}</span>
-                  <span>-${currentDiscountAmount.toFixed(2)}</span>
+            return (
+              <div className="space-y-2">
+                {/* Base Rental */}
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    Vehicle Rental ({rentalDays} days × ${reservation.daily_rate}/day)
+                  </span>
+                  <span>${getExTax(baseRentalCost).toFixed(2)}</span>
                 </div>
-              </>
-            )}
 
-            {/* Tax */}
-            {taxAmount > 0 && (
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                <span>${taxAmount.toFixed(2)}</span>
-              </div>
-            )}
+                {/* Location Fees */}
+                {pickupFee > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Pickup Fee</span>
+                    <span>${getExTax(pickupFee).toFixed(2)}</span>
+                  </div>
+                )}
+                {dropoffFee > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Drop-off Fee</span>
+                    <span>${getExTax(dropoffFee).toFixed(2)}</span>
+                  </div>
+                )}
 
-            {/* Deposit */}
-            {reservation.deposit_amount != null && reservation.deposit_amount > 0 && (
-              <>
-                <Separator className="my-2" />
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Security Deposit (refundable)</span>
-                  <div className="flex items-center gap-2">
-                    <span>${reservation.deposit_amount.toFixed(2)}</span>
-                    {reservation.deposit_received ? (
-                      <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
-                        Received
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="bg-muted text-muted-foreground">
-                        Pending
-                      </Badge>
+                {/* Extras */}
+                {reservationExtras.length > 0 && (
+                  <>
+                    <Separator className="my-2" />
+                    <div className="text-sm font-medium text-muted-foreground mb-1">Extras</div>
+                    {reservationExtras.map((resExtra) => (
+                      <div key={resExtra.id} className="flex justify-between text-sm">
+                        <span className="text-muted-foreground pl-2">
+                          {resExtra.rental_extras?.name}
+                          {resExtra.quantity > 1 ? ` (×${resExtra.quantity})` : ""}
+                        </span>
+                        <span>${getExTax(resExtra.total_price).toFixed(2)}</span>
+                      </div>
+                    ))}
+                  </>
+                )}
+
+                {/* Discount */}
+                {currentDiscountAmount > 0 && (
+                  <>
+                    <Separator className="my-2" />
+                    <div className="flex justify-between text-sm text-green-600">
+                      <span>Discount {currentDiscountLabel ? `(${currentDiscountLabel})` : ""}</span>
+                      <span>-${(showInclBreakdown ? getExTax(currentDiscountAmount) : currentDiscountAmount).toFixed(2)}</span>
+                    </div>
+                  </>
+                )}
+
+                {showInclBreakdown && inclusiveInfo ? (
+                  <>
+                    <Separator className="my-2" />
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Subtotal (excl. tax)</span>
+                      <span>${inclusiveInfo.exTax.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                      <span>${inclusiveInfo.tax.toFixed(2)}</span>
+                    </div>
+                    <Separator className="my-2" />
+                    <div className="flex justify-between text-lg font-bold">
+                      <span>Total Amount (incl. tax)</span>
+                      <span className="text-primary">${reservation.total_amount.toFixed(2)}</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* Tax */}
+                    {taxAmount > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                        <span>${taxAmount.toFixed(2)}</span>
+                      </div>
                     )}
-                  </div>
-                </div>
-              </>
-            )}
 
-            <Separator className="my-2" />
+                    {/* Deposit */}
+                    {reservation.deposit_amount != null && reservation.deposit_amount > 0 && (
+                      <>
+                        <Separator className="my-2" />
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">Security Deposit (refundable)</span>
+                          <div className="flex items-center gap-2">
+                            <span>${reservation.deposit_amount.toFixed(2)}</span>
+                            {reservation.deposit_received ? (
+                              <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
+                                Received
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="bg-muted text-muted-foreground">
+                                Pending
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      </>
+                    )}
 
-            {/* Grand Total */}
-            <div className="flex justify-between text-lg font-bold">
-              <span>Total Amount</span>
-              <span className="text-primary">${reservation.total_amount.toFixed(2)}</span>
-            </div>
-          </div>
+                    <Separator className="my-2" />
+
+                    {/* Grand Total */}
+                    <div className="flex justify-between text-lg font-bold">
+                      <span>Total Amount</span>
+                      <span className="text-primary">${reservation.total_amount.toFixed(2)}</span>
+                    </div>
+                  </>
+                )}
+
+                {/* Deposit (shown for inclusive too, outside the conditional) */}
+                {showInclBreakdown && reservation.deposit_amount != null && reservation.deposit_amount > 0 && (
+                  <>
+                    <Separator className="my-2" />
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Security Deposit (refundable)</span>
+                      <div className="flex items-center gap-2">
+                        <span>${reservation.deposit_amount.toFixed(2)}</span>
+                        {reservation.deposit_received ? (
+                          <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
+                            Received
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="bg-muted text-muted-foreground">
+                            Pending
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          })()}
         </CardContent>
       </Card>
     </div>
