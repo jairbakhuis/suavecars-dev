@@ -258,7 +258,7 @@ Deno.serve(async (req) => {
       }
     } else {
       // Create new
-      const createResp = await fetchWithRetry(
+      let createResp = await fetchWithRetry(
         `${books_base_url}/v3/invoices?${orgParam}`,
         {
           method: "POST",
@@ -266,7 +266,25 @@ Deno.serve(async (req) => {
           body: JSON.stringify(invoicePayload),
         }
       );
-      const createData = await createResp.json();
+      let createData = await createResp.json();
+
+      // Zoho code 4097: invoice numbering mode mismatch (auto-numbering enabled in Zoho)
+      // Fallback: retry without custom invoice_number/reference_number so Zoho can auto-generate.
+      if ((!createResp.ok || createData.code !== 0) && createData?.code === 4097) {
+        const fallbackPayload = { ...invoicePayload };
+        delete fallbackPayload.invoice_number;
+        delete fallbackPayload.reference_number;
+
+        createResp = await fetchWithRetry(
+          `${books_base_url}/v3/invoices?${orgParam}`,
+          {
+            method: "POST",
+            headers: zohoHeaders,
+            body: JSON.stringify(fallbackPayload),
+          }
+        );
+        createData = await createResp.json();
+      }
 
       if (!createResp.ok || createData.code !== 0) {
         console.error("Zoho invoice creation failed:", createData);
