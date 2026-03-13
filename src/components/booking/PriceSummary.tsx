@@ -2,7 +2,7 @@ import { Separator } from "@/components/ui/separator";
 import { useCurrency } from "@/hooks/use-currency";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { useTranslation } from "react-i18next";
-import { calculateTieredPricing, formatTieredBreakdown, calculateTax, type TieredRates } from "@/lib/pricing-utils";
+import { calculateTieredPricing, formatTieredBreakdown, calculateTax, extractTaxFromInclusive, type TieredRates } from "@/lib/pricing-utils";
 
 interface PriceSummaryProps {
   dailyRate: number;
