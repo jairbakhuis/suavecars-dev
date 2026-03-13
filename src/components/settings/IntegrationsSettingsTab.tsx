@@ -43,6 +43,7 @@ import {
   Plug,
   RefreshCw,
   Zap,
+  AlertTriangle,
 } from "lucide-react";
 
 interface ZohoStatus {
