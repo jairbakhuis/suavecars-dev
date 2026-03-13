@@ -321,10 +321,8 @@ Deno.serve(async (req) => {
     // Step 2: Create or update the invoice in Zoho
     // Get Zoho tax configuration
     const configuredZohoTaxName = (bizSettings?.find((s: any) => s.key === "zoho_tax_name")?.value || "").trim();
-    const ratesIncludeTax = bizSettings?.find((s: any) => s.key === "rates_include_tax")?.value === "true";
 
     let zohoTaxId: string | null = null;
-    let resolvedZohoTaxName = configuredZohoTaxName;
 
     if (configuredZohoTaxName) {
       const taxResp = await fetchWithRetry(
@@ -356,11 +354,10 @@ Deno.serve(async (req) => {
       }
 
       zohoTaxId = matchedTax.tax_id;
-      resolvedZohoTaxName = matchedTax.tax_name || configuredZohoTaxName;
     }
 
-    // Apply conversion rate to line items, and attach Zoho tax if configured
-    const lineItems = parseLineItems(invoice, ratesIncludeTax).map((item) => {
+    // Always send subtotal (pre-tax) as line item rates — Zoho calculates tax on top
+    const lineItems = parseLineItems(invoice).map((item) => {
       const mapped: Record<string, unknown> = {
         ...item,
         rate: Math.round(item.rate * conversionRate * 100) / 100,
@@ -381,13 +378,9 @@ Deno.serve(async (req) => {
       line_items: lineItems,
       notes: invoice.notes || undefined,
       reference_number: invoice.invoice_number,
+      // Always exclusive: we send subtotal, Zoho adds tax on top
+      is_inclusive_tax: false,
     };
-
-    // Set tax inclusive/exclusive mode if tax is configured
-    if (zohoTaxId) {
-      invoicePayload.is_inclusive_tax = ratesIncludeTax;
-      invoicePayload.tax_name = resolvedZohoTaxName;
-    }
 
 
     let zohoInvoiceId = invoice.zoho_invoice_id;
