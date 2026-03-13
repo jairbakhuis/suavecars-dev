@@ -283,7 +283,7 @@ Deno.serve(async (req) => {
     const ratesIncludeTax = bizSettings?.find((s: any) => s.key === "rates_include_tax")?.value === "true";
 
     // Apply conversion rate to line items, and attach tax_name if configured
-    const lineItems = parseLineItems(invoice).map((item) => {
+    const lineItems = parseLineItems(invoice, ratesIncludeTax).map((item) => {
       const mapped: Record<string, unknown> = {
         ...item,
         rate: Math.round(item.rate * conversionRate * 100) / 100,
