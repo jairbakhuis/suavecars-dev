@@ -845,11 +845,19 @@ const Invoices = () => {
     {
       header: "Date",
       accessorKey: "created_at" as const,
-      cell: (row: Invoice) => (
-        <span className="text-muted-foreground text-sm">
-          {format(new Date(row.created_at), "MMM d, yyyy")}
-        </span>
-      ),
+      cell: (row: Invoice) => {
+        const displayDate = (row as any).invoice_date
+          ? new Date((row as any).invoice_date + "T00:00:00")
+          : new Date(row.created_at);
+        return (
+          <span className="text-muted-foreground text-sm">
+            {format(displayDate, "MMM d, yyyy")}
+            {!(row as any).invoice_date && row.invoice_type === "rental" && (
+              <span className="ml-1 text-xs text-muted-foreground/60">(draft)</span>
+            )}
+          </span>
+        );
+      },
       sortable: true,
     },
     {

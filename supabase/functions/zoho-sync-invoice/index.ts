@@ -467,7 +467,7 @@ Deno.serve(async (req) => {
       customer_id: zohoContactId,
       invoice_number: invoice.invoice_number,
       currency_code: zohoExportCurrency,
-      date: invoice.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
+      date: invoice.invoice_date || invoice.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
       due_date: invoice.due_date || undefined,
       line_items: lineItems,
       notes: invoice.notes || undefined,
@@ -725,7 +725,7 @@ Deno.serve(async (req) => {
       paymentsToRecord.push({
         amount: Math.round(Number(invoice.deposit_applied) * conversionRate * 100) / 100,
         mode: "cash", // deposit is typically held in cash
-        date: invoice.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
+        date: invoice.invoice_date || invoice.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
         description: "Security deposit applied to charges",
       });
     }

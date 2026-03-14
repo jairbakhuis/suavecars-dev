@@ -918,6 +918,7 @@ export type Database = {
           due_date: string | null
           export_hash: string | null
           id: string
+          invoice_date: string | null
           invoice_number: string
           invoice_type: string
           last_exported_at: string | null
@@ -948,6 +949,7 @@ export type Database = {
           due_date?: string | null
           export_hash?: string | null
           id?: string
+          invoice_date?: string | null
           invoice_number: string
           invoice_type?: string
           last_exported_at?: string | null
@@ -978,6 +980,7 @@ export type Database = {
           due_date?: string | null
           export_hash?: string | null
           id?: string
+          invoice_date?: string | null
           invoice_number?: string
           invoice_type?: string
           last_exported_at?: string | null

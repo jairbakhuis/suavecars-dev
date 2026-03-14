@@ -130,7 +130,10 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   doc.setFont("helvetica", "normal");
   doc.setTextColor(...DARK_GRAY);
   doc.text(`Invoice #: ${invoice.invoice_number}`, pageWidth - margin, y - 5, { align: "right" });
-  doc.text(`Date: ${format(new Date(invoice.created_at), "MMMM d, yyyy 'at' HH:mm")}`, pageWidth - margin, y, { align: "right" });
+  const invoiceDateStr = (invoice as any).invoice_date
+    ? format(new Date((invoice as any).invoice_date + "T00:00:00"), "MMMM d, yyyy")
+    : format(new Date(invoice.created_at), "MMMM d, yyyy 'at' HH:mm");
+  doc.text(`Date: ${invoiceDateStr}`, pageWidth - margin, y, { align: "right" });
   if (invoice.due_date) {
     doc.text(`Due: ${formatReservationDateTime(invoice.due_date, "MMMM d, yyyy")}`, pageWidth - margin, y + 5, { align: "right" });
   }

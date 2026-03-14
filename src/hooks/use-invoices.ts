@@ -34,6 +34,7 @@ export interface Invoice {
   zoho_sync_status: string | null;
   zoho_sync_error: string | null;
   zoho_synced_at: string | null;
+  invoice_date: string | null;
   created_at: string;
   updated_at: string;
   reservations?: Reservation;
@@ -91,15 +92,21 @@ export function useCreateInvoice() {
   const { syncInvoice, isConnected } = useZohoAutoSync();
   
   return useMutation({
-    mutationFn: async (invoice: Omit<Invoice, "id" | "invoice_number" | "created_at" | "updated_at" | "reservations" | "clients" | "tenant_id" | "paid_date" | "last_exported_at" | "export_hash" | "zoho_invoice_id" | "zoho_sync_status" | "zoho_sync_error" | "zoho_synced_at"> & { paid_date?: string | null }) => {
+    mutationFn: async (invoice: Omit<Invoice, "id" | "invoice_number" | "created_at" | "updated_at" | "reservations" | "clients" | "tenant_id" | "paid_date" | "last_exported_at" | "export_hash" | "zoho_invoice_id" | "zoho_sync_status" | "zoho_sync_error" | "zoho_synced_at" | "invoice_date"> & { paid_date?: string | null; invoice_date?: string | null }) => {
       // Default due_date to 30 days from now if not provided
       const defaultDueDate = new Date();
       defaultDueDate.setDate(defaultDueDate.getDate() + 30);
       const dueDate = (invoice.due_date !== undefined && invoice.due_date !== null) ? invoice.due_date : defaultDueDate.toISOString().split("T")[0];
 
+      // Non-rental invoices (settlement, damage, fuel) get invoice_date immediately
+      // Rental invoices get invoice_date = null (set at check-in)
+      const invoiceDate = invoice.invoice_type !== "rental"
+        ? (invoice.invoice_date || new Date().toISOString().split("T")[0])
+        : (invoice.invoice_date || null);
+
       const { data, error } = await supabase
         .from("invoices")
-        .insert({ ...invoice, invoice_number: generateInvoiceNumber(invoice.invoice_type), tenant_id: tenantId, due_date: dueDate, paid_date: invoice.paid_date || (invoice.payment_status === "paid" ? new Date().toISOString().split("T")[0] : null) })
+        .insert({ ...invoice, invoice_number: generateInvoiceNumber(invoice.invoice_type), tenant_id: tenantId, due_date: dueDate, paid_date: invoice.paid_date || (invoice.payment_status === "paid" ? new Date().toISOString().split("T")[0] : null), invoice_date: invoiceDate } as any)
         .select()
         .single();
       if (error) throw error;
@@ -111,8 +118,8 @@ export function useCreateInvoice() {
       queryClient.invalidateQueries({ queryKey: ["analytics-revenue"] });
       queryClient.invalidateQueries({ queryKey: ["analytics-comparison"] });
       queryClient.invalidateQueries({ queryKey: ["analytics-bookings"] });
-      // Auto-sync new invoice to Zoho (fire-and-forget)
-      if (isConnected && data?.id) {
+      // Auto-sync to Zoho only if invoice_date is set (non-rental or already activated)
+      if (isConnected && data?.id && (data as any).invoice_date) {
         syncInvoice(data.id);
       }
     },
@@ -162,13 +169,16 @@ export function useUpdateInvoice() {
       queryClient.invalidateQueries({ queryKey: ["analytics-revenue"] });
       queryClient.invalidateQueries({ queryKey: ["analytics-comparison"] });
       queryClient.invalidateQueries({ queryKey: ["analytics-bookings"] });
-      // Auto-sync updated invoice to Zoho (fire-and-forget)
-      if (isConnected && data?.id) {
+      // Auto-sync updated invoice to Zoho only if invoice_date is set
+      if (isConnected && data?.id && (data as any).invoice_date) {
         // If invoice was just marked as paid, record the payment
         if (data.payment_status === "paid" && data.paid_date) {
           recordPayment(data.id);
         } else if (data.zoho_invoice_id) {
           // If already synced to Zoho, push the update
+          syncInvoice(data.id);
+        } else if (!data.zoho_invoice_id) {
+          // First time invoice_date is set → initial Zoho sync
           syncInvoice(data.id);
         }
       }

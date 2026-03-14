@@ -48,9 +48,10 @@ Deno.serve(async (req) => {
     // Find unsynced invoices
     const { data: invoices, error: fetchErr } = await adminClient
       .from("invoices")
-      .select("id, invoice_number, zoho_sync_status")
+      .select("id, invoice_number, zoho_sync_status, invoice_date")
       .eq("tenant_id", tenantId)
       .in("zoho_sync_status", ["pending", "failed"])
+      .not("invoice_date", "is", null)  // Only sync invoices with an assigned date
       .order("created_at", { ascending: true })
       .limit(100); // cap to avoid timeout
 

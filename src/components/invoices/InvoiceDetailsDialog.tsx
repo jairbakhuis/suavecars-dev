@@ -418,7 +418,8 @@ export function InvoiceDetailsDialog({
       toast.error("Paid date cannot be in the future");
       return;
     }
-    const invoiceDate = invoice.created_at ? new Date(invoice.created_at) : null;
+    const invoiceDateStr = (invoice as any).invoice_date || invoice.created_at;
+    const invoiceDate = invoiceDateStr ? new Date(invoiceDateStr) : null;
     if (invoiceDate && date < new Date(invoiceDate.toISOString().split("T")[0] + "T00:00:00")) {
       toast.warning("Warning: Paid date is before the invoice date");
     }
@@ -1530,7 +1531,14 @@ export function InvoiceDetailsDialog({
 
             {/* Metadata */}
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Created: {format(new Date(invoice.created_at), "MMM d, yyyy 'at' HH:mm")}</span>
+              <span>
+                {(invoice as any).invoice_date
+                  ? `Invoice Date: ${format(new Date((invoice as any).invoice_date + "T00:00:00"), "MMM d, yyyy")}`
+                  : `Created: ${format(new Date(invoice.created_at), "MMM d, yyyy 'at' HH:mm")}`}
+                {!((invoice as any).invoice_date) && invoice.invoice_type === "rental" && (
+                  <span className="ml-1 text-muted-foreground/60">(draft — date assigned at check-in)</span>
+                )}
+              </span>
               {invoice.due_date && (
                 <span>Due: {formatReservationDateTime(invoice.due_date, "MMM d, yyyy")}</span>
               )}

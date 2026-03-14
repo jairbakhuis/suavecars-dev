@@ -105,10 +105,10 @@ export function exportZohoCSV(invoices: Invoice[], currencyCode: string, ratesIn
     const customer = inv.clients
       ? `${inv.clients.first_name} ${inv.clients.last_name}`
       : "";
-    const invoiceDate = formatDate(inv.created_at);
+    const invoiceDate = formatDate((inv as any).invoice_date ? (inv as any).invoice_date + "T00:00:00" : inv.created_at);
     const dueDate = inv.due_date
       ? formatDate(inv.due_date)
-      : formatDate(addDays(new Date(inv.created_at), 30).toISOString());
+      : formatDate(addDays(new Date((inv as any).invoice_date ? (inv as any).invoice_date + "T00:00:00" : inv.created_at), 30).toISOString());
     const taxPct = getTaxPercentage(inv);
     const discountAmount = (inv.discount_amount || 0).toFixed(2);
 
