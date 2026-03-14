@@ -1387,17 +1387,73 @@ export function InvoiceDetailsDialog({
                 <CardContent>
                   {(() => {
                     const showInclBreakdown = ratesIncludeTax && taxRate > 0;
-                    // Use stored values: invoice.subtotal is always ex-tax, invoice.tax_amount is the tax
                     const displaySubtotal = invoice.subtotal;
                     const displayTax = invoice.tax_amount || 0;
+
+                    // Build line items: rental base + extras + pickup/dropoff fees
+                    const lineItems: { label: string; amount: number }[] = [];
+
+                    // Calculate extras total (ex-tax)
+                    let extrasTotal = 0;
+                    reservationExtras.forEach((re: any) => {
+                      const name = re.rental_extras?.name || "Extra";
+                      let itemTotal = re.total_price || 0;
+                      if (showInclBreakdown && itemTotal > 0) {
+                        itemTotal = Math.round((itemTotal / (1 + taxRate / 100)) * 100) / 100;
+                      }
+                      extrasTotal += itemTotal;
+                      lineItems.push({ label: name, amount: itemTotal });
+                    });
+
+                    // Pickup/dropoff fees (ex-tax)
+                    let feesTotal = 0;
+                    if (invoicePickupFee > 0) {
+                      let fee = invoicePickupFee;
+                      if (showInclBreakdown) fee = Math.round((fee / (1 + taxRate / 100)) * 100) / 100;
+                      feesTotal += fee;
+                      lineItems.push({ label: `Pickup fee${invoicePickupLocName ? ` (${invoicePickupLocName})` : ""}`, amount: fee });
+                    }
+                    if (invoiceDropoffFee > 0) {
+                      let fee = invoiceDropoffFee;
+                      if (showInclBreakdown) fee = Math.round((fee / (1 + taxRate / 100)) * 100) / 100;
+                      feesTotal += fee;
+                      lineItems.push({ label: `Drop-off fee${invoiceDropoffLocName ? ` (${invoiceDropoffLocName})` : ""}`, amount: fee });
+                    }
+
+                    // Vehicle rental = subtotal minus extras and fees
+                    const rentalAmount = Math.max(0, displaySubtotal - extrasTotal - feesTotal);
+
+                    // Only show line items if there are extras/fees to break down
+                    const hasLineItems = lineItems.length > 0;
                     
                     return (
                       <div className="space-y-2 text-sm">
+                        {hasLineItems && (
+                          <>
+                            <div className="flex justify-between">
+                              <span className="text-muted-foreground">Vehicle rental</span>
+                              <span>{formatCurrency(rentalAmount)}</span>
+                            </div>
+                            {lineItems.map((item, idx) => (
+                              <div key={idx} className="flex justify-between">
+                                <span className="text-muted-foreground">{item.label}</span>
+                                <span>{formatCurrency(item.amount)}</span>
+                              </div>
+                            ))}
+                            {invoice.discount_amount != null && invoice.discount_amount > 0 && (
+                              <div className="flex justify-between text-green-600">
+                                <span>Discount</span>
+                                <span>-{formatCurrency(invoice.discount_amount)}</span>
+                              </div>
+                            )}
+                            <Separator />
+                          </>
+                        )}
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">
                             {showInclBreakdown ? "Subtotal (excl. tax)" : "Subtotal"}
                           </span>
-                          <span>{formatCurrency(displaySubtotal)}</span>
+                          <span>{formatCurrency(displaySubtotal - (invoice.discount_amount || 0))}</span>
                         </div>
                         {showInclBreakdown && (
                           <div className="flex justify-between">
@@ -1423,7 +1479,7 @@ export function InvoiceDetailsDialog({
                             Recalculate Tax ({taxRate}%)
                           </Button>
                         )}
-                        {invoice.discount_amount != null && invoice.discount_amount > 0 && (
+                        {!hasLineItems && invoice.discount_amount != null && invoice.discount_amount > 0 && (
                           <div className="flex justify-between text-green-600">
                             <span>Discount</span>
                             <span>-{formatCurrency(invoice.discount_amount)}</span>
