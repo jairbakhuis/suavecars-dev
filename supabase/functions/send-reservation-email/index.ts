@@ -2331,19 +2331,19 @@ serve(async (req) => {
       ${pickupFee > 0 ? `
       <tr>
         <td style="padding: 8px 0; border-bottom: 1px solid #eee;">Pickup Fee (${pickupLocation?.name || "Location"})</td>
-        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(pickupFee)}</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmtCharge(pickupFee)}</td>
       </tr>
       ` : ""}
       ${dropoffFee > 0 ? `
       <tr>
         <td style="padding: 8px 0; border-bottom: 1px solid #eee;">Drop-off Fee (${returnLocation?.name || "Location"})</td>
-        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(dropoffFee)}</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmtCharge(dropoffFee)}</td>
       </tr>
       ` : ""}
       ${taxRate > 0 || discountAmount > 0 ? `
       <tr>
-        <td style="padding: 8px 0; border-bottom: 1px solid #eee; color: #64748b;">Subtotal</td>
-        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(grossSubtotal)}</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; color: #64748b;">${subtotalLabel}</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(subtotalDisplay)}</td>
       </tr>
       ` : ''}
       ${discountAmount > 0 ? `
@@ -2359,7 +2359,7 @@ serve(async (req) => {
       </tr>
       ` : ''}
       <tr>
-        <td style="padding: 12px 0; font-size: 18px; font-weight: bold;">TOTAL</td>
+        <td style="padding: 12px 0; font-size: 18px; font-weight: bold;">TOTAL${ratesIncludeTax && taxRate > 0 ? ' (incl. tax)' : ''}</td>
         <td style="padding: 12px 0; font-size: 18px; font-weight: bold; text-align: right;">
           ${fmt(totalWithTax)}${fmtDual ? `<br><span style="font-size: 13px; color: #64748b; font-weight: normal;">(${fmtDual(totalWithTax)})</span>` : ""}
         </td>
