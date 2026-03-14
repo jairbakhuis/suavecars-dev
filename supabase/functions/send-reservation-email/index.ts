@@ -1260,6 +1260,22 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
   doc.text("Amount", col4X - 3, y, { align: "right" });
   y += 7;
 
+  // Tax-inclusive display mode (merged)
+  const showInclusiveBreakdownMerged = invoiceData.ratesIncludeTax && invoiceData.taxRate > 0;
+
+  const extractTaxMerged = (inclusiveAmount: number, taxRate: number) => {
+    if (taxRate <= 0 || inclusiveAmount === 0) return { exTax: inclusiveAmount, tax: 0, total: inclusiveAmount };
+    const tax = inclusiveAmount - inclusiveAmount / (1 + taxRate / 100);
+    const taxRounded = Math.round(tax * 100) / 100;
+    const exTax = Math.round((inclusiveAmount - taxRounded) * 100) / 100;
+    return { exTax, tax: taxRounded, total: inclusiveAmount };
+  };
+
+  const getExTaxMergedAmount = (amount: number) => {
+    if (!showInclusiveBreakdownMerged) return amount;
+    return extractTaxMerged(amount, invoiceData.taxRate).exTax;
+  };
+
   let rowIndex = 0;
   const drawRow = (desc: string, qty: number, unitPrice: number, total: number) => {
     checkPageBreak(7);
@@ -1267,13 +1283,16 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
       doc.setFillColor(...ROW_ALT_BG);
       doc.rect(margin, y - 3.5, contentWidth, 6, "F");
     }
+    const displayUnitPrice = getExTaxMergedAmount(unitPrice);
+    const displayTotal = getExTaxMergedAmount(total);
+
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
     doc.text(desc, col1X + 3, y);
     doc.text(String(qty), col2X, y, { align: "center" });
-    doc.text(fmt(unitPrice), col3X, y, { align: "center" });
-    doc.text(fmt(total), col4X - 3, y, { align: "right" });
+    doc.text(fmt(displayUnitPrice), col3X, y, { align: "center" });
+    doc.text(fmt(displayTotal), col4X - 3, y, { align: "right" });
     y += 6;
     rowIndex++;
   };
@@ -1293,19 +1312,10 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
 
   const totalsLabelX = col3X - 10;
 
-  // Tax-inclusive display mode (merged)
-  const showInclusiveBreakdownMerged = invoiceData.ratesIncludeTax && invoiceData.taxRate > 0;
-
-  const extractTaxMerged = (inclusiveAmount: number, taxRate: number) => {
-    if (taxRate <= 0 || inclusiveAmount === 0) return { exTax: inclusiveAmount, tax: 0, total: inclusiveAmount };
-    const tax = inclusiveAmount - inclusiveAmount / (1 + taxRate / 100);
-    const taxRounded = Math.round(tax * 100) / 100;
-    const exTax = Math.round((inclusiveAmount - taxRounded) * 100) / 100;
-    return { exTax, tax: taxRounded, total: inclusiveAmount };
-  };
-
   if (showInclusiveBreakdownMerged) {
-    const inclusiveInfo = extractTaxMerged(invoiceData.totalAmount, invoiceData.taxRate);
+    const fallbackInclusive = extractTaxMerged(invoiceData.totalAmount, invoiceData.taxRate);
+    const subtotalExTax = invoiceData.subtotal > 0 ? invoiceData.subtotal : fallbackInclusive.exTax;
+    const taxDisplay = invoiceData.taxAmount > 0 ? invoiceData.taxAmount : fallbackInclusive.tax;
 
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
