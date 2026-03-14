@@ -1295,8 +1295,8 @@ export function InvoiceDetailsDialog({
                               </>
                             );
                           })()}
-                          {/* Recalculate tax button for invoices missing tax */}
-                          {(invoice.tax_amount == null || invoice.tax_amount === 0) && taxRate > 0 && totalCharges > 0 && canRecordPayments && !readOnly && (
+                          {/* Recalculate tax button */}
+                          {taxRate > 0 && totalCharges > 0 && canRecordPayments && !readOnly && (
                             <Button
                               variant="outline"
                               size="sm"
