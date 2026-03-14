@@ -84,7 +84,7 @@ export function TableFilters<T extends Record<string, any>>({
       switch (filter.type) {
         case "search":
           if (typeof value === "string" && value.trim()) {
-            const searchTerm = value.toLowerCase();
+            const searchTerm = value.toLowerCase().trim();
             result = result.filter((item) => {
               // Search in specified fields or all string fields
               const fieldsToSearch = filter.searchFields || Object.keys(item);
