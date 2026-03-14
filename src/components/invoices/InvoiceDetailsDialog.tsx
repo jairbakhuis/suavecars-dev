@@ -418,7 +418,8 @@ export function InvoiceDetailsDialog({
       toast.error("Paid date cannot be in the future");
       return;
     }
-    const invoiceDate = invoice.created_at ? new Date(invoice.created_at) : null;
+    const invoiceDateStr = (invoice as any).invoice_date || invoice.created_at;
+    const invoiceDate = invoiceDateStr ? new Date(invoiceDateStr) : null;
     if (invoiceDate && date < new Date(invoiceDate.toISOString().split("T")[0] + "T00:00:00")) {
       toast.warning("Warning: Paid date is before the invoice date");
     }
