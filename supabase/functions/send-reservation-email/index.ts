@@ -2071,7 +2071,7 @@ serve(async (req) => {
     // Build common invoice data
     const invoicePdfData = {
       invoiceNumber: invoice?.invoice_number || "PENDING",
-      invoiceDate: invoice?.created_at ? new Date(invoice.created_at) : new Date(),
+      invoiceDate: invoice?.invoice_date ? new Date(invoice.invoice_date + "T00:00:00") : (invoice?.created_at ? new Date(invoice.created_at) : new Date()),
       contractNumber: contract.contract_number,
       reservationNumber: reservation.reservation_number,
       client,
