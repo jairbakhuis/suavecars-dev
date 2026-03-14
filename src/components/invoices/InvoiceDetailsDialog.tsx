@@ -1387,9 +1387,9 @@ export function InvoiceDetailsDialog({
                 <CardContent>
                   {(() => {
                     const showInclBreakdown = ratesIncludeTax && taxRate > 0;
-                    // For inclusive: show subtotal as ex-tax, then tax, then total (incl. tax)
-                    const grossTotal = invoice.total_amount + (invoice.discount_amount || 0);
-                    const inclusiveInfo = showInclBreakdown ? extractTaxFromInclusive(grossTotal, taxRate) : null;
+                    // Use stored values: invoice.subtotal is always ex-tax, invoice.tax_amount is the tax
+                    const displaySubtotal = invoice.subtotal;
+                    const displayTax = invoice.tax_amount || 0;
                     
                     return (
                       <div className="space-y-2 text-sm">
@@ -1397,12 +1397,12 @@ export function InvoiceDetailsDialog({
                           <span className="text-muted-foreground">
                             {showInclBreakdown ? "Subtotal (excl. tax)" : "Subtotal"}
                           </span>
-                          <span>{formatCurrency(showInclBreakdown ? inclusiveInfo!.exTax : invoice.subtotal)}</span>
+                          <span>{formatCurrency(displaySubtotal)}</span>
                         </div>
                         {showInclBreakdown && (
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                            <span>{formatCurrency(inclusiveInfo!.tax)}</span>
+                            <span>{formatCurrency(displayTax)}</span>
                           </div>
                         )}
                         {!showInclBreakdown && invoice.tax_amount != null && invoice.tax_amount > 0 && (
