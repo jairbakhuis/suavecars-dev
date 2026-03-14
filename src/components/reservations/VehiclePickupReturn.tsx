@@ -420,22 +420,7 @@ export function VehiclePickupReturn({
 
         // Handle return payments if needed
         if (needsReturnPaymentStep && rentalInvoice) {
-          // Update rental invoice with remaining payment
-          if (returnPaymentForm.collectRemainingRental && returnPaymentForm.remainingRentalAmount > 0) {
-            const newAmountPaid = (rentalInvoice.amount_paid || 0) + returnPaymentForm.remainingRentalAmount;
-            const newStatus = newAmountPaid >= rentalInvoice.total_amount ? "paid" : "partial";
-            
-            await updateInvoice.mutateAsync({
-              id: rentalInvoice.id,
-              amount_paid: newAmountPaid,
-              payment_status: newStatus,
-              paid_at: newStatus === "paid" ? new Date().toISOString() : null,
-              payment_method: returnPaymentForm.paymentMethod || null,
-              deposit_applied: returnPaymentForm.applyDepositToDamages ? returnPaymentForm.depositAppliedAmount : 0,
-            });
-          }
-
-          // Create Final Settlement invoice
+          // Create Final Settlement invoice (consolidating remaining rental + charges)
           const returnTaxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
           const returnRatesIncludeTax = businessSettings.find((s) => s.key === "rates_include_tax")?.value === "true";
           const totalDamageCost = damageMarkers.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
@@ -447,24 +432,42 @@ export function VehiclePickupReturn({
           const depositRefunded = returnPaymentForm.refundDeposit ? returnPaymentForm.depositRefundAmount : 0;
           const depositHeld = reservation.deposit_amount || 0;
 
+          // Include remaining rental balance in settlement when customer pays at drop-off
+          const hasRemainingRental = remainingRentalBalance > 0;
+          const rentalAmountForSettlement = hasRemainingRental ? remainingRentalBalance : 0;
+
           const totalCharges = totalDamageCost + fuelCharge + totalExtraCharges;
-          const hasSomethingToSettle = totalCharges > 0 || depositHeld > 0;
+          const hasSomethingToSettle = totalCharges > 0 || depositHeld > 0 || hasRemainingRental;
 
           if (hasSomethingToSettle) {
             try {
-              // Calculate tax on settlement charges
-              // If rates_include_tax: charge amounts already include tax → extract
-              // If rates exclude tax: charge amounts are pre-tax → add tax on top
-              const taxCalc = calculateTax(totalCharges, returnTaxRate, returnRatesIncludeTax);
-              const settlementSubtotal = taxCalc.subtotal; // always pre-tax
-              const settlementTaxAmount = taxCalc.taxAmount;
-              // grossTotal = subtotal + tax (the full amount of charges including tax)
-              const grossTotal = taxCalc.total;
+              // Calculate tax on settlement charges (damage, fuel, extras)
+              const taxCalcCharges = calculateTax(totalCharges, returnTaxRate, returnRatesIncludeTax);
+
+              // For remaining rental, use the original invoice's tax breakdown (already calculated correctly)
+              let rentalSubtotalForSettlement = 0;
+              let rentalTaxForSettlement = 0;
+              if (hasRemainingRental) {
+                // The original rental invoice stores pre-tax subtotal and tax
+                // We need the proportion of unpaid rental
+                const originalTotal = rentalInvoice.total_amount || 0;
+                const originalSubtotal = rentalInvoice.subtotal || 0;
+                const originalTax = rentalInvoice.tax_amount || 0;
+                const paidRatio = originalTotal > 0 ? (rentalInvoice.amount_paid || 0) / originalTotal : 0;
+                // Remaining proportion of subtotal and tax
+                rentalSubtotalForSettlement = Math.round(originalSubtotal * (1 - paidRatio) * 100) / 100;
+                rentalTaxForSettlement = Math.round(originalTax * (1 - paidRatio) * 100) / 100;
+              }
+
+              const settlementSubtotal = taxCalcCharges.subtotal + rentalSubtotalForSettlement;
+              const settlementTaxAmount = taxCalcCharges.taxAmount + rentalTaxForSettlement;
+              const grossTotal = taxCalcCharges.total + rentalAmountForSettlement;
               const netAmount = grossTotal - totalDepositApplied;
               // Positive = customer owes, Negative = refund due
               const totalAmount = Math.max(0, netAmount);
 
               const totalPaymentReceived =
+                (returnPaymentForm.collectRemainingRental ? returnPaymentForm.remainingRentalAmount : 0) +
                 (returnPaymentForm.collectDamagePayment ? returnPaymentForm.damagePaymentAmount : 0) +
                 (returnPaymentForm.collectFuelPayment ? returnPaymentForm.fuelPaymentAmount : 0) +
                 (returnPaymentForm.collectExtraPayment ? returnPaymentForm.extraPaymentAmount : 0);
@@ -476,6 +479,7 @@ export function VehiclePickupReturn({
               // Build detailed notes
               // First line: semicolon-separated charge items for Zoho parsing
               const zohoLineItems: string[] = [];
+              if (hasRemainingRental) zohoLineItems.push(`Vehicle rental: ${rentalAmountForSettlement}`);
               if (totalDamageCost > 0) zohoLineItems.push(`Damage charges: ${totalDamageCost}`);
               if (fuelCharge > 0) zohoLineItems.push(`Fuel surcharge: ${fuelCharge}`);
               for (const ec of returnPaymentForm.extraCharges) {
@@ -489,6 +493,7 @@ export function VehiclePickupReturn({
               if (zohoLineItems.length > 0) noteLines.push(zohoLineItems.join("; "));
               noteLines.push("---");
               noteLines.push(`Final Settlement`);
+              if (hasRemainingRental) noteLines.push(`Vehicle rental (unpaid from original invoice ${rentalInvoice.invoice_number}): ${rentalAmountForSettlement}`);
               noteLines.push(`Deposit held: ${depositHeld}`);
               if (fuelCharge > 0) noteLines.push(`Fuel surcharge: ${fuelCharge} (${pickupFuelLabel} to ${returnFuelLabel}, ${fuelDifferenceEighths} x 1/8 tank)`);
               if (totalDamageCost > 0) noteLines.push(`Damage costs: ${totalDamageCost} (${damageMarkers.length} item(s))`);
@@ -502,8 +507,8 @@ export function VehiclePickupReturn({
               await createInvoice.mutateAsync({
                 reservation_id: reservation.id,
                 client_id: reservation.client_id,
-                subtotal: settlementSubtotal,
-                tax_amount: settlementTaxAmount,
+                subtotal: Math.round(settlementSubtotal * 100) / 100,
+                tax_amount: Math.round(settlementTaxAmount * 100) / 100,
                 discount_amount: 0,
                 total_amount: totalAmount,
                 amount_paid: totalPaymentReceived,
@@ -516,10 +521,22 @@ export function VehiclePickupReturn({
                 deposit_received: depositHeld,
                 deposit_applied: totalDepositApplied,
               });
+
+              // Void the original rental invoice when rental is consolidated into settlement
+              if (hasRemainingRental) {
+                await updateInvoice.mutateAsync({
+                  id: rentalInvoice.id,
+                  payment_status: "refunded",
+                  notes: `Voided — consolidated into Final Settlement. Original total: ${rentalInvoice.total_amount}, Paid: ${rentalInvoice.amount_paid || 0}`,
+                  amount_paid: 0,
+                });
+              }
             } catch (settlementErr) {
               console.error("Failed to create settlement invoice:", settlementErr);
               toast.error("Failed to create settlement invoice");
             }
+          } else if (!hasRemainingRental && returnPaymentForm.collectRemainingRental && returnPaymentForm.remainingRentalAmount > 0) {
+            // Edge case: no charges/deposit but rental was updated separately (shouldn't happen with new logic)
           }
         }
       } else {
