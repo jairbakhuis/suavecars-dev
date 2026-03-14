@@ -2213,7 +2213,7 @@ serve(async (req) => {
     };
     const fmtCharge = (amount: number) => fmt(toExTaxAmount(amount));
     const subtotalLabel = ratesIncludeTax && taxRate > 0 ? "Subtotal (excl. tax)" : "Subtotal";
-    const subtotalDisplay = ratesIncludeTax && taxRate > 0 ? subtotalExTax : subtotalExTax;
+    const subtotalDisplay = subtotalExTax;
 
     const extrasHtml = extras.length > 0
       ? extras.map((e: any) => `
