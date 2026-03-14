@@ -549,7 +549,8 @@ export function VehiclePickupReturn({
         const amountPaidValue = paymentForm.paymentReceived ? (paymentForm.amountPaid || 0) : 0;
 
         if (rentalInvoice) {
-          // Update existing invoice instead of creating a duplicate
+          // Update existing invoice: set invoice_date (activates the invoice) and payment info
+          const todayDate = new Date().toISOString().split("T")[0];
           await updateInvoice.mutateAsync({
             id: rentalInvoice.id,
             amount_paid: amountPaidValue,
@@ -561,7 +562,8 @@ export function VehiclePickupReturn({
               ? `Deposit of ${paymentForm.depositAmount.toLocaleString()} received.` 
               : null,
             deposit_received: paymentForm.depositReceived ? paymentForm.depositAmount : 0,
-          });
+            invoice_date: todayDate,
+          } as any);
         } else {
           // Calculate proper subtotal/tax split for the fallback invoice
           const pickupTaxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
