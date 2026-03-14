@@ -1,0 +1,1 @@
+UPDATE clients SET date_of_birth = '1991-04-20' WHERE id = '2b312b8c-6b4d-474d-acdf-19d8cd8dfa71'
