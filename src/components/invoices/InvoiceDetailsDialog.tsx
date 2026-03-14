@@ -1295,8 +1295,8 @@ export function InvoiceDetailsDialog({
                               </>
                             );
                           })()}
-                          {/* Recalculate tax button for invoices missing tax */}
-                          {(invoice.tax_amount == null || invoice.tax_amount === 0) && taxRate > 0 && totalCharges > 0 && canRecordPayments && !readOnly && (
+                          {/* Recalculate tax button */}
+                          {taxRate > 0 && totalCharges > 0 && canRecordPayments && !readOnly && (
                             <Button
                               variant="outline"
                               size="sm"
@@ -1411,7 +1411,7 @@ export function InvoiceDetailsDialog({
                             <span>{formatCurrency(invoice.tax_amount)}</span>
                           </div>
                         )}
-                        {(invoice.tax_amount == null || invoice.tax_amount === 0) && taxRate > 0 && invoice.subtotal > 0 && !showInclBreakdown && canRecordPayments && !readOnly && (
+                        {taxRate > 0 && invoice.subtotal > 0 && !showInclBreakdown && canRecordPayments && !readOnly && (
                           <Button
                             variant="outline"
                             size="sm"
