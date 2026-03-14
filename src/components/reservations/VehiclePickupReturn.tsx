@@ -593,6 +593,7 @@ export function VehiclePickupReturn({
             invoice_type: "rental",
             deposit_received: paymentForm.depositReceived ? paymentForm.depositAmount : 0,
             deposit_applied: 0,
+            invoice_date: new Date().toISOString().split("T")[0],
           });
         }
       }
