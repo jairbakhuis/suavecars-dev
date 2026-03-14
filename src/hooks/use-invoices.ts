@@ -98,9 +98,15 @@ export function useCreateInvoice() {
       defaultDueDate.setDate(defaultDueDate.getDate() + 30);
       const dueDate = (invoice.due_date !== undefined && invoice.due_date !== null) ? invoice.due_date : defaultDueDate.toISOString().split("T")[0];
 
+      // Non-rental invoices (settlement, damage, fuel) get invoice_date immediately
+      // Rental invoices get invoice_date = null (set at check-in)
+      const invoiceDate = invoice.invoice_type !== "rental"
+        ? (invoice.invoice_date || new Date().toISOString().split("T")[0])
+        : (invoice.invoice_date || null);
+
       const { data, error } = await supabase
         .from("invoices")
-        .insert({ ...invoice, invoice_number: generateInvoiceNumber(invoice.invoice_type), tenant_id: tenantId, due_date: dueDate, paid_date: invoice.paid_date || (invoice.payment_status === "paid" ? new Date().toISOString().split("T")[0] : null) })
+        .insert({ ...invoice, invoice_number: generateInvoiceNumber(invoice.invoice_type), tenant_id: tenantId, due_date: dueDate, paid_date: invoice.paid_date || (invoice.payment_status === "paid" ? new Date().toISOString().split("T")[0] : null), invoice_date: invoiceDate } as any)
         .select()
         .single();
       if (error) throw error;
@@ -112,8 +118,8 @@ export function useCreateInvoice() {
       queryClient.invalidateQueries({ queryKey: ["analytics-revenue"] });
       queryClient.invalidateQueries({ queryKey: ["analytics-comparison"] });
       queryClient.invalidateQueries({ queryKey: ["analytics-bookings"] });
-      // Auto-sync new invoice to Zoho (fire-and-forget)
-      if (isConnected && data?.id) {
+      // Auto-sync to Zoho only if invoice_date is set (non-rental or already activated)
+      if (isConnected && data?.id && (data as any).invoice_date) {
         syncInvoice(data.id);
       }
     },
