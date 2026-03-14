@@ -2205,11 +2205,21 @@ serve(async (req) => {
     const startDateFormatted = formatDate(reservation.start_date);
     const endDateFormatted = formatDate(reservation.end_date);
 
+    const toExTaxAmount = (amount: number) => {
+      if (!(ratesIncludeTax && taxRate > 0)) return amount;
+      const tax = amount - amount / (1 + taxRate / 100);
+      const taxRounded = Math.round(tax * 100) / 100;
+      return Math.round((amount - taxRounded) * 100) / 100;
+    };
+    const fmtCharge = (amount: number) => fmt(toExTaxAmount(amount));
+    const subtotalLabel = ratesIncludeTax && taxRate > 0 ? "Subtotal (excl. tax)" : "Subtotal";
+    const subtotalDisplay = ratesIncludeTax && taxRate > 0 ? subtotalExTax : subtotalExTax;
+
     const extrasHtml = extras.length > 0
       ? extras.map((e: any) => `
         <tr>
           <td style="padding: 8px; border-bottom: 1px solid #eee;">${e.rental_extras?.name || "Extra"} (x${e.quantity})</td>
-          <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right;">${fmt(e.total_price)}</td>
+          <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right;">${fmtCharge(e.total_price || 0)}</td>
         </tr>
       `).join("")
       : "";
