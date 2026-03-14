@@ -1999,19 +1999,29 @@ serve(async (req) => {
     const start = new Date(reservation.start_date);
     const end = new Date(reservation.end_date);
     const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
-    const rentalSubtotal = days * (reservation.daily_rate || 0);
-    const grossSubtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal;
+    const rentalGross = days * (reservation.daily_rate || 0);
+    const grossSubtotal = rentalGross + pickupFee + dropoffFee + extrasTotal;
     const discountAmount = parseFloat(invoice?.discount_amount || "0");
-    const subtotal = grossSubtotal - discountAmount;
+    const grossAfterDiscount = grossSubtotal - discountAmount;
+
     let taxAmount: number;
+    let subtotalExTax: number;
     let totalWithTax: number;
+
     if (ratesIncludeTax) {
-      totalWithTax = subtotal;
-      taxAmount = taxRate > 0 ? subtotal * taxRate / (100 + taxRate) : 0;
+      totalWithTax = grossAfterDiscount;
+      taxAmount = taxRate > 0 ? (grossAfterDiscount * taxRate) / (100 + taxRate) : 0;
+      subtotalExTax = grossAfterDiscount - taxAmount;
     } else {
-      taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
-      totalWithTax = subtotal + taxAmount;
+      subtotalExTax = grossAfterDiscount;
+      taxAmount = taxRate > 0 ? subtotalExTax * (taxRate / 100) : 0;
+      totalWithTax = subtotalExTax + taxAmount;
     }
+
+    // Normalize to 2 decimals to keep subtotal + tax === total
+    taxAmount = Math.round(taxAmount * 100) / 100;
+    subtotalExTax = Math.round(subtotalExTax * 100) / 100;
+    totalWithTax = Math.round((subtotalExTax + taxAmount) * 100) / 100;
 
     // Get contract template from settings (or use default)
     const contractTemplate = getSetting("contract_template", DEFAULT_TERMS_AND_CONDITIONS);
