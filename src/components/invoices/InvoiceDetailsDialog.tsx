@@ -1411,12 +1411,6 @@ export function InvoiceDetailsDialog({
                             <span>{formatCurrency(invoice.tax_amount)}</span>
                           </div>
                         )}
-                        {!showInclBreakdown && invoice.tax_amount != null && invoice.tax_amount > 0 && (
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                            <span>{formatCurrency(invoice.tax_amount)}</span>
-                          </div>
-                        )}
                         {taxRate > 0 && invoice.subtotal > 0 && !showInclBreakdown && canRecordPayments && !readOnly && (
                           <Button
                             variant="outline"
