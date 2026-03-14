@@ -201,9 +201,13 @@ export function GeneralSettingsTab() {
 
       const publicUrl = urlData.publicUrl;
       await updateSetting.mutateAsync({ key: "website_logo_url", value: publicUrl });
-      // Also sync to tenants table for PDF generation
+      // Best-effort sync to tenants table for legacy consumers (may fail for non-owner staff due to RLS)
       if (tenantId) {
-        await supabase.from("tenants").update({ logo_url: publicUrl }).eq("id", tenantId);
+        try {
+          await supabase.from("tenants").update({ logo_url: publicUrl }).eq("id", tenantId);
+        } catch {
+          // Non-critical — edge functions now prefer website_logo_url from business_settings
+        }
       }
       setLogoUrl(publicUrl);
       toast.success(t("settings.logoUploaded"));

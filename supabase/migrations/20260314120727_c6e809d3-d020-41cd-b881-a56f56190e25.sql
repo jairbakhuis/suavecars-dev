@@ -1,0 +1,1 @@
+UPDATE tenants SET logo_url = 'https://lppyxeoskelndowurxay.supabase.co/storage/v1/object/public/website-assets/logo-1773361922028.png' WHERE id = 'e0dbbd7d-8244-4c8d-8ca5-1dae6038480f'

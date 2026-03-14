@@ -1200,7 +1200,7 @@ serve(async (req) => {
       supabase.from("business_settings").select("key, value").eq("tenant_id", tenantId),
       supabase.from("tenants").select("logo_url, name").eq("id", tenantId).single(),
     ]);
-    const tenantLogoUrl = tenantData?.logo_url || undefined;
+    const tenantLogoUrl = settingsData?.find((s: any) => s.key === "website_logo_url")?.value || tenantData?.logo_url || undefined;
     const tenantName = tenantData?.name || "";
 
     const settings = settingsData || [];

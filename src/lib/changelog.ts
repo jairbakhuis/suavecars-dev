@@ -11,6 +11,19 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.5.0",
+    date: "2026-03-14",
+    title: "Tax-Inclusive Display Breakdown & Invoice Fixes",
+    changes: [
+      "Tax-inclusive pricing breakdown — invoices, PDFs, and booking summaries now show line items at their ex-tax amount, followed by 'Subtotal (excl. tax)', 'Tax (X%)', and 'Total (incl. tax)' for tenants with inclusive rates",
+      "Zoho Books sync updated — invoices are now sent with ex-tax line items and is_inclusive_tax: false, allowing Zoho to calculate tax on top for consistent totals",
+      "Zoho CSV export updated — the Is Inclusive Tax flag is now correctly set based on the tenant's tax configuration",
+      "Recalculate Tax button is now always available on invoice details — allows correcting historical invoices with wrong tax splits, not just those missing tax",
+      "Settlement invoice tax breakdown — settlement charges parsed from notes now include safe numeric validation before applying tax extraction",
+      "Fixed logo upload for staff users — PNG logos uploaded by non-owner staff members now correctly apply across all PDFs and emails",
+    ],
+  },
+  {
     version: "2.4.0",
     date: "2026-03-13",
     title: "Zoho Books Live Sync & Invoice Fixes",
