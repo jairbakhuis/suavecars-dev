@@ -471,6 +471,23 @@ function generateInvoicePDF(data: {
   doc.text("Amount", col4X - 3, y, { align: "right" });
   y += 7;
 
+  // Tax-inclusive display mode
+  const showInclusiveBreakdown = data.ratesIncludeTax && data.taxRate > 0;
+
+  // Helper: extract tax from inclusive amount (server-side equivalent of extractTaxFromInclusive)
+  const extractTaxServer = (inclusiveAmount: number, taxRate: number) => {
+    if (taxRate <= 0 || inclusiveAmount === 0) return { exTax: inclusiveAmount, tax: 0, total: inclusiveAmount };
+    const tax = inclusiveAmount - inclusiveAmount / (1 + taxRate / 100);
+    const taxRounded = Math.round(tax * 100) / 100;
+    const exTax = Math.round((inclusiveAmount - taxRounded) * 100) / 100;
+    return { exTax, tax: taxRounded, total: inclusiveAmount };
+  };
+
+  const getExTaxAmount = (amount: number) => {
+    if (!showInclusiveBreakdown) return amount;
+    return extractTaxServer(amount, data.taxRate).exTax;
+  };
+
   // Build line items
   let rowIndex = 0;
   const drawRow = (desc: string, qty: number, unitPrice: number, total: number) => {
@@ -479,13 +496,16 @@ function generateInvoicePDF(data: {
       doc.setFillColor(...ROW_ALT_BG);
       doc.rect(margin, y - 3.5, contentWidth, 6, "F");
     }
+    const displayUnitPrice = getExTaxAmount(unitPrice);
+    const displayTotal = getExTaxAmount(total);
+
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
     doc.text(desc, col1X + 3, y);
     doc.text(String(qty), col2X, y, { align: "center" });
-    doc.text(fmt(unitPrice), col3X, y, { align: "center" });
-    doc.text(fmt(total), col4X - 3, y, { align: "right" });
+    doc.text(fmt(displayUnitPrice), col3X, y, { align: "center" });
+    doc.text(fmt(displayTotal), col4X - 3, y, { align: "right" });
     y += 6;
     rowIndex++;
   };
@@ -516,34 +536,24 @@ function generateInvoicePDF(data: {
   // ── TOTALS ─────────────────────────────────────────────────
   const totalsLabelX = col3X - 10;
 
-  // Tax-inclusive display mode
-  const showInclusiveBreakdown = data.ratesIncludeTax && data.taxRate > 0;
-
-  // Helper: extract tax from inclusive amount (server-side equivalent of extractTaxFromInclusive)
-  const extractTaxServer = (inclusiveAmount: number, taxRate: number) => {
-    if (taxRate <= 0 || inclusiveAmount === 0) return { exTax: inclusiveAmount, tax: 0, total: inclusiveAmount };
-    const tax = inclusiveAmount - inclusiveAmount / (1 + taxRate / 100);
-    const taxRounded = Math.round(tax * 100) / 100;
-    const exTax = Math.round((inclusiveAmount - taxRounded) * 100) / 100;
-    return { exTax, tax: taxRounded, total: inclusiveAmount };
-  };
-
   if (showInclusiveBreakdown) {
     // Inclusive mode: Subtotal (excl. tax), Tax (X%), Total (incl. tax)
-    const inclusiveInfo = extractTaxServer(data.totalAmount, data.taxRate);
+    const fallbackInclusive = extractTaxServer(data.totalAmount, data.taxRate);
+    const subtotalExTax = data.subtotal > 0 ? data.subtotal : fallbackInclusive.exTax;
+    const taxDisplay = data.taxAmount > 0 ? data.taxAmount : fallbackInclusive.tax;
 
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...DARK_GRAY);
     doc.text("Subtotal (excl. tax)", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(inclusiveInfo.exTax), col4X - 3, y, { align: "right" });
+    doc.text(fmt(subtotalExTax), col4X - 3, y, { align: "right" });
     y += 6;
 
     doc.setTextColor(...DARK_GRAY);
     doc.text(`Tax (${data.taxRate}%)`, totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(inclusiveInfo.tax), col4X - 3, y, { align: "right" });
+    doc.text(fmt(taxDisplay), col4X - 3, y, { align: "right" });
     y += 6;
 
     // Discount
@@ -1250,6 +1260,22 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
   doc.text("Amount", col4X - 3, y, { align: "right" });
   y += 7;
 
+  // Tax-inclusive display mode (merged)
+  const showInclusiveBreakdownMerged = invoiceData.ratesIncludeTax && invoiceData.taxRate > 0;
+
+  const extractTaxMerged = (inclusiveAmount: number, taxRate: number) => {
+    if (taxRate <= 0 || inclusiveAmount === 0) return { exTax: inclusiveAmount, tax: 0, total: inclusiveAmount };
+    const tax = inclusiveAmount - inclusiveAmount / (1 + taxRate / 100);
+    const taxRounded = Math.round(tax * 100) / 100;
+    const exTax = Math.round((inclusiveAmount - taxRounded) * 100) / 100;
+    return { exTax, tax: taxRounded, total: inclusiveAmount };
+  };
+
+  const getExTaxMergedAmount = (amount: number) => {
+    if (!showInclusiveBreakdownMerged) return amount;
+    return extractTaxMerged(amount, invoiceData.taxRate).exTax;
+  };
+
   let rowIndex = 0;
   const drawRow = (desc: string, qty: number, unitPrice: number, total: number) => {
     checkPageBreak(7);
@@ -1257,13 +1283,16 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
       doc.setFillColor(...ROW_ALT_BG);
       doc.rect(margin, y - 3.5, contentWidth, 6, "F");
     }
+    const displayUnitPrice = getExTaxMergedAmount(unitPrice);
+    const displayTotal = getExTaxMergedAmount(total);
+
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
     doc.text(desc, col1X + 3, y);
     doc.text(String(qty), col2X, y, { align: "center" });
-    doc.text(fmt(unitPrice), col3X, y, { align: "center" });
-    doc.text(fmt(total), col4X - 3, y, { align: "right" });
+    doc.text(fmt(displayUnitPrice), col3X, y, { align: "center" });
+    doc.text(fmt(displayTotal), col4X - 3, y, { align: "right" });
     y += 6;
     rowIndex++;
   };
@@ -1283,32 +1312,23 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
 
   const totalsLabelX = col3X - 10;
 
-  // Tax-inclusive display mode (merged)
-  const showInclusiveBreakdownMerged = invoiceData.ratesIncludeTax && invoiceData.taxRate > 0;
-
-  const extractTaxMerged = (inclusiveAmount: number, taxRate: number) => {
-    if (taxRate <= 0 || inclusiveAmount === 0) return { exTax: inclusiveAmount, tax: 0, total: inclusiveAmount };
-    const tax = inclusiveAmount - inclusiveAmount / (1 + taxRate / 100);
-    const taxRounded = Math.round(tax * 100) / 100;
-    const exTax = Math.round((inclusiveAmount - taxRounded) * 100) / 100;
-    return { exTax, tax: taxRounded, total: inclusiveAmount };
-  };
-
   if (showInclusiveBreakdownMerged) {
-    const inclusiveInfo = extractTaxMerged(invoiceData.totalAmount, invoiceData.taxRate);
+    const fallbackInclusive = extractTaxMerged(invoiceData.totalAmount, invoiceData.taxRate);
+    const subtotalExTax = invoiceData.subtotal > 0 ? invoiceData.subtotal : fallbackInclusive.exTax;
+    const taxDisplay = invoiceData.taxAmount > 0 ? invoiceData.taxAmount : fallbackInclusive.tax;
 
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...DARK_GRAY);
     doc.text("Subtotal (excl. tax)", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(inclusiveInfo.exTax), col4X - 3, y, { align: "right" });
+    doc.text(fmt(subtotalExTax), col4X - 3, y, { align: "right" });
     y += 6;
 
     doc.setTextColor(...DARK_GRAY);
     doc.text(`Tax (${invoiceData.taxRate}%)`, totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(inclusiveInfo.tax), col4X - 3, y, { align: "right" });
+    doc.text(fmt(taxDisplay), col4X - 3, y, { align: "right" });
     y += 6;
 
     if (invoiceData.discountAmount > 0) {
@@ -1979,19 +1999,29 @@ serve(async (req) => {
     const start = new Date(reservation.start_date);
     const end = new Date(reservation.end_date);
     const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
-    const rentalSubtotal = days * (reservation.daily_rate || 0);
-    const grossSubtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal;
+    const rentalGross = days * (reservation.daily_rate || 0);
+    const grossSubtotal = rentalGross + pickupFee + dropoffFee + extrasTotal;
     const discountAmount = parseFloat(invoice?.discount_amount || "0");
-    const subtotal = grossSubtotal - discountAmount;
+    const grossAfterDiscount = grossSubtotal - discountAmount;
+
     let taxAmount: number;
+    let subtotalExTax: number;
     let totalWithTax: number;
+
     if (ratesIncludeTax) {
-      totalWithTax = subtotal;
-      taxAmount = taxRate > 0 ? subtotal * taxRate / (100 + taxRate) : 0;
+      totalWithTax = grossAfterDiscount;
+      taxAmount = taxRate > 0 ? (grossAfterDiscount * taxRate) / (100 + taxRate) : 0;
+      subtotalExTax = grossAfterDiscount - taxAmount;
     } else {
-      taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
-      totalWithTax = subtotal + taxAmount;
+      subtotalExTax = grossAfterDiscount;
+      taxAmount = taxRate > 0 ? subtotalExTax * (taxRate / 100) : 0;
+      totalWithTax = subtotalExTax + taxAmount;
     }
+
+    // Normalize to 2 decimals to keep subtotal + tax === total
+    taxAmount = Math.round(taxAmount * 100) / 100;
+    subtotalExTax = Math.round(subtotalExTax * 100) / 100;
+    totalWithTax = Math.round((subtotalExTax + taxAmount) * 100) / 100;
 
     // Get contract template from settings (or use default)
     const contractTemplate = getSetting("contract_template", DEFAULT_TERMS_AND_CONDITIONS);
@@ -2013,7 +2043,7 @@ serve(async (req) => {
       companyAddress,
       companyPhone,
       companyEmail,
-      subtotal,
+      subtotal: subtotalExTax,
       taxAmount,
       extras,
       currencySymbol: cs,
@@ -2071,7 +2101,7 @@ serve(async (req) => {
       taxRate,
       ratesIncludeTax,
       taxAmount: convert(taxAmount),
-      subtotal: convert(grossSubtotal),
+      subtotal: convert(subtotalExTax),
       discountAmount: convert(discountAmount),
       depositEnabled,
       depositAmount: convert(depositAmount),
@@ -2175,11 +2205,21 @@ serve(async (req) => {
     const startDateFormatted = formatDate(reservation.start_date);
     const endDateFormatted = formatDate(reservation.end_date);
 
+    const toExTaxAmount = (amount: number) => {
+      if (!(ratesIncludeTax && taxRate > 0)) return amount;
+      const tax = amount - amount / (1 + taxRate / 100);
+      const taxRounded = Math.round(tax * 100) / 100;
+      return Math.round((amount - taxRounded) * 100) / 100;
+    };
+    const fmtCharge = (amount: number) => fmt(toExTaxAmount(amount));
+    const subtotalLabel = ratesIncludeTax && taxRate > 0 ? "Subtotal (excl. tax)" : "Subtotal";
+    const subtotalDisplay = subtotalExTax;
+
     const extrasHtml = extras.length > 0
       ? extras.map((e: any) => `
         <tr>
           <td style="padding: 8px; border-bottom: 1px solid #eee;">${e.rental_extras?.name || "Extra"} (x${e.quantity})</td>
-          <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right;">${fmt(e.total_price)}</td>
+          <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right;">${fmtCharge(e.total_price || 0)}</td>
         </tr>
       `).join("")
       : "";
@@ -2284,26 +2324,26 @@ serve(async (req) => {
     <h2 style="margin: 0 0 15px 0; font-size: 16px; color: #64748b; text-transform: uppercase; letter-spacing: 1px;">Charges</h2>
     <table style="width: 100%;">
       <tr>
-      <td style="padding: 8px 0; border-bottom: 1px solid #eee;">Vehicle Rental — ${days} day${days > 1 ? "s" : ""} × ${fmt(reservation.daily_rate || 0)}</td>
-        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(days * (reservation.daily_rate || 0))}</td>
+      <td style="padding: 8px 0; border-bottom: 1px solid #eee;">Vehicle Rental — ${days} day${days > 1 ? "s" : ""} × ${fmtCharge(reservation.daily_rate || 0)}</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmtCharge(days * (reservation.daily_rate || 0))}</td>
       </tr>
       ${extrasHtml}
       ${pickupFee > 0 ? `
       <tr>
         <td style="padding: 8px 0; border-bottom: 1px solid #eee;">Pickup Fee (${pickupLocation?.name || "Location"})</td>
-        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(pickupFee)}</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmtCharge(pickupFee)}</td>
       </tr>
       ` : ""}
       ${dropoffFee > 0 ? `
       <tr>
         <td style="padding: 8px 0; border-bottom: 1px solid #eee;">Drop-off Fee (${returnLocation?.name || "Location"})</td>
-        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(dropoffFee)}</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmtCharge(dropoffFee)}</td>
       </tr>
       ` : ""}
       ${taxRate > 0 || discountAmount > 0 ? `
       <tr>
-        <td style="padding: 8px 0; border-bottom: 1px solid #eee; color: #64748b;">Subtotal</td>
-        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(grossSubtotal)}</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; color: #64748b;">${subtotalLabel}</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right;">${fmt(subtotalDisplay)}</td>
       </tr>
       ` : ''}
       ${discountAmount > 0 ? `
@@ -2319,7 +2359,7 @@ serve(async (req) => {
       </tr>
       ` : ''}
       <tr>
-        <td style="padding: 12px 0; font-size: 18px; font-weight: bold;">TOTAL</td>
+        <td style="padding: 12px 0; font-size: 18px; font-weight: bold;">TOTAL${ratesIncludeTax && taxRate > 0 ? ' (incl. tax)' : ''}</td>
         <td style="padding: 12px 0; font-size: 18px; font-weight: bold; text-align: right;">
           ${fmt(totalWithTax)}${fmtDual ? `<br><span style="font-size: 13px; color: #64748b; font-weight: normal;">(${fmtDual(totalWithTax)})</span>` : ""}
         </td>

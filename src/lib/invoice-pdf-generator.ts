@@ -471,21 +471,22 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
 
   if (showInclusiveBreakdown) {
     // Inclusive mode: Subtotal (excl. tax), Tax (X%), Total (incl. tax)
-    const grossTotal = invoice.total_amount + (invoice.discount_amount || 0);
-    const inclusiveInfo = extractTaxFromInclusive(grossTotal, taxRate);
+    const fallbackInclusive = extractTaxFromInclusive(invoice.total_amount, taxRate);
+    const subtotalExTax = invoice.subtotal > 0 ? invoice.subtotal : fallbackInclusive.exTax;
+    const taxDisplay = (invoice.tax_amount || 0) > 0 ? (invoice.tax_amount || 0) : fallbackInclusive.tax;
 
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...DARK_GRAY);
     doc.text("Subtotal (excl. tax)", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(inclusiveInfo.exTax), col4X - 3, y, { align: "right" });
+    doc.text(fmt(subtotalExTax), col4X - 3, y, { align: "right" });
     y += 6;
 
     doc.setTextColor(...DARK_GRAY);
     doc.text(`Tax (${taxRate}%)`, totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(inclusiveInfo.tax), col4X - 3, y, { align: "right" });
+    doc.text(fmt(taxDisplay), col4X - 3, y, { align: "right" });
     y += 6;
 
     // Discount
