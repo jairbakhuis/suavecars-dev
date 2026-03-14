@@ -92,7 +92,7 @@ export function useCreateInvoice() {
   const { syncInvoice, isConnected } = useZohoAutoSync();
   
   return useMutation({
-    mutationFn: async (invoice: Omit<Invoice, "id" | "invoice_number" | "created_at" | "updated_at" | "reservations" | "clients" | "tenant_id" | "paid_date" | "last_exported_at" | "export_hash" | "zoho_invoice_id" | "zoho_sync_status" | "zoho_sync_error" | "zoho_synced_at"> & { paid_date?: string | null }) => {
+    mutationFn: async (invoice: Omit<Invoice, "id" | "invoice_number" | "created_at" | "updated_at" | "reservations" | "clients" | "tenant_id" | "paid_date" | "last_exported_at" | "export_hash" | "zoho_invoice_id" | "zoho_sync_status" | "zoho_sync_error" | "zoho_synced_at" | "invoice_date"> & { paid_date?: string | null; invoice_date?: string | null }) => {
       // Default due_date to 30 days from now if not provided
       const defaultDueDate = new Date();
       defaultDueDate.setDate(defaultDueDate.getDate() + 30);
