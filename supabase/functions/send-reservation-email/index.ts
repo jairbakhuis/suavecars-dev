@@ -2043,7 +2043,7 @@ serve(async (req) => {
       companyAddress,
       companyPhone,
       companyEmail,
-      subtotal,
+      subtotal: subtotalExTax,
       taxAmount,
       extras,
       currencySymbol: cs,
