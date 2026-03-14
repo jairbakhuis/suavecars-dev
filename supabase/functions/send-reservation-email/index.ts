@@ -2101,7 +2101,7 @@ serve(async (req) => {
       taxRate,
       ratesIncludeTax,
       taxAmount: convert(taxAmount),
-      subtotal: convert(grossSubtotal),
+      subtotal: convert(subtotalExTax),
       discountAmount: convert(discountAmount),
       depositEnabled,
       depositAmount: convert(depositAmount),
