@@ -281,7 +281,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
               <div className="lg:col-span-1 space-y-6">
                 <Link to={basePath || "/"} className="flex items-center gap-3">
                   {logoUrl ? (
-                    <img src={logoUrl} alt={businessName} className="h-12 w-auto max-w-[200px] object-contain" />
+                    <img src={logoUrl} alt={businessName} className="h-12 w-auto max-w-[200px] object-contain mix-blend-screen brightness-0 invert" />
                   ) : (
                     <>
                       <div className="flex h-12 w-12 items-center justify-center rounded-xl"
