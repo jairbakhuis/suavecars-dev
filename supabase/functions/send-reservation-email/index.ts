@@ -471,6 +471,23 @@ function generateInvoicePDF(data: {
   doc.text("Amount", col4X - 3, y, { align: "right" });
   y += 7;
 
+  // Tax-inclusive display mode
+  const showInclusiveBreakdown = data.ratesIncludeTax && data.taxRate > 0;
+
+  // Helper: extract tax from inclusive amount (server-side equivalent of extractTaxFromInclusive)
+  const extractTaxServer = (inclusiveAmount: number, taxRate: number) => {
+    if (taxRate <= 0 || inclusiveAmount === 0) return { exTax: inclusiveAmount, tax: 0, total: inclusiveAmount };
+    const tax = inclusiveAmount - inclusiveAmount / (1 + taxRate / 100);
+    const taxRounded = Math.round(tax * 100) / 100;
+    const exTax = Math.round((inclusiveAmount - taxRounded) * 100) / 100;
+    return { exTax, tax: taxRounded, total: inclusiveAmount };
+  };
+
+  const getExTaxAmount = (amount: number) => {
+    if (!showInclusiveBreakdown) return amount;
+    return extractTaxServer(amount, data.taxRate).exTax;
+  };
+
   // Build line items
   let rowIndex = 0;
   const drawRow = (desc: string, qty: number, unitPrice: number, total: number) => {
@@ -479,13 +496,16 @@ function generateInvoicePDF(data: {
       doc.setFillColor(...ROW_ALT_BG);
       doc.rect(margin, y - 3.5, contentWidth, 6, "F");
     }
+    const displayUnitPrice = getExTaxAmount(unitPrice);
+    const displayTotal = getExTaxAmount(total);
+
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
     doc.text(desc, col1X + 3, y);
     doc.text(String(qty), col2X, y, { align: "center" });
-    doc.text(fmt(unitPrice), col3X, y, { align: "center" });
-    doc.text(fmt(total), col4X - 3, y, { align: "right" });
+    doc.text(fmt(displayUnitPrice), col3X, y, { align: "center" });
+    doc.text(fmt(displayTotal), col4X - 3, y, { align: "right" });
     y += 6;
     rowIndex++;
   };
@@ -516,21 +536,11 @@ function generateInvoicePDF(data: {
   // ── TOTALS ─────────────────────────────────────────────────
   const totalsLabelX = col3X - 10;
 
-  // Tax-inclusive display mode
-  const showInclusiveBreakdown = data.ratesIncludeTax && data.taxRate > 0;
-
-  // Helper: extract tax from inclusive amount (server-side equivalent of extractTaxFromInclusive)
-  const extractTaxServer = (inclusiveAmount: number, taxRate: number) => {
-    if (taxRate <= 0 || inclusiveAmount === 0) return { exTax: inclusiveAmount, tax: 0, total: inclusiveAmount };
-    const tax = inclusiveAmount - inclusiveAmount / (1 + taxRate / 100);
-    const taxRounded = Math.round(tax * 100) / 100;
-    const exTax = Math.round((inclusiveAmount - taxRounded) * 100) / 100;
-    return { exTax, tax: taxRounded, total: inclusiveAmount };
-  };
-
   if (showInclusiveBreakdown) {
     // Inclusive mode: Subtotal (excl. tax), Tax (X%), Total (incl. tax)
-    const inclusiveInfo = extractTaxServer(data.totalAmount, data.taxRate);
+    const fallbackInclusive = extractTaxServer(data.totalAmount, data.taxRate);
+    const subtotalExTax = data.subtotal > 0 ? data.subtotal : fallbackInclusive.exTax;
+    const taxDisplay = data.taxAmount > 0 ? data.taxAmount : fallbackInclusive.tax;
 
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
