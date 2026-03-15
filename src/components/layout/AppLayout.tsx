@@ -1,6 +1,6 @@
 import { ReactNode, useState, useRef, useEffect } from "react";
 import { OnboardingGuide } from "@/components/onboarding/OnboardingGuide";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import {
@@ -25,6 +25,8 @@ import {
   Loader2,
   Tag,
   BarChart2,
+  CreditCard,
+  Landmark,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
