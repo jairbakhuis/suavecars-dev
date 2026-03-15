@@ -362,7 +362,11 @@ const Reservations = () => {
   return (
     <AppLayout>
       <PageHeader title={t("reservations.title")} description={t("reservations.description")}>
-        <Button onClick={() => setWizardOpen(true)}>
+        <Button 
+          onClick={() => setWizardOpen(true)}
+          disabled={!isSuperAdmin && subscriptionStatus === "trial_expired"}
+          title={!isSuperAdmin && subscriptionStatus === "trial_expired" ? "Your trial has ended. Please activate your account to create new reservations." : undefined}
+        >
           <Plus className="mr-2 h-4 w-4" />
           {t("reservations.newReservation")}
         </Button>
