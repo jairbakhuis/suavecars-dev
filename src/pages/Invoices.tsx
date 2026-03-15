@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { useTranslation } from "react-i18next";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/page-header";
@@ -235,6 +237,20 @@ const Invoices = () => {
   const selectedReservation = reservations.find((r) => r.id === form.reservation_id);
   const returnDamages = getReturnDamagesForReservation(form.reservation_id);
   const hasDamages = returnDamages.length > 0;
+
+  // Fetch reservation extras for the edit invoice breakdown
+  const { data: editReservationExtras = [] } = useQuery({
+    queryKey: ["reservation-extras-for-edit-invoice", form.reservation_id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("reservation_extras")
+        .select("*, rental_extras:rental_extras(*)")
+        .eq("reservation_id", form.reservation_id);
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!form.reservation_id && !!editingId,
+  });
   const estimatedDamageCost = returnDamages.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
   const defaultDepositAmount = selectedReservation?.deposit_amount || 0;
 
@@ -1094,31 +1110,98 @@ const Invoices = () => {
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
             />
           </div>
-          <div className="rounded-lg bg-muted p-4 space-y-1 text-sm">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Subtotal</span>
-              <span>{formatCurrency(form.subtotal)}</span>
-            </div>
-            {form.tax_amount > 0 && (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Tax</span>
-                <span>{formatCurrency(form.tax_amount)}</span>
+          {(() => {
+            const showInclBreakdown = ratesIncludeTax && taxRate > 0;
+            const displaySubtotal = ratesIncludeTax
+              ? form.subtotal - (form.tax_amount || 0)
+              : form.subtotal;
+            const displayTax = form.tax_amount || 0;
+
+            // Build line items from reservation extras and fees
+            const lineItems: { label: string; amount: number }[] = [];
+            let extrasTotal = 0;
+            (editReservationExtras || []).forEach((re: any) => {
+              const name = re.rental_extras?.name || "Extra";
+              let itemTotal = re.total_price || 0;
+              if (showInclBreakdown && itemTotal > 0) {
+                itemTotal = Math.round((itemTotal / (1 + taxRate / 100)) * 100) / 100;
+              }
+              extrasTotal += itemTotal;
+              lineItems.push({ label: name, amount: itemTotal });
+            });
+
+            // Pickup/dropoff fees
+            const editRes = reservations.find(r => r.id === form.reservation_id);
+            const pickupFee = editRes?.pickup_location?.pickup_fee || 0;
+            const dropoffFee = editRes?.return_location?.dropoff_fee || 0;
+            let feesTotal = 0;
+            if (pickupFee > 0) {
+              let fee = pickupFee;
+              if (showInclBreakdown) fee = Math.round((fee / (1 + taxRate / 100)) * 100) / 100;
+              feesTotal += fee;
+              lineItems.push({ label: `Pickup fee${editRes?.pickup_location?.name ? ` (${editRes.pickup_location.name})` : ""}`, amount: fee });
+            }
+            if (dropoffFee > 0) {
+              let fee = dropoffFee;
+              if (showInclBreakdown) fee = Math.round((fee / (1 + taxRate / 100)) * 100) / 100;
+              feesTotal += fee;
+              lineItems.push({ label: `Drop-off fee${editRes?.return_location?.name ? ` (${editRes.return_location.name})` : ""}`, amount: fee });
+            }
+
+            const rentalAmount = Math.max(0, displaySubtotal - extrasTotal - feesTotal);
+            const hasLineItems = lineItems.length > 0;
+
+            return (
+              <div className="rounded-lg bg-muted p-4 space-y-2 text-sm">
+                {hasLineItems && (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Vehicle rental</span>
+                      <span>{formatCurrency(rentalAmount)}</span>
+                    </div>
+                    {lineItems.map((item, idx) => (
+                      <div key={idx} className="flex justify-between">
+                        <span className="text-muted-foreground">{item.label}</span>
+                        <span>{formatCurrency(item.amount)}</span>
+                      </div>
+                    ))}
+                    {form.discount_amount > 0 && (
+                      <div className="flex justify-between text-green-600">
+                        <span>Discount</span>
+                        <span>-{formatCurrency(form.discount_amount)}</span>
+                      </div>
+                    )}
+                    <Separator className="my-1" />
+                  </>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    {showInclBreakdown ? "Subtotal (excl. tax)" : "Subtotal"}
+                  </span>
+                  <span>{formatCurrency(displaySubtotal - form.discount_amount)}</span>
+                </div>
+                {(showInclBreakdown || displayTax > 0) && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Tax{taxRate > 0 ? ` (${taxRate}%)` : ""}</span>
+                    <span>{formatCurrency(displayTax)}</span>
+                  </div>
+                )}
+                {!hasLineItems && form.discount_amount > 0 && (
+                  <div className="flex justify-between text-green-600">
+                    <span>Discount</span>
+                    <span>-{formatCurrency(form.discount_amount)}</span>
+                  </div>
+                )}
+                <Separator className="my-1" />
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">{showInclBreakdown ? "Total (incl. tax)" : "Total Amount"}</span>
+                  <span className="text-xl font-bold">
+                    {formatCurrency(calculateTotal())}
+                  </span>
+                </div>
               </div>
-            )}
-            {form.discount_amount > 0 && (
-              <div className="flex justify-between text-green-600">
-                <span>Discount</span>
-                <span>-{formatCurrency(form.discount_amount)}</span>
-              </div>
-            )}
-            <Separator className="my-1" />
-            <div className="flex items-center justify-between">
-              <span className="font-medium">Total Amount</span>
-              <span className="text-xl font-bold">
-                {formatCurrency(calculateTotal())}
-              </span>
-            </div>
-          </div>
+            );
+          })()}
           <Button
             onClick={handleSubmit}
             disabled={
