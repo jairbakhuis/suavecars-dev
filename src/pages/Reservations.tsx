@@ -91,7 +91,8 @@ const Reservations = () => {
   const deleteReservation = useDeleteReservation();
   const riskScores = useRiskScores(reservations);
   const dismissRisk = useDismissRiskFlag();
-  const { user } = useAuth();
+  const { user, isSuperAdmin } = useAuth();
+  const { subscriptionStatus } = useTenant();
 
   const [wizardOpen, setWizardOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
