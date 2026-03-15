@@ -237,6 +237,20 @@ const Invoices = () => {
   const selectedReservation = reservations.find((r) => r.id === form.reservation_id);
   const returnDamages = getReturnDamagesForReservation(form.reservation_id);
   const hasDamages = returnDamages.length > 0;
+
+  // Fetch reservation extras for the edit invoice breakdown
+  const { data: editReservationExtras = [] } = useQuery({
+    queryKey: ["reservation-extras-for-edit-invoice", form.reservation_id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("reservation_extras")
+        .select("*, rental_extras:rental_extras(*)")
+        .eq("reservation_id", form.reservation_id);
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!form.reservation_id && !!editingId,
+  });
   const estimatedDamageCost = returnDamages.reduce((sum, d) => sum + (d.repair_cost || 0), 0);
   const defaultDepositAmount = selectedReservation?.deposit_amount || 0;
 
