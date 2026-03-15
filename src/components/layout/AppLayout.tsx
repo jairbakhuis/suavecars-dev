@@ -503,8 +503,8 @@ export function AppLayout({ children }: AppLayoutProps) {
       )}
 
       {/* Main content */}
-      <main className={cn("min-h-screen transition-all duration-300", !isMobile && (sidebarOpen ? "lg:pl-64" : "lg:pl-20"), showGodModeBanner && "pt-10")}>
-        <header className={cn("sticky z-30 flex h-14 md:h-16 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60", showGodModeBanner ? "top-10" : "top-0")}>
+      <main className={cn("min-h-screen transition-all duration-300", !isMobile && (sidebarOpen ? "lg:pl-64" : "lg:pl-20"))} style={topBannerOffset ? { paddingTop: topBannerOffset } : undefined}>
+        <header className={cn("sticky z-30 flex h-14 md:h-16 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60")} style={{ top: topBannerOffset || "0" }}>
           <Button variant="ghost" size="icon" className={cn(!isMobile && "hidden")} onClick={() => setMobileOpen(true)} aria-label={t("nav.openMenu", "Open menu")}>
             <Menu className="h-5 w-5" />
           </Button>
