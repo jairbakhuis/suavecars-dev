@@ -3119,6 +3119,7 @@ export type Database = {
         | "suspended"
         | "cancelled"
         | "demo"
+        | "trial_expired"
       tenant_role: "owner" | "admin" | "staff"
       vehicle_status:
         | "available"
@@ -3283,6 +3284,7 @@ export const Constants = {
         "suspended",
         "cancelled",
         "demo",
+        "trial_expired",
       ],
       tenant_role: ["owner", "admin", "staff"],
       vehicle_status: [
