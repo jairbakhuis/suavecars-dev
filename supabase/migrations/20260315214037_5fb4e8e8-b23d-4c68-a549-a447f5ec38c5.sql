@@ -1,0 +1,1 @@
+UPDATE platform_invoices SET payment_status = 'paid', paid_at = now() WHERE id = 'e9649403-c668-4d93-8dd7-2f55d24da010' AND payment_status = 'pending';
