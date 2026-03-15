@@ -96,6 +96,22 @@ serve(async (req) => {
       });
     }
 
+    // Also mark any pending platform invoices for this tenant as paid
+    const { error: invoiceError } = await supabase
+      .from("platform_invoices")
+      .update({
+        payment_status: "paid",
+        paid_at: new Date().toISOString(),
+      })
+      .eq("tenant_id", tenantId)
+      .eq("payment_status", "pending");
+
+    if (invoiceError) {
+      console.error("Failed to update pending invoices for tenant:", invoiceError);
+    } else {
+      console.log(`Marked pending platform invoices as paid for tenant ${tenantId}`);
+    }
+
     // Send notification email
     const resendApiKey = Deno.env.get("RESEND_API_KEY");
     if (resendApiKey) {
