@@ -247,6 +247,29 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   const showGodModeBanner = isSuperAdmin && !godModeBannerDismissed;
 
+  const navItems: NavItem[] = [
+    { titleKey: "nav.dashboard", href: basePath, icon: LayoutDashboard },
+    { titleKey: "nav.fleet", href: `${basePath}/fleet`, icon: Car },
+    { titleKey: "nav.reservations", href: `${basePath}/reservations`, icon: Calendar },
+    { titleKey: "nav.clients", href: `${basePath}/clients`, icon: Users },
+    { titleKey: "nav.invoices", href: `${basePath}/invoices`, icon: Receipt },
+    { titleKey: "Coupons", href: `${basePath}/coupons`, icon: Tag },
+    { titleKey: "Analytics", href: `${basePath}/analytics`, icon: BarChart2 },
+    { titleKey: "nav.damageReports", href: `${basePath}/damage-reports`, icon: AlertTriangle },
+    { titleKey: "nav.settings", href: `${basePath}/settings`, icon: Settings },
+    { titleKey: "nav.website", href: viewWebsiteHref, icon: Globe, external: true },
+  ];
+
+  const handleNavClick = (href: string) => {
+    navigate(href);
+    setMobileOpen(false);
+  };
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/");
+  };
+
   // Block suspended tenants from accessing the admin panel (super admins bypass this)
   if (!isSuperAdmin && subscriptionStatus === "suspended") {
     return (
