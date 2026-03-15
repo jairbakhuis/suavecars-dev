@@ -159,19 +159,32 @@ export function AppLayout({ children }: AppLayoutProps) {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [godModeBannerDismissed, setGodModeBannerDismissed] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [showChangelogBadge, setShowChangelogBadge] = useState(false);
+  const [activationLoading, setActivationLoading] = useState(false);
+  const [manualPaymentLoading, setManualPaymentLoading] = useState(false);
 
   useEffect(() => {
     setShowChangelogBadge(hasUnseenChangelog());
   }, []);
+
+  // Handle activation success redirect
+  useEffect(() => {
+    if (searchParams.get("payment") === "activation_success") {
+      toast.success("Payment received! Your account is now active.");
+      searchParams.delete("payment");
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, []);
+
   const isMobile = useIsMobile();
   const { user, profile, signOut, isSuperAdmin } = useAuth();
   const { data: settings = [] } = useBusinessSettings();
-  const { tenantSlug, tenantName, tenantLogoUrl, subscriptionStatus } = useTenant();
+  const { tenantId, tenantSlug, tenantName, tenantLogoUrl, subscriptionStatus } = useTenant();
 
   const getSetting = (key: string, defaultValue: string = "") => 
     settings.find((s) => s.key === key)?.value || defaultValue;
@@ -188,28 +201,45 @@ export function AppLayout({ children }: AppLayoutProps) {
   const externalWebsiteUrl = getSetting("external_website_url");
   const viewWebsiteHref = websiteMode === "external" && externalWebsiteUrl ? externalWebsiteUrl : publicPath;
 
-  const navItems: NavItem[] = [
-    { titleKey: "nav.dashboard", href: basePath, icon: LayoutDashboard },
-    { titleKey: "nav.fleet", href: `${basePath}/fleet`, icon: Car },
-    { titleKey: "nav.reservations", href: `${basePath}/reservations`, icon: Calendar },
-    { titleKey: "nav.clients", href: `${basePath}/clients`, icon: Users },
-    { titleKey: "nav.invoices", href: `${basePath}/invoices`, icon: Receipt },
-    { titleKey: "Coupons", href: `${basePath}/coupons`, icon: Tag },
-    { titleKey: "Analytics", href: `${basePath}/analytics`, icon: BarChart2 },
-    { titleKey: "nav.damageReports", href: `${basePath}/damage-reports`, icon: AlertTriangle },
-    { titleKey: "nav.settings", href: `${basePath}/settings`, icon: Settings },
-    { titleKey: "nav.website", href: viewWebsiteHref, icon: Globe, external: true },
-  ];
-
-  const handleNavClick = (href: string) => {
-    navigate(href);
-    setMobileOpen(false);
+  const handlePayNow = async () => {
+    if (!tenantId) return;
+    setActivationLoading(true);
+    try {
+      const successUrl = `${window.location.origin}${basePath}?payment=activation_success`;
+      const cancelUrl = `${window.location.origin}${basePath}`;
+      const { data, error } = await supabase.functions.invoke("activate-tenant-checkout", {
+        body: { tenant_id: tenantId, success_url: successUrl, cancel_url: cancelUrl },
+      });
+      if (error) throw error;
+      if (data?.url) {
+        window.location.href = data.url;
+      }
+    } catch (err: any) {
+      toast.error("Failed to create payment session. Please try again.");
+      console.error(err);
+    } finally {
+      setActivationLoading(false);
+    }
   };
 
-  const handleSignOut = async () => {
-    await signOut();
-    navigate("/");
+  const handleManualPayment = async () => {
+    if (!tenantId) return;
+    setManualPaymentLoading(true);
+    try {
+      const { error } = await supabase.functions.invoke("notify-manual-payment", {
+        body: { tenant_id: tenantId },
+      });
+      if (error) throw error;
+      toast.success("We've been notified of your payment. Your account will be activated shortly.");
+    } catch (err: any) {
+      toast.error("Failed to send notification. Please contact support@suavecars.com.");
+      console.error(err);
+    } finally {
+      setManualPaymentLoading(false);
+    }
   };
+
+  const isTrialExpired = !isSuperAdmin && subscriptionStatus === "trial_expired";
 
   const displayName = profile?.first_name || user?.email?.split("@")[0] || "User";
   const avatarUrl = profile?.avatar_url || "";
