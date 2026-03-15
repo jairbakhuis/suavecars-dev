@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { supabase } from "@/integrations/supabase/client";
+import { useTenant } from "@/contexts/TenantContext";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
@@ -90,7 +91,8 @@ const Reservations = () => {
   const deleteReservation = useDeleteReservation();
   const riskScores = useRiskScores(reservations);
   const dismissRisk = useDismissRiskFlag();
-  const { user } = useAuth();
+  const { user, isSuperAdmin } = useAuth();
+  const { subscriptionStatus } = useTenant();
 
   const [wizardOpen, setWizardOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -360,7 +362,11 @@ const Reservations = () => {
   return (
     <AppLayout>
       <PageHeader title={t("reservations.title")} description={t("reservations.description")}>
-        <Button onClick={() => setWizardOpen(true)}>
+        <Button 
+          onClick={() => setWizardOpen(true)}
+          disabled={!isSuperAdmin && subscriptionStatus === "trial_expired"}
+          title={!isSuperAdmin && subscriptionStatus === "trial_expired" ? "Your trial has ended. Please activate your account to create new reservations." : undefined}
+        >
           <Plus className="mr-2 h-4 w-4" />
           {t("reservations.newReservation")}
         </Button>
