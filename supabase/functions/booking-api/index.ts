@@ -109,22 +109,30 @@ Deno.serve(async (req) => {
 
     // Resolve tenant
     let tenantId: string;
+    let tenantSubscriptionStatus: string | null = null;
     if (tenantIdParam) {
       const { data: tenant } = await supabase
         .from("tenants")
-        .select("id")
+        .select("id, subscription_status")
         .eq("id", tenantIdParam)
         .maybeSingle();
       if (!tenant) return errorResponse("Tenant not found", 404);
       tenantId = tenant.id;
+      tenantSubscriptionStatus = tenant.subscription_status;
     } else {
       const { data: tenant } = await supabase
         .from("tenants")
-        .select("id")
+        .select("id, subscription_status")
         .eq("slug", tenantSlug)
         .maybeSingle();
       if (!tenant) return errorResponse("Tenant not found", 404);
       tenantId = tenant.id;
+      tenantSubscriptionStatus = tenant.subscription_status;
+    }
+
+    // Block booking creation for expired/suspended tenants
+    if (action === "create_booking" && (tenantSubscriptionStatus === "trial_expired" || tenantSubscriptionStatus === "suspended")) {
+      return errorResponse("This rental company is not currently accepting new bookings. Please contact them directly.", 403);
     }
 
     // Route action
