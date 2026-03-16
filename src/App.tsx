@@ -11,6 +11,7 @@ import PlatformDashboard from "./pages/platform/PlatformDashboard";
 import TenantManagement from "./pages/platform/TenantManagement";
 import PlatformInvoices from "./pages/platform/PlatformInvoices";
 import PlatformSettings from "./pages/platform/PlatformSettings";
+import PlatformMailing from "./pages/platform/PlatformMailing";
 import PayInvoice from "./pages/platform/PayInvoice";
 
 // Tenant admin pages
@@ -105,6 +106,7 @@ function AppRoutes() {
       <Route path="/admin" element={<ProtectedRoute requireSuperAdmin><PlatformDashboard /></ProtectedRoute>} />
       <Route path="/admin/tenants" element={<ProtectedRoute requireSuperAdmin><TenantManagement /></ProtectedRoute>} />
       <Route path="/admin/platform-invoices" element={<ProtectedRoute requireSuperAdmin><PlatformInvoices /></ProtectedRoute>} />
+      <Route path="/admin/mailing" element={<ProtectedRoute requireSuperAdmin><PlatformMailing /></ProtectedRoute>} />
       <Route path="/admin/settings" element={<ProtectedRoute requireSuperAdmin><PlatformSettings /></ProtectedRoute>} />
 
       {/* Public routes — must be before /:slug to avoid slug collision */}
