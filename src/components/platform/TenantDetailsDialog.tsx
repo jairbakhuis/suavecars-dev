@@ -399,8 +399,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
                 </Button>
               </div>
             </div>
-          )
-          </div>
+          )}
           {/* Add-ons */}
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div className="flex items-center gap-2">
