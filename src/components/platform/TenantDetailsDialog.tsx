@@ -344,16 +344,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
 
             <div className="space-y-1.5">
               <Label>Subscription Status</Label>
-              <Select value={subscriptionStatus} onValueChange={(val) => {
-                setSubscriptionStatus(val);
-              }}>
-                  setTrialDaysPromptOpen(true);
-                  setSubscriptionStatus(val);
-                } else {
-                  setTrialDaysPromptOpen(false);
-                  setSubscriptionStatus(val);
-                }
-              }}>
+              <Select value={subscriptionStatus} onValueChange={setSubscriptionStatus}>
                 <SelectTrigger>
                   <SelectValue>
                     {subscriptionStatus === "suspended" ? "Blocked" : subscriptionStatus === "demo" ? "Demo" : subscriptionStatus.charAt(0).toUpperCase() + subscriptionStatus.slice(1)}
@@ -369,13 +360,13 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
             </div>
           </div>
 
-          {/* Trial Days Prompt (inline) */}
-          {trialDaysPromptOpen && (
+          {/* Trial Days - always visible when status is trial */}
+          {subscriptionStatus === "trial" && (
             <div className="rounded-lg border-2 border-primary/30 bg-primary/5 p-4 space-y-3">
               <div className="space-y-1">
-                <p className="text-sm font-medium">Set Trial Duration</p>
+                <p className="text-sm font-medium">Trial Duration</p>
                 <p className="text-xs text-muted-foreground">
-                  How many days should this trial last? After these days expire, the tenant will be automatically blocked.
+                  Set the number of trial days. After these days expire, the tenant will be automatically blocked.
                 </p>
               </div>
               <div className="space-y-1.5">
@@ -388,22 +379,6 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
                   value={trialDays}
                   onChange={(e) => setTrialDays(e.target.value)}
                 />
-              </div>
-              <div className="flex gap-2 justify-end">
-                <Button variant="ghost" size="sm" onClick={() => setTrialDaysPromptOpen(false)}>
-                  Cancel
-                </Button>
-                <Button size="sm" onClick={() => {
-                  const days = parseInt(trialDays);
-                  if (!days || days < 1) {
-                    toast.error("Please enter a valid number of days");
-                    return;
-                  }
-                  setSubscriptionStatus("trial");
-                  setTrialDaysPromptOpen(false);
-                }}>
-                  Set Trial
-                </Button>
               </div>
             </div>
           )}
