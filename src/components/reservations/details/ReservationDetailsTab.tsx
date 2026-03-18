@@ -104,6 +104,9 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     target: string;
     label: string;
   }>>([]);
+  const [showDiscountConfirm, setShowDiscountConfirm] = useState(false);
+  const [pendingDiscountAmount, setPendingDiscountAmount] = useState(0);
+  const [pendingDiscountLabel, setPendingDiscountLabel] = useState<string | null>(null);
   const [changesSummary, setChangesSummary] = useState<{ label: string; from: string; to: string }[]>([]);
   const [showChangesSummary, setShowChangesSummary] = useState(false);
   const [sendingUpdateEmail, setSendingUpdateEmail] = useState(false);
@@ -472,16 +475,25 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     }, 0);
   };
 
+  const handleConfirmDiscountSave = () => {
+    const newDiscountAmount = calculateNewDiscountAmount();
+    const activeRows = discountRows.filter(r => r.value > 0);
+    const discountLabel = activeRows.length > 0
+      ? activeRows.map(r => 
+          `${r.type === "percentage" ? `${r.value}%` : `$${r.value}`} off ${r.target}${r.label ? ` - ${r.label}` : ""}`
+        ).join("; ")
+      : null;
+    setPendingDiscountAmount(newDiscountAmount);
+    setPendingDiscountLabel(discountLabel);
+    setShowDiscountConfirm(true);
+  };
+
   const handleSaveDiscount = async (sendEmail: boolean) => {
     setIsSavingDiscount(true);
+    setShowDiscountConfirm(false);
     try {
-      const newDiscountAmount = calculateNewDiscountAmount();
-      const activeRows = discountRows.filter(r => r.value > 0);
-      const discountLabel = activeRows.length > 0
-        ? activeRows.map(r => 
-            `${r.type === "percentage" ? `${r.value}%` : `$${r.value}`} off ${r.target}${r.label ? ` - ${r.label}` : ""}`
-          ).join("; ")
-        : null;
+      const newDiscountAmount = pendingDiscountAmount;
+      const discountLabel = pendingDiscountLabel;
 
       const newSubtotal = subtotalBeforeDiscount - newDiscountAmount;
       const newTaxResult = calculateTax(newSubtotal, taxRate, ratesIncludeTax);
@@ -1408,13 +1420,9 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                 <Button variant="outline" size="sm" onClick={() => setIsEditingDiscount(false)} disabled={isSavingDiscount}>
                   Cancel
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => handleSaveDiscount(false)} disabled={isSavingDiscount}>
+                <Button size="sm" onClick={handleConfirmDiscountSave} disabled={isSavingDiscount}>
                   {isSavingDiscount ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}
-                  Save
-                </Button>
-                <Button size="sm" onClick={() => handleSaveDiscount(true)} disabled={isSavingDiscount}>
-                  {isSavingDiscount ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Mail className="mr-1 h-4 w-4" />}
-                  Save & Send Email
+                  Save Discount
                 </Button>
               </div>
             </div>
@@ -1583,6 +1591,69 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         </CardContent>
       </Card>
     </div>
+
+    {/* Discount Changes Confirmation Dialog */}
+    <AlertDialog open={showDiscountConfirm} onOpenChange={setShowDiscountConfirm}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Confirm Discount Changes</AlertDialogTitle>
+          <AlertDialogDescription asChild>
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">Review the pricing changes before saving:</p>
+              <div className="rounded-lg border bg-muted/30 p-4 space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Subtotal (before discount)</span>
+                  <span>${subtotalBeforeDiscount.toFixed(2)}</span>
+                </div>
+                {pendingDiscountAmount > 0 && (
+                  <div className="flex justify-between text-green-600">
+                    <span>Discount</span>
+                    <span>-${pendingDiscountAmount.toFixed(2)}</span>
+                  </div>
+                )}
+                {(() => {
+                  const newSub = subtotalBeforeDiscount - pendingDiscountAmount;
+                  const newTax = calculateTax(newSub, taxRate, ratesIncludeTax);
+                  return (
+                    <>
+                      {taxRate > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                          <span>${newTax.taxAmount.toFixed(2)}</span>
+                        </div>
+                      )}
+                      <Separator className="my-1" />
+                      <div className="flex justify-between font-semibold text-base">
+                        <span>New Total</span>
+                        <span className="text-primary">${newTax.total.toFixed(2)}</span>
+                      </div>
+                      {reservation.total_amount !== newTax.total && (
+                        <div className="flex justify-between text-xs text-muted-foreground">
+                          <span>Previous Total</span>
+                          <span className="line-through">${reservation.total_amount.toFixed(2)}</span>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+              <p className="text-sm text-muted-foreground">Would you like to notify the client about these changes?</p>
+            </div>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="flex-col sm:flex-row gap-2">
+          <AlertDialogCancel disabled={isSavingDiscount}>Cancel</AlertDialogCancel>
+          <Button variant="outline" onClick={() => handleSaveDiscount(false)} disabled={isSavingDiscount}>
+            {isSavingDiscount ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}
+            Save Only
+          </Button>
+          <Button onClick={() => handleSaveDiscount(true)} disabled={isSavingDiscount}>
+            {isSavingDiscount ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Mail className="mr-1 h-4 w-4" />}
+            Save & Email Client
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     </>
   );
 }
