@@ -8,11 +8,11 @@ import { CreateTenantDialog } from "@/components/platform/CreateTenantDialog";
 import { TenantDetailsDialog } from "@/components/platform/TenantDetailsDialog";
 import { useTenantWithVehicleCount, useDeleteTenant, useUpdateTenant } from "@/hooks/use-tenants";
 import { Plus, Building2, Globe, Trash2, Pencil, Check, X, LogIn, Info, FileText, Download, AlertTriangle, Clock } from "lucide-react";
-import { differenceInDays, isPast } from "date-fns";
-import { format } from "date-fns";
+import { addDays, differenceInDays, format, isPast } from "date-fns";
 import { useNavigate } from "react-router-dom";
 import { useAllTenantAgreements, getAgreementSignedUrl } from "@/hooks/use-tenant-agreement";
 import type { TenantAgreement } from "@/hooks/use-tenant-agreement";
+import { toast } from "sonner";
 
 import {
   AlertDialog,
@@ -33,12 +33,16 @@ import {
 } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
+type SubscriptionStatus = "active" | "trial" | "demo" | "suspended" | "cancelled";
+
 export default function TenantManagement() {
   const [createOpen, setCreateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const [detailsTenant, setDetailsTenant] = useState<any | null>(null);
   const [editingDomainId, setEditingDomainId] = useState<string | null>(null);
   const [editingDomainValue, setEditingDomainValue] = useState("");
+  const [trialTarget, setTrialTarget] = useState<{ id: string; name: string } | null>(null);
+  const [trialDays, setTrialDays] = useState("14");
   const { data: tenants = [], isLoading } = useTenantWithVehicleCount();
   const deleteTenant = useDeleteTenant();
   const updateTenant = useUpdateTenant();
@@ -74,6 +78,16 @@ export default function TenantManagement() {
 
   const handleCurrencyChange = (id: string, currency: string) => {
     updateTenant.mutate({ id, billing_currency: currency as "USD" | "XCG" });
+  };
+
+  const handleStatusChange = (tenantId: string, tenantName: string, status: SubscriptionStatus) => {
+    if (status === "trial") {
+      setTrialTarget({ id: tenantId, name: tenantName });
+      setTrialDays("14");
+      return;
+    }
+
+    updateTenant.mutate({ id: tenantId, subscription_status: status });
   };
 
   return (
@@ -203,9 +217,7 @@ export default function TenantManagement() {
                     <td className="p-4">
                       <Select
                         value={t.subscription_status}
-                        onValueChange={(val) =>
-                          updateTenant.mutate({ id: t.id, subscription_status: val as "active" | "trial" | "demo" | "suspended" | "cancelled" })
-                        }
+                        onValueChange={(val) => handleStatusChange(t.id, t.name, val as SubscriptionStatus)}
                       >
                         <SelectTrigger className="h-8 w-28 text-xs">
                           <SelectValue>
@@ -277,31 +289,31 @@ export default function TenantManagement() {
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
                     </td>
-                     <td className="p-4">
-                       {(() => {
-                         const agreement = agreementMap.get(t.id);
-                         if (agreement) {
-                           return (
-                             <button
-                               onClick={() => handleDownloadAgreement(agreement)}
-                               className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium bg-green-100 text-green-800 hover:bg-green-200 transition-colors"
-                             >
-                               <FileText className="h-3 w-3" />
-                               Signed {format(new Date(agreement.signed_at), "MMM d")}
-                               <Download className="h-3 w-3" />
-                             </button>
-                           );
-                         }
-                         return (
-                           <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium bg-amber-100 text-amber-800">
-                             Pending
-                           </span>
-                         );
-                       })()}
-                     </td>
-                     <td className="p-4 text-sm text-muted-foreground">
-                       {format(new Date(t.created_at), "MMM d, yyyy")}
-                     </td>
+                    <td className="p-4">
+                      {(() => {
+                        const agreement = agreementMap.get(t.id);
+                        if (agreement) {
+                          return (
+                            <button
+                              onClick={() => handleDownloadAgreement(agreement)}
+                              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium bg-green-100 text-green-800 hover:bg-green-200 transition-colors"
+                            >
+                              <FileText className="h-3 w-3" />
+                              Signed {format(new Date(agreement.signed_at), "MMM d")}
+                              <Download className="h-3 w-3" />
+                            </button>
+                          );
+                        }
+                        return (
+                          <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium bg-amber-100 text-amber-800">
+                            Pending
+                          </span>
+                        );
+                      })()}
+                    </td>
+                    <td className="p-4 text-sm text-muted-foreground">
+                      {format(new Date(t.created_at), "MMM d, yyyy")}
+                    </td>
                     <td className="p-4">
                       <div className="flex items-center gap-1">
                         <TooltipProvider>
@@ -358,6 +370,56 @@ export default function TenantManagement() {
         open={!!detailsTenant}
         onOpenChange={(open) => !open && setDetailsTenant(null)}
       />
+
+      <AlertDialog open={!!trialTarget} onOpenChange={(open) => !open && setTrialTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Set trial days</AlertDialogTitle>
+            <AlertDialogDescription>
+              Choose how many days <strong>{trialTarget?.name}</strong> should stay on trial before being blocked automatically.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-2 py-2">
+            <label htmlFor="trial-days" className="text-sm font-medium text-foreground">
+              Trial days
+            </label>
+            <Input
+              id="trial-days"
+              type="number"
+              min="1"
+              max="365"
+              value={trialDays}
+              onChange={(e) => setTrialDays(e.target.value)}
+              placeholder="14"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                const days = parseInt(trialDays, 10);
+                if (!days || days < 1) {
+                  e.preventDefault();
+                  toast.error("Enter a valid number of trial days.");
+                  return;
+                }
+
+                if (trialTarget) {
+                  updateTenant.mutate({
+                    id: trialTarget.id,
+                    subscription_status: "trial",
+                    trial_ends_at: addDays(new Date(), days).toISOString(),
+                  });
+                }
+
+                setTrialTarget(null);
+              }}
+            >
+              Save trial
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent>
