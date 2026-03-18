@@ -83,8 +83,8 @@ const Clients = () => {
   });
 
   const handleSubmit = async () => {
-    if (!form.first_name || !form.last_name || !form.phone || !form.driver_license_number || !form.driver_license_expiry) {
-      toast.error(t("messages.saveFailed"));
+    if (!form.first_name || !form.last_name || !form.phone || !form.date_of_birth) {
+      toast.error("First name, last name, phone and date of birth are required");
       return;
     }
 
