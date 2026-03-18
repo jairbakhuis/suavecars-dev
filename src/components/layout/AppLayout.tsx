@@ -308,39 +308,6 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Trial Expired Banner */}
-      {showTrialBanner && (
-        <div className={cn(
-          "fixed left-0 right-0 z-[99] flex flex-wrap items-center justify-center gap-3 bg-amber-500 px-4 py-2 text-white shadow-md",
-          showGodModeBanner ? "top-10" : "top-0"
-        )}>
-          <div className="flex items-center gap-2 text-sm font-medium text-center">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>Your free trial has ended. Existing reservations can be managed but new bookings are disabled.</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              onClick={handlePayNow}
-              disabled={activationLoading}
-              className="bg-white text-amber-700 hover:bg-white/90 h-7 text-xs font-semibold"
-            >
-              {activationLoading ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <CreditCard className="h-3 w-3 mr-1" />}
-              Pay Now
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleManualPayment}
-              disabled={manualPaymentLoading}
-              className="border-white/40 text-white hover:bg-white/10 h-7 text-xs font-semibold"
-            >
-              {manualPaymentLoading ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Landmark className="h-3 w-3 mr-1" />}
-              Paid via Bank
-            </Button>
-          </div>
-        </div>
-      )}
       {/* God Mode Banner */}
       {showGodModeBanner && (
         <div className="fixed top-0 left-0 right-0 z-[100] flex items-center justify-between gap-3 bg-warning px-4 py-2 text-warning-foreground shadow-md">
