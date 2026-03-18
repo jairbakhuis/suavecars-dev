@@ -58,7 +58,6 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [isLoadingPdf, setIsLoadingPdf] = useState(false);
   const [zohoExportCurrency, setZohoExportCurrency] = useState<string>("");
-  const [trialDaysPromptOpen, setTrialDaysPromptOpen] = useState(false);
   const [trialDays, setTrialDays] = useState("14");
 
   // Fetch tenant's business settings to determine available currencies
