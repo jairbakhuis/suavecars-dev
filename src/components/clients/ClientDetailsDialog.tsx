@@ -239,16 +239,24 @@ export function ClientDetailsDialog({
 
   const handleSave = async () => {
     if (!client) return;
-    if (!editData.driver_license_number || !editData.driver_license_expiry) {
-      toast.error("Driver license number and expiry date are required");
+    if (!editData.first_name || !editData.last_name || !editData.phone) {
+      toast.error("First name, last name and phone are required");
       return;
     }
     try {
       await updateClient.mutateAsync({
         id: client.id,
-        ...editData,
+        first_name: editData.first_name,
+        last_name: editData.last_name,
+        email: editData.email || null,
+        phone: editData.phone,
+        address: editData.address || null,
+        city: editData.city || null,
+        country: editData.country || null,
+        driver_license_number: editData.driver_license_number || null,
         driver_license_expiry: editData.driver_license_expiry || null,
         date_of_birth: editData.date_of_birth || null,
+        notes: editData.notes || null,
       });
       toast.success("Client updated successfully");
       setIsEditing(false);
