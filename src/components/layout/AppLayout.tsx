@@ -25,8 +25,6 @@ import {
   Loader2,
   Tag,
   BarChart2,
-  CreditCard,
-  Landmark,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
