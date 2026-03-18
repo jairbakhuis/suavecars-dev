@@ -488,37 +488,44 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     setShowDiscountConfirm(true);
   };
 
-  const handleSaveDiscount = async (sendEmail: boolean) => {
+  const handleDirectSaveDiscount = async (sendEmail: boolean) => {
+    const newDiscountAmount = calculateNewDiscountAmount();
+    const activeRows = discountRows.filter(r => r.value > 0);
+    const discountLabel = activeRows.length > 0
+      ? activeRows.map(r => 
+          `${r.type === "percentage" ? `${r.value}%` : `$${r.value}`} off ${r.target}${r.label ? ` - ${r.label}` : ""}`
+        ).join("; ")
+      : null;
+    setPendingDiscountAmount(newDiscountAmount);
+    setPendingDiscountLabel(discountLabel);
+    await handleSaveDiscountInternal(newDiscountAmount, discountLabel, sendEmail);
+  };
+
+  const handleSaveDiscountInternal = async (discountAmount: number, discountLabel: string | null, sendEmail: boolean) => {
     setIsSavingDiscount(true);
     setShowDiscountConfirm(false);
     try {
-      const newDiscountAmount = pendingDiscountAmount;
-      const discountLabel = pendingDiscountLabel;
-
-      const newSubtotal = subtotalBeforeDiscount - newDiscountAmount;
+      const newSubtotal = subtotalBeforeDiscount - discountAmount;
       const newTaxResult = calculateTax(newSubtotal, taxRate, ratesIncludeTax);
       const newGrandTotal = newTaxResult.total;
 
-      // Update reservation total
       await updateReservation.mutateAsync({
         id: reservation.id,
         total_amount: newGrandTotal,
       });
 
-      // Update invoice — store pre-tax subtotal (consistent with Wizard creation)
       if (rentalInvoice) {
-        const preTaxSubtotal = Math.round((newTaxResult.subtotal + newDiscountAmount) * 100) / 100;
+        const preTaxSubtotal = Math.round((newTaxResult.subtotal + discountAmount) * 100) / 100;
         await updateInvoice.mutateAsync({
           id: rentalInvoice.id,
           subtotal: preTaxSubtotal,
-          discount_amount: newDiscountAmount > 0 ? newDiscountAmount : null,
+          discount_amount: discountAmount > 0 ? discountAmount : null,
           tax_amount: newTaxResult.taxAmount,
           total_amount: newGrandTotal,
           notes: discountLabel,
         });
       }
 
-      // Send updated confirmation email
       if (sendEmail) {
         try {
           await supabase.functions.invoke("send-reservation-email", {
@@ -540,6 +547,10 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     } finally {
       setIsSavingDiscount(false);
     }
+  };
+
+  const handleSaveDiscount = async (sendEmail: boolean) => {
+    await handleSaveDiscountInternal(pendingDiscountAmount, pendingDiscountLabel, sendEmail);
   };
 
 
@@ -1420,10 +1431,23 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                 <Button variant="outline" size="sm" onClick={() => setIsEditingDiscount(false)} disabled={isSavingDiscount}>
                   Cancel
                 </Button>
-                <Button size="sm" onClick={handleConfirmDiscountSave} disabled={isSavingDiscount}>
-                  {isSavingDiscount ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}
-                  Save Discount
-                </Button>
+                {currentDiscountAmount > 0 ? (
+                  <Button size="sm" onClick={handleConfirmDiscountSave} disabled={isSavingDiscount}>
+                    {isSavingDiscount ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}
+                    Save Discount
+                  </Button>
+                ) : (
+                  <>
+                    <Button variant="outline" size="sm" onClick={() => handleDirectSaveDiscount(false)} disabled={isSavingDiscount}>
+                      {isSavingDiscount ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}
+                      Save
+                    </Button>
+                    <Button size="sm" onClick={() => handleDirectSaveDiscount(true)} disabled={isSavingDiscount}>
+                      {isSavingDiscount ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Mail className="mr-1 h-4 w-4" />}
+                      Save & Send Email
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           ) : currentDiscountAmount > 0 ? (
