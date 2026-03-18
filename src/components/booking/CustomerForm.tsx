@@ -95,7 +95,7 @@ export function CustomerForm({ onSubmit, defaultValues, children, minimumAge = n
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [countryOpen, setCountryOpen] = useState(false);
 
-  const schema = createCustomerSchema(minimumAge ?? null);
+  const schema = createCustomerSchema(minimumAge ?? null, licenseRequired);
   type FormValues = z.infer<typeof schema>;
 
   const form = useForm<FormValues>({

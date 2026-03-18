@@ -530,6 +530,30 @@ export function GeneralSettingsTab() {
                 {t("settings.minimumAgeHelper", "Leave empty to disable age verification. Customers will need to provide their date of birth during booking.")}
               </p>
             </div>
+            <div className="space-y-2 pt-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label htmlFor="license-required">{t("settings.licenseRequired", "Require driver's license")}</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {t("settings.licenseRequiredHelper", "When enabled, license number and expiry date are mandatory for all bookings.")}
+                  </p>
+                </div>
+                <Switch
+                  id="license-required"
+                  checked={licenseRequired}
+                  onCheckedChange={async (checked) => {
+                    setLicenseRequired(checked);
+                    try {
+                      await updateSetting.mutateAsync({ key: "license_required", value: checked.toString() });
+                      toast.success(t("settings.saved"));
+                    } catch {
+                      toast.error(t("settings.saveFailed"));
+                      setLicenseRequired(!checked);
+                    }
+                  }}
+                />
+              </div>
+            </div>
           </div>
         </CardContent>
       </Card>
