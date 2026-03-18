@@ -66,7 +66,10 @@
     "ok": "OK",
     "free": "Gratis",
     "noChange": "Geen wijziging",
-    "remove": "Verwijderen"
+    "remove": "Verwijderen",
+    "clear": "Wissen",
+    "email": "E-mail",
+    "phone": "Telefoon"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -77,7 +80,13 @@
     "invoices": "Facturen",
     "damageReports": "Schaderapporten",
     "settings": "Instellingen",
-    "website": "Website Bekijken"
+    "website": "Website Bekijken",
+    "adminMenu": "Beheermenu",
+    "collapseSidebar": "Zijbalk inklappen",
+    "expandSidebar": "Zijbalk uitklappen",
+    "mainNavigation": "Hoofdnavigatie",
+    "mobileMenu": "Mobiel menu",
+    "openMenu": "Menu openen"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -108,7 +117,13 @@
     "noUpcoming": "Geen aankomende reserveringen",
     "noCompleted": "Geen voltooide reserveringen",
     "income": "Inkomsten",
-    "costs": "Kosten"
+    "costs": "Kosten",
+    "allUpcoming": "Alle",
+    "noCostsRecorded": "Geen kosten geregistreerd",
+    "reservationsOverview": "Reserveringsoverzicht",
+    "searchReservations": "Zoek op naam, nummer, voertuig...",
+    "thisMonth": "Deze Maand",
+    "thisWeek": "Deze Week"
   },
   "reservations": {
     "title": "Reserveringen",
@@ -211,7 +226,10 @@
     "transmissions": {
       "automatic": "Automaat",
       "manual": "Handgeschakeld"
-    }
+    },
+    "noCategoriesConfigured": "Geen categorieën geconfigureerd. Voeg ze toe in Instellingen → Categorieën.",
+    "noOptionsConfigured": "Geen opties geconfigureerd. Voeg ze toe in Instellingen → Configuratieopties.",
+    "requiredFieldsMissing": "Vul alle verplichte velden in (merk, model, categorie, transmissie, brandstoftype, dagtarief)"
   },
   "clients": {
     "title": "Klanten",
@@ -801,7 +819,87 @@
       "easyBookingDesc": "Eenvoudig online boekingsproces met directe bevestiging.",
       "noHiddenFees": "Geen Verborgen Kosten",
       "noHiddenFeesDesc": "Transparante prijzen met alle kosten duidelijk vooraf weergegeven."
-    }
+    },
+    "addAddress": "Adres Toevoegen",
+    "addressAndNumber": "Adres + Nummer",
+    "addressCount": "adres(sen)",
+    "addressLabel": "Label (bijv. Luchthavenkantoor)",
+    "addressOptionalPlaceholder": "Laat leeg als de klant het zelf invult",
+    "askCustomerAddress": "Klant om adresgegevens vragen",
+    "askCustomerAddressHint": "Indien ingeschakeld, worden klanten gevraagd hun adres of hotelnaam op te geven bij het boeken",
+    "baseCurrency": "Basisvaluta",
+    "businessAddress": "Bedrijfsadres",
+    "businessAddressDescription": "Uw bedrijfsadres wordt weergegeven in de footer van de klantwebsite.",
+    "clickToUploadSignature": "Klik om handtekening te uploaden",
+    "closingTime": "Sluitingstijd",
+    "communication": "Communicatie",
+    "companySignature": "Bedrijfshandtekening",
+    "companySignatureDescription": "Upload uw bedrijfs-/eigenaarhandtekening om in contracten op te nemen. Gebruik een transparante PNG voor het beste resultaat.",
+    "cribNumber": "CRIB Nummer",
+    "cribPlaceholder": "bijv. 987654",
+    "customerProvides": "Klant geeft op",
+    "documentMode": "Documentmodus",
+    "documentModeDescription": "Kies of de factuur en het contract als één samengevoegd document of als aparte bijlagen worden verzonden.",
+    "documentModeMergedHint": "Factuur en contract worden samengevoegd tot één PDF-document.",
+    "documentModeSeparateHint": "Factuur en contract worden als aparte PDF-documenten verzonden.",
+    "dualCurrency": "Dubbele Valutaweergave",
+    "dualCurrencyDescription": "Toon een secundaire valuta naast uw basisvaluta in het dashboard, facturen en e-mails.",
+    "exchangeRates": "Wisselkoersen",
+    "exchangeRatesDescription": "Stel conversiekoersen in van uw basisvaluta naar andere valuta's.",
+    "fuelCharge": "Brandstofkosten",
+    "fuelChargeDescription": "Stel de prijs per 1/8 tank in voor brandstofverschilkosten bij voertuigretour",
+    "fuelChargeExample": "Vol → Half (4/8 verschil) = {{amount}}",
+    "fuelChargeHint": "Wanneer een voertuig wordt teruggebracht met minder brandstof dan bij ophaling, wordt dit bedrag in rekening gebracht per 1/8 tankverschil.",
+    "fuelPriceInvalid": "Voer een geldige brandstofprijs in",
+    "fuelPricePerEighth": "Prijs per 1/8 tank",
+    "fullAddress": "Volledig adres",
+    "googleReviewLink": "Google Review Link",
+    "googleReviewLinkDescription": "Voeg uw Google Review link toe. Klanten ontvangen deze link in hun retour-e-mail en deze wordt op uw website weergegeven.",
+    "googleReviewLinkHint": "U vindt deze link in uw Google Bedrijfsprofiel onder 'Vraag om reviews'.",
+    "googleReviewUrl": "Google Review URL",
+    "gracePeriod": "Huur Coulanceperiode",
+    "gracePeriodDescription": "Huurperiodes worden berekend per 24 uur. Stel een coulanceperiode in als buffer voordat een extra dag in rekening wordt gebracht.",
+    "gracePeriodHint": "Stel in op 0 voor geen coulanceperiode. Voorbeeld: met een coulanceperiode van 2 uur wordt een retour tot 2 uur na de 24-uursgrens niet als extra dag berekend.",
+    "gracePeriodHours": "Coulanceperiode (uren)",
+    "gracePeriodInvalid": "Voer een geldige coulanceperiode in",
+    "hours": "Uren",
+    "kvkPlaceholder": "bijv. 12345678",
+    "licenseRequired": "Rijbewijs verplicht",
+    "licenseRequiredHelper": "Indien ingeschakeld zijn rijbewijsnummer en vervaldatum verplicht bij alle boekingen.",
+    "mergeDocuments": "Factuur & contract samenvoegen",
+    "minDays": "Minimum dagen",
+    "minReservationDays": "Minimum Reserveringsdagen",
+    "minReservationDaysDescription": "Stel het minimum aantal huurdagen in voor online boekingen.",
+    "minReservationDaysHint": "Klanten op uw website kunnen niet voor minder dagen boeken. Beheerders kunnen wel kortere reserveringen aanmaken.",
+    "minReservationDaysInvalid": "Voer 0 of meer dagen in",
+    "minimumAgeHelper": "Laat leeg om leeftijdsverificatie uit te schakelen.",
+    "minimumAgeInvalid": "Voer een geldige leeftijd in (16-99)",
+    "minimumAgePlaceholder": "bijv. 21",
+    "minimumDriverAge": "Minimale Bestuurdersleeftijd",
+    "openingHoursHint": "Weergegeven op de website",
+    "openingHoursSaturday": "Zaterdag",
+    "openingHoursSunday": "Zondag",
+    "openingHoursWeekdays": "Ma - Vr",
+    "openingTime": "Openingstijd",
+    "operatingHoursHint": "Stel openingstijden in voor deze locatie",
+    "paymentMethods": "Betaalmethoden",
+    "paymentMethodsDesc": "Configureer welke betaalmethoden beschikbaar zijn bij ophalen en retour",
+    "payments": "Betalingen",
+    "registrationNumbers": "Registratienummers",
+    "registrationNumbersDescription": "Uw bedrijfsregistratienummers weergegeven op facturen.",
+    "rentalRequirements": "Verhuurvereisten",
+    "rentalRequirementsDescription": "Stel vereisten in voor het huren van een voertuig",
+    "replaceSignature": "Handtekening Vervangen",
+    "secondaryCurrency": "Secundaire Valuta",
+    "selectCurrency": "Selecteer valuta",
+    "selfPickup": "Zelf Ophalen",
+    "selfPickupAddresses": "Zelf Ophalen Adressen",
+    "selfPickupHint": "Schakel dit in als klanten ophalen vanaf vooraf ingestelde adressen",
+    "signatureFileHint": "PNG met transparante achtergrond. Max 2MB.",
+    "signatureHint": "Deze handtekening verschijnt op contracten",
+    "signatureRemoved": "Handtekening verwijderd",
+    "signatureUploaded": "Handtekening succesvol geüpload",
+    "stripeConnect": "Stripe Connect"
   },
   "public": {
     "heroTitle": "Vind Uw Perfecte",
@@ -895,7 +993,14 @@
       "termsAndConditions": "Algemene Voorwaarden",
       "termsConfirm": "en bevestig dat alle verstrekte informatie correct is.",
       "confirmBookingBtn": "Boeking Bevestigen",
-      "failedToCreate": "Boeking aanmaken mislukt. Probeer het opnieuw."
+      "failedToCreate": "Boeking aanmaken mislukt. Probeer het opnieuw.",
+      "locationDetails": "Adres / Hotelnaam",
+      "locationDetailsPlaceholder": "Voer uw hotelnaam of adres in",
+      "locationDetailsRequired": "Voer uw adres of hotelnaam in voor de geselecteerde ophaallocatie.",
+      "minimumDaysRequired": "Minimale reservering is {{days}} dagen.",
+      "minimumRentalDuration": "Minimale huurperiode is 4 uur.",
+      "payNow": "Nu Betalen",
+      "pickupTimeInPast": "De geselecteerde ophaaldatum en -tijd is al verstreken. Kies een toekomstig tijdstip."
     },
     "confirmation": {
       "bookingConfirmed": "Boeking Bevestigd!",
@@ -918,7 +1023,9 @@
       "step2": "Neem uw rijbewijs en ID mee naar de ophaallocatie",
       "step3": "Zorg voor een geldige creditcard/betaalpas voor de borg",
       "printConfirmation": "Bevestiging Afdrukken",
-      "modifyOrCancel": "Wijzigen of Annuleren"
+      "modifyOrCancel": "Wijzigen of Annuleren",
+      "paymentSuccessful": "Betaling Geslaagd",
+      "returnLocation": "Retourlocatie"
     },
     "manage": {
       "title": "Beheer Uw Reservering",
@@ -955,7 +1062,11 @@
       "title": "Huurvoorwaarden",
       "subtitle": "Lees deze voorwaarden zorgvuldig door voordat u een reservering maakt.",
       "unavailable": "Voorwaarden zijn momenteel niet beschikbaar. Neem contact met ons op voor meer informatie."
-    }
+    },
+    "heroEyebrow": "Premium Autoverhuur Ervaring",
+    "leaveReview": "Laat een Review Achter",
+    "reviewDescription": "Wij waarderen uw feedback! Bekijk onze reviews of deel uw ervaring met ons.",
+    "reviewTitle": "Wat Onze Klanten Zeggen"
   },
   "layout": {
     "vehicles": "Voertuigen",
@@ -995,7 +1106,12 @@
       "time": "Tijd",
       "daysSelected": "{{count}} dagen geselecteerd",
       "differentReturnLocation": "Retourneer naar een andere locatie",
-      "enterLocation": "Voer een locatie in"
+      "enterLocation": "Voer een locatie in",
+      "differentDropOff": "Andere afleverlocatie",
+      "minDaysError": "Minimale huurperiode is {{count}} dag(en)",
+      "minDaysNote": "Minimale huur: {{count}} dagen",
+      "sameAsPickup": "Zelfde als ophaallocatie",
+      "sameDropOff": "Zelfde afleverlocatie"
     },
     "customerForm": {
       "firstName": "Voornaam",
@@ -1009,7 +1125,28 @@
       "firstNameMin": "Voornaam moet minimaal 2 tekens bevatten",
       "lastNameMin": "Achternaam moet minimaal 2 tekens bevatten",
       "invalidEmail": "Voer een geldig e-mailadres in",
-      "invalidPhone": "Voer een geldig telefoonnummer in"
+      "invalidPhone": "Voer een geldig telefoonnummer in",
+      "biller": "Factuurontvanger",
+      "billerAddress": "Factuuradres",
+      "billerAddressPlaceholder": "Bedrijfsadres",
+      "billerEmail": "Factuur e-mail",
+      "billerName": "Factuurontvanger / Bedrijfsnaam",
+      "billerNamePlaceholder": "Bedrijfsnaam",
+      "country": "Land",
+      "dateOfBirth": "Geboortedatum",
+      "driverLicense": "Rijbewijs",
+      "licenseExpiry": "Vervaldatum",
+      "licenseImage": "Rijbewijsfoto",
+      "licenseNumber": "Rijbewijsnummer",
+      "noCountryFound": "Geen land gevonden.",
+      "personalInfo": "Persoonlijke Gegevens",
+      "pickDate": "Kies een datum",
+      "pickDateOfBirth": "Selecteer uw geboortedatum",
+      "sameAsDriver": "Zelfde als bestuurder",
+      "searchCountry": "Zoek land...",
+      "selectCountry": "Selecteer land",
+      "separateBiller": "Aparte factuurontvanger",
+      "uploadLicense": "Upload een foto van uw rijbewijs"
     },
     "extras": {
       "noExtras": "Momenteel geen extra's beschikbaar.",
@@ -1022,7 +1159,16 @@
       "dropoffFee": "Afleverkosten",
       "total": "Totaal",
       "securityDeposit": "Borg (terugbetaalbaar)",
-      "paymentNote": "Betaling is verschuldigd bij ophaling. Wij accepteren contant, pinpas en creditcard."
+      "paymentNote": "Betaling is verschuldigd bij ophaling. Wij accepteren contant, pinpas en creditcard.",
+      "rentalPeriodNote": "Huurperiodes worden berekend per 24 uur. Elk aangebroken 24-uursperiode wordt als volledige huurdag in rekening gebracht.",
+      "subtotal": "Subtotaal",
+      "tax": "BTW"
+    },
+    "calendar": {
+      "noCarsAvailable": "Geen auto's beschikbaar"
+    },
+    "selfPickup": {
+      "selectAddress": "Selecteer ophaaladres"
     }
   },
   "pickup": {
@@ -1385,7 +1531,18 @@
     "removeTitle": "Uitzondering verwijderen voor {{name}}?",
     "removeDesc": "Deze klant wordt de normale prijs in rekening gebracht voor deze extra bij toekomstige boekingen. Dit heeft geen invloed op al bevestigde boekingen.",
     "specialPricingApplied": "Speciale prijzen toegepast",
-    "specialPricingSaving": "Speciale prijzen toegepast voor {{name}} — Besparing {{amount}}"
+    "specialPricingSaving": "Speciale prijzen toegepast voor {{name}} — Besparing {{amount}}",
+    "extraAddon": "Extra / Toevoeging",
+    "fuelAdded": "Brandstofuitzondering toegevoegd",
+    "fuelCharges": "Brandstofkosten",
+    "fuelException": "Brandstofuitzondering",
+    "fuelFreeDesc": "Breng deze klant nooit brandstofverschil in rekening, ongeacht het bedrag.",
+    "fuelFreePreview": "Deze klant wordt nooit belast voor brandstofverschillen, ongeacht hoeveel brandstof er ontbreekt bij retour.",
+    "fuelFreeTitle": "Brandstof Kwijtgescholden",
+    "fuelToleranceDesc": "Sta tot X/8 brandstofverschil toe zonder kosten. Alleen het overschot boven de tolerantie wordt in rekening gebracht.",
+    "fuelToleranceLabel": "Tolerantie (1/8 stappen)",
+    "fuelToleranceTitle": "Brandstoftolerantie",
+    "targetType": "Wat configureren"
   },
   "risk": {
     "dismiss": "Risicovlag verwijderen",
@@ -1396,5 +1553,12 @@
     "mediumRisk": "Gemiddeld risico",
     "highRisk": "Hoog risico",
     "messageWhatsApp": "Bericht via WhatsApp"
+  },
+  "whatsapp": {
+    "openChat": "Chat Openen",
+    "selectReservation": "Selecteer Reservering",
+    "sendContract": "Contract Versturen",
+    "sendInvoice": "Factuur Versturen",
+    "sendReservation": "Reservering Versturen"
   }
 }
