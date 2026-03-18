@@ -196,6 +196,12 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
     zohoExportCurrency !== ((tenant as any).zoho_export_currency || "");
 
   const handleSave = () => {
+    // Force prompt if switching to trial and days not confirmed
+    if (subscriptionStatus === "trial" && trialDaysPromptOpen) {
+      toast.error("Please set the trial duration first");
+      return;
+    }
+
     const payload: any = {
       id: tenant.id,
       name: name.trim(),
@@ -209,7 +215,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
       zoho_export_currency: zohoExportCurrency || null,
     };
 
-    // When switching to trial, set trial_ends_at
+    // When switching to trial (from any other status), set trial_ends_at
     if (subscriptionStatus === "trial" && tenant.subscription_status !== "trial") {
       const days = parseInt(trialDays) || 14;
       payload.trial_ends_at = addDays(new Date(), days).toISOString();
