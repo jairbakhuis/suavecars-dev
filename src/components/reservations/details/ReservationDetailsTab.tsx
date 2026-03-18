@@ -104,6 +104,9 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     target: string;
     label: string;
   }>>([]);
+  const [showDiscountConfirm, setShowDiscountConfirm] = useState(false);
+  const [pendingDiscountAmount, setPendingDiscountAmount] = useState(0);
+  const [pendingDiscountLabel, setPendingDiscountLabel] = useState<string | null>(null);
   const [changesSummary, setChangesSummary] = useState<{ label: string; from: string; to: string }[]>([]);
   const [showChangesSummary, setShowChangesSummary] = useState(false);
   const [sendingUpdateEmail, setSendingUpdateEmail] = useState(false);
