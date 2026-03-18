@@ -488,6 +488,19 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     setShowDiscountConfirm(true);
   };
 
+  const handleDirectSaveDiscount = async (sendEmail: boolean) => {
+    const newDiscountAmount = calculateNewDiscountAmount();
+    const activeRows = discountRows.filter(r => r.value > 0);
+    const discountLabel = activeRows.length > 0
+      ? activeRows.map(r => 
+          `${r.type === "percentage" ? `${r.value}%` : `$${r.value}`} off ${r.target}${r.label ? ` - ${r.label}` : ""}`
+        ).join("; ")
+      : null;
+    setPendingDiscountAmount(newDiscountAmount);
+    setPendingDiscountLabel(discountLabel);
+    await handleSaveDiscountInternal(newDiscountAmount, discountLabel, sendEmail);
+  };
+
   const handleSaveDiscount = async (sendEmail: boolean) => {
     setIsSavingDiscount(true);
     setShowDiscountConfirm(false);
