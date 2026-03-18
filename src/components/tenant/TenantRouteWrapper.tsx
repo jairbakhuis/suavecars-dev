@@ -32,7 +32,7 @@ function TenantGuard() {
     );
   }
 
-  if (subscriptionStatus === "suspended") {
+  if (subscriptionStatus === "suspended" || subscriptionStatus === "trial_expired") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background p-4">
         <div className="max-w-md w-full text-center space-y-6">
