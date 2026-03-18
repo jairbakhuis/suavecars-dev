@@ -1388,13 +1388,11 @@ export function InvoiceDetailsDialog({
                 <CardContent>
                 {(() => {
                     const showInclBreakdown = ratesIncludeTax && taxRate > 0;
-                    const displaySubtotal = invoice.subtotal;
-                    const displayTax = invoice.tax_amount || 0;
 
                     // Build line items: rental base + extras + pickup/dropoff fees
                     const lineItems: { label: string; amount: number }[] = [];
 
-                    // Calculate extras total (ex-tax)
+                    // Calculate extras total
                     let extrasTotal = 0;
                     reservationExtras.forEach((re: any) => {
                       const name = re.rental_extras?.name || "Extra";
@@ -1406,7 +1404,7 @@ export function InvoiceDetailsDialog({
                       lineItems.push({ label: name, amount: itemTotal });
                     });
 
-                    // Pickup/dropoff fees (ex-tax)
+                    // Pickup/dropoff fees
                     let feesTotal = 0;
                     if (invoicePickupFee > 0) {
                       let fee = invoicePickupFee;
@@ -1421,7 +1419,7 @@ export function InvoiceDetailsDialog({
                       lineItems.push({ label: `Drop-off fee${invoiceDropoffLocName ? ` (${invoiceDropoffLocName})` : ""}`, amount: fee });
                     }
 
-                    // Vehicle rental: calculate from reservation daily_rate × days (consistent with reservation details view)
+                    // Vehicle rental: calculate from reservation daily_rate × days
                     const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
                     const invoiceRentalDays = reservation
                       ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
@@ -1435,9 +1433,26 @@ export function InvoiceDetailsDialog({
                       ? `Vehicle rental (${invoiceRentalDays} day${invoiceRentalDays !== 1 ? "s" : ""} × ${formatCurrency(dailyRate)}/day)`
                       : "Vehicle rental";
 
-                    // Only show line items if there are extras/fees to break down
-                    const hasLineItems = lineItems.length > 0;
-                    
+                    // Derive subtotal from displayed line items so numbers always add up
+                    const computedSubtotal = rentalAmount + extrasTotal + feesTotal;
+                    const discountAmount = invoice.discount_amount || 0;
+                    const subtotalAfterDiscount = Math.round((computedSubtotal - discountAmount) * 100) / 100;
+
+                    // Compute tax and total from the line-item subtotal
+                    let displayTax: number;
+                    let displayTotal: number;
+                    if (showInclBreakdown) {
+                      // Line items are already ex-tax; tax is added on top, total = stored inclusive total
+                      displayTax = Math.round(subtotalAfterDiscount * (taxRate / 100) * 100) / 100;
+                      displayTotal = Math.round((subtotalAfterDiscount + displayTax) * 100) / 100;
+                    } else if (taxRate > 0) {
+                      displayTax = Math.round(subtotalAfterDiscount * (taxRate / 100) * 100) / 100;
+                      displayTotal = Math.round((subtotalAfterDiscount + displayTax) * 100) / 100;
+                    } else {
+                      displayTax = 0;
+                      displayTotal = subtotalAfterDiscount;
+                    }
+
                     return (
                       <div className="space-y-2 text-sm">
                         {/* Always show vehicle rental line with day × rate breakdown */}
@@ -1451,10 +1466,10 @@ export function InvoiceDetailsDialog({
                             <span>{formatCurrency(item.amount)}</span>
                           </div>
                         ))}
-                        {invoice.discount_amount != null && invoice.discount_amount > 0 && (
+                        {discountAmount > 0 && (
                           <div className="flex justify-between text-green-600">
                             <span>Discount</span>
-                            <span>-{formatCurrency(invoice.discount_amount)}</span>
+                            <span>-{formatCurrency(discountAmount)}</span>
                           </div>
                         )}
                         <Separator />
@@ -1462,7 +1477,7 @@ export function InvoiceDetailsDialog({
                           <span className="text-muted-foreground">
                             {showInclBreakdown ? "Subtotal (excl. tax)" : "Subtotal"}
                           </span>
-                          <span>{formatCurrency(displaySubtotal - (invoice.discount_amount || 0))}</span>
+                          <span>{formatCurrency(subtotalAfterDiscount)}</span>
                         </div>
                         {showInclBreakdown && (
                           <div className="flex justify-between">
