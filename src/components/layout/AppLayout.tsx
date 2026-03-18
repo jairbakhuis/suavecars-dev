@@ -239,7 +239,8 @@ export function AppLayout({ children }: AppLayoutProps) {
     }
   };
 
-  const isTrialExpired = !isSuperAdmin && subscriptionStatus === "trial_expired";
+  // Trial expired tenants are now set to "suspended" which fully blocks access above
+  // No separate trial_expired banner needed anymore
 
   const displayName = profile?.first_name || user?.email?.split("@")[0] || "User";
   const avatarUrl = profile?.avatar_url || "";
