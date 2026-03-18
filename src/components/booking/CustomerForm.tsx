@@ -374,7 +374,7 @@ export function CustomerForm({ onSubmit, defaultValues, children, minimumAge = n
               name="driverLicenseExpiry"
               render={({ field }) => (
                 <FormItem className="flex flex-col">
-                  <FormLabel>{t("booking.customerForm.licenseExpiry", "Expiration Date")} *</FormLabel>
+                  <FormLabel>{t("booking.customerForm.licenseExpiry", "Expiration Date")} {licenseRequired ? "*" : ""}</FormLabel>
                   <Popover>
                     <PopoverTrigger asChild>
                       <FormControl>
