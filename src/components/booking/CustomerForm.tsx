@@ -360,7 +360,7 @@ export function CustomerForm({ onSubmit, defaultValues, children, minimumAge = n
               name="driverLicenseNumber"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("booking.customerForm.licenseNumber", "License Number")} *</FormLabel>
+                  <FormLabel>{t("booking.customerForm.licenseNumber", "License Number")} {licenseRequired ? "*" : ""}</FormLabel>
                   <FormControl>
                     <Input placeholder="e.g. 1234567890" {...field} />
                   </FormControl>
