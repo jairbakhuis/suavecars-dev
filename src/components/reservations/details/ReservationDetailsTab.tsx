@@ -376,6 +376,21 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     return dailyTotal + flatTotal;
   };
 
+  const syncInvoiceAfterExtrasChange = async (newSubtotalBeforeDiscount: number) => {
+    if (!rentalInvoice) return;
+    const newSubtotalAfterDiscount = newSubtotalBeforeDiscount - currentDiscountAmount;
+    const newTaxResult = calculateTax(newSubtotalAfterDiscount, taxRate, ratesIncludeTax);
+    const newGrandTotal = newTaxResult.total;
+    const preTaxSubtotal = Math.round((newTaxResult.subtotal + currentDiscountAmount) * 100) / 100;
+    await updateInvoice.mutateAsync({
+      id: rentalInvoice.id,
+      subtotal: preTaxSubtotal,
+      discount_amount: currentDiscountAmount > 0 ? currentDiscountAmount : null,
+      tax_amount: newTaxResult.taxAmount,
+      total_amount: newGrandTotal,
+    });
+  };
+
   const handleAddExtra = async () => {
     const selectedExtra = rentalExtras.find((e) => e.id === selectedExtraId);
     if (!selectedExtra) return;
@@ -392,14 +407,29 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         total_price: totalPrice,
       });
 
-      // Update reservation total
-      const newTotal = reservation.total_amount + totalPrice;
+      // Recalculate totals
+      const newExtrasTotal = extrasTotal + totalPrice;
+      const newSubBeforeDiscount = baseRentalCost + pickupFee + dropoffFee + newExtrasTotal;
+      const newSubAfterDiscount = newSubBeforeDiscount - currentDiscountAmount;
+      const newTaxResult = calculateTax(newSubAfterDiscount, taxRate, ratesIncludeTax);
+      const newTotal = newTaxResult.total;
+
       await updateReservation.mutateAsync({
         id: reservation.id,
         total_amount: newTotal,
       });
 
-      toast.success("Extra added successfully");
+      // Sync invoice
+      await syncInvoiceAfterExtrasChange(newSubBeforeDiscount);
+
+      // Show changes summary
+      const fmtCurr = (n: number) => `$${n.toFixed(2)}`;
+      setChangesSummary([
+        { label: "Extra Added", from: "—", to: `${selectedExtra.name} (×${extraQuantity})` },
+        { label: "Total Amount", from: fmtCurr(reservation.total_amount), to: fmtCurr(newTotal) },
+      ]);
+      setShowChangesSummary(true);
+
       setIsAddingExtra(false);
       setSelectedExtraId("");
       setExtraQuantity(1);
@@ -413,19 +443,37 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
   const handleRemoveExtra = async (extraId: string, totalPrice: number) => {
     try {
+      const removedExtra = reservationExtras.find(re => re.id === extraId);
+      const removedName = removedExtra?.rental_extras?.name || "Extra";
+
       await removeExtra.mutateAsync({
         id: extraId,
         reservationId: reservation.id,
       });
 
-      // Update reservation total
-      const newTotal = reservation.total_amount - totalPrice;
+      // Recalculate totals
+      const newExtrasTotal = extrasTotal - totalPrice;
+      const newSubBeforeDiscount = baseRentalCost + pickupFee + dropoffFee + newExtrasTotal;
+      const newSubAfterDiscount = newSubBeforeDiscount - currentDiscountAmount;
+      const newTaxResult = calculateTax(newSubAfterDiscount, taxRate, ratesIncludeTax);
+      const newTotal = newTaxResult.total;
+
       await updateReservation.mutateAsync({
         id: reservation.id,
         total_amount: newTotal,
       });
 
-      toast.success("Extra removed");
+      // Sync invoice
+      await syncInvoiceAfterExtrasChange(newSubBeforeDiscount);
+
+      // Show changes summary
+      const fmtCurr = (n: number) => `$${n.toFixed(2)}`;
+      setChangesSummary([
+        { label: "Extra Removed", from: removedName, to: "—" },
+        { label: "Total Amount", from: fmtCurr(reservation.total_amount), to: fmtCurr(newTotal) },
+      ]);
+      setShowChangesSummary(true);
+
       refetchExtras();
       onUpdate();
     } catch (error) {
