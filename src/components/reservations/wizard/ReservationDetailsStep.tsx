@@ -256,8 +256,8 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
   };
 
   const handleCreateClient = async () => {
-    if (!newClientForm.first_name || !newClientForm.last_name || !newClientForm.phone) {
-      toast.error("Please fill in first name, last name, and phone");
+    if (!newClientForm.first_name || !newClientForm.last_name || !newClientForm.phone || !newClientForm.date_of_birth) {
+      toast.error("Please fill in first name, last name, phone, and date of birth");
       return;
     }
 
@@ -266,7 +266,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
         first_name: newClientForm.first_name,
         last_name: newClientForm.last_name,
         phone: newClientForm.phone,
-        email: newClientForm.email || null,
+        email: newClientForm.email?.trim() || null,
         address: null,
         city: null,
         country: newClientForm.country || null,
@@ -275,14 +275,14 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
         driver_license_number: newClientForm.driver_license_number,
         driver_license_expiry: newClientForm.driver_license_expiry || null,
         driver_license_image_url: null,
-        date_of_birth: null,
+        date_of_birth: newClientForm.date_of_birth,
         notes: null,
         communication_preference: "email",
       });
       toast.success("Client created successfully");
       setState((prev) => ({ ...prev, client_id: newClient.id }));
       setShowNewClientForm(false);
-      setNewClientForm({ first_name: "", last_name: "", phone: "", email: "", country: "", driver_license_number: "", driver_license_expiry: "" });
+      setNewClientForm({ first_name: "", last_name: "", phone: "", email: "", country: "", date_of_birth: "", driver_license_number: "", driver_license_expiry: "" });
     } catch (error) {
       toast.error("Failed to create client");
     }
