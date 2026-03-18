@@ -1488,12 +1488,6 @@ export function InvoiceDetailsDialog({
                             Recalculate Tax ({taxRate}%)
                           </Button>
                         )}
-                        {!hasLineItems && invoice.discount_amount != null && invoice.discount_amount > 0 && (
-                          <div className="flex justify-between text-green-600">
-                            <span>Discount</span>
-                            <span>-{formatCurrency(invoice.discount_amount)}</span>
-                          </div>
-                        )}
                         {invoice.invoice_type === "damage" && invoice.deposit_applied != null && invoice.deposit_applied > 0 && (
                           <div className="flex justify-between text-green-600">
                             <span>Deposit Applied</span>
