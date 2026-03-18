@@ -296,7 +296,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Client Selection */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
