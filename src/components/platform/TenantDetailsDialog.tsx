@@ -215,7 +215,11 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
         toast.error("Please enter a valid number of trial days");
         return;
       }
-      payload.trial_ends_at = addDays(new Date(), days).toISOString();
+      const endDate = addDays(new Date(), days);
+      const year = endDate.getFullYear();
+      const month = String(endDate.getMonth() + 1).padStart(2, "0");
+      const day = String(endDate.getDate()).padStart(2, "0");
+      payload.trial_ends_at = `${year}-${month}-${day}T23:59:59`;
     }
 
     updateTenant.mutate(payload, { onSuccess: () => onOpenChange(false) });
