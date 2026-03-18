@@ -385,6 +385,12 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
                 onChange={(e) => setNewClientForm({ ...newClientForm, email: e.target.value })}
               />
               <Input
+                placeholder="Date of Birth *"
+                type="date"
+                value={newClientForm.date_of_birth}
+                onChange={(e) => setNewClientForm({ ...newClientForm, date_of_birth: e.target.value })}
+              />
+              <Input
                 placeholder="License Number (optional)"
                 value={newClientForm.driver_license_number}
                 onChange={(e) => setNewClientForm({ ...newClientForm, driver_license_number: e.target.value })}

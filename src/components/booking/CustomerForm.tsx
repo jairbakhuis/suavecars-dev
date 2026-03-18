@@ -299,8 +299,7 @@ export function CustomerForm({ onSubmit, defaultValues, children, minimumAge = n
               return (
                 <FormItem className="flex flex-col">
                   <FormLabel>
-                    {t("booking.customerForm.dateOfBirth", "Date of Birth")}
-                    {minimumAge && minimumAge > 0 ? " *" : ""}
+                    {t("booking.customerForm.dateOfBirth", "Date of Birth")} *
                   </FormLabel>
                   <Popover>
                     <PopoverTrigger asChild>

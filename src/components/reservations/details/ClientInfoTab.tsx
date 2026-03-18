@@ -204,7 +204,7 @@ export function ClientInfoTab({ client, reservation, onUpdate }: ClientInfoTabPr
           </div>
 
           <div className="space-y-2">
-            <Label>Date of Birth</Label>
+            <Label>Date of Birth *</Label>
             <Popover>
               <PopoverTrigger asChild>
                 <Button

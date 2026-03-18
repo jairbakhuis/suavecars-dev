@@ -334,7 +334,17 @@ const Clients = () => {
                 </div>
               </div>
                 <div className="space-y-2">
-                  <Label>{t("clients.licenseNumber")} *</Label>
+                  <Label>{t("clients.dateOfBirth", "Date of Birth")} *</Label>
+                  <Input
+                    type="date"
+                    value={form.date_of_birth}
+                    onChange={(e) =>
+                      setForm({ ...form, date_of_birth: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>{t("clients.licenseNumber")}</Label>
                   <Input
                     value={form.driver_license_number}
                     onChange={(e) =>
@@ -343,22 +353,12 @@ const Clients = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>{t("clients.licenseExpiry", "Driver's License Expiry Date")} *</Label>
+                  <Label>{t("clients.licenseExpiry", "Driver's License Expiry Date")}</Label>
                   <Input
                     type="date"
                     value={form.driver_license_expiry}
                     onChange={(e) =>
                       setForm({ ...form, driver_license_expiry: e.target.value })
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>{t("clients.dateOfBirth", "Date of Birth")}</Label>
-                  <Input
-                    type="date"
-                    value={form.date_of_birth}
-                    onChange={(e) =>
-                      setForm({ ...form, date_of_birth: e.target.value })
                     }
                   />
                 </div>
