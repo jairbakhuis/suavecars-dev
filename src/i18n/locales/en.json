@@ -66,7 +66,10 @@
     "ok": "OK",
     "free": "Free",
     "noChange": "No change",
-    "remove": "Remove"
+    "remove": "Remove",
+    "clear": "Clear",
+    "email": "Email",
+    "phone": "Phone"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -77,7 +80,13 @@
     "invoices": "Invoices",
     "damageReports": "Damage Reports",
     "settings": "Settings",
-    "website": "View Website"
+    "website": "View Website",
+    "adminMenu": "Admin menu",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "mainNavigation": "Main navigation",
+    "mobileMenu": "Mobile menu",
+    "openMenu": "Open menu"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -108,7 +117,13 @@
     "noUpcoming": "No upcoming reservations",
     "noCompleted": "No completed reservations",
     "income": "Income",
-    "costs": "Costs"
+    "costs": "Costs",
+    "allUpcoming": "All",
+    "noCostsRecorded": "No costs recorded",
+    "reservationsOverview": "Reservations overview",
+    "searchReservations": "Search by name, number, vehicle...",
+    "thisMonth": "This Month",
+    "thisWeek": "This Week"
   },
   "reservations": {
     "title": "Reservations",
@@ -211,7 +226,10 @@
     "transmissions": {
       "automatic": "Automatic",
       "manual": "Manual"
-    }
+    },
+    "noCategoriesConfigured": "No categories configured. Add them in Settings → Categories.",
+    "noOptionsConfigured": "No options configured. Add them in Settings → Configuration Options.",
+    "requiredFieldsMissing": "Please fill in all required fields (brand, model, category, transmission, fuel type, daily rate)"
   },
   "clients": {
     "title": "Clients",
@@ -801,7 +819,87 @@
       "easyBookingDesc": "Simple online booking process with instant confirmation.",
       "noHiddenFees": "No Hidden Fees",
       "noHiddenFeesDesc": "Transparent pricing with all costs clearly displayed upfront."
-    }
+    },
+    "addAddress": "Add Address",
+    "addressAndNumber": "Address + Number",
+    "addressCount": "address(es)",
+    "addressLabel": "Label (e.g. Airport Office)",
+    "addressOptionalPlaceholder": "Leave empty if customer provides it",
+    "askCustomerAddress": "Ask customer for address details",
+    "askCustomerAddressHint": "When enabled, customers will be asked to provide their address or hotel name during booking",
+    "baseCurrency": "Base Currency",
+    "businessAddress": "Business Address",
+    "businessAddressDescription": "Your business address will be shown in the footer of the client-facing website.",
+    "clickToUploadSignature": "Click to upload signature",
+    "closingTime": "Closing time",
+    "communication": "Communication",
+    "companySignature": "Company Signature",
+    "companySignatureDescription": "Upload your company/owner signature to include in contracts. Use a transparent PNG for best results.",
+    "cribNumber": "CRIB Number",
+    "cribPlaceholder": "e.g. 987654",
+    "customerProvides": "Customer provides",
+    "documentMode": "Document Mode",
+    "documentModeDescription": "Choose whether the invoice and contract are sent as one combined document or as separate attachments.",
+    "documentModeMergedHint": "Invoice and contract will be combined into a single PDF document.",
+    "documentModeSeparateHint": "Invoice and contract will be sent as separate PDF documents.",
+    "dualCurrency": "Dual Currency Display",
+    "dualCurrencyDescription": "Show a secondary currency alongside your base currency in the dashboard, invoices, and emails.",
+    "exchangeRates": "Exchange Rates",
+    "exchangeRatesDescription": "Set conversion rates from your base currency to other currencies.",
+    "fuelCharge": "Fuel Charge",
+    "fuelChargeDescription": "Set the price per 1/8 tank for fuel difference charges at vehicle return",
+    "fuelChargeExample": "Full → Half (4/8 difference) = {{amount}}",
+    "fuelChargeHint": "When a vehicle is returned with less fuel than at pickup, this amount is charged for each 1/8 tank difference.",
+    "fuelPriceInvalid": "Please enter a valid fuel price",
+    "fuelPricePerEighth": "Price per 1/8 tank",
+    "fullAddress": "Full address",
+    "googleReviewLink": "Google Review Link",
+    "googleReviewLinkDescription": "Add your Google Review link. Customers will receive this link in their return email and it will be displayed on your website.",
+    "googleReviewLinkHint": "You can find this link in your Google Business Profile under 'Ask for reviews'.",
+    "googleReviewUrl": "Google Review URL",
+    "gracePeriod": "Rental Grace Period",
+    "gracePeriodDescription": "Rental periods are calculated per 24 hours. Set a grace period to allow a buffer before charging an extra day.",
+    "gracePeriodHint": "Set to 0 for no grace period. Example: with a 2-hour grace period, a return up to 2 hours past the 24-hour mark won't be charged as an extra day.",
+    "gracePeriodHours": "Grace period (hours)",
+    "gracePeriodInvalid": "Please enter a valid grace period",
+    "hours": "Hours",
+    "kvkPlaceholder": "e.g. 12345678",
+    "licenseRequired": "Require driver's license",
+    "licenseRequiredHelper": "When enabled, license number and expiry date are mandatory for all bookings.",
+    "mergeDocuments": "Merge invoice & contract",
+    "minDays": "Minimum days",
+    "minReservationDays": "Minimum Reservation Days",
+    "minReservationDaysDescription": "Set the minimum number of rental days for online bookings.",
+    "minReservationDaysHint": "Customers on your website won't be able to book for fewer days. Admins can still create shorter reservations.",
+    "minReservationDaysInvalid": "Please enter 0 or more days",
+    "minimumAgeHelper": "Leave empty to disable age verification.",
+    "minimumAgeInvalid": "Please enter a valid age (16-99)",
+    "minimumAgePlaceholder": "e.g. 21",
+    "minimumDriverAge": "Minimum Driver Age",
+    "openingHoursHint": "Displayed on the website",
+    "openingHoursSaturday": "Saturday",
+    "openingHoursSunday": "Sunday",
+    "openingHoursWeekdays": "Mon - Fri",
+    "openingTime": "Opening time",
+    "operatingHoursHint": "Set operating hours for this location",
+    "paymentMethods": "Payment Methods",
+    "paymentMethodsDesc": "Configure which payment methods are available during pickup and return",
+    "payments": "Payments",
+    "registrationNumbers": "Registration Numbers",
+    "registrationNumbersDescription": "Your company registration numbers shown on invoices.",
+    "rentalRequirements": "Rental Requirements",
+    "rentalRequirementsDescription": "Set requirements for renting a vehicle",
+    "replaceSignature": "Replace Signature",
+    "secondaryCurrency": "Secondary Currency",
+    "selectCurrency": "Select currency",
+    "selfPickup": "Self Pickup",
+    "selfPickupAddresses": "Self Pickup Addresses",
+    "selfPickupHint": "Enable this if customers pick up from a set of predefined addresses",
+    "signatureFileHint": "PNG with transparent background. Max 2MB.",
+    "signatureHint": "This signature will appear on contracts",
+    "signatureRemoved": "Signature removed",
+    "signatureUploaded": "Signature uploaded successfully",
+    "stripeConnect": "Stripe Connect"
   },
   "public": {
     "heroTitle": "Find Your Perfect",
@@ -895,7 +993,14 @@
       "termsAndConditions": "Terms and Conditions",
       "termsConfirm": "and confirm that all information provided is accurate.",
       "confirmBookingBtn": "Confirm Booking",
-      "failedToCreate": "Failed to create booking. Please try again."
+      "failedToCreate": "Failed to create booking. Please try again.",
+      "locationDetails": "Address / Hotel Name",
+      "locationDetailsPlaceholder": "Enter your hotel name or address",
+      "locationDetailsRequired": "Please enter your address or hotel name for the selected pickup location.",
+      "minimumDaysRequired": "Minimum reservation is {{days}} days.",
+      "minimumRentalDuration": "Minimum rental duration is 4 hours.",
+      "payNow": "Pay Now",
+      "pickupTimeInPast": "The selected pickup date and time has already passed. Please choose a future time."
     },
     "confirmation": {
       "bookingConfirmed": "Booking Confirmed!",
@@ -918,7 +1023,9 @@
       "step2": "Bring your driver's license and ID to the pickup location",
       "step3": "Have a valid credit/debit card ready for the security deposit",
       "printConfirmation": "Print Confirmation",
-      "modifyOrCancel": "Modify or Cancel"
+      "modifyOrCancel": "Modify or Cancel",
+      "paymentSuccessful": "Payment Successful",
+      "returnLocation": "Return Location"
     },
     "manage": {
       "title": "Manage Your Reservation",
@@ -955,7 +1062,11 @@
       "title": "Rental Terms and Conditions",
       "subtitle": "Please read these terms carefully before making a reservation.",
       "unavailable": "Terms and conditions are currently unavailable. Please contact us for more information."
-    }
+    },
+    "heroEyebrow": "Premium Car Rental Experience",
+    "leaveReview": "Leave Us a Review",
+    "reviewDescription": "We value your feedback! Check out our reviews or share your experience with us.",
+    "reviewTitle": "What Our Customers Say"
   },
   "layout": {
     "vehicles": "Vehicles",
@@ -995,7 +1106,12 @@
       "time": "Time",
       "daysSelected": "{{count}} days selected",
       "differentReturnLocation": "Return to a different location",
-      "enterLocation": "Enter a location"
+      "enterLocation": "Enter a location",
+      "differentDropOff": "Different drop-off",
+      "minDaysError": "Minimum rental duration is {{count}} day(s)",
+      "minDaysNote": "Minimum rental: {{count}} days",
+      "sameAsPickup": "Same as pickup",
+      "sameDropOff": "Same drop-off"
     },
     "customerForm": {
       "firstName": "First Name",
@@ -1009,7 +1125,28 @@
       "firstNameMin": "First name must be at least 2 characters",
       "lastNameMin": "Last name must be at least 2 characters",
       "invalidEmail": "Please enter a valid email",
-      "invalidPhone": "Please enter a valid phone number"
+      "invalidPhone": "Please enter a valid phone number",
+      "biller": "Biller",
+      "billerAddress": "Biller Address",
+      "billerAddressPlaceholder": "Company address",
+      "billerEmail": "Biller Email",
+      "billerName": "Biller / Company Name",
+      "billerNamePlaceholder": "Company name",
+      "country": "Country",
+      "dateOfBirth": "Date of Birth",
+      "driverLicense": "Driver License",
+      "licenseExpiry": "Expiration Date",
+      "licenseImage": "License Photo",
+      "licenseNumber": "License Number",
+      "noCountryFound": "No country found.",
+      "personalInfo": "Personal Information",
+      "pickDate": "Pick a date",
+      "pickDateOfBirth": "Select your date of birth",
+      "sameAsDriver": "Same as driver",
+      "searchCountry": "Search country...",
+      "selectCountry": "Select country",
+      "separateBiller": "Separate biller",
+      "uploadLicense": "Upload a photo of your driver license"
     },
     "extras": {
       "noExtras": "No extras available at this time.",
@@ -1022,7 +1159,16 @@
       "dropoffFee": "Drop-off fee",
       "total": "Total",
       "securityDeposit": "Security deposit (refundable)",
-      "paymentNote": "Payment is due at pickup. We accept cash, debit, and credit cards."
+      "paymentNote": "Payment is due at pickup. We accept cash, debit, and credit cards.",
+      "rentalPeriodNote": "Rental periods are calculated per 24 hours. Any started 24-hour period is charged as a full rental day.",
+      "subtotal": "Subtotal",
+      "tax": "Tax"
+    },
+    "calendar": {
+      "noCarsAvailable": "No cars available"
+    },
+    "selfPickup": {
+      "selectAddress": "Select pickup address"
     }
   },
   "pickup": {
@@ -1385,7 +1531,18 @@
     "removeTitle": "Remove exception for {{name}}?",
     "removeDesc": "This customer will be charged the normal price for this extra on future bookings. This will not affect bookings that have already been confirmed.",
     "specialPricingApplied": "Special pricing applied",
-    "specialPricingSaving": "Special pricing applied for {{name}} — Saving {{amount}}"
+    "specialPricingSaving": "Special pricing applied for {{name}} — Saving {{amount}}",
+    "extraAddon": "Extra / Add-On",
+    "fuelAdded": "Fuel exception added",
+    "fuelCharges": "Fuel Charges",
+    "fuelException": "Fuel Exception",
+    "fuelFreeDesc": "Never charge this customer for any fuel difference, regardless of amount.",
+    "fuelFreePreview": "This customer will never be charged for fuel differences, regardless of how much fuel is missing at return.",
+    "fuelFreeTitle": "Fuel Waived",
+    "fuelToleranceDesc": "Allow up to X/8 fuel difference without charging. Only charge for excess beyond the tolerance.",
+    "fuelToleranceLabel": "Tolerance (1/8 increments)",
+    "fuelToleranceTitle": "Fuel Tolerance",
+    "targetType": "What to configure"
   },
   "risk": {
     "dismiss": "Dismiss risk flag",
@@ -1396,5 +1553,12 @@
     "mediumRisk": "Medium Risk",
     "highRisk": "High Risk",
     "messageWhatsApp": "Message on WhatsApp"
+  },
+  "whatsapp": {
+    "openChat": "Open Chat",
+    "selectReservation": "Select Reservation",
+    "sendContract": "Send Contract",
+    "sendInvoice": "Send Invoice",
+    "sendReservation": "Send Reservation"
   }
 }
