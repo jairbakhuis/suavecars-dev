@@ -197,21 +197,26 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
     zohoExportCurrency !== ((tenant as any).zoho_export_currency || "");
 
   const handleSave = () => {
-    updateTenant.mutate(
-      {
-        id: tenant.id,
-        name: name.trim(),
-        slug: slug.trim(),
-        custom_domain: customDomain.trim() || null,
-        billing_email: billingEmail.trim() || null,
-        billing_currency: billingCurrency as "USD" | "XCG",
-        subscription_status: subscriptionStatus as any,
-        analytics_enabled: analyticsEnabled,
-        integrations_enabled: integrationsEnabled,
-        zoho_export_currency: zohoExportCurrency || null,
-      },
-      { onSuccess: () => onOpenChange(false) }
-    );
+    const payload: any = {
+      id: tenant.id,
+      name: name.trim(),
+      slug: slug.trim(),
+      custom_domain: customDomain.trim() || null,
+      billing_email: billingEmail.trim() || null,
+      billing_currency: billingCurrency as "USD" | "XCG",
+      subscription_status: subscriptionStatus as any,
+      analytics_enabled: analyticsEnabled,
+      integrations_enabled: integrationsEnabled,
+      zoho_export_currency: zohoExportCurrency || null,
+    };
+
+    // When switching to trial, set trial_ends_at
+    if (subscriptionStatus === "trial" && tenant.subscription_status !== "trial") {
+      const days = parseInt(trialDays) || 14;
+      payload.trial_ends_at = addDays(new Date(), days).toISOString();
+    }
+
+    updateTenant.mutate(payload, { onSuccess: () => onOpenChange(false) });
   };
 
   const getStatusVariant = (status: string) => {
