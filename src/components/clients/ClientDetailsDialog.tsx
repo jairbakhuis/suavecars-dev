@@ -412,7 +412,7 @@ export function ClientDetailsDialog({
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label>Date of Birth</Label>
+                  <Label>Date of Birth *</Label>
                   <Input
                     type="date"
                     value={editData.date_of_birth}
