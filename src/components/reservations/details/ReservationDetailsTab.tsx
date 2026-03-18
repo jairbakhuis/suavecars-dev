@@ -1420,13 +1420,9 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                 <Button variant="outline" size="sm" onClick={() => setIsEditingDiscount(false)} disabled={isSavingDiscount}>
                   Cancel
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => handleSaveDiscount(false)} disabled={isSavingDiscount}>
+                <Button size="sm" onClick={handleConfirmDiscountSave} disabled={isSavingDiscount}>
                   {isSavingDiscount ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}
-                  Save
-                </Button>
-                <Button size="sm" onClick={() => handleSaveDiscount(true)} disabled={isSavingDiscount}>
-                  {isSavingDiscount ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Mail className="mr-1 h-4 w-4" />}
-                  Save & Send Email
+                  Save Discount
                 </Button>
               </div>
             </div>
