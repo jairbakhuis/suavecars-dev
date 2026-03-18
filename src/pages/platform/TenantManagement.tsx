@@ -218,6 +218,7 @@ export default function TenantManagement() {
                       <Select
                         value={t.subscription_status}
                         onValueChange={(val) => handleStatusChange(t.id, t.name, val as SubscriptionStatus)}
+                        key={`status-${t.id}-${t.subscription_status}`}
                       >
                         <SelectTrigger className="h-8 w-28 text-xs">
                           <SelectValue>
