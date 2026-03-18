@@ -309,7 +309,6 @@ export default function TenantManagement() {
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
                     </td>
-                    </td>
                     <td className="p-4">
                       {(() => {
                         const agreement = agreementMap.get(t.id);
