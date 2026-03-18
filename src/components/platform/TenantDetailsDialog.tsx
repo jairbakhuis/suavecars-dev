@@ -339,8 +339,9 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
             <div className="space-y-1.5">
               <Label>Subscription Status</Label>
               <Select value={subscriptionStatus} onValueChange={(val) => {
-                if (val === "trial" && subscriptionStatus !== "trial") {
+                if (val === "trial") {
                   setTrialDaysPromptOpen(true);
+                  setSubscriptionStatus(val);
                 } else {
                   setTrialDaysPromptOpen(false);
                   setSubscriptionStatus(val);
