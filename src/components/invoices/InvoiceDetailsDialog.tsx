@@ -170,8 +170,7 @@ export function InvoiceDetailsDialog({
     }
   }, [invoice]);
 
-  // Calculate remaining balance
-  const remainingBalance = invoice ? getInvoiceBalance(invoice) : 0;
+  // Track recorded payments from DB; displayed totals are recalculated below.
   const amountPaid = invoice?.amount_paid || 0;
 
   if (!invoiceId) return null;
@@ -237,6 +236,64 @@ export function InvoiceDetailsDialog({
   const invoiceDropoffFee = reservation?.return_location?.dropoff_fee || 0;
   const invoicePickupLocName = reservation?.pickup_location?.name || undefined;
   const invoiceDropoffLocName = reservation?.return_location?.name || undefined;
+  const roundCurrency = (value: number) => Math.round(value * 100) / 100;
+
+  const amountBreakdown = invoice.invoice_type === "settlement"
+    ? null
+    : (() => {
+        const showInclBreakdown = ratesIncludeTax && taxRate > 0;
+        let extrasTotal = 0;
+        for (const re of reservationExtras as any[]) {
+          let itemTotal = re.total_price || 0;
+          if (showInclBreakdown && itemTotal > 0) {
+            itemTotal = roundCurrency(itemTotal / (1 + taxRate / 100));
+          }
+          extrasTotal += itemTotal;
+        }
+
+        let feesTotal = 0;
+        if (invoicePickupFee > 0) {
+          feesTotal += showInclBreakdown
+            ? roundCurrency(invoicePickupFee / (1 + taxRate / 100))
+            : invoicePickupFee;
+        }
+        if (invoiceDropoffFee > 0) {
+          feesTotal += showInclBreakdown
+            ? roundCurrency(invoiceDropoffFee / (1 + taxRate / 100))
+            : invoiceDropoffFee;
+        }
+
+        const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
+        const invoiceRentalDays = reservation
+          ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
+          : 0;
+        let rentalAmount = (reservation?.daily_rate || 0) * invoiceRentalDays;
+        if (showInclBreakdown && rentalAmount > 0) {
+          rentalAmount = roundCurrency(rentalAmount / (1 + taxRate / 100));
+        }
+
+        const discountAmount = invoice.discount_amount || 0;
+        const subtotalAfterDiscount = roundCurrency(rentalAmount + extrasTotal + feesTotal - discountAmount);
+        const displayTax = taxRate > 0 ? roundCurrency(subtotalAfterDiscount * (taxRate / 100)) : 0;
+        const displayTotal = showInclBreakdown || taxRate > 0
+          ? roundCurrency(subtotalAfterDiscount + displayTax)
+          : subtotalAfterDiscount;
+
+        return {
+          subtotalAfterDiscount,
+          displayTax,
+          displayTotal,
+        };
+      })();
+
+  const effectiveInvoiceTotal = invoice.invoice_type === "settlement"
+    ? roundCurrency(invoice.total_amount || 0)
+    : amountBreakdown?.displayTotal ?? roundCurrency(
+        invoice.total_amount > 0
+          ? invoice.total_amount
+          : invoice.subtotal + (invoice.tax_amount || 0) - (invoice.discount_amount || 0)
+      );
+  const remainingBalance = Math.max(0, roundCurrency(effectiveInvoiceTotal - amountPaid));
 
   const buildPdfData = () => ({
     invoice,
@@ -274,57 +331,50 @@ export function InvoiceDetailsDialog({
   };
 
   const startRecordingPayment = () => {
-    setPaymentAmount(remainingBalance); // Default to remaining balance
+    setPaymentAmount(remainingBalance);
     setPaymentMethod("");
     setIsRecordingPayment(true);
   };
 
   const handleSavePayment = async () => {
-    // If changing to paid, require a paid date choice
     if (paymentStatus === "paid" && !editingPaidDate && !paidDatePickerOpen) {
       setPaidDatePickerOpen(true);
       return;
     }
 
-    // If partial, validate amount_paid > 0 and < total
     if (paymentStatus === "partial" && amountPaid <= 0) {
       toast.error("Please record a payment first before marking as partially paid");
       return;
     }
-    
-    // If changing FROM paid to non-paid, confirm clearing paid_date
+
     if (invoice.payment_status === "paid" && paymentStatus !== "paid" && invoice.paid_date) {
       if (!confirm("This will also clear the recorded paid date. Continue?")) return;
     }
-    
-    try {
-      // Compute effective total (guard against total_amount being 0 while subtotal exists)
-      const effectiveTotal = invoice.total_amount > 0 
-        ? invoice.total_amount 
-        : (invoice.subtotal + (invoice.tax_amount || 0) - (invoice.discount_amount || 0));
 
-      // Smart amount_paid based on status
+    try {
+      const effectiveTotal = effectiveInvoiceTotal;
       let newAmountPaid: number | undefined;
       if (paymentStatus === "paid") {
         newAmountPaid = effectiveTotal;
       } else if (paymentStatus === "pending") {
         newAmountPaid = 0;
       }
-      // partial / overdue / refunded: keep existing amount_paid
 
-      // Also fix total_amount if it was 0
-      const totalFix = invoice.total_amount <= 0 && effectiveTotal > 0 ? { total_amount: effectiveTotal } : {};
+      const totalFix = Math.abs((invoice.total_amount || 0) - effectiveTotal) > 0.01
+        ? { total_amount: effectiveTotal }
+        : {};
 
       const updatePayload: any = {
         id: invoice.id,
         payment_status: paymentStatus,
         payment_method: paymentMethod || null,
         paid_at: paymentStatus === "paid" ? new Date().toISOString() : null,
-        paid_date: paymentStatus === "paid" 
+        paid_date: paymentStatus === "paid"
           ? (editingPaidDate ? editingPaidDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0])
           : paymentStatus === "pending" ? null : undefined,
         ...totalFix,
       };
+
       if (newAmountPaid !== undefined) {
         updatePayload.amount_paid = newAmountPaid;
       }
@@ -334,7 +384,6 @@ export function InvoiceDetailsDialog({
       setIsEditing(false);
       setPaidDatePickerOpen(false);
 
-      // Auto re-sync to Zoho if previously synced
       if (invoice.zoho_invoice_id) {
         toast.info("Syncing payment update to Zoho...");
         syncToZoho.mutateAsync(invoice.id).catch(() => {});
@@ -350,13 +399,13 @@ export function InvoiceDetailsDialog({
       return;
     }
 
-    // Cap at remaining balance
     const cappedAmount = Math.min(paymentAmount, remainingBalance);
 
     try {
+      const effectiveTotal = effectiveInvoiceTotal;
       const newAmountPaid = amountPaid + cappedAmount;
-      const newRemainingBalance = invoice.total_amount - newAmountPaid;
-      
+      const newRemainingBalance = effectiveTotal - newAmountPaid;
+
       let newStatus: PaymentStatus;
       if (newRemainingBalance <= 0.01) {
         newStatus = "paid";
@@ -369,17 +418,17 @@ export function InvoiceDetailsDialog({
       await updateInvoice.mutateAsync({
         id: invoice.id,
         amount_paid: newAmountPaid,
+        total_amount: Math.abs((invoice.total_amount || 0) - effectiveTotal) > 0.01 ? effectiveTotal : invoice.total_amount,
         payment_status: newStatus,
         payment_method: method,
         paid_at: newStatus === "paid" ? new Date().toISOString() : null,
         paid_date: newStatus === "paid" ? new Date().toISOString().split("T")[0] : undefined,
       });
-      
+
       toast.success(`Payment of ${formatSimple(cappedAmount)} recorded`);
       setIsRecordingPayment(false);
       setPaymentAmount(0);
 
-      // Auto re-sync to Zoho if previously synced
       if (invoice.zoho_invoice_id) {
         toast.info("Syncing payment update to Zoho...");
         syncToZoho.mutateAsync(invoice.id).catch(() => {});
@@ -393,7 +442,8 @@ export function InvoiceDetailsDialog({
     try {
       await updateInvoice.mutateAsync({
         id: invoice.id,
-        amount_paid: invoice.total_amount,
+        amount_paid: effectiveInvoiceTotal,
+        total_amount: Math.abs((invoice.total_amount || 0) - effectiveInvoiceTotal) > 0.01 ? effectiveInvoiceTotal : invoice.total_amount,
         payment_status: "paid",
         payment_method: method,
         paid_at: new Date().toISOString(),
@@ -401,7 +451,6 @@ export function InvoiceDetailsDialog({
       });
       toast.success("Full payment recorded");
 
-      // Auto re-sync to Zoho if previously synced
       if (invoice.zoho_invoice_id) {
         toast.info("Syncing payment update to Zoho...");
         syncToZoho.mutateAsync(invoice.id).catch(() => {});
@@ -1075,7 +1124,7 @@ export function InvoiceDetailsDialog({
                     <div className="rounded-lg border border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30 p-3">
                       <p className="text-sm text-emerald-700 dark:text-emerald-400">
                         <Check className="h-4 w-4 inline mr-1" />
-                        Amount paid will be set to <strong>{formatCurrency(invoice.total_amount > 0 ? invoice.total_amount : (invoice.subtotal + (invoice.tax_amount || 0) - (invoice.discount_amount || 0)))}</strong> (full invoice total)
+                        Amount paid will be set to <strong>{formatCurrency(effectiveInvoiceTotal)}</strong> (full invoice total)
                       </p>
                     </div>
                   )}
