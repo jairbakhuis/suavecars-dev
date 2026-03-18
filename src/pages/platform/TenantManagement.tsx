@@ -407,10 +407,16 @@ export default function TenantManagement() {
                 }
 
                 if (trialTarget) {
+                  const endDate = addDays(new Date(), days);
+                  const year = endDate.getFullYear();
+                  const month = String(endDate.getMonth() + 1).padStart(2, "0");
+                  const day = String(endDate.getDate()).padStart(2, "0");
+                  const trialEndsAt = `${year}-${month}-${day}T23:59:59`;
+                  
                   updateTenant.mutate({
                     id: trialTarget.id,
                     subscription_status: "trial",
-                    trial_ends_at: addDays(new Date(), days).toISOString(),
+                    trial_ends_at: trialEndsAt,
                   });
                 }
 
