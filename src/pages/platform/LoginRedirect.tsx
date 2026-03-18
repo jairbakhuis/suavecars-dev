@@ -35,6 +35,8 @@ export default function LoginRedirect() {
   const [resolvedTenantId, setResolvedTenantId] = useState<string | null>(null);
   const [resolvedTenantName, setResolvedTenantName] = useState<string>("");
   const [resolvedSlug, setResolvedSlug] = useState<string | null>(null);
+  const [tenantOptions, setTenantOptions] = useState<{ id: string; slug: string; name: string }[]>([]);
+  const [showTenantPicker, setShowTenantPicker] = useState(false);
   const [showAgreement, setShowAgreement] = useState(false);
 
   const [showCompanySetup, setShowCompanySetup] = useState(false);
@@ -66,7 +68,7 @@ export default function LoginRedirect() {
       return;
     }
 
-    if (tenantMemberships.length > 0) {
+    if (tenantMemberships.length === 1) {
       setResolving(true);
       const tenantId = tenantMemberships[0].tenant_id;
       supabase
@@ -79,7 +81,25 @@ export default function LoginRedirect() {
             setResolvedTenantId(tenantId);
             setResolvedSlug(data.slug);
             setResolvedTenantName(data.name || "");
-            // Agreement check happens via useMyAgreement hook
+          } else if (isSuperAdmin) {
+            navigate("/admin", { replace: true });
+          }
+          setResolving(false);
+        });
+      return;
+    }
+
+    if (tenantMemberships.length > 1) {
+      setResolving(true);
+      const tenantIds = tenantMemberships.map((m) => m.tenant_id);
+      supabase
+        .from("tenants")
+        .select("id, slug, name")
+        .in("id", tenantIds)
+        .then(({ data }) => {
+          if (data && data.length > 0) {
+            setTenantOptions(data.map((t) => ({ id: t.id, slug: t.slug, name: t.name })));
+            setShowTenantPicker(true);
           } else if (isSuperAdmin) {
             navigate("/admin", { replace: true });
           }
@@ -174,6 +194,55 @@ export default function LoginRedirect() {
         businessName={resolvedTenantName}
         onSigned={() => navigate(`/${resolvedSlug}/admin`, { replace: true })}
       />
+    );
+  }
+
+  if (showTenantPicker) {
+    const handlePickTenant = (tenant: { id: string; slug: string; name: string }) => {
+      setShowTenantPicker(false);
+      setResolvedTenantId(tenant.id);
+      setResolvedSlug(tenant.slug);
+      setResolvedTenantName(tenant.name);
+    };
+
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center space-y-4">
+            <div className="flex justify-center">
+              <img src={suavecarLogo} alt="SuaveCars" className="h-14 w-auto" />
+            </div>
+            <div className="space-y-2">
+              <CardTitle className="text-2xl">Select Workspace</CardTitle>
+              <CardDescription>You have access to multiple workspaces. Choose one to continue.</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {tenantOptions.map((tenant) => (
+              <Button
+                key={tenant.id}
+                variant="outline"
+                className="w-full justify-start h-14 text-left"
+                onClick={() => handlePickTenant(tenant)}
+              >
+                <div className="flex flex-col items-start">
+                  <span className="font-medium">{tenant.name}</span>
+                  <span className="text-xs text-muted-foreground">/{tenant.slug}</span>
+                </div>
+              </Button>
+            ))}
+            {isSuperAdmin && (
+              <Button
+                variant="ghost"
+                className="w-full mt-4 text-muted-foreground"
+                onClick={() => navigate("/admin", { replace: true })}
+              >
+                Go to Platform Admin
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 
