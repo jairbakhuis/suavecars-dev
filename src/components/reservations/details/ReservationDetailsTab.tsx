@@ -475,16 +475,25 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     }, 0);
   };
 
+  const handleConfirmDiscountSave = () => {
+    const newDiscountAmount = calculateNewDiscountAmount();
+    const activeRows = discountRows.filter(r => r.value > 0);
+    const discountLabel = activeRows.length > 0
+      ? activeRows.map(r => 
+          `${r.type === "percentage" ? `${r.value}%` : `$${r.value}`} off ${r.target}${r.label ? ` - ${r.label}` : ""}`
+        ).join("; ")
+      : null;
+    setPendingDiscountAmount(newDiscountAmount);
+    setPendingDiscountLabel(discountLabel);
+    setShowDiscountConfirm(true);
+  };
+
   const handleSaveDiscount = async (sendEmail: boolean) => {
     setIsSavingDiscount(true);
+    setShowDiscountConfirm(false);
     try {
-      const newDiscountAmount = calculateNewDiscountAmount();
-      const activeRows = discountRows.filter(r => r.value > 0);
-      const discountLabel = activeRows.length > 0
-        ? activeRows.map(r => 
-            `${r.type === "percentage" ? `${r.value}%` : `$${r.value}`} off ${r.target}${r.label ? ` - ${r.label}` : ""}`
-          ).join("; ")
-        : null;
+      const newDiscountAmount = pendingDiscountAmount;
+      const discountLabel = pendingDiscountLabel;
 
       const newSubtotal = subtotalBeforeDiscount - newDiscountAmount;
       const newTaxResult = calculateTax(newSubtotal, taxRate, ratesIncludeTax);
