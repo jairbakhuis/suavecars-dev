@@ -35,7 +35,7 @@ import { useTranslation } from "react-i18next";
 import { countries } from "@/lib/countries";
 import { validateMinimumAge } from "@/lib/age-utils";
 
-function createCustomerSchema(minimumAge: number | null) {
+function createCustomerSchema(minimumAge: number | null, licenseRequired: boolean = true) {
   return z.object({
     firstName: z.string().min(2, "booking.customerForm.firstNameMin"),
     lastName: z.string().min(2, "booking.customerForm.lastNameMin"),
@@ -46,8 +46,12 @@ function createCustomerSchema(minimumAge: number | null) {
     country: z.string().optional(),
     notes: z.string().optional(),
     communicationPreference: z.enum(["email", "whatsapp", "both"]).default("email"),
-    driverLicenseNumber: z.string().min(1, "booking.customerForm.licenseNumberRequired"),
-    driverLicenseExpiry: z.date({ required_error: "booking.customerForm.licenseExpiryRequired" }),
+    driverLicenseNumber: licenseRequired
+      ? z.string().min(1, "booking.customerForm.licenseNumberRequired")
+      : z.string().optional(),
+    driverLicenseExpiry: licenseRequired
+      ? z.date({ required_error: "booking.customerForm.licenseExpiryRequired" })
+      : z.date().optional().nullable(),
     dateOfBirth: z.date({ required_error: "Date of birth is required" }),
   }).refine((data) => {
     if (minimumAge && minimumAge > 0 && data.dateOfBirth) {
@@ -82,15 +86,16 @@ interface CustomerFormProps {
   defaultValues?: Partial<CustomerFormData>;
   children?: React.ReactNode;
   minimumAge?: number | null;
+  licenseRequired?: boolean;
 }
 
-export function CustomerForm({ onSubmit, defaultValues, children, minimumAge = null }: CustomerFormProps) {
+export function CustomerForm({ onSubmit, defaultValues, children, minimumAge = null, licenseRequired = true }: CustomerFormProps) {
   const { t } = useTranslation();
   const [licenseImage, setLicenseImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [countryOpen, setCountryOpen] = useState(false);
 
-  const schema = createCustomerSchema(minimumAge ?? null);
+  const schema = createCustomerSchema(minimumAge ?? null, licenseRequired);
   type FormValues = z.infer<typeof schema>;
 
   const form = useForm<FormValues>({
@@ -355,7 +360,7 @@ export function CustomerForm({ onSubmit, defaultValues, children, minimumAge = n
               name="driverLicenseNumber"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("booking.customerForm.licenseNumber", "License Number")} *</FormLabel>
+                  <FormLabel>{t("booking.customerForm.licenseNumber", "License Number")} {licenseRequired ? "*" : ""}</FormLabel>
                   <FormControl>
                     <Input placeholder="e.g. 1234567890" {...field} />
                   </FormControl>
@@ -369,7 +374,7 @@ export function CustomerForm({ onSubmit, defaultValues, children, minimumAge = n
               name="driverLicenseExpiry"
               render={({ field }) => (
                 <FormItem className="flex flex-col">
-                  <FormLabel>{t("booking.customerForm.licenseExpiry", "Expiration Date")} *</FormLabel>
+                  <FormLabel>{t("booking.customerForm.licenseExpiry", "Expiration Date")} {licenseRequired ? "*" : ""}</FormLabel>
                   <Popover>
                     <PopoverTrigger asChild>
                       <FormControl>

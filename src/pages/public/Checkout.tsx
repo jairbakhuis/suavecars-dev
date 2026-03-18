@@ -92,6 +92,7 @@ export default function Checkout() {
   const { data: isAvailable } = useVehicleAvailability(vehicleId || undefined, pickupDate, returnDate);
   const { data: settings = [] } = useBusinessSettings();
   const minimumAge = parseInt(settings.find((s) => s.key === "minimum_age")?.value || "0") || null;
+  const licenseRequired = settings.find((s) => s.key === "license_required")?.value === "true";
   const [isPayNowLoading, setIsPayNowLoading] = useState(false);
 
   const depositEnabled = settings.find((s) => s.key === "deposit_enabled")?.value === "true";
@@ -651,6 +652,7 @@ export default function Checkout() {
                     onSubmit={handleCustomerSubmit}
                     defaultValues={customerData || undefined}
                     minimumAge={minimumAge}
+                    licenseRequired={licenseRequired}
                   >
                     {/* Biller section inside the customer form */}
                     <div className="space-y-3 border rounded-lg p-4">

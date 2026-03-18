@@ -255,9 +255,15 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
     return breakdown.some((b) => b.multiplier !== 1);
   };
 
+  const licenseRequired = settings.find(s => s.key === "license_required")?.value === "true";
+
   const handleCreateClient = async () => {
     if (!newClientForm.first_name || !newClientForm.last_name || !newClientForm.phone || !newClientForm.date_of_birth) {
       toast.error("Please fill in first name, last name, phone, and date of birth");
+      return;
+    }
+    if (licenseRequired && (!newClientForm.driver_license_number || !newClientForm.driver_license_expiry)) {
+      toast.error("Please fill in driver's license number and expiry date");
       return;
     }
 
@@ -391,12 +397,12 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
                 onChange={(e) => setNewClientForm({ ...newClientForm, date_of_birth: e.target.value })}
               />
               <Input
-                placeholder="License Number (optional)"
+                placeholder={licenseRequired ? "License Number *" : "License Number (optional)"}
                 value={newClientForm.driver_license_number}
                 onChange={(e) => setNewClientForm({ ...newClientForm, driver_license_number: e.target.value })}
               />
               <Input
-                placeholder="License Expiry (optional)"
+                placeholder={licenseRequired ? "License Expiry *" : "License Expiry (optional)"}
                 type="date"
                 value={newClientForm.driver_license_expiry}
                 onChange={(e) => setNewClientForm({ ...newClientForm, driver_license_expiry: e.target.value })}
