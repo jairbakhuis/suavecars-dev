@@ -592,6 +592,45 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
         </SheetContent>
       </Sheet>
     </Dialog>
+
+    {/* Trial Days Prompt */}
+    <AlertDialog open={trialDaysPromptOpen} onOpenChange={setTrialDaysPromptOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Set Trial Duration</AlertDialogTitle>
+          <AlertDialogDescription>
+            How many days should this trial last? After these days expire, the tenant will be automatically blocked.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <div className="py-4">
+          <Label htmlFor="trial-days">Number of days</Label>
+          <Input
+            id="trial-days"
+            type="number"
+            min="1"
+            max="365"
+            value={trialDays}
+            onChange={(e) => setTrialDays(e.target.value)}
+            className="mt-1.5"
+          />
+        </div>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={() => {
+            const days = parseInt(trialDays);
+            if (!days || days < 1) {
+              toast.error("Please enter a valid number of days");
+              return;
+            }
+            setSubscriptionStatus("trial");
+            setTrialDaysPromptOpen(false);
+          }}>
+            Set Trial
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }
 
