@@ -2141,6 +2141,53 @@ serve(async (req) => {
       logoBase64,
     };
 
+    // ── GENERATE-ONLY MODE: return PDF(s) without sending email ──
+    if (generateOnly) {
+      console.log("generateOnly mode — generating only the requested document");
+
+      if (documentType === "invoice") {
+        const invoiceBase64 = generateInvoicePDF(invoicePdfData);
+        return new Response(
+          JSON.stringify({ success: true, pdfs: [{ filename: `Invoice-${invoice?.invoice_number || reservation.reservation_number}.pdf`, content: invoiceBase64 }] }),
+          { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+        );
+      }
+      if (documentType === "contract") {
+        const contractBase64 = await generateContractPDF(contractPdfData);
+        return new Response(
+          JSON.stringify({ success: true, pdfs: [{ filename: `Contract-${contract.contract_number}.pdf`, content: contractBase64 }] }),
+          { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+        );
+      }
+      if (documentType === "merged") {
+        const mergedBase64 = await generateMergedPDF(invoicePdfData, contractPdfData);
+        return new Response(
+          JSON.stringify({ success: true, pdfs: [{ filename: `Rental-Package-${reservation.reservation_number}.pdf`, content: mergedBase64 }] }),
+          { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+        );
+      }
+
+      // Default: generate based on document mode setting
+      if (isMergedMode) {
+        const mergedBase64 = await generateMergedPDF(invoicePdfData, contractPdfData);
+        return new Response(
+          JSON.stringify({ success: true, pdfs: [{ filename: `Rental-Package-${reservation.reservation_number}.pdf`, content: mergedBase64 }] }),
+          { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+        );
+      } else {
+        const invoiceBase64 = generateInvoicePDF(invoicePdfData);
+        const contractBase64 = await generateContractPDF(contractPdfData);
+        return new Response(
+          JSON.stringify({ success: true, pdfs: [
+            { filename: `Invoice-${invoice?.invoice_number || reservation.reservation_number}.pdf`, content: invoiceBase64 },
+            { filename: `Contract-${contract.contract_number}.pdf`, content: contractBase64 },
+          ] }),
+          { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+        );
+      }
+    }
+
+    // ── EMAIL MODE: generate attachments and send ──
     let attachments: Array<{ filename: string; content: string }>;
 
     if (isMergedMode) {
@@ -2168,40 +2215,6 @@ serve(async (req) => {
         },
       ];
       console.log("Invoice and Contract PDFs generated successfully");
-    }
-
-    // ── GENERATE-ONLY MODE: return PDF(s) without sending email ──
-    if (generateOnly) {
-      console.log("generateOnly mode — returning PDF(s) without sending email");
-
-      // For specific document types, generate only that document
-      if (documentType === "invoice") {
-        const invoiceBase64 = generateInvoicePDF(invoicePdfData);
-        return new Response(
-          JSON.stringify({ success: true, pdfs: [{ filename: `Invoice-${invoice?.invoice_number || reservation.reservation_number}.pdf`, content: invoiceBase64 }] }),
-          { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
-        );
-      }
-      if (documentType === "contract") {
-        const contractBase64 = await generateContractPDF(contractPdfData);
-        return new Response(
-          JSON.stringify({ success: true, pdfs: [{ filename: `Contract-${contract.contract_number}.pdf`, content: contractBase64 }] }),
-          { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
-        );
-      }
-      if (documentType === "merged") {
-        const mergedBase64 = await generateMergedPDF(invoicePdfData, contractPdfData);
-        return new Response(
-          JSON.stringify({ success: true, pdfs: [{ filename: `Rental-Package-${reservation.reservation_number}.pdf`, content: mergedBase64 }] }),
-          { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
-        );
-      }
-
-      // Default: return whatever mode dictates
-      return new Response(
-        JSON.stringify({ success: true, pdfs: attachments }),
-        { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
-      );
     }
 
     // Build email HTML
