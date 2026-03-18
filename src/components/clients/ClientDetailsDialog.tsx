@@ -243,6 +243,10 @@ export function ClientDetailsDialog({
       toast.error("First name, last name and phone are required");
       return;
     }
+    if (!editData.date_of_birth) {
+      toast.error("Date of birth is required");
+      return;
+    }
     try {
       const payload: Record<string, unknown> = {
         id: client.id,
@@ -255,7 +259,7 @@ export function ClientDetailsDialog({
         country: editData.country?.trim() || null,
         driver_license_number: editData.driver_license_number?.trim() || null,
         driver_license_expiry: editData.driver_license_expiry || null,
-        date_of_birth: editData.date_of_birth || null,
+        date_of_birth: editData.date_of_birth,
         notes: editData.notes?.trim() || null,
       };
       await updateClient.mutateAsync(payload as any);
@@ -265,7 +269,7 @@ export function ClientDetailsDialog({
       const msg = error?.message || error?.toString() || "Unknown error";
       console.error("Client update error:", error);
       if (msg.includes("unique") || msg.includes("duplicate")) {
-        toast.error("A client with this email already exists");
+        toast.error("A client with this name and date of birth already exists");
       } else {
         toast.error(`Failed to update client: ${msg}`);
       }
