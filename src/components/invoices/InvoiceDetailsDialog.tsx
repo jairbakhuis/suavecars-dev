@@ -1386,7 +1386,7 @@ export function InvoiceDetailsDialog({
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {(() => {
+                {(() => {
                     const showInclBreakdown = ratesIncludeTax && taxRate > 0;
                     const displaySubtotal = invoice.subtotal;
                     const displayTax = invoice.tax_amount || 0;
@@ -1421,8 +1421,19 @@ export function InvoiceDetailsDialog({
                       lineItems.push({ label: `Drop-off fee${invoiceDropoffLocName ? ` (${invoiceDropoffLocName})` : ""}`, amount: fee });
                     }
 
-                    // Vehicle rental = subtotal minus extras and fees
-                    const rentalAmount = Math.max(0, displaySubtotal - extrasTotal - feesTotal);
+                    // Vehicle rental: calculate from reservation daily_rate × days (consistent with reservation details view)
+                    const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
+                    const invoiceRentalDays = reservation
+                      ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
+                      : 0;
+                    const dailyRate = reservation?.daily_rate || 0;
+                    let rentalAmount = dailyRate * invoiceRentalDays;
+                    if (showInclBreakdown && rentalAmount > 0) {
+                      rentalAmount = Math.round((rentalAmount / (1 + taxRate / 100)) * 100) / 100;
+                    }
+                    const rentalLabel = reservation
+                      ? `Vehicle rental (${invoiceRentalDays} day${invoiceRentalDays !== 1 ? "s" : ""} × ${formatCurrency(dailyRate)}/day)`
+                      : "Vehicle rental";
 
                     // Only show line items if there are extras/fees to break down
                     const hasLineItems = lineItems.length > 0;
@@ -1432,7 +1443,7 @@ export function InvoiceDetailsDialog({
                         {hasLineItems && (
                           <>
                             <div className="flex justify-between">
-                              <span className="text-muted-foreground">Vehicle rental</span>
+                              <span className="text-muted-foreground">{rentalLabel}</span>
                               <span>{formatCurrency(rentalAmount)}</span>
                             </div>
                             {lineItems.map((item, idx) => (
