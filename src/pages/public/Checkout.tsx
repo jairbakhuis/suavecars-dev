@@ -227,13 +227,18 @@ export default function Checkout() {
 
     let clientId: string | null = null;
 
-    // Look up existing client by email within the same tenant using secure RPC
-    if (customerData.email && tenantId) {
+    // Look up existing client by name + DOB within the same tenant using secure RPC
+    if (customerData.firstName && customerData.lastName && customerData.dateOfBirth && tenantId) {
+      const dobStr = customerData.dateOfBirth instanceof Date 
+        ? customerData.dateOfBirth.toISOString().split("T")[0] 
+        : customerData.dateOfBirth;
       const { data: existingId, error: findClientError } = await supabase
         .rpc("lookup_client_id", {
-          _email: customerData.email,
+          _first_name: customerData.firstName,
+          _last_name: customerData.lastName,
+          _date_of_birth: dobStr,
           _tenant_id: tenantId,
-        });
+        } as any);
 
       if (findClientError) {
         console.warn("Client lookup failed (will create new client):", findClientError);

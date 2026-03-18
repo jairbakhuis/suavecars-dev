@@ -83,19 +83,20 @@ const Clients = () => {
   });
 
   const handleSubmit = async () => {
-    if (!form.first_name || !form.last_name || !form.phone || !form.driver_license_number || !form.driver_license_expiry) {
-      toast.error(t("messages.saveFailed"));
+    if (!form.first_name || !form.last_name || !form.phone || !form.date_of_birth) {
+      toast.error("First name, last name, phone and date of birth are required");
       return;
     }
 
     try {
       await createClient.mutateAsync({
         ...form,
+        email: form.email?.trim() || null,
         id_type: null,
         id_number: null,
         driver_license_expiry: form.driver_license_expiry || null,
         driver_license_image_url: null,
-        date_of_birth: form.date_of_birth || null,
+        date_of_birth: form.date_of_birth,
         communication_preference: "email",
       });
       toast.success(t("messages.saveSuccess"));
@@ -333,7 +334,17 @@ const Clients = () => {
                 </div>
               </div>
                 <div className="space-y-2">
-                  <Label>{t("clients.licenseNumber")} *</Label>
+                  <Label>{t("clients.dateOfBirth", "Date of Birth")} *</Label>
+                  <Input
+                    type="date"
+                    value={form.date_of_birth}
+                    onChange={(e) =>
+                      setForm({ ...form, date_of_birth: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>{t("clients.licenseNumber")}</Label>
                   <Input
                     value={form.driver_license_number}
                     onChange={(e) =>
@@ -342,22 +353,12 @@ const Clients = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>{t("clients.licenseExpiry", "Driver's License Expiry Date")} *</Label>
+                  <Label>{t("clients.licenseExpiry", "Driver's License Expiry Date")}</Label>
                   <Input
                     type="date"
                     value={form.driver_license_expiry}
                     onChange={(e) =>
                       setForm({ ...form, driver_license_expiry: e.target.value })
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>{t("clients.dateOfBirth", "Date of Birth")}</Label>
-                  <Input
-                    type="date"
-                    value={form.date_of_birth}
-                    onChange={(e) =>
-                      setForm({ ...form, date_of_birth: e.target.value })
                     }
                   />
                 </div>

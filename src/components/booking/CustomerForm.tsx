@@ -48,9 +48,7 @@ function createCustomerSchema(minimumAge: number | null) {
     communicationPreference: z.enum(["email", "whatsapp", "both"]).default("email"),
     driverLicenseNumber: z.string().min(1, "booking.customerForm.licenseNumberRequired"),
     driverLicenseExpiry: z.date({ required_error: "booking.customerForm.licenseExpiryRequired" }),
-    dateOfBirth: minimumAge && minimumAge > 0
-      ? z.date({ required_error: "Date of birth is required" })
-      : z.date().optional().nullable(),
+    dateOfBirth: z.date({ required_error: "Date of birth is required" }),
   }).refine((data) => {
     if (minimumAge && minimumAge > 0 && data.dateOfBirth) {
       const error = validateMinimumAge(data.dateOfBirth, minimumAge);
@@ -301,8 +299,7 @@ export function CustomerForm({ onSubmit, defaultValues, children, minimumAge = n
               return (
                 <FormItem className="flex flex-col">
                   <FormLabel>
-                    {t("booking.customerForm.dateOfBirth", "Date of Birth")}
-                    {minimumAge && minimumAge > 0 ? " *" : ""}
+                    {t("booking.customerForm.dateOfBirth", "Date of Birth")} *
                   </FormLabel>
                   <Popover>
                     <PopoverTrigger asChild>
