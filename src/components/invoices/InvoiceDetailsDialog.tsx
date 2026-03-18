@@ -1124,7 +1124,7 @@ export function InvoiceDetailsDialog({
                     <div className="rounded-lg border border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30 p-3">
                       <p className="text-sm text-emerald-700 dark:text-emerald-400">
                         <Check className="h-4 w-4 inline mr-1" />
-                        Amount paid will be set to <strong>{formatCurrency(invoice.total_amount > 0 ? invoice.total_amount : (invoice.subtotal + (invoice.tax_amount || 0) - (invoice.discount_amount || 0)))}</strong> (full invoice total)
+                        Amount paid will be set to <strong>{formatCurrency(effectiveInvoiceTotal)}</strong> (full invoice total)
                       </p>
                     </div>
                   )}
