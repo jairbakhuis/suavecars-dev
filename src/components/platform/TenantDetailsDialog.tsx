@@ -334,7 +334,13 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
 
             <div className="space-y-1.5">
               <Label>Subscription Status</Label>
-              <Select value={subscriptionStatus} onValueChange={setSubscriptionStatus}>
+              <Select value={subscriptionStatus} onValueChange={(val) => {
+                if (val === "trial") {
+                  setTrialDaysPromptOpen(true);
+                } else {
+                  setSubscriptionStatus(val);
+                }
+              }}>
                 <SelectTrigger>
                   <SelectValue>
                     {subscriptionStatus === "suspended" ? "Blocked" : subscriptionStatus === "demo" ? "Demo" : subscriptionStatus.charAt(0).toUpperCase() + subscriptionStatus.slice(1)}
