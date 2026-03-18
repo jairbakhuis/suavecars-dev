@@ -81,6 +81,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
     phone: "",
     email: "",
     country: "",
+    date_of_birth: "",
     driver_license_number: "",
     driver_license_expiry: "",
   });
