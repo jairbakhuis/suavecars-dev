@@ -150,9 +150,12 @@ function formatDate(dateStr: string): string {
   return `${month} ${day}, ${year} at ${hours}:${minutes}`;
 }
 
-async function loadLogoAsBase64(url: string): Promise<string | null> {
+async function loadLogoAsBase64(url: string, timeoutMs = 4000): Promise<string | null> {
   try {
-    const response = await fetch(url);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const response = await fetch(url, { signal: controller.signal });
+    clearTimeout(timer);
     if (!response.ok) return null;
     const arrayBuffer = await response.arrayBuffer();
     const uint8Array = new Uint8Array(arrayBuffer);
