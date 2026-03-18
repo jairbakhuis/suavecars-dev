@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -231,7 +230,6 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
   };
 
   return (
-    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
@@ -341,9 +339,10 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
             <div className="space-y-1.5">
               <Label>Subscription Status</Label>
               <Select value={subscriptionStatus} onValueChange={(val) => {
-                if (val === "trial") {
+                if (val === "trial" && subscriptionStatus !== "trial") {
                   setTrialDaysPromptOpen(true);
                 } else {
+                  setTrialDaysPromptOpen(false);
                   setSubscriptionStatus(val);
                 }
               }}>
@@ -361,6 +360,45 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
               </Select>
             </div>
           </div>
+
+          {/* Trial Days Prompt (inline) */}
+          {trialDaysPromptOpen && (
+            <div className="rounded-lg border-2 border-primary/30 bg-primary/5 p-4 space-y-3">
+              <div className="space-y-1">
+                <p className="text-sm font-medium">Set Trial Duration</p>
+                <p className="text-xs text-muted-foreground">
+                  How many days should this trial last? After these days expire, the tenant will be automatically blocked.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="trial-days">Number of days</Label>
+                <Input
+                  id="trial-days"
+                  type="number"
+                  min="1"
+                  max="365"
+                  value={trialDays}
+                  onChange={(e) => setTrialDays(e.target.value)}
+                />
+              </div>
+              <div className="flex gap-2 justify-end">
+                <Button variant="ghost" size="sm" onClick={() => setTrialDaysPromptOpen(false)}>
+                  Cancel
+                </Button>
+                <Button size="sm" onClick={() => {
+                  const days = parseInt(trialDays);
+                  if (!days || days < 1) {
+                    toast.error("Please enter a valid number of days");
+                    return;
+                  }
+                  setSubscriptionStatus("trial");
+                  setTrialDaysPromptOpen(false);
+                }}>
+                  Set Trial
+                </Button>
+              </div>
+            </div>
+          )}
           {/* Add-ons */}
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div className="flex items-center gap-2">
@@ -593,45 +631,6 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
         </SheetContent>
       </Sheet>
     </Dialog>
-
-    {/* Trial Days Prompt */}
-    <AlertDialog open={trialDaysPromptOpen} onOpenChange={setTrialDaysPromptOpen}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Set Trial Duration</AlertDialogTitle>
-          <AlertDialogDescription>
-            How many days should this trial last? After these days expire, the tenant will be automatically blocked.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <div className="py-4">
-          <Label htmlFor="trial-days">Number of days</Label>
-          <Input
-            id="trial-days"
-            type="number"
-            min="1"
-            max="365"
-            value={trialDays}
-            onChange={(e) => setTrialDays(e.target.value)}
-            className="mt-1.5"
-          />
-        </div>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={() => {
-            const days = parseInt(trialDays);
-            if (!days || days < 1) {
-              toast.error("Please enter a valid number of days");
-              return;
-            }
-            setSubscriptionStatus("trial");
-            setTrialDaysPromptOpen(false);
-          }}>
-            Set Trial
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-    </>
   );
 }
 
