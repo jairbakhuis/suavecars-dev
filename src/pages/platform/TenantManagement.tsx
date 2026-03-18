@@ -82,6 +82,7 @@ export default function TenantManagement() {
 
   const handleStatusChange = (tenantId: string, tenantName: string, status: SubscriptionStatus) => {
     if (status === "trial") {
+      // Always prompt for trial days, even if already on trial
       setTrialTarget({ id: tenantId, name: tenantName });
       setTrialDays("14");
       return;
