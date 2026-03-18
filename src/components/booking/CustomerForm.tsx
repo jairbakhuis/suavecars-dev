@@ -86,9 +86,10 @@ interface CustomerFormProps {
   defaultValues?: Partial<CustomerFormData>;
   children?: React.ReactNode;
   minimumAge?: number | null;
+  licenseRequired?: boolean;
 }
 
-export function CustomerForm({ onSubmit, defaultValues, children, minimumAge = null }: CustomerFormProps) {
+export function CustomerForm({ onSubmit, defaultValues, children, minimumAge = null, licenseRequired = true }: CustomerFormProps) {
   const { t } = useTranslation();
   const [licenseImage, setLicenseImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
