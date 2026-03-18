@@ -174,7 +174,9 @@ export function InvoiceDetailsDialog({
   useEffect(() => {
     if (!invoice || !reservationExtras || invoice.invoice_type === "settlement") return;
     const reservation = invoice.reservations;
-    const showInclBreakdown = ratesIncludeTax && taxRate > 0;
+    const tr = parseFloat(getSetting("tax_rate") || "0");
+    const rit = getSetting("rates_include_tax") === "true";
+    const showInclBreakdown = rit && tr > 0;
     const rc = (v: number) => Math.round(v * 100) / 100;
 
     let extT = 0;
