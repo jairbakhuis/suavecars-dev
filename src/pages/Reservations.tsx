@@ -364,8 +364,8 @@ const Reservations = () => {
       <PageHeader title={t("reservations.title")} description={t("reservations.description")}>
         <Button 
           onClick={() => setWizardOpen(true)}
-          disabled={!isSuperAdmin && subscriptionStatus === "trial_expired"}
-          title={!isSuperAdmin && subscriptionStatus === "trial_expired" ? "Your trial has ended. Please activate your account to create new reservations." : undefined}
+          disabled={!isSuperAdmin && subscriptionStatus === "suspended"}
+          title={!isSuperAdmin && subscriptionStatus === "suspended" ? "Your account has been suspended. Please contact support to restore access." : undefined}
         >
           <Plus className="mr-2 h-4 w-4" />
           {t("reservations.newReservation")}

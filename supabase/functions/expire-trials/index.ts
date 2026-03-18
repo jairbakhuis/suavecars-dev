@@ -43,7 +43,7 @@ serve(async (req) => {
     const ids = expiredTenants.map((t: any) => t.id);
     const { error: updateError } = await supabase
       .from("tenants")
-      .update({ subscription_status: "trial_expired" })
+      .update({ subscription_status: "suspended" })
       .in("id", ids);
 
     if (updateError) {

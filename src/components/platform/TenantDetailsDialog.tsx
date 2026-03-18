@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Separator } from "@/components/ui/separator";
 import { useUpdateTenant } from "@/hooks/use-tenants";
 import { Building2, Globe, Mail, CreditCard, Calendar, Hash, Loader2, LogIn, FileText, Download, Shield, Send, Eye, MailPlus, BarChart2, Plug, AlertTriangle, BookOpen } from "lucide-react";
-import { format } from "date-fns";
+import { format, addDays } from "date-fns";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useNavigate } from "react-router-dom";
 import { useTenantAgreement, getAgreementSignedUrl } from "@/hooks/use-tenant-agreement";
@@ -58,6 +59,8 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [isLoadingPdf, setIsLoadingPdf] = useState(false);
   const [zohoExportCurrency, setZohoExportCurrency] = useState<string>("");
+  const [trialDaysPromptOpen, setTrialDaysPromptOpen] = useState(false);
+  const [trialDays, setTrialDays] = useState("14");
 
   // Fetch tenant's business settings to determine available currencies
   const { data: tenantSettings } = useQuery({
@@ -194,21 +197,26 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
     zohoExportCurrency !== ((tenant as any).zoho_export_currency || "");
 
   const handleSave = () => {
-    updateTenant.mutate(
-      {
-        id: tenant.id,
-        name: name.trim(),
-        slug: slug.trim(),
-        custom_domain: customDomain.trim() || null,
-        billing_email: billingEmail.trim() || null,
-        billing_currency: billingCurrency as "USD" | "XCG",
-        subscription_status: subscriptionStatus as any,
-        analytics_enabled: analyticsEnabled,
-        integrations_enabled: integrationsEnabled,
-        zoho_export_currency: zohoExportCurrency || null,
-      },
-      { onSuccess: () => onOpenChange(false) }
-    );
+    const payload: any = {
+      id: tenant.id,
+      name: name.trim(),
+      slug: slug.trim(),
+      custom_domain: customDomain.trim() || null,
+      billing_email: billingEmail.trim() || null,
+      billing_currency: billingCurrency as "USD" | "XCG",
+      subscription_status: subscriptionStatus as any,
+      analytics_enabled: analyticsEnabled,
+      integrations_enabled: integrationsEnabled,
+      zoho_export_currency: zohoExportCurrency || null,
+    };
+
+    // When switching to trial, set trial_ends_at
+    if (subscriptionStatus === "trial" && tenant.subscription_status !== "trial") {
+      const days = parseInt(trialDays) || 14;
+      payload.trial_ends_at = addDays(new Date(), days).toISOString();
+    }
+
+    updateTenant.mutate(payload, { onSuccess: () => onOpenChange(false) });
   };
 
   const getStatusVariant = (status: string) => {
@@ -223,6 +231,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
   };
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
@@ -331,7 +340,13 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
 
             <div className="space-y-1.5">
               <Label>Subscription Status</Label>
-              <Select value={subscriptionStatus} onValueChange={setSubscriptionStatus}>
+              <Select value={subscriptionStatus} onValueChange={(val) => {
+                if (val === "trial") {
+                  setTrialDaysPromptOpen(true);
+                } else {
+                  setSubscriptionStatus(val);
+                }
+              }}>
                 <SelectTrigger>
                   <SelectValue>
                     {subscriptionStatus === "suspended" ? "Blocked" : subscriptionStatus === "demo" ? "Demo" : subscriptionStatus.charAt(0).toUpperCase() + subscriptionStatus.slice(1)}
@@ -578,6 +593,45 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
         </SheetContent>
       </Sheet>
     </Dialog>
+
+    {/* Trial Days Prompt */}
+    <AlertDialog open={trialDaysPromptOpen} onOpenChange={setTrialDaysPromptOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Set Trial Duration</AlertDialogTitle>
+          <AlertDialogDescription>
+            How many days should this trial last? After these days expire, the tenant will be automatically blocked.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <div className="py-4">
+          <Label htmlFor="trial-days">Number of days</Label>
+          <Input
+            id="trial-days"
+            type="number"
+            min="1"
+            max="365"
+            value={trialDays}
+            onChange={(e) => setTrialDays(e.target.value)}
+            className="mt-1.5"
+          />
+        </div>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={() => {
+            const days = parseInt(trialDays);
+            if (!days || days < 1) {
+              toast.error("Please enter a valid number of days");
+              return;
+            }
+            setSubscriptionStatus("trial");
+            setTrialDaysPromptOpen(false);
+          }}>
+            Set Trial
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }
 

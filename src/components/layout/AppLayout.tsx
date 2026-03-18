@@ -25,8 +25,6 @@ import {
   Loader2,
   Tag,
   BarChart2,
-  CreditCard,
-  Landmark,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -165,8 +163,6 @@ export function AppLayout({ children }: AppLayoutProps) {
   const [godModeBannerDismissed, setGodModeBannerDismissed] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [showChangelogBadge, setShowChangelogBadge] = useState(false);
-  const [activationLoading, setActivationLoading] = useState(false);
-  const [manualPaymentLoading, setManualPaymentLoading] = useState(false);
 
   useEffect(() => {
     setShowChangelogBadge(hasUnseenChangelog());
@@ -200,46 +196,6 @@ export function AppLayout({ children }: AppLayoutProps) {
   const websiteMode = getSetting("website_mode");
   const externalWebsiteUrl = getSetting("external_website_url");
   const viewWebsiteHref = websiteMode === "external" && externalWebsiteUrl ? externalWebsiteUrl : publicPath;
-
-  const handlePayNow = async () => {
-    if (!tenantId) return;
-    setActivationLoading(true);
-    try {
-      const successUrl = `${window.location.origin}${basePath}?payment=activation_success`;
-      const cancelUrl = `${window.location.origin}${basePath}`;
-      const { data, error } = await supabase.functions.invoke("activate-tenant-checkout", {
-        body: { tenant_id: tenantId, success_url: successUrl, cancel_url: cancelUrl },
-      });
-      if (error) throw error;
-      if (data?.url) {
-        window.location.href = data.url;
-      }
-    } catch (err: any) {
-      toast.error("Failed to create payment session. Please try again.");
-      console.error(err);
-    } finally {
-      setActivationLoading(false);
-    }
-  };
-
-  const handleManualPayment = async () => {
-    if (!tenantId) return;
-    setManualPaymentLoading(true);
-    try {
-      const { error } = await supabase.functions.invoke("notify-manual-payment", {
-        body: { tenant_id: tenantId },
-      });
-      if (error) throw error;
-      toast.success("We've been notified of your payment. Your account will be activated shortly.");
-    } catch (err: any) {
-      toast.error("Failed to send notification. Please contact support@suavecars.com.");
-      console.error(err);
-    } finally {
-      setManualPaymentLoading(false);
-    }
-  };
-
-  const isTrialExpired = !isSuperAdmin && subscriptionStatus === "trial_expired";
 
   const displayName = profile?.first_name || user?.email?.split("@")[0] || "User";
   const avatarUrl = profile?.avatar_url || "";
@@ -302,45 +258,11 @@ export function AppLayout({ children }: AppLayoutProps) {
     );
   }
 
-  const showTrialBanner = isTrialExpired;
-  const topBannerCount = (showGodModeBanner ? 1 : 0) + (showTrialBanner ? 1 : 0);
+  const topBannerCount = showGodModeBanner ? 1 : 0;
   const topBannerOffset = topBannerCount > 0 ? `${topBannerCount * 40}px` : undefined;
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Trial Expired Banner */}
-      {showTrialBanner && (
-        <div className={cn(
-          "fixed left-0 right-0 z-[99] flex flex-wrap items-center justify-center gap-3 bg-amber-500 px-4 py-2 text-white shadow-md",
-          showGodModeBanner ? "top-10" : "top-0"
-        )}>
-          <div className="flex items-center gap-2 text-sm font-medium text-center">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>Your free trial has ended. Existing reservations can be managed but new bookings are disabled.</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              onClick={handlePayNow}
-              disabled={activationLoading}
-              className="bg-white text-amber-700 hover:bg-white/90 h-7 text-xs font-semibold"
-            >
-              {activationLoading ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <CreditCard className="h-3 w-3 mr-1" />}
-              Pay Now
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleManualPayment}
-              disabled={manualPaymentLoading}
-              className="border-white/40 text-white hover:bg-white/10 h-7 text-xs font-semibold"
-            >
-              {manualPaymentLoading ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Landmark className="h-3 w-3 mr-1" />}
-              Paid via Bank
-            </Button>
-          </div>
-        </div>
-      )}
       {/* God Mode Banner */}
       {showGodModeBanner && (
         <div className="fixed top-0 left-0 right-0 z-[100] flex items-center justify-between gap-3 bg-warning px-4 py-2 text-warning-foreground shadow-md">

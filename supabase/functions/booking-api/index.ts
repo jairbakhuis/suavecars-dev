@@ -131,7 +131,7 @@ Deno.serve(async (req) => {
     }
 
     // Block booking creation for expired/suspended tenants
-    if (action === "create_booking" && (tenantSubscriptionStatus === "trial_expired" || tenantSubscriptionStatus === "suspended")) {
+    if (action === "create_booking" && tenantSubscriptionStatus === "suspended") {
       return errorResponse("This rental company is not currently accepting new bookings. Please contact them directly.", 403);
     }
 
