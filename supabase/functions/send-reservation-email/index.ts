@@ -2578,7 +2578,7 @@ serve(async (req) => {
       ${taxRate > 0 ? `
       <tr>
         <td style="padding: 6px 0; color: #64748b;">Subtotal</td>
-        <td style="padding: 6px 0; text-align: right;">${fmt(subtotal)}</td>
+        <td style="padding: 6px 0; text-align: right;">${fmt(subtotalExTax)}</td>
       </tr>
       <tr>
         <td style="padding: 6px 0; color: #64748b;">Tax (${taxRate}%)</td>
