@@ -265,31 +265,50 @@ export default function TenantManagement() {
                         const trialEnd = new Date((t as any).trial_ends_at);
                         const daysLeft = differenceInDays(trialEnd, new Date());
                         const expired = isPast(trialEnd);
-                        if (expired) {
-                          return (
-                            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium bg-destructive/15 text-destructive">
-                              <AlertTriangle className="h-3 w-3" />
-                              Expired — activate &amp; invoice
-                            </span>
-                          );
-                        }
-                        if (daysLeft <= 3) {
-                          return (
-                            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium bg-amber-100 text-amber-800">
-                              <Clock className="h-3 w-3" />
-                              {daysLeft}d left
-                            </span>
-                          );
-                        }
                         return (
-                          <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium bg-muted text-muted-foreground">
-                            <Clock className="h-3 w-3" />
-                            {daysLeft}d left
-                          </span>
+                          <button
+                            onClick={() => {
+                              setTrialTarget({ id: t.id, name: t.name });
+                              setTrialDays("14");
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer hover:opacity-80 transition-opacity"
+                            style={{
+                              backgroundColor: expired ? 'hsl(var(--destructive) / 0.15)' : daysLeft <= 3 ? undefined : undefined,
+                            }}
+                            title="Click to extend trial"
+                          >
+                            {expired ? (
+                              <span className="inline-flex items-center gap-1 text-destructive">
+                                <AlertTriangle className="h-3 w-3" />
+                                Expired — click to extend
+                              </span>
+                            ) : daysLeft <= 3 ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 px-2 py-0.5">
+                                <Clock className="h-3 w-3" />
+                                {daysLeft}d left
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-muted-foreground">
+                                <Clock className="h-3 w-3" />
+                                {daysLeft}d left
+                              </span>
+                            )}
+                          </button>
                         );
-                      })() : (
+                      })() : t.subscription_status === "trial" ? (
+                        <button
+                          onClick={() => {
+                            setTrialTarget({ id: t.id, name: t.name });
+                            setTrialDays("14");
+                          }}
+                          className="text-xs text-primary underline cursor-pointer"
+                        >
+                          Set trial days
+                        </button>
+                      ) : (
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
+                    </td>
                     </td>
                     <td className="p-4">
                       {(() => {
