@@ -231,6 +231,7 @@ export function TenantDetailsDialog({ tenant, open, onOpenChange }: TenantDetail
   };
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
