@@ -239,29 +239,36 @@ export function ClientDetailsDialog({
 
   const handleSave = async () => {
     if (!client) return;
-    if (!editData.first_name || !editData.last_name || !editData.phone) {
+    if (!editData.first_name?.trim() || !editData.last_name?.trim() || !editData.phone?.trim()) {
       toast.error("First name, last name and phone are required");
       return;
     }
     try {
-      await updateClient.mutateAsync({
+      const payload: Record<string, unknown> = {
         id: client.id,
-        first_name: editData.first_name,
-        last_name: editData.last_name,
-        email: editData.email || null,
-        phone: editData.phone,
-        address: editData.address || null,
-        city: editData.city || null,
-        country: editData.country || null,
-        driver_license_number: editData.driver_license_number || null,
+        first_name: editData.first_name.trim(),
+        last_name: editData.last_name.trim(),
+        email: editData.email?.trim() || null,
+        phone: editData.phone.trim(),
+        address: editData.address?.trim() || null,
+        city: editData.city?.trim() || null,
+        country: editData.country?.trim() || null,
+        driver_license_number: editData.driver_license_number?.trim() || null,
         driver_license_expiry: editData.driver_license_expiry || null,
         date_of_birth: editData.date_of_birth || null,
-        notes: editData.notes || null,
-      });
+        notes: editData.notes?.trim() || null,
+      };
+      await updateClient.mutateAsync(payload as any);
       toast.success("Client updated successfully");
       setIsEditing(false);
-    } catch (error) {
-      toast.error("Failed to update client");
+    } catch (error: any) {
+      const msg = error?.message || error?.toString() || "Unknown error";
+      console.error("Client update error:", error);
+      if (msg.includes("unique") || msg.includes("duplicate")) {
+        toast.error("A client with this email already exists");
+      } else {
+        toast.error(`Failed to update client: ${msg}`);
+      }
     }
   };
 
