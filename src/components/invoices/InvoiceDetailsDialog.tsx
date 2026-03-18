@@ -1512,7 +1512,7 @@ export function InvoiceDetailsDialog({
                         <Separator />
                         <div className="flex justify-between font-semibold text-lg">
                           <span>{showInclBreakdown ? "Total (incl. tax)" : "Total"}</span>
-                          <span>{formatCurrency(invoice.total_amount)}</span>
+                          <span>{formatCurrency(displayTotal)}</span>
                         </div>
                         
                         {/* Payment Summary */}
