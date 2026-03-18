@@ -1440,27 +1440,24 @@ export function InvoiceDetailsDialog({
                     
                     return (
                       <div className="space-y-2 text-sm">
-                        {hasLineItems && (
-                          <>
-                            <div className="flex justify-between">
-                              <span className="text-muted-foreground">{rentalLabel}</span>
-                              <span>{formatCurrency(rentalAmount)}</span>
-                            </div>
-                            {lineItems.map((item, idx) => (
-                              <div key={idx} className="flex justify-between">
-                                <span className="text-muted-foreground">{item.label}</span>
-                                <span>{formatCurrency(item.amount)}</span>
-                              </div>
-                            ))}
-                            {invoice.discount_amount != null && invoice.discount_amount > 0 && (
-                              <div className="flex justify-between text-green-600">
-                                <span>Discount</span>
-                                <span>-{formatCurrency(invoice.discount_amount)}</span>
-                              </div>
-                            )}
-                            <Separator />
-                          </>
+                        {/* Always show vehicle rental line with day × rate breakdown */}
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">{rentalLabel}</span>
+                          <span>{formatCurrency(rentalAmount)}</span>
+                        </div>
+                        {lineItems.map((item, idx) => (
+                          <div key={idx} className="flex justify-between">
+                            <span className="text-muted-foreground">{item.label}</span>
+                            <span>{formatCurrency(item.amount)}</span>
+                          </div>
+                        ))}
+                        {invoice.discount_amount != null && invoice.discount_amount > 0 && (
+                          <div className="flex justify-between text-green-600">
+                            <span>Discount</span>
+                            <span>-{formatCurrency(invoice.discount_amount)}</span>
+                          </div>
                         )}
+                        <Separator />
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">
                             {showInclBreakdown ? "Subtotal (excl. tax)" : "Subtotal"}
