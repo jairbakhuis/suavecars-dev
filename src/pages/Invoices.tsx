@@ -184,19 +184,34 @@ const Invoices = () => {
     return filtered;
   }, [invoices, activeTab, hidePaid, exportStatusFilter, zohoSyncFilter]);
 
+  const reservationAmountById = useMemo(() => {
+    return new Map(reservations.map((reservation) => [reservation.id, reservation.total_amount]));
+  }, [reservations]);
+
+  const getEffectiveInvoiceTotal = useCallback((invoice: Invoice) => {
+    if (invoice.invoice_type !== "rental") return invoice.total_amount;
+    return reservationAmountById.get(invoice.reservation_id) ?? invoice.total_amount;
+  }, [reservationAmountById]);
+
   // Build reservation-level aggregate totals (excluding settlements)
   const reservationTotals = useMemo(() => {
     const map = new Map<string, { paid: number; balance: number }>();
     invoices
       .filter((i) => i.invoice_type !== "settlement")
       .forEach((inv) => {
+        const effectiveTotal = getEffectiveInvoiceTotal(inv);
         const existing = map.get(inv.reservation_id) || { paid: 0, balance: 0 };
         existing.paid += inv.amount_paid || 0;
-        existing.balance += inv.total_amount - (inv.amount_paid || 0);
+        existing.balance += effectiveTotal - (inv.amount_paid || 0);
         map.set(inv.reservation_id, existing);
       });
     return map;
-  }, [invoices]);
+  }, [invoices, getEffectiveInvoiceTotal]);
+
+  const getEffectiveInvoiceBalance = useCallback((invoice: Invoice) => {
+    const effectivePaid = Math.max(invoice.amount_paid || 0, invoice.deposit_applied || 0);
+    return Math.max(0, getEffectiveInvoiceTotal(invoice) - effectivePaid);
+  }, [getEffectiveInvoiceTotal]);
 
   const [editPaidDate, setEditPaidDate] = useState<string | null>(null);
   const [showEditPaidDatePicker, setShowEditPaidDatePicker] = useState(false);
@@ -700,13 +715,17 @@ const Invoices = () => {
     {
       header: "Total",
       accessorKey: "total_amount" as const,
-      cell: (row: Invoice) => (
-        <div>
-          <span className="font-medium">{formatCurrency(row.total_amount)}</span>
-          {showDual && <div className="text-xs text-muted-foreground/70">{formatDual(row.total_amount)}</div>}
-        </div>
-      ),
+      cell: (row: Invoice) => {
+        const effectiveTotal = getEffectiveInvoiceTotal(row);
+        return (
+          <div>
+            <span className="font-medium">{formatCurrency(effectiveTotal)}</span>
+            {showDual && <div className="text-xs text-muted-foreground/70">{formatDual(effectiveTotal)}</div>}
+          </div>
+        );
+      },
       sortable: true,
+      sortFn: (a: Invoice, b: Invoice) => getEffectiveInvoiceTotal(a) - getEffectiveInvoiceTotal(b),
     },
     {
       header: "Paid",
@@ -730,8 +749,7 @@ const Invoices = () => {
     {
       header: "Balance",
       cell: (row: Invoice) => {
-        const effectivePaid = Math.max(row.amount_paid || 0, row.deposit_applied || 0);
-        const balance = Math.max(0, row.total_amount - effectivePaid);
+        const balance = getEffectiveInvoiceBalance(row);
         return (
           <div>
             {balance > 0 ? (
@@ -744,11 +762,7 @@ const Invoices = () => {
         );
       },
       sortable: true,
-      sortFn: (a: Invoice, b: Invoice) => {
-        const aBalance = Math.max(0, a.total_amount - Math.max(a.amount_paid || 0, a.deposit_applied || 0));
-        const bBalance = Math.max(0, b.total_amount - Math.max(b.amount_paid || 0, b.deposit_applied || 0));
-        return aBalance - bBalance;
-      },
+      sortFn: (a: Invoice, b: Invoice) => getEffectiveInvoiceBalance(a) - getEffectiveInvoiceBalance(b),
     },
     {
       header: "Status",
