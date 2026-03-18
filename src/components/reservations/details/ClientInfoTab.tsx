@@ -83,6 +83,14 @@ export function ClientInfoTab({ client, reservation, onUpdate }: ClientInfoTabPr
 
   const handleSave = async () => {
     if (!client) return;
+    if (!editData.first_name?.trim() || !editData.last_name?.trim() || !editData.phone?.trim()) {
+      toast.error("First name, last name and phone are required");
+      return;
+    }
+    if (!editData.date_of_birth) {
+      toast.error("Date of birth is required");
+      return;
+    }
 
     try {
       await updateClient.mutateAsync({
