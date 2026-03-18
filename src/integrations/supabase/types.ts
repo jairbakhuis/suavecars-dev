@@ -3068,10 +3068,17 @@ export type Database = {
         }
         Returns: boolean
       }
-      lookup_client_id: {
-        Args: { _email: string; _tenant_id: string }
-        Returns: string
-      }
+      lookup_client_id:
+        | { Args: { _email: string; _tenant_id: string }; Returns: string }
+        | {
+            Args: {
+              _date_of_birth: string
+              _first_name: string
+              _last_name: string
+              _tenant_id: string
+            }
+            Returns: string
+          }
       public_update_client_booking: {
         Args: {
           _address?: string
