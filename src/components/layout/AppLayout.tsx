@@ -303,8 +303,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     );
   }
 
-  const showTrialBanner = isTrialExpired;
-  const topBannerCount = (showGodModeBanner ? 1 : 0) + (showTrialBanner ? 1 : 0);
+  const topBannerCount = showGodModeBanner ? 1 : 0;
   const topBannerOffset = topBannerCount > 0 ? `${topBannerCount * 40}px` : undefined;
 
   return (
