@@ -2,10 +2,10 @@ import { Outlet } from "react-router-dom";
 import { TenantProvider } from "@/contexts/TenantContext";
 import { useTenant } from "@/contexts/TenantContext";
 import { DisplayCurrencyProvider } from "@/contexts/DisplayCurrencyContext";
-import { Loader2, AlertCircle } from "lucide-react";
+import { Loader2, AlertCircle, Ban } from "lucide-react";
 
 function TenantGuard() {
-  const { isLoading, error, tenantName } = useTenant();
+  const { isLoading, error, tenantName, subscriptionStatus } = useTenant();
 
   if (isLoading) {
     return (
@@ -27,6 +27,26 @@ function TenantGuard() {
           <p className="text-muted-foreground">
             The rental company you're looking for doesn't exist or has been deactivated.
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (subscriptionStatus === "suspended") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
+        <div className="max-w-md w-full text-center space-y-6">
+          <div className="flex justify-center">
+            <div className="rounded-full bg-destructive/10 p-5">
+              <Ban className="h-12 w-12 text-destructive" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold text-foreground">Currently Unavailable</h1>
+            <p className="text-muted-foreground">
+              This rental company is currently not accepting bookings. Please contact them directly for more information.
+            </p>
+          </div>
         </div>
       </div>
     );
