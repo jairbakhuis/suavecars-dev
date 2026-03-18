@@ -68,7 +68,7 @@ export default function LoginRedirect() {
       return;
     }
 
-    if (tenantMemberships.length > 0) {
+    if (tenantMemberships.length === 1) {
       setResolving(true);
       const tenantId = tenantMemberships[0].tenant_id;
       supabase
@@ -81,7 +81,25 @@ export default function LoginRedirect() {
             setResolvedTenantId(tenantId);
             setResolvedSlug(data.slug);
             setResolvedTenantName(data.name || "");
-            // Agreement check happens via useMyAgreement hook
+          } else if (isSuperAdmin) {
+            navigate("/admin", { replace: true });
+          }
+          setResolving(false);
+        });
+      return;
+    }
+
+    if (tenantMemberships.length > 1) {
+      setResolving(true);
+      const tenantIds = tenantMemberships.map((m) => m.tenant_id);
+      supabase
+        .from("tenants")
+        .select("id, slug, name")
+        .in("id", tenantIds)
+        .then(({ data }) => {
+          if (data && data.length > 0) {
+            setTenantOptions(data.map((t) => ({ id: t.id, slug: t.slug, name: t.name })));
+            setShowTenantPicker(true);
           } else if (isSuperAdmin) {
             navigate("/admin", { replace: true });
           }
