@@ -295,6 +295,24 @@ export function InvoiceDetailsDialog({
       );
   const remainingBalance = Math.max(0, roundCurrency(effectiveInvoiceTotal - amountPaid));
 
+  // Auto-sync stored total_amount when the computed total differs (self-healing for stale records)
+  const updateInvoiceRef = updateInvoice;
+  useEffect(() => {
+    if (
+      invoice &&
+      invoice.invoice_type !== "settlement" &&
+      amountBreakdown &&
+      Math.abs((invoice.total_amount || 0) - effectiveInvoiceTotal) > 0.01
+    ) {
+      updateInvoiceRef.mutateAsync({
+        id: invoice.id,
+        total_amount: effectiveInvoiceTotal,
+        subtotal: roundCurrency(amountBreakdown.subtotalAfterDiscount + (invoice.discount_amount || 0)),
+        tax_amount: amountBreakdown.displayTax,
+      }).catch(() => {});
+    }
+  }, [invoice?.id, effectiveInvoiceTotal]);
+
   const buildPdfData = () => ({
     invoice,
     companyInfo,
