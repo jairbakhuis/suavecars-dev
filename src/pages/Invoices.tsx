@@ -184,19 +184,34 @@ const Invoices = () => {
     return filtered;
   }, [invoices, activeTab, hidePaid, exportStatusFilter, zohoSyncFilter]);
 
+  const reservationAmountById = useMemo(() => {
+    return new Map(reservations.map((reservation) => [reservation.id, reservation.total_amount]));
+  }, [reservations]);
+
+  const getEffectiveInvoiceTotal = useCallback((invoice: Invoice) => {
+    if (invoice.invoice_type !== "rental") return invoice.total_amount;
+    return reservationAmountById.get(invoice.reservation_id) ?? invoice.total_amount;
+  }, [reservationAmountById]);
+
   // Build reservation-level aggregate totals (excluding settlements)
   const reservationTotals = useMemo(() => {
     const map = new Map<string, { paid: number; balance: number }>();
     invoices
       .filter((i) => i.invoice_type !== "settlement")
       .forEach((inv) => {
+        const effectiveTotal = getEffectiveInvoiceTotal(inv);
         const existing = map.get(inv.reservation_id) || { paid: 0, balance: 0 };
         existing.paid += inv.amount_paid || 0;
-        existing.balance += inv.total_amount - (inv.amount_paid || 0);
+        existing.balance += effectiveTotal - (inv.amount_paid || 0);
         map.set(inv.reservation_id, existing);
       });
     return map;
-  }, [invoices]);
+  }, [invoices, getEffectiveInvoiceTotal]);
+
+  const getEffectiveInvoiceBalance = useCallback((invoice: Invoice) => {
+    const effectivePaid = Math.max(invoice.amount_paid || 0, invoice.deposit_applied || 0);
+    return Math.max(0, getEffectiveInvoiceTotal(invoice) - effectivePaid);
+  }, [getEffectiveInvoiceTotal]);
 
   const [editPaidDate, setEditPaidDate] = useState<string | null>(null);
   const [showEditPaidDatePicker, setShowEditPaidDatePicker] = useState(false);
