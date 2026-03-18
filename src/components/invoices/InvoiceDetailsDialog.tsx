@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { calculateTax, extractTaxFromInclusive } from "@/lib/pricing-utils";
+import { calculateTax, extractTaxFromInclusive, calculateRentalDays } from "@/lib/pricing-utils";
 import { generateExportHash, getExportStatus } from "@/lib/export/export-hash";
 import { useTenant } from "@/contexts/TenantContext";
 import { useQuery } from "@tanstack/react-query";
@@ -1386,7 +1386,7 @@ export function InvoiceDetailsDialog({
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {(() => {
+                {(() => {
                     const showInclBreakdown = ratesIncludeTax && taxRate > 0;
                     const displaySubtotal = invoice.subtotal;
                     const displayTax = invoice.tax_amount || 0;
@@ -1421,35 +1421,43 @@ export function InvoiceDetailsDialog({
                       lineItems.push({ label: `Drop-off fee${invoiceDropoffLocName ? ` (${invoiceDropoffLocName})` : ""}`, amount: fee });
                     }
 
-                    // Vehicle rental = subtotal minus extras and fees
-                    const rentalAmount = Math.max(0, displaySubtotal - extrasTotal - feesTotal);
+                    // Vehicle rental: calculate from reservation daily_rate × days (consistent with reservation details view)
+                    const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
+                    const invoiceRentalDays = reservation
+                      ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
+                      : 0;
+                    const dailyRate = reservation?.daily_rate || 0;
+                    let rentalAmount = dailyRate * invoiceRentalDays;
+                    if (showInclBreakdown && rentalAmount > 0) {
+                      rentalAmount = Math.round((rentalAmount / (1 + taxRate / 100)) * 100) / 100;
+                    }
+                    const rentalLabel = reservation
+                      ? `Vehicle rental (${invoiceRentalDays} day${invoiceRentalDays !== 1 ? "s" : ""} × ${formatCurrency(dailyRate)}/day)`
+                      : "Vehicle rental";
 
                     // Only show line items if there are extras/fees to break down
                     const hasLineItems = lineItems.length > 0;
                     
                     return (
                       <div className="space-y-2 text-sm">
-                        {hasLineItems && (
-                          <>
-                            <div className="flex justify-between">
-                              <span className="text-muted-foreground">Vehicle rental</span>
-                              <span>{formatCurrency(rentalAmount)}</span>
-                            </div>
-                            {lineItems.map((item, idx) => (
-                              <div key={idx} className="flex justify-between">
-                                <span className="text-muted-foreground">{item.label}</span>
-                                <span>{formatCurrency(item.amount)}</span>
-                              </div>
-                            ))}
-                            {invoice.discount_amount != null && invoice.discount_amount > 0 && (
-                              <div className="flex justify-between text-green-600">
-                                <span>Discount</span>
-                                <span>-{formatCurrency(invoice.discount_amount)}</span>
-                              </div>
-                            )}
-                            <Separator />
-                          </>
+                        {/* Always show vehicle rental line with day × rate breakdown */}
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">{rentalLabel}</span>
+                          <span>{formatCurrency(rentalAmount)}</span>
+                        </div>
+                        {lineItems.map((item, idx) => (
+                          <div key={idx} className="flex justify-between">
+                            <span className="text-muted-foreground">{item.label}</span>
+                            <span>{formatCurrency(item.amount)}</span>
+                          </div>
+                        ))}
+                        {invoice.discount_amount != null && invoice.discount_amount > 0 && (
+                          <div className="flex justify-between text-green-600">
+                            <span>Discount</span>
+                            <span>-{formatCurrency(invoice.discount_amount)}</span>
+                          </div>
                         )}
+                        <Separator />
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">
                             {showInclBreakdown ? "Subtotal (excl. tax)" : "Subtotal"}
@@ -1479,12 +1487,6 @@ export function InvoiceDetailsDialog({
                             <RefreshCw className="h-3 w-3 mr-1" />
                             Recalculate Tax ({taxRate}%)
                           </Button>
-                        )}
-                        {!hasLineItems && invoice.discount_amount != null && invoice.discount_amount > 0 && (
-                          <div className="flex justify-between text-green-600">
-                            <span>Discount</span>
-                            <span>-{formatCurrency(invoice.discount_amount)}</span>
-                          </div>
                         )}
                         {invoice.invoice_type === "damage" && invoice.deposit_applied != null && invoice.deposit_applied > 0 && (
                           <div className="flex justify-between text-green-600">
