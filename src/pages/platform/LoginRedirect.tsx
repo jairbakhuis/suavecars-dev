@@ -197,6 +197,55 @@ export default function LoginRedirect() {
     );
   }
 
+  if (showTenantPicker) {
+    const handlePickTenant = (tenant: { id: string; slug: string; name: string }) => {
+      setShowTenantPicker(false);
+      setResolvedTenantId(tenant.id);
+      setResolvedSlug(tenant.slug);
+      setResolvedTenantName(tenant.name);
+    };
+
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center space-y-4">
+            <div className="flex justify-center">
+              <img src={suavecarLogo} alt="SuaveCars" className="h-14 w-auto" />
+            </div>
+            <div className="space-y-2">
+              <CardTitle className="text-2xl">Select Workspace</CardTitle>
+              <CardDescription>You have access to multiple workspaces. Choose one to continue.</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {tenantOptions.map((tenant) => (
+              <Button
+                key={tenant.id}
+                variant="outline"
+                className="w-full justify-start h-14 text-left"
+                onClick={() => handlePickTenant(tenant)}
+              >
+                <div className="flex flex-col items-start">
+                  <span className="font-medium">{tenant.name}</span>
+                  <span className="text-xs text-muted-foreground">/{tenant.slug}</span>
+                </div>
+              </Button>
+            ))}
+            {isSuperAdmin && (
+              <Button
+                variant="ghost"
+                className="w-full mt-4 text-muted-foreground"
+                onClick={() => navigate("/admin", { replace: true })}
+              >
+                Go to Platform Admin
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   if (showCompanySetup) {
 
     return (
