@@ -149,6 +149,9 @@ export function GeneralSettingsTab() {
     const minAgeSetting = settings?.find((s) => s.key === "minimum_age");
     if (minAgeSetting) setMinimumAge(minAgeSetting.value);
 
+    const licenseReqSetting = settings?.find((s) => s.key === "license_required");
+    if (licenseReqSetting) setLicenseRequired(licenseReqSetting.value === "true");
+
     const langSetting = settings?.find((s) => s.key === "website_language");
     if (langSetting?.value && langSetting.value !== i18n.language) {
       i18n.changeLanguage(langSetting.value);
