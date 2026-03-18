@@ -652,6 +652,7 @@ export default function Checkout() {
                     onSubmit={handleCustomerSubmit}
                     defaultValues={customerData || undefined}
                     minimumAge={minimumAge}
+                    licenseRequired={licenseRequired}
                   >
                     {/* Biller section inside the customer form */}
                     <div className="space-y-3 border rounded-lg p-4">
