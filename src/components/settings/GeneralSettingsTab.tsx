@@ -58,6 +58,7 @@ export function GeneralSettingsTab() {
   const [kvkNumber, setKvkNumber] = useState("");
   const [cribNumber, setCribNumber] = useState("");
   const [minimumAge, setMinimumAge] = useState("");
+  const [licenseRequired, setLicenseRequired] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Track initial values to avoid saving on first render
