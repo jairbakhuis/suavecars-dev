@@ -165,8 +165,6 @@ export function AppLayout({ children }: AppLayoutProps) {
   const [godModeBannerDismissed, setGodModeBannerDismissed] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [showChangelogBadge, setShowChangelogBadge] = useState(false);
-  const [activationLoading, setActivationLoading] = useState(false);
-  const [manualPaymentLoading, setManualPaymentLoading] = useState(false);
 
   useEffect(() => {
     setShowChangelogBadge(hasUnseenChangelog());
@@ -200,47 +198,6 @@ export function AppLayout({ children }: AppLayoutProps) {
   const websiteMode = getSetting("website_mode");
   const externalWebsiteUrl = getSetting("external_website_url");
   const viewWebsiteHref = websiteMode === "external" && externalWebsiteUrl ? externalWebsiteUrl : publicPath;
-
-  const handlePayNow = async () => {
-    if (!tenantId) return;
-    setActivationLoading(true);
-    try {
-      const successUrl = `${window.location.origin}${basePath}?payment=activation_success`;
-      const cancelUrl = `${window.location.origin}${basePath}`;
-      const { data, error } = await supabase.functions.invoke("activate-tenant-checkout", {
-        body: { tenant_id: tenantId, success_url: successUrl, cancel_url: cancelUrl },
-      });
-      if (error) throw error;
-      if (data?.url) {
-        window.location.href = data.url;
-      }
-    } catch (err: any) {
-      toast.error("Failed to create payment session. Please try again.");
-      console.error(err);
-    } finally {
-      setActivationLoading(false);
-    }
-  };
-
-  const handleManualPayment = async () => {
-    if (!tenantId) return;
-    setManualPaymentLoading(true);
-    try {
-      const { error } = await supabase.functions.invoke("notify-manual-payment", {
-        body: { tenant_id: tenantId },
-      });
-      if (error) throw error;
-      toast.success("We've been notified of your payment. Your account will be activated shortly.");
-    } catch (err: any) {
-      toast.error("Failed to send notification. Please contact support@suavecars.com.");
-      console.error(err);
-    } finally {
-      setManualPaymentLoading(false);
-    }
-  };
-
-  // Trial expired tenants are now set to "suspended" which fully blocks access above
-  // No separate trial_expired banner needed anymore
 
   const displayName = profile?.first_name || user?.email?.split("@")[0] || "User";
   const avatarUrl = profile?.avatar_url || "";
