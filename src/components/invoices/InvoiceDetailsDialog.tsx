@@ -176,28 +176,26 @@ export function InvoiceDetailsDialog({
   // Keep rental invoices aligned with the reservation totals at all times
   useEffect(() => {
     if (!invoice || invoice.invoice_type !== "rental") return;
-    const reservationTotal = roundCurrency(invoice.reservations?.total_amount || 0);
-    if (reservationTotal <= 0) return;
 
-    const discountAmount = invoice.discount_amount || 0;
-    const subtotalAfterDiscount = taxRate > 0
-      ? roundCurrency(reservationTotal / (1 + taxRate / 100))
-      : reservationTotal;
-    const derivedTax = taxRate > 0
-      ? roundCurrency(reservationTotal - subtotalAfterDiscount)
-      : 0;
-    const derivedSubtotal = roundCurrency(subtotalAfterDiscount + discountAmount);
+    const pricingBreakdown = buildInvoicePricingBreakdown({
+      subtotalBeforeDiscount: invoice.reservations?.subtotal_before_discount ?? invoice.subtotal,
+      discountAmount: invoice.discount_amount,
+      taxAmount: invoice.tax_amount,
+      totalAmount: invoice.total_amount,
+      taxRate,
+      ratesIncludeTax,
+    });
 
     if (
-      Math.abs((invoice.total_amount || 0) - reservationTotal) > 0.01 ||
-      Math.abs((invoice.subtotal || 0) - derivedSubtotal) > 0.01 ||
-      Math.abs((invoice.tax_amount || 0) - derivedTax) > 0.01
+      Math.abs((invoice.total_amount || 0) - pricingBreakdown.total) > 0.01 ||
+      Math.abs((invoice.subtotal || 0) - pricingBreakdown.subtotalBeforeDiscount) > 0.01 ||
+      Math.abs((invoice.tax_amount || 0) - pricingBreakdown.taxAmount) > 0.01
     ) {
       updateInvoice.mutateAsync({
         id: invoice.id,
-        total_amount: reservationTotal,
-        subtotal: derivedSubtotal,
-        tax_amount: derivedTax,
+        total_amount: pricingBreakdown.total,
+        subtotal: pricingBreakdown.subtotalBeforeDiscount,
+        tax_amount: pricingBreakdown.taxAmount,
       }).catch(() => {});
     }
   }, [
@@ -207,8 +205,9 @@ export function InvoiceDetailsDialog({
     invoice?.subtotal,
     invoice?.tax_amount,
     invoice?.discount_amount,
-    invoice?.reservations?.total_amount,
+    invoice?.reservations?.subtotal_before_discount,
     taxRate,
+    ratesIncludeTax,
   ]);
 
   // Track recorded payments from DB; displayed totals are recalculated below.
