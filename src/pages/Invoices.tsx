@@ -190,7 +190,15 @@ const Invoices = () => {
 
   const getEffectiveInvoiceTotal = useCallback((invoice: Invoice) => {
     if (invoice.invoice_type !== "rental") return invoice.total_amount;
-    return reservationAmountById.get(invoice.reservation_id) ?? invoice.total_amount;
+    const reservationTotal = reservationAmountById.get(invoice.reservation_id) ?? invoice.total_amount;
+    // Account for invoice-level discounts that aren't reflected in reservation.total_amount
+    const invoiceDiscount = invoice.discount_amount || 0;
+    if (invoiceDiscount > 0) {
+      // If the invoice has its own computed total that already includes the discount, prefer it
+      // The self-healing mechanism in InvoiceDetailsDialog keeps invoice.total_amount in sync
+      return invoice.total_amount > 0 ? invoice.total_amount : Math.max(0, reservationTotal - invoiceDiscount);
+    }
+    return reservationTotal;
   }, [reservationAmountById]);
 
   // Build reservation-level aggregate totals (excluding settlements)
