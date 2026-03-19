@@ -191,15 +191,16 @@ export function InvoiceDetailsDialog({
     if (pf > 0) fT += showInclBreakdown ? rc(pf / (1 + tr / 100)) : pf;
     if (df > 0) fT += showInclBreakdown ? rc(df / (1 + tr / 100)) : df;
 
-    const gp = parseFloat(getSetting("grace_period_hours") || "0");
+    const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
     const days = reservation
-      ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gp)
+      ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
       : 0;
     let rental = (reservation?.daily_rate || 0) * days;
     if (showInclBreakdown && rental > 0) rental = rc(rental / (1 + tr / 100));
 
     const disc = invoice.discount_amount || 0;
-    const subAfterDisc = rc(rental + extT + fT - disc);
+    const computedSubBeforeDisc = rc(rental + extT + fT);
+    const subAfterDisc = rc(computedSubBeforeDisc - disc);
     const tax = tr > 0 ? rc(subAfterDisc * (tr / 100)) : 0;
     const total = rc(subAfterDisc + tax);
 
@@ -207,7 +208,7 @@ export function InvoiceDetailsDialog({
       updateInvoice.mutateAsync({
         id: invoice.id,
         total_amount: total,
-        subtotal: rc(subAfterDisc + disc),
+        subtotal: computedSubBeforeDisc,
         tax_amount: tax,
       }).catch(() => {});
     }
@@ -1534,7 +1535,6 @@ export function InvoiceDetailsDialog({
                     let displayTax: number;
                     let displayTotal: number;
                     if (showInclBreakdown) {
-                      // Line items are already ex-tax; tax is added on top, total = stored inclusive total
                       displayTax = Math.round(subtotalAfterDiscount * (taxRate / 100) * 100) / 100;
                       displayTotal = Math.round((subtotalAfterDiscount + displayTax) * 100) / 100;
                     } else if (taxRate > 0) {
@@ -1558,19 +1558,19 @@ export function InvoiceDetailsDialog({
                             <span>{formatCurrency(item.amount)}</span>
                           </div>
                         ))}
+                        <Separator />
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">
+                            {showInclBreakdown ? "Subtotal (excl. tax)" : "Subtotal"}
+                          </span>
+                          <span>{formatCurrency(computedSubtotal)}</span>
+                        </div>
                         {discountAmount > 0 && (
                           <div className="flex justify-between text-green-600">
                             <span>Discount</span>
                             <span>-{formatCurrency(discountAmount)}</span>
                           </div>
                         )}
-                        <Separator />
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">
-                            {showInclBreakdown ? "Subtotal (excl. tax)" : "Subtotal"}
-                          </span>
-                          <span>{formatCurrency(subtotalAfterDiscount)}</span>
-                        </div>
                         {showInclBreakdown && (
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">Tax ({taxRate}%)</span>
