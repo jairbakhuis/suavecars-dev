@@ -56,8 +56,34 @@ export interface TieredPricingBreakdown {
   effectiveDailyRate: number;
 }
 
+export interface SeasonRateInput {
+  start_date: string;
+  end_date: string;
+  rate_multiplier: number;
+  is_active?: boolean | null;
+}
+
+export interface ReservationPricingBreakdown {
+  rentalDays: number;
+  baseRentalSubtotal: number;
+  seasonalAdjustment: number;
+  rentalSubtotal: number;
+  pickupFee: number;
+  dropoffFee: number;
+  extrasTotal: number;
+  discountAmount: number;
+  subtotalBeforeDiscount: number;
+  subtotalAfterDiscount: number;
+  taxAmount: number;
+  total: number;
+}
+
 const MONTH_DAYS = 30;
 const WEEK_DAYS = 7;
+
+export function roundCurrency(value: number): number {
+  return Math.round(value * 100) / 100;
+}
 
 /**
  * Calculate the tiered rental breakdown for a given number of days.
@@ -79,7 +105,6 @@ export function calculateTieredPricing(
   let weeks = 0;
   let days = 0;
 
-  // Use monthly rate if available and beneficial
   const effectiveMonthlyRate = monthlyRate && monthlyRate > 0 ? monthlyRate : null;
   const effectiveWeeklyRate = weeklyRate && weeklyRate > 0 ? weeklyRate : null;
 
@@ -128,6 +153,91 @@ export function formatTieredBreakdown(breakdown: TieredPricingBreakdown): string
     parts.push(`${breakdown.days} day${breakdown.days !== 1 ? "s" : ""}`);
   }
   return parts.join(" + ") || "0 days";
+}
+
+export function getSeasonMultiplierForDate(seasons: SeasonRateInput[], date: Date): number {
+  const dateStr = date.toISOString().split("T")[0];
+  const activeSeason = seasons.find(
+    (season) => (season.is_active ?? true) && dateStr >= season.start_date && dateStr <= season.end_date
+  );
+
+  return activeSeason?.rate_multiplier ?? 1;
+}
+
+export function calculateReservationPricing({
+  startDate,
+  endDate,
+  gracePeriodHours = 0,
+  dailyRate,
+  weeklyRate,
+  monthlyRate,
+  pickupFee = 0,
+  dropoffFee = 0,
+  extrasTotal = 0,
+  discountAmount = 0,
+  taxRate = 0,
+  ratesIncludeTax = false,
+  seasons = [],
+}: {
+  startDate: Date;
+  endDate: Date;
+  gracePeriodHours?: number;
+  dailyRate: number;
+  weeklyRate?: number | null;
+  monthlyRate?: number | null;
+  pickupFee?: number;
+  dropoffFee?: number;
+  extrasTotal?: number;
+  discountAmount?: number;
+  taxRate?: number;
+  ratesIncludeTax?: boolean;
+  seasons?: SeasonRateInput[];
+}): ReservationPricingBreakdown {
+  const rentalDays = calculateRentalDays(startDate, endDate, gracePeriodHours);
+  const tiered = calculateTieredPricing(rentalDays, {
+    dailyRate,
+    weeklyRate,
+    monthlyRate,
+  });
+
+  let seasonalAdjustment = 0;
+  if (rentalDays > 0 && seasons.length > 0) {
+    let totalMultiplier = 0;
+
+    for (let i = 0; i < rentalDays; i += 1) {
+      const currentDate = new Date(startDate);
+      currentDate.setDate(startDate.getDate() + i);
+      totalMultiplier += getSeasonMultiplierForDate(seasons, currentDate);
+    }
+
+    const averageMultiplier = totalMultiplier / rentalDays;
+    if (averageMultiplier !== 1) {
+      seasonalAdjustment = tiered.rentalTotal * (averageMultiplier - 1);
+    }
+  }
+
+  const baseRentalSubtotal = roundCurrency(tiered.rentalTotal);
+  const roundedSeasonalAdjustment = roundCurrency(seasonalAdjustment);
+  const rentalSubtotal = roundCurrency(baseRentalSubtotal + roundedSeasonalAdjustment);
+  const subtotalBeforeDiscount = roundCurrency(rentalSubtotal + pickupFee + dropoffFee + extrasTotal);
+  const safeDiscountAmount = roundCurrency(Math.max(0, discountAmount));
+  const subtotalAfterDiscount = roundCurrency(Math.max(0, subtotalBeforeDiscount - safeDiscountAmount));
+  const taxResult = calculateTax(subtotalAfterDiscount, taxRate, ratesIncludeTax);
+
+  return {
+    rentalDays,
+    baseRentalSubtotal,
+    seasonalAdjustment: roundedSeasonalAdjustment,
+    rentalSubtotal,
+    pickupFee: roundCurrency(pickupFee),
+    dropoffFee: roundCurrency(dropoffFee),
+    extrasTotal: roundCurrency(extrasTotal),
+    discountAmount: safeDiscountAmount,
+    subtotalBeforeDiscount,
+    subtotalAfterDiscount,
+    taxAmount: roundCurrency(taxResult.taxAmount),
+    total: roundCurrency(taxResult.total),
+  };
 }
 
 /**
