@@ -274,6 +274,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         communication_preference: editData.communication_preference,
         daily_rate: dailyRate,
         total_amount: totalAmount,
+        subtotal_before_discount: newSubtotalBeforeDiscount,
         modification_count: ((reservation as any).modification_count || 0) + 1,
       });
       
@@ -296,11 +297,9 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
       // Sync rental invoice totals with updated reservation
       if (rentalInvoice && !(vehicleChanged && keepPricing && !datesChanged)) {
-        // Invoice subtotal should be pre-tax (consistent with Wizard creation)
-        const preTaxSubtotal = Math.round((newTaxResult.subtotal + currentDiscountAmount) * 100) / 100;
         await updateInvoice.mutateAsync({
           id: rentalInvoice.id,
-          subtotal: preTaxSubtotal,
+          subtotal: newSubtotalBeforeDiscount,
           discount_amount: currentDiscountAmount > 0 ? currentDiscountAmount : null,
           tax_amount: newTaxResult.taxAmount,
           total_amount: newGrandTotal,
