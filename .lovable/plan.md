@@ -1,32 +1,89 @@
 
 
-## Issue Analysis
+# Reservation Change Confirmation & Document Sync System
 
-Three problems identified:
+## Summary
 
-1. **Email not sent to biller**: The `ConfirmationStep` passes `recipientEmail` (client email) to `send-reservation-email`, but the biller routing logic in the edge function correctly reads from `reservation.has_separate_biller`. However, the `recipientEmail` value overrides `client.email` via `targetEmail`, and the biller logic at line ~2091 works correctly. The real issue: `recipientEmail` is set to the editable email field value (which defaults to client email), and this becomes `targetEmail`. The biller logic then sends TO biller and CC's `targetEmail`. This should work — but need to verify the reservation actually has `has_separate_biller=true` stored. The confirmation step should also explicitly pass `billerEmail` for redundancy.
+Add a post-save confirmation system that shows affected artifacts after reservation modifications, with snapshot-based PDF backup and Zoho re-sync handling.
 
-2. **Edge function Invoice PDF missing biller section**: The `generateInvoicePDF` function (lines 388-415) in the edge function has no biller information at all — just "RENTER INFORMATION".
+## What gets built
 
-3. **Client-side Invoice PDF**: Already has biller info as "BILL TO" above renter (lines 236-260 of `invoice-pdf-generator.ts`), but user wants it as a section **below** renter information, not above.
+1. **`document_snapshots` database table** -- stores JSON snapshots of reservation/invoice/extras data at email-send time, enabling old PDF reconstruction for 30 days
+2. **Enhanced `showChangesSummary` dialog** -- add an "Affected Documents" section listing recalculated invoices, Zoho sync status, and updated PDFs; add "Email Updated Docs" button
+3. **Appended artifacts list in `showDiscountConfirm` dialog** -- show affected documents below existing pricing summary (no logic changes)
+4. **Zoho sync reset** -- reset `zoho_sync_status` to `pending` on invoice recalculation
+5. **Snapshot capture in edge function** -- upsert snapshot before generating/sending documents
+6. **Cleanup cron job** -- scheduled edge function to purge snapshots older than 30 days
 
-## Plan
+## Database Changes
 
-### 1. Fix email sending to include biller explicitly
-- **`src/components/reservations/wizard/ConfirmationStep.tsx`**: Pass `billerEmail` in the function invoke body when `has_separate_biller` is true.
+### New table: `document_snapshots`
+```sql
+CREATE TABLE public.document_snapshots (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  reservation_id uuid NOT NULL,
+  tenant_id uuid NOT NULL,
+  snapshot_data jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT document_snapshots_reservation_id_key UNIQUE (reservation_id)
+);
 
-### 2. Add biller section to edge function Invoice PDF
-- **`supabase/functions/send-reservation-email/index.ts`**:
-  - Update `generateInvoicePDF` function signature to accept biller fields (`billerName`, `billerEmail`, `billerAddress`, `hasSeparateBiller`).
-  - Add a "BILLER INFORMATION" section below "RENTER INFORMATION" when biller exists, showing Company/Name, Email, and Address.
-  - Update the caller to pass biller data from the reservation record.
+ALTER TABLE public.document_snapshots ENABLE ROW LEVEL SECURITY;
 
-### 3. Move biller section in client-side Invoice PDF
-- **`src/lib/invoice-pdf-generator.ts`**: Move the "BILL TO" section from above renter to **below** renter as "BILLER INFORMATION", showing Company, Email, Address in the same style as renter info.
+CREATE POLICY "Tenant staff can manage snapshots"
+  ON public.document_snapshots FOR ALL
+  TO authenticated
+  USING (is_tenant_staff(auth.uid(), tenant_id))
+  WITH CHECK (is_tenant_staff(auth.uid(), tenant_id));
 
-### 4. Add biller section to settlement PDF
-- Same file (`invoice-pdf-generator.ts`): The settlement type uses the same `generateInvoicePdf` function, so the biller section will automatically apply there too.
+CREATE INDEX idx_document_snapshots_created_at ON public.document_snapshots (created_at);
+```
 
-### 5. Add biller section to edge function email HTML
-- **`supabase/functions/send-reservation-email/index.ts`**: Add a "Biller" section in the confirmation email HTML body when a separate biller exists.
+### Cron job (via pg_cron, which is enabled)
+```sql
+SELECT cron.schedule(
+  'cleanup-document-snapshots',
+  '0 3 * * *',  -- daily at 3 AM
+  $$DELETE FROM public.document_snapshots WHERE created_at < now() - interval '30 days'$$
+);
+```
+
+## File Changes
+
+### `src/components/reservations/details/ReservationDetailsTab.tsx`
+
+**Changes Summary dialog** (lines 922-975):
+- Add an "Affected Documents" section below the changes table showing:
+  - "Reservation [number] updated"
+  - "Invoice [number] recalculated" (if invoice was synced)
+  - "Zoho Books sync queued" (if invoice had `zoho_sync_status = 'synced'`)
+  - "PDFs will reflect new totals"
+- Keep existing trigger logic, email button, and dismiss handler unchanged
+
+**Discount Confirm dialog** (lines 1642-1703):
+- Append an "Affected Documents" list below the existing pricing summary, same items as above
+- Do NOT change how it triggers (`handleConfirmDiscountSave`), how it sends emails (`handleSaveDiscount`), or any existing logic
+
+**Zoho sync reset** in `syncInvoiceAfterExtrasChange` (line 394-400) and `handleSave` invoice update:
+- Add `zoho_sync_status: 'pending'` to `updateInvoice.mutateAsync` calls when the invoice's current `zoho_sync_status` is `'synced'`
+- The `useUpdateInvoice` hook already supports passing `zoho_sync_status` (line 159-160 of use-invoices.ts)
+
+**Compute affected docs** -- add a `useMemo` that derives the affected documents list from `rentalInvoice` state (invoice number, zoho status, etc.) for use in both dialogs.
+
+### `supabase/functions/send-reservation-email/index.ts`
+
+Before generating PDFs (around line 1600, after fetching reservation data):
+- Upsert into `document_snapshots` with `reservation_id` as conflict key
+- Snapshot includes: reservation fields, client fields, invoice fields, extras, business settings -- everything needed to reconstruct the PDF later
+- Uses service role client, so no RLS issues
+
+### No new edge function needed for cleanup
+pg_cron is enabled and can run the DELETE directly via SQL schedule -- no edge function required.
+
+## Technical Notes
+
+- The unique constraint on `reservation_id` ensures only one snapshot per reservation exists; each email send overwrites the previous snapshot
+- RLS restricts `document_snapshots` to authenticated tenant staff only -- no public access
+- The `useUpdateInvoice` hook already strips and re-applies `zoho_sync_status` before the DB call (line 159), so passing it works without modification
+- The discount dialog's existing trigger, save, and email logic remain completely untouched -- only UI additions below the pricing summary
 
