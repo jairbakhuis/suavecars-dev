@@ -312,7 +312,7 @@ export function buildInvoicePricingBreakdown({
   taxRate?: number;
   ratesIncludeTax?: boolean;
 }): InvoicePricingBreakdown {
-  const roundCurrency = (value: number) => Math.round(value * 100) / 100;
+  
 
   const safeDiscount = roundCurrency(Math.max(0, discountAmount || 0));
   const safeTotal = roundCurrency(Math.max(0, totalAmount || 0));
