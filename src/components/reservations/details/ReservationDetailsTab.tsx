@@ -418,6 +418,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       await updateReservation.mutateAsync({
         id: reservation.id,
         total_amount: newTotal,
+        subtotal_before_discount: newSubBeforeDiscount,
       });
 
       // Sync invoice
