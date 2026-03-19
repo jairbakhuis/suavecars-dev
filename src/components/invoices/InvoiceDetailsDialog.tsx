@@ -270,16 +270,43 @@ export function InvoiceDetailsDialog({
   const invoicePickupLocName = reservation?.pickup_location?.name || undefined;
   const invoiceDropoffLocName = reservation?.return_location?.name || undefined;
 
-  const amountBreakdown = invoice.invoice_type === "settlement"
-    ? null
-    : buildInvoicePricingBreakdown({
-        subtotalBeforeDiscount: reservation?.subtotal_before_discount ?? invoice.subtotal,
-        discountAmount: invoice.discount_amount,
-        taxAmount: invoice.tax_amount,
-        totalAmount: invoice.total_amount,
+  // For rental invoices, compute breakdown from the single source of truth
+  const rentalPricing = (invoice.invoice_type === "rental" && reservation)
+    ? calculateReservationPricing({
+        startDate: new Date(reservation.start_date),
+        endDate: new Date(reservation.end_date),
+        gracePeriodHours: parseFloat(getSetting("grace_period_hours") || "0"),
+        dailyRate: reservation.daily_rate,
+        weeklyRate: reservation.vehicles?.car_models?.weekly_rate,
+        monthlyRate: reservation.vehicles?.car_models?.monthly_rate,
+        pickupFee: reservation.pickup_location?.pickup_fee || 0,
+        dropoffFee: reservation.return_location?.dropoff_fee || 0,
+        extrasTotal: reservationExtras.reduce((sum, item: any) => sum + (item.total_price || 0), 0),
+        discountAmount: invoice.discount_amount || 0,
         taxRate,
         ratesIncludeTax,
-      });
+        seasons,
+      })
+    : null;
+
+  const amountBreakdown = invoice.invoice_type === "settlement"
+    ? null
+    : rentalPricing
+      ? {
+          subtotalBeforeDiscount: rentalPricing.subtotalBeforeDiscount,
+          discountAmount: roundCurrency(invoice.discount_amount || 0),
+          subtotalAfterDiscount: rentalPricing.subtotalAfterDiscount,
+          taxAmount: rentalPricing.taxAmount,
+          total: rentalPricing.total,
+        }
+      : buildInvoicePricingBreakdown({
+          subtotalBeforeDiscount: reservation?.subtotal_before_discount ?? invoice.subtotal,
+          discountAmount: invoice.discount_amount,
+          taxAmount: invoice.tax_amount,
+          totalAmount: invoice.total_amount,
+          taxRate,
+          ratesIncludeTax,
+        });
 
   const effectiveInvoiceTotal = invoice.invoice_type === "settlement"
     ? roundCurrency(invoice.total_amount || 0)
