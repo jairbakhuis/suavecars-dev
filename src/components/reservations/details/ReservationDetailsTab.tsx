@@ -406,13 +406,17 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     const newSubtotalAfterDiscount = newSubtotalBeforeDiscount - currentDiscountAmount;
     const newTaxResult = calculateTax(newSubtotalAfterDiscount, taxRate, ratesIncludeTax);
     const newGrandTotal = newTaxResult.total;
-    await updateInvoice.mutateAsync({
+    const invoiceUpdate: any = {
       id: rentalInvoice.id,
       subtotal: newSubtotalBeforeDiscount,
       discount_amount: currentDiscountAmount > 0 ? currentDiscountAmount : null,
       tax_amount: newTaxResult.taxAmount,
       total_amount: newGrandTotal,
-    });
+    };
+    if (rentalInvoice.zoho_sync_status === "synced") {
+      invoiceUpdate.zoho_sync_status = "pending";
+    }
+    await updateInvoice.mutateAsync(invoiceUpdate);
   };
 
   const handleAddExtra = async () => {
