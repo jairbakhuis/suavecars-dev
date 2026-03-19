@@ -164,7 +164,7 @@ export function useUpdateReservation() {
         if (invoice && invoice.payment_status !== "paid") {
           await supabase
             .from("invoices")
-            .update({ subtotal: data.total_amount, total_amount: data.total_amount })
+            .update({ total_amount: data.total_amount })
             .eq("id", invoice.id);
         }
       }
