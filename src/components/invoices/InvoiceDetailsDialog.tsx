@@ -1463,23 +1463,19 @@ export function InvoiceDetailsDialog({
                       lineItems.push({ label: `Drop-off fee${invoiceDropoffLocName ? ` (${invoiceDropoffLocName})` : ""}`, amount: fee });
                     }
 
-                    // Vehicle rental amount is derived from the stored subtotal-before-discount so
-                    // subtotal, discount, tax, and total remain separated and consistent.
+                    // Vehicle rental = subtotal minus extras and fees
                     const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
                     const invoiceRentalDays = reservation
                       ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
                       : 0;
                     const dailyRate = reservation?.daily_rate || 0;
-                    const expectedRentalAmount = dailyRate * invoiceRentalDays;
                     const computedSubtotal = amountBreakdown?.subtotalBeforeDiscount ?? 0;
                     const discountAmount = amountBreakdown?.discountAmount ?? 0;
                     const displayTax = amountBreakdown?.taxAmount ?? 0;
                     const displayTotal = amountBreakdown?.total ?? roundCurrency(invoice.total_amount ?? 0);
                     const rentalAmount = roundCurrency(Math.max(0, computedSubtotal - extrasTotal - feesTotal));
                     const rentalLabel = reservation
-                      ? Math.abs(rentalAmount - expectedRentalAmount) > 0.01
-                        ? `Vehicle rental (${invoiceRentalDays} day${invoiceRentalDays !== 1 ? "s" : ""}, adjusted pricing)`
-                        : `Vehicle rental (${invoiceRentalDays} day${invoiceRentalDays !== 1 ? "s" : ""} × ${formatCurrency(dailyRate)}/day)`
+                      ? `Vehicle rental (${invoiceRentalDays} day${invoiceRentalDays !== 1 ? "s" : ""} × ${formatCurrency(dailyRate)}/day)`
                       : "Vehicle rental";
 
                     return (
