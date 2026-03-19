@@ -158,6 +158,9 @@ export function InvoiceDetailsDialog({
   const [paidDatePickerOpen, setPaidDatePickerOpen] = useState(false);
   const [editingPaidDate, setEditingPaidDate] = useState<Date | undefined>(undefined);
   const { hasPermission } = usePermissions();
+  const taxRate = parseFloat(getSetting("tax_rate") || "0");
+  const ratesIncludeTax = getSetting("rates_include_tax") === "true";
+  const roundCurrency = (value: number) => Math.round(value * 100) / 100;
 
   // Reset state when invoice changes
   useEffect(() => {
@@ -170,49 +173,43 @@ export function InvoiceDetailsDialog({
     }
   }, [invoice]);
 
-  // Auto-sync stored total_amount when the computed total differs (self-healing for stale records)
+  // Keep rental invoices aligned with the reservation totals at all times
   useEffect(() => {
-    if (!invoice || !reservationExtras || invoice.invoice_type === "settlement") return;
-    const reservation = invoice.reservations;
-    const tr = parseFloat(getSetting("tax_rate") || "0");
-    const rit = getSetting("rates_include_tax") === "true";
-    const showInclBreakdown = rit && tr > 0;
-    const rc = (v: number) => Math.round(v * 100) / 100;
+    if (!invoice || invoice.invoice_type !== "rental") return;
+    const reservationTotal = roundCurrency(invoice.reservations?.total_amount || 0);
+    if (reservationTotal <= 0) return;
 
-    let extT = 0;
-    for (const re of reservationExtras as any[]) {
-      let t = re.total_price || 0;
-      if (showInclBreakdown && t > 0) t = rc(t / (1 + tr / 100));
-      extT += t;
-    }
-    const pf = reservation?.pickup_location?.pickup_fee || 0;
-    const df = reservation?.return_location?.dropoff_fee || 0;
-    let fT = 0;
-    if (pf > 0) fT += showInclBreakdown ? rc(pf / (1 + tr / 100)) : pf;
-    if (df > 0) fT += showInclBreakdown ? rc(df / (1 + tr / 100)) : df;
-
-    const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
-    const days = reservation
-      ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
+    const discountAmount = invoice.discount_amount || 0;
+    const subtotalAfterDiscount = taxRate > 0
+      ? roundCurrency(reservationTotal / (1 + taxRate / 100))
+      : reservationTotal;
+    const derivedTax = taxRate > 0
+      ? roundCurrency(reservationTotal - subtotalAfterDiscount)
       : 0;
-    let rental = (reservation?.daily_rate || 0) * days;
-    if (showInclBreakdown && rental > 0) rental = rc(rental / (1 + tr / 100));
+    const derivedSubtotal = roundCurrency(subtotalAfterDiscount + discountAmount);
 
-    const disc = invoice.discount_amount || 0;
-    const computedSubBeforeDisc = rc(rental + extT + fT);
-    const subAfterDisc = rc(computedSubBeforeDisc - disc);
-    const tax = tr > 0 ? rc(subAfterDisc * (tr / 100)) : 0;
-    const total = rc(subAfterDisc + tax);
-
-    if (Math.abs((invoice.total_amount || 0) - total) > 0.01) {
+    if (
+      Math.abs((invoice.total_amount || 0) - reservationTotal) > 0.01 ||
+      Math.abs((invoice.subtotal || 0) - derivedSubtotal) > 0.01 ||
+      Math.abs((invoice.tax_amount || 0) - derivedTax) > 0.01
+    ) {
       updateInvoice.mutateAsync({
         id: invoice.id,
-        total_amount: total,
-        subtotal: computedSubBeforeDisc,
-        tax_amount: tax,
+        total_amount: reservationTotal,
+        subtotal: derivedSubtotal,
+        tax_amount: derivedTax,
       }).catch(() => {});
     }
-  }, [invoice?.id, invoice?.total_amount, reservationExtras]);
+  }, [
+    invoice?.id,
+    invoice?.invoice_type,
+    invoice?.total_amount,
+    invoice?.subtotal,
+    invoice?.tax_amount,
+    invoice?.discount_amount,
+    invoice?.reservations?.total_amount,
+    taxRate,
+  ]);
 
   // Track recorded payments from DB; displayed totals are recalculated below.
   const amountPaid = invoice?.amount_paid || 0;
@@ -264,9 +261,6 @@ export function InvoiceDetailsDialog({
     total: re.total_price || 0,
   }));
 
-  const taxRate = parseFloat(getSetting("tax_rate") || "0");
-  const ratesIncludeTax = getSetting("rates_include_tax") === "true";
-
   // Downpayment settings
   const dpEnabled = getSetting("downpayment_enabled") === "true";
   const dpAmount = parseFloat(getSetting("downpayment_amount") || "0");
@@ -280,63 +274,31 @@ export function InvoiceDetailsDialog({
   const invoiceDropoffFee = reservation?.return_location?.dropoff_fee || 0;
   const invoicePickupLocName = reservation?.pickup_location?.name || undefined;
   const invoiceDropoffLocName = reservation?.return_location?.name || undefined;
-  const roundCurrency = (value: number) => Math.round(value * 100) / 100;
 
   const amountBreakdown = invoice.invoice_type === "settlement"
     ? null
     : (() => {
-        const showInclBreakdown = ratesIncludeTax && taxRate > 0;
-        let extrasTotal = 0;
-        for (const re of reservationExtras as any[]) {
-          let itemTotal = re.total_price || 0;
-          if (showInclBreakdown && itemTotal > 0) {
-            itemTotal = roundCurrency(itemTotal / (1 + taxRate / 100));
-          }
-          extrasTotal += itemTotal;
-        }
-
-        let feesTotal = 0;
-        if (invoicePickupFee > 0) {
-          feesTotal += showInclBreakdown
-            ? roundCurrency(invoicePickupFee / (1 + taxRate / 100))
-            : invoicePickupFee;
-        }
-        if (invoiceDropoffFee > 0) {
-          feesTotal += showInclBreakdown
-            ? roundCurrency(invoiceDropoffFee / (1 + taxRate / 100))
-            : invoiceDropoffFee;
-        }
-
-        const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
-        const invoiceRentalDays = reservation
-          ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
-          : 0;
-        let rentalAmount = (reservation?.daily_rate || 0) * invoiceRentalDays;
-        if (showInclBreakdown && rentalAmount > 0) {
-          rentalAmount = roundCurrency(rentalAmount / (1 + taxRate / 100));
-        }
-
+        const reservationTotal = roundCurrency(reservation?.total_amount ?? invoice.total_amount ?? 0);
         const discountAmount = invoice.discount_amount || 0;
-        const subtotalAfterDiscount = roundCurrency(rentalAmount + extrasTotal + feesTotal - discountAmount);
-        const displayTax = taxRate > 0 ? roundCurrency(subtotalAfterDiscount * (taxRate / 100)) : 0;
-        const displayTotal = showInclBreakdown || taxRate > 0
-          ? roundCurrency(subtotalAfterDiscount + displayTax)
-          : subtotalAfterDiscount;
+        const subtotalAfterDiscount = taxRate > 0
+          ? roundCurrency(reservationTotal / (1 + taxRate / 100))
+          : reservationTotal;
+        const displayTax = taxRate > 0
+          ? roundCurrency(reservationTotal - subtotalAfterDiscount)
+          : 0;
+        const computedSubtotal = roundCurrency(subtotalAfterDiscount + discountAmount);
 
         return {
+          computedSubtotal,
           subtotalAfterDiscount,
           displayTax,
-          displayTotal,
+          displayTotal: reservationTotal,
         };
       })();
 
   const effectiveInvoiceTotal = invoice.invoice_type === "settlement"
     ? roundCurrency(invoice.total_amount || 0)
-    : amountBreakdown?.displayTotal ?? roundCurrency(
-        invoice.total_amount > 0
-          ? invoice.total_amount
-          : invoice.subtotal + (invoice.tax_amount || 0) - (invoice.discount_amount || 0)
-      );
+    : amountBreakdown?.displayTotal ?? roundCurrency(reservation?.total_amount ?? invoice.total_amount ?? 0);
   const remainingBalance = Math.max(0, roundCurrency(effectiveInvoiceTotal - amountPaid));
 
   const buildPdfData = () => ({
@@ -1512,42 +1474,26 @@ export function InvoiceDetailsDialog({
                       lineItems.push({ label: `Drop-off fee${invoiceDropoffLocName ? ` (${invoiceDropoffLocName})` : ""}`, amount: fee });
                     }
 
-                    // Vehicle rental: calculate from reservation daily_rate × days
+                    // Vehicle rental amount is derived from the stored reservation total so invoice and reservation always match
                     const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
                     const invoiceRentalDays = reservation
                       ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
                       : 0;
                     const dailyRate = reservation?.daily_rate || 0;
-                    let rentalAmount = dailyRate * invoiceRentalDays;
-                    if (showInclBreakdown && rentalAmount > 0) {
-                      rentalAmount = Math.round((rentalAmount / (1 + taxRate / 100)) * 100) / 100;
-                    }
-                    const rentalLabel = reservation
-                      ? `Vehicle rental (${invoiceRentalDays} day${invoiceRentalDays !== 1 ? "s" : ""} × ${formatCurrency(dailyRate)}/day)`
-                      : "Vehicle rental";
-
-                    // Derive subtotal from displayed line items so numbers always add up
-                    const computedSubtotal = rentalAmount + extrasTotal + feesTotal;
+                    const expectedRentalAmount = dailyRate * invoiceRentalDays;
+                    const computedSubtotal = amountBreakdown?.computedSubtotal ?? 0;
                     const discountAmount = invoice.discount_amount || 0;
-                    const subtotalAfterDiscount = Math.round((computedSubtotal - discountAmount) * 100) / 100;
-
-                    // Compute tax and total from the line-item subtotal
-                    let displayTax: number;
-                    let displayTotal: number;
-                    if (showInclBreakdown) {
-                      displayTax = Math.round(subtotalAfterDiscount * (taxRate / 100) * 100) / 100;
-                      displayTotal = Math.round((subtotalAfterDiscount + displayTax) * 100) / 100;
-                    } else if (taxRate > 0) {
-                      displayTax = Math.round(subtotalAfterDiscount * (taxRate / 100) * 100) / 100;
-                      displayTotal = Math.round((subtotalAfterDiscount + displayTax) * 100) / 100;
-                    } else {
-                      displayTax = 0;
-                      displayTotal = subtotalAfterDiscount;
-                    }
+                    const displayTax = amountBreakdown?.displayTax ?? 0;
+                    const displayTotal = amountBreakdown?.displayTotal ?? roundCurrency(reservation?.total_amount ?? invoice.total_amount ?? 0);
+                    const rentalAmount = roundCurrency(Math.max(0, computedSubtotal - extrasTotal - feesTotal));
+                    const rentalLabel = reservation
+                      ? Math.abs(rentalAmount - expectedRentalAmount) > 0.01
+                        ? `Vehicle rental (${invoiceRentalDays} day${invoiceRentalDays !== 1 ? "s" : ""}, adjusted pricing)`
+                        : `Vehicle rental (${invoiceRentalDays} day${invoiceRentalDays !== 1 ? "s" : ""} × ${formatCurrency(dailyRate)}/day)`
+                      : "Vehicle rental";
 
                     return (
                       <div className="space-y-2 text-sm">
-                        {/* Always show vehicle rental line with day × rate breakdown */}
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">{rentalLabel}</span>
                           <span>{formatCurrency(rentalAmount)}</span>
@@ -1607,7 +1553,6 @@ export function InvoiceDetailsDialog({
                           <span>{formatCurrency(displayTotal)}</span>
                         </div>
                         
-                        {/* Payment Summary */}
                         <Separator />
                         <div className="flex justify-between text-green-600">
                           <span>Amount Paid</span>
