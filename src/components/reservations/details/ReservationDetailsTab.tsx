@@ -1638,30 +1638,6 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
               </div>
             );
           })()}
-                {/* Deposit (shown for inclusive too, outside the conditional) */}
-                {showInclBreakdown && reservation.deposit_amount != null && reservation.deposit_amount > 0 && (
-                  <>
-                    <Separator className="my-2" />
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Security Deposit (refundable)</span>
-                      <div className="flex items-center gap-2">
-                        <span>${reservation.deposit_amount.toFixed(2)}</span>
-                        {reservation.deposit_received ? (
-                          <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
-                            Received
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="bg-muted text-muted-foreground">
-                            Pending
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-            );
-          })()}
         </CardContent>
       </Card>
     </div>
