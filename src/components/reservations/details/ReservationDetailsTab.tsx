@@ -383,10 +383,9 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     const newSubtotalAfterDiscount = newSubtotalBeforeDiscount - currentDiscountAmount;
     const newTaxResult = calculateTax(newSubtotalAfterDiscount, taxRate, ratesIncludeTax);
     const newGrandTotal = newTaxResult.total;
-    const preTaxSubtotal = Math.round((newTaxResult.subtotal + currentDiscountAmount) * 100) / 100;
     await updateInvoice.mutateAsync({
       id: rentalInvoice.id,
-      subtotal: preTaxSubtotal,
+      subtotal: newSubtotalBeforeDiscount,
       discount_amount: currentDiscountAmount > 0 ? currentDiscountAmount : null,
       tax_amount: newTaxResult.taxAmount,
       total_amount: newGrandTotal,
