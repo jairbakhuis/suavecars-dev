@@ -1959,7 +1959,7 @@ serve(async (req) => {
         snapshot_timestamp: new Date().toISOString(),
       };
 
-      // Invoice will be fetched below, add it after
+      
       await supabase
         .from("document_snapshots")
         .upsert({
