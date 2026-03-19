@@ -171,40 +171,44 @@ export function InvoiceDetailsDialog({
     }
   }, [invoice]);
 
-  // Keep rental invoices aligned with the reservation pricing calculation
-  useEffect(() => {
-    if (!invoice || invoice.invoice_type !== "rental" || !invoice.reservations) return;
-
-    const reservation = invoice.reservations;
-    const recalculated = calculateReservationPricing({
-      startDate: new Date(reservation.start_date),
-      endDate: new Date(reservation.end_date),
+  // For rental invoices, compute breakdown from the single source of truth (before early returns)
+  const rentalPricing = useMemo(() => {
+    if (!invoice || invoice.invoice_type !== "rental" || !invoice.reservations) return null;
+    const res = invoice.reservations;
+    return calculateReservationPricing({
+      startDate: new Date(res.start_date),
+      endDate: new Date(res.end_date),
       gracePeriodHours: parseFloat(getSetting("grace_period_hours") || "0"),
-      dailyRate: reservation.daily_rate,
-      weeklyRate: reservation.vehicles?.car_models?.weekly_rate,
-      monthlyRate: reservation.vehicles?.car_models?.monthly_rate,
-      pickupFee: reservation.pickup_location?.pickup_fee || 0,
-      dropoffFee: reservation.return_location?.dropoff_fee || 0,
+      dailyRate: res.daily_rate,
+      weeklyRate: (res as any).vehicles?.car_models?.weekly_rate,
+      monthlyRate: (res as any).vehicles?.car_models?.monthly_rate,
+      pickupFee: (res as any).pickup_location?.pickup_fee || 0,
+      dropoffFee: (res as any).return_location?.dropoff_fee || 0,
       extrasTotal: reservationExtras.reduce((sum, item: any) => sum + (item.total_price || 0), 0),
       discountAmount: invoice.discount_amount || 0,
       taxRate,
       ratesIncludeTax,
       seasons,
     });
+  }, [invoice, reservationExtras, taxRate, ratesIncludeTax, seasons, getSetting]);
+
+  // Keep rental invoices aligned with the reservation pricing calculation
+  useEffect(() => {
+    if (!invoice || !rentalPricing) return;
 
     if (
-      Math.abs((invoice.total_amount || 0) - recalculated.total) > 0.01 ||
-      Math.abs((invoice.subtotal || 0) - recalculated.subtotalBeforeDiscount) > 0.01 ||
-      Math.abs((invoice.tax_amount || 0) - recalculated.taxAmount) > 0.01
+      Math.abs((invoice.total_amount || 0) - rentalPricing.total) > 0.01 ||
+      Math.abs((invoice.subtotal || 0) - rentalPricing.subtotalBeforeDiscount) > 0.01 ||
+      Math.abs((invoice.tax_amount || 0) - rentalPricing.taxAmount) > 0.01
     ) {
       updateInvoice.mutateAsync({
         id: invoice.id,
-        total_amount: recalculated.total,
-        subtotal: recalculated.subtotalBeforeDiscount,
-        tax_amount: recalculated.taxAmount,
+        total_amount: rentalPricing.total,
+        subtotal: rentalPricing.subtotalBeforeDiscount,
+        tax_amount: rentalPricing.taxAmount,
       }).catch(() => {});
     }
-  }, [invoice, reservationExtras, taxRate, ratesIncludeTax, seasons, getSetting, updateInvoice]);
+  }, [invoice, rentalPricing, updateInvoice]);
 
   // Track recorded payments from DB; displayed totals are recalculated below.
   const amountPaid = invoice?.amount_paid || 0;
@@ -270,16 +274,26 @@ export function InvoiceDetailsDialog({
   const invoicePickupLocName = reservation?.pickup_location?.name || undefined;
   const invoiceDropoffLocName = reservation?.return_location?.name || undefined;
 
+  // rentalPricing already computed via useMemo above
+
   const amountBreakdown = invoice.invoice_type === "settlement"
     ? null
-    : buildInvoicePricingBreakdown({
-        subtotalBeforeDiscount: reservation?.subtotal_before_discount ?? invoice.subtotal,
-        discountAmount: invoice.discount_amount,
-        taxAmount: invoice.tax_amount,
-        totalAmount: invoice.total_amount,
-        taxRate,
-        ratesIncludeTax,
-      });
+    : rentalPricing
+      ? {
+          subtotalBeforeDiscount: rentalPricing.subtotalBeforeDiscount,
+          discountAmount: roundCurrency(invoice.discount_amount || 0),
+          subtotalAfterDiscount: rentalPricing.subtotalAfterDiscount,
+          taxAmount: rentalPricing.taxAmount,
+          total: rentalPricing.total,
+        }
+      : buildInvoicePricingBreakdown({
+          subtotalBeforeDiscount: reservation?.subtotal_before_discount ?? invoice.subtotal,
+          discountAmount: invoice.discount_amount,
+          taxAmount: invoice.tax_amount,
+          totalAmount: invoice.total_amount,
+          taxRate,
+          ratesIncludeTax,
+        });
 
   const effectiveInvoiceTotal = invoice.invoice_type === "settlement"
     ? roundCurrency(invoice.total_amount || 0)
