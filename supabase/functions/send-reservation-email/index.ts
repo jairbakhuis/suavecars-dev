@@ -1897,6 +1897,73 @@ serve(async (req) => {
 
     const extras = extrasData || [];
 
+    // Upsert document snapshot for PDF backup (allows reconstructing old PDFs for 30 days)
+    try {
+      const snapshotData = {
+        reservation: {
+          id: reservation.id,
+          reservation_number: reservation.reservation_number,
+          start_date: reservation.start_date,
+          end_date: reservation.end_date,
+          daily_rate: reservation.daily_rate,
+          total_amount: reservation.total_amount,
+          subtotal_before_discount: reservation.subtotal_before_discount,
+          coupon_discount_amount: reservation.coupon_discount_amount,
+          coupon_code: reservation.coupon_code,
+          deposit_amount: reservation.deposit_amount,
+          has_separate_biller: reservation.has_separate_biller,
+          biller_name: reservation.biller_name,
+          biller_email: reservation.biller_email,
+          biller_address: reservation.biller_address,
+          status: reservation.status,
+          notes: reservation.notes,
+        },
+        client: client ? {
+          first_name: client.first_name,
+          last_name: client.last_name,
+          email: client.email,
+          phone: client.phone,
+          address: client.address,
+          city: client.city,
+          country: client.country,
+          date_of_birth: client.date_of_birth,
+          driver_license_number: client.driver_license_number,
+        } : null,
+        vehicle: vehicle ? {
+          license_plate: vehicle.license_plate,
+          car_model: carModel ? { brand: carModel.brand, model: carModel.model, year: carModel.year } : null,
+        } : null,
+        invoice: null as any,
+        extras: extras.map((e: any) => ({
+          name: e.rental_extras?.name,
+          quantity: e.quantity,
+          unit_price: e.unit_price,
+          total_price: e.total_price,
+        })),
+        contract: contract ? {
+          contract_number: contract.contract_number,
+          start_mileage: contract.start_mileage,
+          end_mileage: contract.end_mileage,
+          fuel_level_start: contract.fuel_level_start,
+          fuel_level_end: contract.fuel_level_end,
+        } : null,
+        snapshot_timestamp: new Date().toISOString(),
+      };
+
+      // Invoice will be fetched below, add it after
+      await supabase
+        .from("document_snapshots")
+        .upsert({
+          reservation_id: reservation.id,
+          tenant_id: reservation.tenant_id,
+          snapshot_data: snapshotData,
+        }, { onConflict: "reservation_id" });
+
+      console.log("Document snapshot upserted for reservation:", reservation.id);
+    } catch (snapshotErr: any) {
+      console.error("Failed to upsert document snapshot (non-fatal):", snapshotErr.message);
+    }
+
     // Fetch business settings for this tenant
     const tenantId = reservation.tenant_id;
     const { data: settingsData } = await supabase
