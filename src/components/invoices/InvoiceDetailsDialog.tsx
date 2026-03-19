@@ -1534,7 +1534,6 @@ export function InvoiceDetailsDialog({
                     let displayTax: number;
                     let displayTotal: number;
                     if (showInclBreakdown) {
-                      // Line items are already ex-tax; tax is added on top, total = stored inclusive total
                       displayTax = Math.round(subtotalAfterDiscount * (taxRate / 100) * 100) / 100;
                       displayTotal = Math.round((subtotalAfterDiscount + displayTax) * 100) / 100;
                     } else if (taxRate > 0) {
@@ -1558,19 +1557,19 @@ export function InvoiceDetailsDialog({
                             <span>{formatCurrency(item.amount)}</span>
                           </div>
                         ))}
+                        <Separator />
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">
+                            {showInclBreakdown ? "Subtotal (excl. tax)" : "Subtotal"}
+                          </span>
+                          <span>{formatCurrency(computedSubtotal)}</span>
+                        </div>
                         {discountAmount > 0 && (
                           <div className="flex justify-between text-green-600">
                             <span>Discount</span>
                             <span>-{formatCurrency(discountAmount)}</span>
                           </div>
                         )}
-                        <Separator />
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">
-                            {showInclBreakdown ? "Subtotal (excl. tax)" : "Subtotal"}
-                          </span>
-                          <span>{formatCurrency(subtotalAfterDiscount)}</span>
-                        </div>
                         {showInclBreakdown && (
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">Tax ({taxRate}%)</span>
