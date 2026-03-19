@@ -1723,6 +1723,18 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                   );
                 })()}
               </div>
+              {/* Affected Documents */}
+              <div className="rounded-md border border-border bg-muted/20 p-3 space-y-1.5">
+                <p className="text-xs font-semibold text-foreground uppercase tracking-wide">Affected Documents</p>
+                {affectedDocuments.map((doc, i) => (
+                  <div key={i} className="flex items-center gap-2 text-xs text-muted-foreground">
+                    {doc.icon === "check" && <CheckCircle2 className="h-3.5 w-3.5 text-primary" />}
+                    {doc.icon === "file" && <FileText className="h-3.5 w-3.5 text-muted-foreground" />}
+                    {doc.icon === "sync" && <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />}
+                    <span>{doc.text}</span>
+                  </div>
+                ))}
+              </div>
               <p className="text-sm text-muted-foreground">Would you like to notify the client about these changes?</p>
             </div>
           </AlertDialogDescription>
