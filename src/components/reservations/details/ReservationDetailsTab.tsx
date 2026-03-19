@@ -598,14 +598,18 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       });
 
       if (rentalInvoice) {
-        await updateInvoice.mutateAsync({
+        const discountInvoiceUpdate: any = {
           id: rentalInvoice.id,
           subtotal: subtotalBeforeDiscount,
           discount_amount: discountAmount > 0 ? discountAmount : null,
           tax_amount: newTaxResult.taxAmount,
           total_amount: newGrandTotal,
           notes: discountLabel,
-        });
+        };
+        if (rentalInvoice.zoho_sync_status === "synced") {
+          discountInvoiceUpdate.zoho_sync_status = "pending";
+        }
+        await updateInvoice.mutateAsync(discountInvoiceUpdate);
       }
 
       if (sendEmail) {
