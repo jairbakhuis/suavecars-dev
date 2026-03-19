@@ -320,13 +320,17 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
       // Sync rental invoice totals with updated reservation
       if (rentalInvoice && !(vehicleChanged && keepPricing && !datesChanged)) {
-        await updateInvoice.mutateAsync({
+        const handleSaveInvoiceUpdate: any = {
           id: rentalInvoice.id,
           subtotal: newSubtotalBeforeDiscount,
           discount_amount: currentDiscountAmount > 0 ? currentDiscountAmount : null,
           tax_amount: newTaxResult.taxAmount,
           total_amount: newGrandTotal,
-        });
+        };
+        if (rentalInvoice.zoho_sync_status === "synced") {
+          handleSaveInvoiceUpdate.zoho_sync_status = "pending";
+        }
+        await updateInvoice.mutateAsync(handleSaveInvoiceUpdate);
       }
 
       // Build changes summary
