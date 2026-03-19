@@ -69,6 +69,7 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
 
   const [showNewClientForm, setShowNewClientForm] = useState(false);
   const [countryOpen, setCountryOpen] = useState(false);
+  const [clientOpen, setClientOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const isMobile = useIsMobile();
   const [calendarMonth, setCalendarMonth] = useState<Date>(state.start_date ?? new Date());
@@ -313,21 +314,47 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
             </Button>
           </div>
           {!showNewClientForm ? (
-            <Select
-              value={state.client_id}
-              onValueChange={(value) => setState((prev) => ({ ...prev, client_id: value }))}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select client" />
-              </SelectTrigger>
-              <SelectContent>
-                {clients.map((client) => (
-                  <SelectItem key={client.id} value={client.id}>
-                    {client.first_name} {client.last_name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Popover open={clientOpen} onOpenChange={setClientOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={clientOpen}
+                  className="w-full justify-between font-normal"
+                >
+                  {state.client_id
+                    ? (() => {
+                        const c = clients.find((c) => c.id === state.client_id);
+                        return c ? `${c.first_name} ${c.last_name}` : "Select client";
+                      })()
+                    : "Select client"}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[--radix-popover-trigger-width] p-0 z-50 bg-popover" align="start">
+                <Command>
+                  <CommandInput placeholder="Search client..." />
+                  <CommandList>
+                    <CommandEmpty>No client found.</CommandEmpty>
+                    <CommandGroup>
+                      {clients.map((client) => (
+                        <CommandItem
+                          key={client.id}
+                          value={`${client.first_name} ${client.last_name}`}
+                          onSelect={() => {
+                            setState((prev) => ({ ...prev, client_id: client.id }));
+                            setClientOpen(false);
+                          }}
+                        >
+                          <Check className={cn("mr-2 h-4 w-4", state.client_id === client.id ? "opacity-100" : "opacity-0")} />
+                          {client.first_name} {client.last_name}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           ) : (
             <div className="space-y-3 rounded-lg border bg-muted/50 p-3">
               <div className="grid grid-cols-2 gap-2">
