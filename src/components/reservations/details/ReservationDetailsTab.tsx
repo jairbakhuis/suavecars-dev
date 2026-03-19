@@ -162,6 +162,14 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const gracePeriodHours = parseFloat(settings.find(s => s.key === "grace_period_hours")?.value || "0");
   const rentalDays = calculateRentalDays(startDate, endDate, gracePeriodHours);
 
+  const pickupFee = reservation.pickup_location?.pickup_fee || 0;
+  const dropoffFee = reservation.return_location?.dropoff_fee || 0;
+  const extrasTotal = reservationExtras.reduce((sum, re) => sum + re.total_price, 0);
+  const currentDiscountAmount = rentalInvoice?.discount_amount || 0;
+  const currentDiscountLabel = rentalInvoice?.notes || "";
+  const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
+  const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
+
   // Derive pricing from the stored reservation total so the reservation and invoice always match
   const reservationTotal = reservation.total_amount || 0;
   const subtotalAfterDiscount = taxRate > 0

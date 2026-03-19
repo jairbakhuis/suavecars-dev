@@ -261,9 +261,6 @@ export function InvoiceDetailsDialog({
     total: re.total_price || 0,
   }));
 
-  const taxRate = parseFloat(getSetting("tax_rate") || "0");
-  const ratesIncludeTax = getSetting("rates_include_tax") === "true";
-
   // Downpayment settings
   const dpEnabled = getSetting("downpayment_enabled") === "true";
   const dpAmount = parseFloat(getSetting("downpayment_amount") || "0");
@@ -277,7 +274,6 @@ export function InvoiceDetailsDialog({
   const invoiceDropoffFee = reservation?.return_location?.dropoff_fee || 0;
   const invoicePickupLocName = reservation?.pickup_location?.name || undefined;
   const invoiceDropoffLocName = reservation?.return_location?.name || undefined;
-  const roundCurrency = (value: number) => Math.round(value * 100) / 100;
 
   const amountBreakdown = invoice.invoice_type === "settlement"
     ? null
