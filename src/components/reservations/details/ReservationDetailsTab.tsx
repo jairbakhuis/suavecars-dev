@@ -10,6 +10,7 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
 } from "@/components/ui/alert-dialog";
+import { FileText, RefreshCw, CheckCircle2 } from "lucide-react";
 import { formatReservationDateTime, combineDateAndTime } from "@/lib/date-time-utils";
 import { TimeSelect } from "@/components/booking/TimeSelect";
 import { calculateRentalDays, calculateTax, extractTaxFromInclusive, calculateReservationPricing } from "@/lib/pricing-utils";
@@ -191,6 +192,20 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const grandTotal = pricingBreakdown.total;
   const baseRentalCost = pricingBreakdown.rentalSubtotal;
 
+  // Compute affected documents list for post-save dialogs
+  const affectedDocuments = useMemo(() => {
+    const docs: { icon: "check" | "file" | "sync"; text: string }[] = [];
+    docs.push({ icon: "check", text: `Reservation ${reservation.reservation_number} updated` });
+    if (rentalInvoice) {
+      docs.push({ icon: "file", text: `Invoice ${rentalInvoice.invoice_number} recalculated` });
+      if (rentalInvoice.zoho_sync_status === "synced") {
+        docs.push({ icon: "sync", text: "Zoho Books sync queued" });
+      }
+    }
+    docs.push({ icon: "file", text: "PDFs will reflect new totals" });
+    return docs;
+  }, [reservation.reservation_number, rentalInvoice]);
+
   // Available extras (not already added)
   const addedExtraIds = reservationExtras.map((re) => re.rental_extra_id);
   const availableExtras = rentalExtras.filter((re) => !addedExtraIds.includes(re.id));
@@ -305,13 +320,17 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
       // Sync rental invoice totals with updated reservation
       if (rentalInvoice && !(vehicleChanged && keepPricing && !datesChanged)) {
-        await updateInvoice.mutateAsync({
+        const handleSaveInvoiceUpdate: any = {
           id: rentalInvoice.id,
           subtotal: newSubtotalBeforeDiscount,
           discount_amount: currentDiscountAmount > 0 ? currentDiscountAmount : null,
           tax_amount: newTaxResult.taxAmount,
           total_amount: newGrandTotal,
-        });
+        };
+        if (rentalInvoice.zoho_sync_status === "synced") {
+          handleSaveInvoiceUpdate.zoho_sync_status = "pending";
+        }
+        await updateInvoice.mutateAsync(handleSaveInvoiceUpdate);
       }
 
       // Build changes summary
@@ -391,13 +410,17 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     const newSubtotalAfterDiscount = newSubtotalBeforeDiscount - currentDiscountAmount;
     const newTaxResult = calculateTax(newSubtotalAfterDiscount, taxRate, ratesIncludeTax);
     const newGrandTotal = newTaxResult.total;
-    await updateInvoice.mutateAsync({
+    const invoiceUpdate: any = {
       id: rentalInvoice.id,
       subtotal: newSubtotalBeforeDiscount,
       discount_amount: currentDiscountAmount > 0 ? currentDiscountAmount : null,
       tax_amount: newTaxResult.taxAmount,
       total_amount: newGrandTotal,
-    });
+    };
+    if (rentalInvoice.zoho_sync_status === "synced") {
+      invoiceUpdate.zoho_sync_status = "pending";
+    }
+    await updateInvoice.mutateAsync(invoiceUpdate);
   };
 
   const handleAddExtra = async () => {
@@ -575,14 +598,18 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       });
 
       if (rentalInvoice) {
-        await updateInvoice.mutateAsync({
+        const discountInvoiceUpdate: any = {
           id: rentalInvoice.id,
           subtotal: subtotalBeforeDiscount,
           discount_amount: discountAmount > 0 ? discountAmount : null,
           tax_amount: newTaxResult.taxAmount,
           total_amount: newGrandTotal,
           notes: discountLabel,
-        });
+        };
+        if (rentalInvoice.zoho_sync_status === "synced") {
+          discountInvoiceUpdate.zoho_sync_status = "pending";
+        }
+        await updateInvoice.mutateAsync(discountInvoiceUpdate);
       }
 
       if (sendEmail) {
@@ -942,6 +969,18 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                         <span className="text-muted-foreground">→</span>
                         <span className="font-medium text-foreground">{change.to}</span>
                       </div>
+                    </div>
+                  ))}
+                </div>
+                {/* Affected Documents */}
+                <div className="rounded-md border border-border bg-muted/20 p-3 space-y-1.5">
+                  <p className="text-xs font-semibold text-foreground uppercase tracking-wide">Affected Documents</p>
+                  {affectedDocuments.map((doc, i) => (
+                    <div key={i} className="flex items-center gap-2 text-xs text-muted-foreground">
+                      {doc.icon === "check" && <CheckCircle2 className="h-3.5 w-3.5 text-primary" />}
+                      {doc.icon === "file" && <FileText className="h-3.5 w-3.5 text-muted-foreground" />}
+                      {doc.icon === "sync" && <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />}
+                      <span>{doc.text}</span>
                     </div>
                   ))}
                 </div>
@@ -1683,6 +1722,18 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                     </>
                   );
                 })()}
+              </div>
+              {/* Affected Documents */}
+              <div className="rounded-md border border-border bg-muted/20 p-3 space-y-1.5">
+                <p className="text-xs font-semibold text-foreground uppercase tracking-wide">Affected Documents</p>
+                {affectedDocuments.map((doc, i) => (
+                  <div key={i} className="flex items-center gap-2 text-xs text-muted-foreground">
+                    {doc.icon === "check" && <CheckCircle2 className="h-3.5 w-3.5 text-primary" />}
+                    {doc.icon === "file" && <FileText className="h-3.5 w-3.5 text-muted-foreground" />}
+                    {doc.icon === "sync" && <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />}
+                    <span>{doc.text}</span>
+                  </div>
+                ))}
               </div>
               <p className="text-sm text-muted-foreground">Would you like to notify the client about these changes?</p>
             </div>

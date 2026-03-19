@@ -823,6 +823,30 @@ export type Database = {
           },
         ]
       }
+      document_snapshots: {
+        Row: {
+          created_at: string
+          id: string
+          reservation_id: string
+          snapshot_data: Json
+          tenant_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          reservation_id: string
+          snapshot_data: Json
+          tenant_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          reservation_id?: string
+          snapshot_data?: Json
+          tenant_id?: string
+        }
+        Relationships: []
+      }
       email_send_logs: {
         Row: {
           email_type: string
