@@ -170,16 +170,17 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
   const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
 
-  // Derive pricing from the stored reservation total so the reservation and invoice always match
-  const reservationTotal = reservation.total_amount || 0;
-  const subtotalAfterDiscount = taxRate > 0
-    ? Math.round((reservationTotal / (1 + taxRate / 100)) * 100) / 100
-    : reservationTotal;
-  const subtotalBeforeDiscount = subtotalAfterDiscount + currentDiscountAmount;
-  const taxAmount = taxRate > 0
-    ? Math.round((reservationTotal - subtotalAfterDiscount) * 100) / 100
-    : 0;
-  const grandTotal = reservationTotal;
+  const pricingBreakdown = buildInvoicePricingBreakdown({
+    subtotalBeforeDiscount: reservation.subtotal_before_discount ?? rentalInvoice?.subtotal,
+    discountAmount: currentDiscountAmount,
+    taxAmount: rentalInvoice?.tax_amount,
+    totalAmount: reservation.total_amount,
+    taxRate,
+    ratesIncludeTax,
+  });
+  const subtotalBeforeDiscount = pricingBreakdown.subtotalBeforeDiscount;
+  const taxAmount = pricingBreakdown.taxAmount;
+  const grandTotal = pricingBreakdown.total;
   const baseRentalCost = Math.max(0, subtotalBeforeDiscount - pickupFee - dropoffFee - extrasTotal);
 
   // Available extras (not already added)
