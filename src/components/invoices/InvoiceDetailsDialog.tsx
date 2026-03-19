@@ -38,7 +38,7 @@ import {
   getInvoiceBalance,
 } from "@/hooks/use-invoices";
 import { useUpdateReservation } from "@/hooks/use-reservations";
-import { useSettings } from "@/hooks/use-settings";
+import { useSettings, useActiveSeasons } from "@/hooks/use-settings";
 import { useCurrency } from "@/hooks/use-currency";
 import { downloadInvoicePdf, viewInvoicePdf } from "@/lib/invoice-pdf-generator";
 import { useDualCurrency } from "@/hooks/use-dual-currency";

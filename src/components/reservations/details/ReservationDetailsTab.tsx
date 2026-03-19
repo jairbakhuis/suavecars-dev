@@ -74,7 +74,7 @@ import {
 import { toast } from "sonner";
 import { useInvoices, useUpdateInvoice } from "@/hooks/use-invoices";
 import { supabase } from "@/integrations/supabase/client";
-import { useBusinessSettings } from "@/hooks/use-settings";
+import { useBusinessSettings, useActiveSeasons } from "@/hooks/use-settings";
 import { calculateAge } from "@/lib/age-utils";
 
 interface ReservationDetailsTabProps {
