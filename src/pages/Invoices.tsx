@@ -65,7 +65,7 @@ import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { getExportStatus, ExportStatus } from "@/lib/export/export-hash";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { calculateTax } from "@/lib/pricing-utils";
+import { calculateTax, buildInvoicePricingBreakdown } from "@/lib/pricing-utils";
 import { useTenant } from "@/contexts/TenantContext";
 
 const Invoices = () => {
