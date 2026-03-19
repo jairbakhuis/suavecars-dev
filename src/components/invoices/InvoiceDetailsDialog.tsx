@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { calculateTax, extractTaxFromInclusive, calculateRentalDays, calculateTieredPricing, buildInvoicePricingBreakdown } from "@/lib/pricing-utils";
+import { calculateTax, extractTaxFromInclusive, calculateRentalDays, calculateTieredPricing, calculateReservationPricing, roundCurrency, buildInvoicePricingBreakdown } from "@/lib/pricing-utils";
 import { generateExportHash, getExportStatus } from "@/lib/export/export-hash";
 import { useTenant } from "@/contexts/TenantContext";
 import { useQuery } from "@tanstack/react-query";
@@ -38,7 +38,7 @@ import {
   getInvoiceBalance,
 } from "@/hooks/use-invoices";
 import { useUpdateReservation } from "@/hooks/use-reservations";
-import { useSettings } from "@/hooks/use-settings";
+import { useSettings, useActiveSeasons } from "@/hooks/use-settings";
 import { useCurrency } from "@/hooks/use-currency";
 import { downloadInvoicePdf, viewInvoicePdf } from "@/lib/invoice-pdf-generator";
 import { useDualCurrency } from "@/hooks/use-dual-currency";
@@ -130,6 +130,7 @@ export function InvoiceDetailsDialog({
   const updateInvoice = useUpdateInvoice();
   const updateReservation = useUpdateReservation();
   const { getSetting } = useSettings();
+  const { data: seasons = [] } = useActiveSeasons();
   const { format: formatCurrency, currencyCode, formatSimple } = useCurrency();
   const { tenantLogoUrl, tenantName } = useTenant();
   const { showDual, dualCurrencyCode, formatDual } = useDualCurrency();
@@ -138,10 +139,8 @@ export function InvoiceDetailsDialog({
     const rateSetting = getSetting(`exchange_rate_${dualCurrencyCode}`, "");
     const parsed = parseFloat(rateSetting);
     if (!isNaN(parsed) && parsed > 0) return parsed;
-    // Fallback: derive rate from formatDual (same logic as useDualCurrency hook)
     const testResult = formatDual(1);
     if (!testResult) return undefined;
-    // Use default rates as fallback
     const DEFAULT_RATES: Record<string, number> = { USD: 1, EUR: 0.92, XCG: 1.79 };
     const baseCurrency = currencyCode || "EUR";
     const fromToUsd = DEFAULT_RATES[baseCurrency] || 1;
@@ -160,7 +159,6 @@ export function InvoiceDetailsDialog({
   const { hasPermission } = usePermissions();
   const taxRate = parseFloat(getSetting("tax_rate") || "0");
   const ratesIncludeTax = getSetting("rates_include_tax") === "true";
-  const roundCurrency = (value: number) => Math.round(value * 100) / 100;
 
   // Reset state when invoice changes
   useEffect(() => {
@@ -173,42 +171,40 @@ export function InvoiceDetailsDialog({
     }
   }, [invoice]);
 
-  // Keep rental invoices aligned with the reservation totals at all times
+  // Keep rental invoices aligned with the reservation pricing calculation
   useEffect(() => {
-    if (!invoice || invoice.invoice_type !== "rental") return;
+    if (!invoice || invoice.invoice_type !== "rental" || !invoice.reservations) return;
 
-    const pricingBreakdown = buildInvoicePricingBreakdown({
-      subtotalBeforeDiscount: invoice.reservations?.subtotal_before_discount ?? invoice.subtotal,
-      discountAmount: invoice.discount_amount,
-      taxAmount: invoice.tax_amount,
-      totalAmount: invoice.total_amount,
+    const reservation = invoice.reservations;
+    const recalculated = calculateReservationPricing({
+      startDate: new Date(reservation.start_date),
+      endDate: new Date(reservation.end_date),
+      gracePeriodHours: parseFloat(getSetting("grace_period_hours") || "0"),
+      dailyRate: reservation.daily_rate,
+      weeklyRate: reservation.vehicles?.car_models?.weekly_rate,
+      monthlyRate: reservation.vehicles?.car_models?.monthly_rate,
+      pickupFee: reservation.pickup_location?.pickup_fee || 0,
+      dropoffFee: reservation.return_location?.dropoff_fee || 0,
+      extrasTotal: reservationExtras.reduce((sum, item: any) => sum + (item.total_price || 0), 0),
+      discountAmount: invoice.discount_amount || 0,
       taxRate,
       ratesIncludeTax,
+      seasons,
     });
 
     if (
-      Math.abs((invoice.total_amount || 0) - pricingBreakdown.total) > 0.01 ||
-      Math.abs((invoice.subtotal || 0) - pricingBreakdown.subtotalBeforeDiscount) > 0.01 ||
-      Math.abs((invoice.tax_amount || 0) - pricingBreakdown.taxAmount) > 0.01
+      Math.abs((invoice.total_amount || 0) - recalculated.total) > 0.01 ||
+      Math.abs((invoice.subtotal || 0) - recalculated.subtotalBeforeDiscount) > 0.01 ||
+      Math.abs((invoice.tax_amount || 0) - recalculated.taxAmount) > 0.01
     ) {
       updateInvoice.mutateAsync({
         id: invoice.id,
-        total_amount: pricingBreakdown.total,
-        subtotal: pricingBreakdown.subtotalBeforeDiscount,
-        tax_amount: pricingBreakdown.taxAmount,
+        total_amount: recalculated.total,
+        subtotal: recalculated.subtotalBeforeDiscount,
+        tax_amount: recalculated.taxAmount,
       }).catch(() => {});
     }
-  }, [
-    invoice?.id,
-    invoice?.invoice_type,
-    invoice?.total_amount,
-    invoice?.subtotal,
-    invoice?.tax_amount,
-    invoice?.discount_amount,
-    invoice?.reservations?.subtotal_before_discount,
-    taxRate,
-    ratesIncludeTax,
-  ]);
+  }, [invoice, reservationExtras, taxRate, ratesIncludeTax, seasons, getSetting, updateInvoice]);
 
   // Track recorded payments from DB; displayed totals are recalculated below.
   const amountPaid = invoice?.amount_paid || 0;

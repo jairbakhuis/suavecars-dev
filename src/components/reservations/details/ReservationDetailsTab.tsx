@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { formatReservationDateTime, combineDateAndTime } from "@/lib/date-time-utils";
 import { TimeSelect } from "@/components/booking/TimeSelect";
-import { calculateRentalDays, calculateTax, extractTaxFromInclusive, buildInvoicePricingBreakdown } from "@/lib/pricing-utils";
+import { calculateRentalDays, calculateTax, extractTaxFromInclusive, calculateReservationPricing } from "@/lib/pricing-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -74,7 +74,7 @@ import {
 import { toast } from "sonner";
 import { useInvoices, useUpdateInvoice } from "@/hooks/use-invoices";
 import { supabase } from "@/integrations/supabase/client";
-import { useBusinessSettings } from "@/hooks/use-settings";
+import { useBusinessSettings, useActiveSeasons } from "@/hooks/use-settings";
 import { calculateAge } from "@/lib/age-utils";
 
 interface ReservationDetailsTabProps {
@@ -139,6 +139,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const { data: reservationExtras = [], refetch: refetchExtras } = useReservationExtras(reservation.id);
   const { data: invoices = [] } = useInvoices();
   const { data: settings = [] } = useBusinessSettings();
+  const { data: seasons = [] } = useActiveSeasons();
   const updateReservation = useUpdateReservation();
   const updateInvoice = useUpdateInvoice();
   const addExtra = useAddReservationExtra();
@@ -160,7 +161,6 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const startDate = new Date(reservation.start_date);
   const endDate = new Date(reservation.end_date);
   const gracePeriodHours = parseFloat(settings.find(s => s.key === "grace_period_hours")?.value || "0");
-  const rentalDays = calculateRentalDays(startDate, endDate, gracePeriodHours);
 
   const pickupFee = reservation.pickup_location?.pickup_fee || 0;
   const dropoffFee = reservation.return_location?.dropoff_fee || 0;
@@ -170,18 +170,26 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
   const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
 
-  const pricingBreakdown = buildInvoicePricingBreakdown({
-    subtotalBeforeDiscount: reservation.subtotal_before_discount ?? rentalInvoice?.subtotal,
+  const pricingBreakdown = calculateReservationPricing({
+    startDate,
+    endDate,
+    gracePeriodHours,
+    dailyRate: reservation.daily_rate,
+    weeklyRate: carModel?.weekly_rate,
+    monthlyRate: carModel?.monthly_rate,
+    pickupFee,
+    dropoffFee,
+    extrasTotal,
     discountAmount: currentDiscountAmount,
-    taxAmount: rentalInvoice?.tax_amount,
-    totalAmount: reservation.total_amount,
     taxRate,
     ratesIncludeTax,
+    seasons,
   });
+  const rentalDays = pricingBreakdown.rentalDays;
   const subtotalBeforeDiscount = pricingBreakdown.subtotalBeforeDiscount;
   const taxAmount = pricingBreakdown.taxAmount;
   const grandTotal = pricingBreakdown.total;
-  const baseRentalCost = Math.max(0, subtotalBeforeDiscount - pickupFee - dropoffFee - extrasTotal);
+  const baseRentalCost = pricingBreakdown.rentalSubtotal;
 
   // Available extras (not already added)
   const addedExtraIds = reservationExtras.map((re) => re.rental_extra_id);
