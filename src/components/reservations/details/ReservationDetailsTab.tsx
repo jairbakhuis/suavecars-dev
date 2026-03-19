@@ -162,23 +162,17 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const gracePeriodHours = parseFloat(settings.find(s => s.key === "grace_period_hours")?.value || "0");
   const rentalDays = calculateRentalDays(startDate, endDate, gracePeriodHours);
 
-  // Calculate pricing
-  const baseRentalCost = reservation.daily_rate * rentalDays;
-  const pickupFee = reservation.pickup_location?.pickup_fee || 0;
-  const dropoffFee = reservation.return_location?.dropoff_fee || 0;
-  const extrasTotal = reservationExtras.reduce((sum, re) => sum + re.total_price, 0);
-  
-  // Get current discount from invoice
-  const currentDiscountAmount = rentalInvoice?.discount_amount || 0;
-  const currentDiscountLabel = rentalInvoice?.notes || "";
-  const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
-  const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
-  
-  const subtotalBeforeDiscount = baseRentalCost + pickupFee + dropoffFee + extrasTotal;
-  const subtotalAfterDiscount = subtotalBeforeDiscount - currentDiscountAmount;
-  const taxResult = calculateTax(subtotalAfterDiscount, taxRate, ratesIncludeTax);
-  const taxAmount = taxResult.taxAmount;
-  const grandTotal = taxResult.total;
+  // Derive pricing from the stored reservation total so the reservation and invoice always match
+  const reservationTotal = reservation.total_amount || 0;
+  const subtotalAfterDiscount = taxRate > 0
+    ? Math.round((reservationTotal / (1 + taxRate / 100)) * 100) / 100
+    : reservationTotal;
+  const subtotalBeforeDiscount = subtotalAfterDiscount + currentDiscountAmount;
+  const taxAmount = taxRate > 0
+    ? Math.round((reservationTotal - subtotalAfterDiscount) * 100) / 100
+    : 0;
+  const grandTotal = reservationTotal;
+  const baseRentalCost = Math.max(0, subtotalBeforeDiscount - pickupFee - dropoffFee - extrasTotal);
 
   // Available extras (not already added)
   const addedExtraIds = reservationExtras.map((re) => re.rental_extra_id);

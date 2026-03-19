@@ -170,49 +170,43 @@ export function InvoiceDetailsDialog({
     }
   }, [invoice]);
 
-  // Auto-sync stored total_amount when the computed total differs (self-healing for stale records)
+  // Keep rental invoices aligned with the reservation totals at all times
   useEffect(() => {
-    if (!invoice || !reservationExtras || invoice.invoice_type === "settlement") return;
-    const reservation = invoice.reservations;
-    const tr = parseFloat(getSetting("tax_rate") || "0");
-    const rit = getSetting("rates_include_tax") === "true";
-    const showInclBreakdown = rit && tr > 0;
-    const rc = (v: number) => Math.round(v * 100) / 100;
+    if (!invoice || invoice.invoice_type !== "rental") return;
+    const reservationTotal = roundCurrency(invoice.reservations?.total_amount || 0);
+    if (reservationTotal <= 0) return;
 
-    let extT = 0;
-    for (const re of reservationExtras as any[]) {
-      let t = re.total_price || 0;
-      if (showInclBreakdown && t > 0) t = rc(t / (1 + tr / 100));
-      extT += t;
-    }
-    const pf = reservation?.pickup_location?.pickup_fee || 0;
-    const df = reservation?.return_location?.dropoff_fee || 0;
-    let fT = 0;
-    if (pf > 0) fT += showInclBreakdown ? rc(pf / (1 + tr / 100)) : pf;
-    if (df > 0) fT += showInclBreakdown ? rc(df / (1 + tr / 100)) : df;
-
-    const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
-    const days = reservation
-      ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
+    const discountAmount = invoice.discount_amount || 0;
+    const subtotalAfterDiscount = taxRate > 0
+      ? roundCurrency(reservationTotal / (1 + taxRate / 100))
+      : reservationTotal;
+    const derivedTax = taxRate > 0
+      ? roundCurrency(reservationTotal - subtotalAfterDiscount)
       : 0;
-    let rental = (reservation?.daily_rate || 0) * days;
-    if (showInclBreakdown && rental > 0) rental = rc(rental / (1 + tr / 100));
+    const derivedSubtotal = roundCurrency(subtotalAfterDiscount + discountAmount);
 
-    const disc = invoice.discount_amount || 0;
-    const computedSubBeforeDisc = rc(rental + extT + fT);
-    const subAfterDisc = rc(computedSubBeforeDisc - disc);
-    const tax = tr > 0 ? rc(subAfterDisc * (tr / 100)) : 0;
-    const total = rc(subAfterDisc + tax);
-
-    if (Math.abs((invoice.total_amount || 0) - total) > 0.01) {
+    if (
+      Math.abs((invoice.total_amount || 0) - reservationTotal) > 0.01 ||
+      Math.abs((invoice.subtotal || 0) - derivedSubtotal) > 0.01 ||
+      Math.abs((invoice.tax_amount || 0) - derivedTax) > 0.01
+    ) {
       updateInvoice.mutateAsync({
         id: invoice.id,
-        total_amount: total,
-        subtotal: computedSubBeforeDisc,
-        tax_amount: tax,
+        total_amount: reservationTotal,
+        subtotal: derivedSubtotal,
+        tax_amount: derivedTax,
       }).catch(() => {});
     }
-  }, [invoice?.id, invoice?.total_amount, reservationExtras]);
+  }, [
+    invoice?.id,
+    invoice?.invoice_type,
+    invoice?.total_amount,
+    invoice?.subtotal,
+    invoice?.tax_amount,
+    invoice?.discount_amount,
+    invoice?.reservations?.total_amount,
+    taxRate,
+  ]);
 
   // Track recorded payments from DB; displayed totals are recalculated below.
   const amountPaid = invoice?.amount_paid || 0;
