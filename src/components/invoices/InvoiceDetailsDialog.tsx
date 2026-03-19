@@ -1463,17 +1463,18 @@ export function InvoiceDetailsDialog({
                       lineItems.push({ label: `Drop-off fee${invoiceDropoffLocName ? ` (${invoiceDropoffLocName})` : ""}`, amount: fee });
                     }
 
-                    // Vehicle rental amount is derived from the stored reservation total so invoice and reservation always match
+                    // Vehicle rental amount is derived from the stored subtotal-before-discount so
+                    // subtotal, discount, tax, and total remain separated and consistent.
                     const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
                     const invoiceRentalDays = reservation
                       ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
                       : 0;
                     const dailyRate = reservation?.daily_rate || 0;
                     const expectedRentalAmount = dailyRate * invoiceRentalDays;
-                    const computedSubtotal = amountBreakdown?.computedSubtotal ?? 0;
-                    const discountAmount = invoice.discount_amount || 0;
-                    const displayTax = amountBreakdown?.displayTax ?? 0;
-                    const displayTotal = amountBreakdown?.displayTotal ?? roundCurrency(reservation?.total_amount ?? invoice.total_amount ?? 0);
+                    const computedSubtotal = amountBreakdown?.subtotalBeforeDiscount ?? 0;
+                    const discountAmount = amountBreakdown?.discountAmount ?? 0;
+                    const displayTax = amountBreakdown?.taxAmount ?? 0;
+                    const displayTotal = amountBreakdown?.total ?? roundCurrency(invoice.total_amount ?? 0);
                     const rentalAmount = roundCurrency(Math.max(0, computedSubtotal - extrasTotal - feesTotal));
                     const rentalLabel = reservation
                       ? Math.abs(rentalAmount - expectedRentalAmount) > 0.01
@@ -1506,13 +1507,7 @@ export function InvoiceDetailsDialog({
                             <span>-{formatCurrency(discountAmount)}</span>
                           </div>
                         )}
-                        {showInclBreakdown && (
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                            <span>{formatCurrency(displayTax)}</span>
-                          </div>
-                        )}
-                        {!showInclBreakdown && displayTax > 0 && (
+                        {(showInclBreakdown || displayTax > 0) && (
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">Tax ({taxRate}%)</span>
                             <span>{formatCurrency(displayTax)}</span>
