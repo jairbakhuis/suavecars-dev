@@ -10,6 +10,7 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
 } from "@/components/ui/alert-dialog";
+import { FileText, RefreshCw, CheckCircle2 } from "lucide-react";
 import { formatReservationDateTime, combineDateAndTime } from "@/lib/date-time-utils";
 import { TimeSelect } from "@/components/booking/TimeSelect";
 import { calculateRentalDays, calculateTax, extractTaxFromInclusive, calculateReservationPricing } from "@/lib/pricing-utils";
