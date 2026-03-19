@@ -1475,42 +1475,26 @@ export function InvoiceDetailsDialog({
                       lineItems.push({ label: `Drop-off fee${invoiceDropoffLocName ? ` (${invoiceDropoffLocName})` : ""}`, amount: fee });
                     }
 
-                    // Vehicle rental: calculate from reservation daily_rate × days
+                    // Vehicle rental amount is derived from the stored reservation total so invoice and reservation always match
                     const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
                     const invoiceRentalDays = reservation
                       ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
                       : 0;
                     const dailyRate = reservation?.daily_rate || 0;
-                    let rentalAmount = dailyRate * invoiceRentalDays;
-                    if (showInclBreakdown && rentalAmount > 0) {
-                      rentalAmount = Math.round((rentalAmount / (1 + taxRate / 100)) * 100) / 100;
-                    }
-                    const rentalLabel = reservation
-                      ? `Vehicle rental (${invoiceRentalDays} day${invoiceRentalDays !== 1 ? "s" : ""} × ${formatCurrency(dailyRate)}/day)`
-                      : "Vehicle rental";
-
-                    // Derive subtotal from displayed line items so numbers always add up
-                    const computedSubtotal = rentalAmount + extrasTotal + feesTotal;
+                    const expectedRentalAmount = dailyRate * invoiceRentalDays;
+                    const computedSubtotal = amountBreakdown?.computedSubtotal ?? 0;
                     const discountAmount = invoice.discount_amount || 0;
-                    const subtotalAfterDiscount = Math.round((computedSubtotal - discountAmount) * 100) / 100;
-
-                    // Compute tax and total from the line-item subtotal
-                    let displayTax: number;
-                    let displayTotal: number;
-                    if (showInclBreakdown) {
-                      displayTax = Math.round(subtotalAfterDiscount * (taxRate / 100) * 100) / 100;
-                      displayTotal = Math.round((subtotalAfterDiscount + displayTax) * 100) / 100;
-                    } else if (taxRate > 0) {
-                      displayTax = Math.round(subtotalAfterDiscount * (taxRate / 100) * 100) / 100;
-                      displayTotal = Math.round((subtotalAfterDiscount + displayTax) * 100) / 100;
-                    } else {
-                      displayTax = 0;
-                      displayTotal = subtotalAfterDiscount;
-                    }
+                    const displayTax = amountBreakdown?.displayTax ?? 0;
+                    const displayTotal = amountBreakdown?.displayTotal ?? roundCurrency(reservation?.total_amount ?? invoice.total_amount ?? 0);
+                    const rentalAmount = roundCurrency(Math.max(0, computedSubtotal - extrasTotal - feesTotal));
+                    const rentalLabel = reservation
+                      ? Math.abs(rentalAmount - expectedRentalAmount) > 0.01
+                        ? `Vehicle rental (${invoiceRentalDays} day${invoiceRentalDays !== 1 ? "s" : ""}, adjusted pricing)`
+                        : `Vehicle rental (${invoiceRentalDays} day${invoiceRentalDays !== 1 ? "s" : ""} × ${formatCurrency(dailyRate)}/day)`
+                      : "Vehicle rental";
 
                     return (
                       <div className="space-y-2 text-sm">
-                        {/* Always show vehicle rental line with day × rate breakdown */}
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">{rentalLabel}</span>
                           <span>{formatCurrency(rentalAmount)}</span>
@@ -1570,7 +1554,6 @@ export function InvoiceDetailsDialog({
                           <span>{formatCurrency(displayTotal)}</span>
                         </div>
                         
-                        {/* Payment Summary */}
                         <Separator />
                         <div className="flex justify-between text-green-600">
                           <span>Amount Paid</span>
