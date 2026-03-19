@@ -192,6 +192,20 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const grandTotal = pricingBreakdown.total;
   const baseRentalCost = pricingBreakdown.rentalSubtotal;
 
+  // Compute affected documents list for post-save dialogs
+  const affectedDocuments = useMemo(() => {
+    const docs: { icon: "check" | "file" | "sync"; text: string }[] = [];
+    docs.push({ icon: "check", text: `Reservation ${reservation.reservation_number} updated` });
+    if (rentalInvoice) {
+      docs.push({ icon: "file", text: `Invoice ${rentalInvoice.invoice_number} recalculated` });
+      if (rentalInvoice.zoho_sync_status === "synced") {
+        docs.push({ icon: "sync", text: "Zoho Books sync queued" });
+      }
+    }
+    docs.push({ icon: "file", text: "PDFs will reflect new totals" });
+    return docs;
+  }, [reservation.reservation_number, rentalInvoice]);
+
   // Available extras (not already added)
   const addedExtraIds = reservationExtras.map((re) => re.rental_extra_id);
   const availableExtras = rentalExtras.filter((re) => !addedExtraIds.includes(re.id));
