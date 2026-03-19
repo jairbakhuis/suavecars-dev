@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { calculateTax, extractTaxFromInclusive, calculateRentalDays, calculateTieredPricing, buildInvoicePricingBreakdown } from "@/lib/pricing-utils";
+import { calculateTax, extractTaxFromInclusive, calculateRentalDays, calculateTieredPricing, calculateReservationPricing, roundCurrency, buildInvoicePricingBreakdown } from "@/lib/pricing-utils";
 import { generateExportHash, getExportStatus } from "@/lib/export/export-hash";
 import { useTenant } from "@/contexts/TenantContext";
 import { useQuery } from "@tanstack/react-query";
