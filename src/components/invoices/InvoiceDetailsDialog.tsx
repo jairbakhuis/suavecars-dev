@@ -1463,17 +1463,30 @@ export function InvoiceDetailsDialog({
                       lineItems.push({ label: `Drop-off fee${invoiceDropoffLocName ? ` (${invoiceDropoffLocName})` : ""}`, amount: fee });
                     }
 
-                    // Vehicle rental = subtotal minus extras and fees
+                    // Vehicle rental computed from actual rates
                     const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
                     const invoiceRentalDays = reservation
                       ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
                       : 0;
                     const dailyRate = reservation?.daily_rate || 0;
-                    const computedSubtotal = amountBreakdown?.subtotalBeforeDiscount ?? 0;
+
+                    // Compute rental amount directly from days × rate (with tiered pricing)
+                    const carModel = reservation?.vehicles?.car_models;
+                    const tieredBreakdown = calculateTieredPricing(invoiceRentalDays, {
+                      dailyRate,
+                      weeklyRate: carModel?.weekly_rate,
+                      monthlyRate: carModel?.monthly_rate,
+                    });
+                    let rentalAmount = roundCurrency(tieredBreakdown.rentalTotal);
+                    if (showInclBreakdown && rentalAmount > 0) {
+                      rentalAmount = roundCurrency(rentalAmount / (1 + taxRate / 100));
+                    }
+
+                    // Subtotal = sum of all line items
+                    const computedSubtotal = roundCurrency(rentalAmount + extrasTotal + feesTotal);
                     const discountAmount = amountBreakdown?.discountAmount ?? 0;
                     const displayTax = amountBreakdown?.taxAmount ?? 0;
                     const displayTotal = amountBreakdown?.total ?? roundCurrency(invoice.total_amount ?? 0);
-                    const rentalAmount = roundCurrency(Math.max(0, computedSubtotal - extrasTotal - feesTotal));
                     const rentalLabel = reservation
                       ? `Vehicle rental (${invoiceRentalDays} day${invoiceRentalDays !== 1 ? "s" : ""} × ${formatCurrency(dailyRate)}/day)`
                       : "Vehicle rental";
