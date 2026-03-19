@@ -158,6 +158,9 @@ export function InvoiceDetailsDialog({
   const [paidDatePickerOpen, setPaidDatePickerOpen] = useState(false);
   const [editingPaidDate, setEditingPaidDate] = useState<Date | undefined>(undefined);
   const { hasPermission } = usePermissions();
+  const taxRate = parseFloat(getSetting("tax_rate") || "0");
+  const ratesIncludeTax = getSetting("rates_include_tax") === "true";
+  const roundCurrency = (value: number) => Math.round(value * 100) / 100;
 
   // Reset state when invoice changes
   useEffect(() => {
