@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { formatReservationDateTime, combineDateAndTime } from "@/lib/date-time-utils";
 import { TimeSelect } from "@/components/booking/TimeSelect";
-import { calculateRentalDays, calculateTax, extractTaxFromInclusive } from "@/lib/pricing-utils";
+import { calculateRentalDays, calculateTax, extractTaxFromInclusive, buildInvoicePricingBreakdown } from "@/lib/pricing-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -170,16 +170,17 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
   const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
 
-  // Derive pricing from the stored reservation total so the reservation and invoice always match
-  const reservationTotal = reservation.total_amount || 0;
-  const subtotalAfterDiscount = taxRate > 0
-    ? Math.round((reservationTotal / (1 + taxRate / 100)) * 100) / 100
-    : reservationTotal;
-  const subtotalBeforeDiscount = subtotalAfterDiscount + currentDiscountAmount;
-  const taxAmount = taxRate > 0
-    ? Math.round((reservationTotal - subtotalAfterDiscount) * 100) / 100
-    : 0;
-  const grandTotal = reservationTotal;
+  const pricingBreakdown = buildInvoicePricingBreakdown({
+    subtotalBeforeDiscount: reservation.subtotal_before_discount ?? rentalInvoice?.subtotal,
+    discountAmount: currentDiscountAmount,
+    taxAmount: rentalInvoice?.tax_amount,
+    totalAmount: reservation.total_amount,
+    taxRate,
+    ratesIncludeTax,
+  });
+  const subtotalBeforeDiscount = pricingBreakdown.subtotalBeforeDiscount;
+  const taxAmount = pricingBreakdown.taxAmount;
+  const grandTotal = pricingBreakdown.total;
   const baseRentalCost = Math.max(0, subtotalBeforeDiscount - pickupFee - dropoffFee - extrasTotal);
 
   // Available extras (not already added)
@@ -273,6 +274,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         communication_preference: editData.communication_preference,
         daily_rate: dailyRate,
         total_amount: totalAmount,
+        subtotal_before_discount: newSubtotalBeforeDiscount,
         modification_count: ((reservation as any).modification_count || 0) + 1,
       });
       
@@ -295,11 +297,9 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
       // Sync rental invoice totals with updated reservation
       if (rentalInvoice && !(vehicleChanged && keepPricing && !datesChanged)) {
-        // Invoice subtotal should be pre-tax (consistent with Wizard creation)
-        const preTaxSubtotal = Math.round((newTaxResult.subtotal + currentDiscountAmount) * 100) / 100;
         await updateInvoice.mutateAsync({
           id: rentalInvoice.id,
-          subtotal: preTaxSubtotal,
+          subtotal: newSubtotalBeforeDiscount,
           discount_amount: currentDiscountAmount > 0 ? currentDiscountAmount : null,
           tax_amount: newTaxResult.taxAmount,
           total_amount: newGrandTotal,
@@ -383,10 +383,9 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     const newSubtotalAfterDiscount = newSubtotalBeforeDiscount - currentDiscountAmount;
     const newTaxResult = calculateTax(newSubtotalAfterDiscount, taxRate, ratesIncludeTax);
     const newGrandTotal = newTaxResult.total;
-    const preTaxSubtotal = Math.round((newTaxResult.subtotal + currentDiscountAmount) * 100) / 100;
     await updateInvoice.mutateAsync({
       id: rentalInvoice.id,
-      subtotal: preTaxSubtotal,
+      subtotal: newSubtotalBeforeDiscount,
       discount_amount: currentDiscountAmount > 0 ? currentDiscountAmount : null,
       tax_amount: newTaxResult.taxAmount,
       total_amount: newGrandTotal,
@@ -419,6 +418,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       await updateReservation.mutateAsync({
         id: reservation.id,
         total_amount: newTotal,
+        subtotal_before_discount: newSubBeforeDiscount,
       });
 
       // Sync invoice
@@ -463,6 +463,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       await updateReservation.mutateAsync({
         id: reservation.id,
         total_amount: newTotal,
+        subtotal_before_discount: newSubBeforeDiscount,
       });
 
       // Sync invoice
@@ -562,13 +563,13 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       await updateReservation.mutateAsync({
         id: reservation.id,
         total_amount: newGrandTotal,
+        subtotal_before_discount: subtotalBeforeDiscount,
       });
 
       if (rentalInvoice) {
-        const preTaxSubtotal = Math.round((newTaxResult.subtotal + discountAmount) * 100) / 100;
         await updateInvoice.mutateAsync({
           id: rentalInvoice.id,
-          subtotal: preTaxSubtotal,
+          subtotal: subtotalBeforeDiscount,
           discount_amount: discountAmount > 0 ? discountAmount : null,
           tax_amount: newTaxResult.taxAmount,
           total_amount: newGrandTotal,

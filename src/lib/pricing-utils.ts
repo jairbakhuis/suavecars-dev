@@ -139,6 +139,14 @@ export interface TaxCalculation {
   total: number;
 }
 
+export interface InvoicePricingBreakdown {
+  subtotalBeforeDiscount: number;
+  discountAmount: number;
+  subtotalAfterDiscount: number;
+  taxAmount: number;
+  total: number;
+}
+
 /**
  * Calculate tax amounts, supporting both exclusive and inclusive modes.
  *
@@ -172,6 +180,70 @@ export function calculateTax(amount: number, taxRate: number, inclusive: boolean
       total: Math.round((amount + taxAmount) * 100) / 100,
     };
   }
+}
+
+/**
+ * Normalize stored invoice/reservation pricing into a single consistent breakdown.
+ * Prefers stored subtotal/tax fields and only falls back to reverse-deriving from total
+ * for legacy records that predate the subtotal/tax separation.
+ */
+export function buildInvoicePricingBreakdown({
+  subtotalBeforeDiscount,
+  discountAmount,
+  taxAmount,
+  totalAmount,
+  taxRate,
+  ratesIncludeTax,
+}: {
+  subtotalBeforeDiscount?: number | null;
+  discountAmount?: number | null;
+  taxAmount?: number | null;
+  totalAmount?: number | null;
+  taxRate?: number;
+  ratesIncludeTax?: boolean;
+}): InvoicePricingBreakdown {
+  const roundCurrency = (value: number) => Math.round(value * 100) / 100;
+
+  const safeDiscount = roundCurrency(Math.max(0, discountAmount || 0));
+  const safeTotal = roundCurrency(Math.max(0, totalAmount || 0));
+  const hasStoredSubtotal = subtotalBeforeDiscount !== undefined && subtotalBeforeDiscount !== null;
+  const hasStoredTax = taxAmount !== undefined && taxAmount !== null;
+
+  if (hasStoredSubtotal) {
+    const safeSubtotalBeforeDiscount = roundCurrency(Math.max(0, subtotalBeforeDiscount || 0));
+    const safeSubtotalAfterDiscount = roundCurrency(Math.max(0, safeSubtotalBeforeDiscount - safeDiscount));
+    const safeTax = hasStoredTax
+      ? roundCurrency(Math.max(0, taxAmount || 0))
+      : roundCurrency(Math.max(0, safeTotal - safeSubtotalAfterDiscount));
+    const resolvedTotal = safeTotal > 0
+      ? safeTotal
+      : roundCurrency(safeSubtotalAfterDiscount + safeTax);
+
+    return {
+      subtotalBeforeDiscount: safeSubtotalBeforeDiscount,
+      discountAmount: safeDiscount,
+      subtotalAfterDiscount: safeSubtotalAfterDiscount,
+      taxAmount: safeTax,
+      total: resolvedTotal,
+    };
+  }
+
+  const normalizedTaxRate = taxRate || 0;
+  const legacyTax = hasStoredTax ? roundCurrency(Math.max(0, taxAmount || 0)) : 0;
+  const legacySubtotalAfterDiscount = normalizedTaxRate > 0 && ratesIncludeTax
+    ? roundCurrency(safeTotal / (1 + normalizedTaxRate / 100))
+    : roundCurrency(Math.max(0, safeTotal - legacyTax));
+  const resolvedLegacyTax = hasStoredTax
+    ? legacyTax
+    : roundCurrency(Math.max(0, safeTotal - legacySubtotalAfterDiscount));
+
+  return {
+    subtotalBeforeDiscount: roundCurrency(legacySubtotalAfterDiscount + safeDiscount),
+    discountAmount: safeDiscount,
+    subtotalAfterDiscount: legacySubtotalAfterDiscount,
+    taxAmount: resolvedLegacyTax,
+    total: safeTotal,
+  };
 }
 
 /**

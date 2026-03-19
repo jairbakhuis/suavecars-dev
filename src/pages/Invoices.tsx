@@ -65,7 +65,7 @@ import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { getExportStatus, ExportStatus } from "@/lib/export/export-hash";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { calculateTax } from "@/lib/pricing-utils";
+import { calculateTax, buildInvoicePricingBreakdown } from "@/lib/pricing-utils";
 import { useTenant } from "@/contexts/TenantContext";
 
 const Invoices = () => {
@@ -185,19 +185,26 @@ const Invoices = () => {
   }, [invoices, activeTab, hidePaid, exportStatusFilter, zohoSyncFilter]);
 
   const reservationAmountById = useMemo(() => {
-    return new Map(reservations.map((reservation) => [reservation.id, reservation.total_amount]));
+    return new Map(
+      reservations.map((reservation) => [
+        reservation.id,
+        buildInvoicePricingBreakdown({
+          subtotalBeforeDiscount: reservation.subtotal_before_discount,
+          discountAmount: reservation.coupon_discount_amount,
+          totalAmount: reservation.total_amount,
+        }).total,
+      ])
+    );
   }, [reservations]);
 
   const getEffectiveInvoiceTotal = useCallback((invoice: Invoice) => {
-    // Always use invoice.total_amount — the self-healing mechanism in InvoiceDetailsDialog
-    // keeps this in sync with the computed total from reservation data.
-    // For rental invoices without discount, fall back to reservation total for backward compat.
     if (invoice.invoice_type !== "rental") return invoice.total_amount;
-    const invoiceDiscount = invoice.discount_amount || 0;
-    if (invoiceDiscount > 0 || invoice.total_amount > 0) {
-      return invoice.total_amount;
-    }
-    return reservationAmountById.get(invoice.reservation_id) ?? invoice.total_amount;
+    return buildInvoicePricingBreakdown({
+      subtotalBeforeDiscount: invoice.reservations?.subtotal_before_discount ?? invoice.subtotal,
+      discountAmount: invoice.discount_amount,
+      taxAmount: invoice.tax_amount,
+      totalAmount: invoice.total_amount,
+    }).total || reservationAmountById.get(invoice.reservation_id) || invoice.total_amount;
   }, [reservationAmountById]);
 
   // Build reservation-level aggregate totals (excluding settlements)

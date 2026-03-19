@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { calculateTax, extractTaxFromInclusive, calculateRentalDays } from "@/lib/pricing-utils";
+import { calculateTax, extractTaxFromInclusive, calculateRentalDays, buildInvoicePricingBreakdown } from "@/lib/pricing-utils";
 import { generateExportHash, getExportStatus } from "@/lib/export/export-hash";
 import { useTenant } from "@/contexts/TenantContext";
 import { useQuery } from "@tanstack/react-query";
@@ -176,28 +176,26 @@ export function InvoiceDetailsDialog({
   // Keep rental invoices aligned with the reservation totals at all times
   useEffect(() => {
     if (!invoice || invoice.invoice_type !== "rental") return;
-    const reservationTotal = roundCurrency(invoice.reservations?.total_amount || 0);
-    if (reservationTotal <= 0) return;
 
-    const discountAmount = invoice.discount_amount || 0;
-    const subtotalAfterDiscount = taxRate > 0
-      ? roundCurrency(reservationTotal / (1 + taxRate / 100))
-      : reservationTotal;
-    const derivedTax = taxRate > 0
-      ? roundCurrency(reservationTotal - subtotalAfterDiscount)
-      : 0;
-    const derivedSubtotal = roundCurrency(subtotalAfterDiscount + discountAmount);
+    const pricingBreakdown = buildInvoicePricingBreakdown({
+      subtotalBeforeDiscount: invoice.reservations?.subtotal_before_discount ?? invoice.subtotal,
+      discountAmount: invoice.discount_amount,
+      taxAmount: invoice.tax_amount,
+      totalAmount: invoice.total_amount,
+      taxRate,
+      ratesIncludeTax,
+    });
 
     if (
-      Math.abs((invoice.total_amount || 0) - reservationTotal) > 0.01 ||
-      Math.abs((invoice.subtotal || 0) - derivedSubtotal) > 0.01 ||
-      Math.abs((invoice.tax_amount || 0) - derivedTax) > 0.01
+      Math.abs((invoice.total_amount || 0) - pricingBreakdown.total) > 0.01 ||
+      Math.abs((invoice.subtotal || 0) - pricingBreakdown.subtotalBeforeDiscount) > 0.01 ||
+      Math.abs((invoice.tax_amount || 0) - pricingBreakdown.taxAmount) > 0.01
     ) {
       updateInvoice.mutateAsync({
         id: invoice.id,
-        total_amount: reservationTotal,
-        subtotal: derivedSubtotal,
-        tax_amount: derivedTax,
+        total_amount: pricingBreakdown.total,
+        subtotal: pricingBreakdown.subtotalBeforeDiscount,
+        tax_amount: pricingBreakdown.taxAmount,
       }).catch(() => {});
     }
   }, [
@@ -207,8 +205,9 @@ export function InvoiceDetailsDialog({
     invoice?.subtotal,
     invoice?.tax_amount,
     invoice?.discount_amount,
-    invoice?.reservations?.total_amount,
+    invoice?.reservations?.subtotal_before_discount,
     taxRate,
+    ratesIncludeTax,
   ]);
 
   // Track recorded payments from DB; displayed totals are recalculated below.
@@ -277,28 +276,18 @@ export function InvoiceDetailsDialog({
 
   const amountBreakdown = invoice.invoice_type === "settlement"
     ? null
-    : (() => {
-        const reservationTotal = roundCurrency(reservation?.total_amount ?? invoice.total_amount ?? 0);
-        const discountAmount = invoice.discount_amount || 0;
-        const subtotalAfterDiscount = taxRate > 0
-          ? roundCurrency(reservationTotal / (1 + taxRate / 100))
-          : reservationTotal;
-        const displayTax = taxRate > 0
-          ? roundCurrency(reservationTotal - subtotalAfterDiscount)
-          : 0;
-        const computedSubtotal = roundCurrency(subtotalAfterDiscount + discountAmount);
-
-        return {
-          computedSubtotal,
-          subtotalAfterDiscount,
-          displayTax,
-          displayTotal: reservationTotal,
-        };
-      })();
+    : buildInvoicePricingBreakdown({
+        subtotalBeforeDiscount: reservation?.subtotal_before_discount ?? invoice.subtotal,
+        discountAmount: invoice.discount_amount,
+        taxAmount: invoice.tax_amount,
+        totalAmount: invoice.total_amount,
+        taxRate,
+        ratesIncludeTax,
+      });
 
   const effectiveInvoiceTotal = invoice.invoice_type === "settlement"
     ? roundCurrency(invoice.total_amount || 0)
-    : amountBreakdown?.displayTotal ?? roundCurrency(reservation?.total_amount ?? invoice.total_amount ?? 0);
+    : amountBreakdown?.total ?? roundCurrency(invoice.total_amount || 0);
   const remainingBalance = Math.max(0, roundCurrency(effectiveInvoiceTotal - amountPaid));
 
   const buildPdfData = () => ({
@@ -1474,17 +1463,18 @@ export function InvoiceDetailsDialog({
                       lineItems.push({ label: `Drop-off fee${invoiceDropoffLocName ? ` (${invoiceDropoffLocName})` : ""}`, amount: fee });
                     }
 
-                    // Vehicle rental amount is derived from the stored reservation total so invoice and reservation always match
+                    // Vehicle rental amount is derived from the stored subtotal-before-discount so
+                    // subtotal, discount, tax, and total remain separated and consistent.
                     const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
                     const invoiceRentalDays = reservation
                       ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
                       : 0;
                     const dailyRate = reservation?.daily_rate || 0;
                     const expectedRentalAmount = dailyRate * invoiceRentalDays;
-                    const computedSubtotal = amountBreakdown?.computedSubtotal ?? 0;
-                    const discountAmount = invoice.discount_amount || 0;
-                    const displayTax = amountBreakdown?.displayTax ?? 0;
-                    const displayTotal = amountBreakdown?.displayTotal ?? roundCurrency(reservation?.total_amount ?? invoice.total_amount ?? 0);
+                    const computedSubtotal = amountBreakdown?.subtotalBeforeDiscount ?? 0;
+                    const discountAmount = amountBreakdown?.discountAmount ?? 0;
+                    const displayTax = amountBreakdown?.taxAmount ?? 0;
+                    const displayTotal = amountBreakdown?.total ?? roundCurrency(invoice.total_amount ?? 0);
                     const rentalAmount = roundCurrency(Math.max(0, computedSubtotal - extrasTotal - feesTotal));
                     const rentalLabel = reservation
                       ? Math.abs(rentalAmount - expectedRentalAmount) > 0.01
@@ -1517,13 +1507,7 @@ export function InvoiceDetailsDialog({
                             <span>-{formatCurrency(discountAmount)}</span>
                           </div>
                         )}
-                        {showInclBreakdown && (
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                            <span>{formatCurrency(displayTax)}</span>
-                          </div>
-                        )}
-                        {!showInclBreakdown && displayTax > 0 && (
+                        {(showInclBreakdown || displayTax > 0) && (
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">Tax ({taxRate}%)</span>
                             <span>{formatCurrency(displayTax)}</span>
