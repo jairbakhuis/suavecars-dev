@@ -1534,7 +1534,6 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
           {(() => {
             const showInclBreakdown = ratesIncludeTax && taxRate > 0;
             const getExTax = (amt: number) => showInclBreakdown ? extractTaxFromInclusive(amt, taxRate).exTax : amt;
-            const inclusiveInfo = showInclBreakdown ? extractTaxFromInclusive(reservation.total_amount, taxRate) : null;
             const expectedRentalAmount = reservation.daily_rate * rentalDays;
             const rentalLabel = Math.abs(baseRentalCost - expectedRentalAmount) > 0.01
               ? `Vehicle Rental (${rentalDays} days, adjusted pricing)`
@@ -1581,76 +1580,64 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                   </>
                 )}
 
+                <Separator className="my-2" />
+
+                {/* Subtotal */}
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    {showInclBreakdown ? "Subtotal (excl. tax)" : "Subtotal"}
+                  </span>
+                  <span>${(showInclBreakdown ? extractTaxFromInclusive(subtotalBeforeDiscount, taxRate).exTax : subtotalBeforeDiscount).toFixed(2)}</span>
+                </div>
+
                 {/* Discount */}
                 {currentDiscountAmount > 0 && (
-                  <>
-                    <Separator className="my-2" />
-                    <div className="flex justify-between text-sm text-green-600">
-                      <span>Discount {currentDiscountLabel ? `(${currentDiscountLabel})` : ""}</span>
-                      <span>-${(showInclBreakdown ? getExTax(currentDiscountAmount) : currentDiscountAmount).toFixed(2)}</span>
-                    </div>
-                  </>
+                  <div className="flex justify-between text-sm text-green-600">
+                    <span>Discount {currentDiscountLabel ? `(${currentDiscountLabel})` : ""}</span>
+                    <span>-${(showInclBreakdown ? getExTax(currentDiscountAmount) : currentDiscountAmount).toFixed(2)}</span>
+                  </div>
                 )}
 
-                {showInclBreakdown && inclusiveInfo ? (
+                {/* Deposit */}
+                {reservation.deposit_amount != null && reservation.deposit_amount > 0 && (
                   <>
                     <Separator className="my-2" />
                     <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Subtotal (excl. tax)</span>
-                      <span>${inclusiveInfo.exTax.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                      <span>${inclusiveInfo.tax.toFixed(2)}</span>
-                    </div>
-                    <Separator className="my-2" />
-                    <div className="flex justify-between text-lg font-bold">
-                      <span>Total Amount (incl. tax)</span>
-                      <span className="text-primary">${reservation.total_amount.toFixed(2)}</span>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    {/* Tax */}
-                    {taxAmount > 0 && (
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                        <span>${taxAmount.toFixed(2)}</span>
+                      <span className="text-muted-foreground">Security Deposit (refundable)</span>
+                      <div className="flex items-center gap-2">
+                        <span>${reservation.deposit_amount.toFixed(2)}</span>
+                        {reservation.deposit_received ? (
+                          <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
+                            Received
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="bg-muted text-muted-foreground">
+                            Pending
+                          </Badge>
+                        )}
                       </div>
-                    )}
-
-                    {/* Deposit */}
-                    {reservation.deposit_amount != null && reservation.deposit_amount > 0 && (
-                      <>
-                        <Separator className="my-2" />
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">Security Deposit (refundable)</span>
-                          <div className="flex items-center gap-2">
-                            <span>${reservation.deposit_amount.toFixed(2)}</span>
-                            {reservation.deposit_received ? (
-                              <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
-                                Received
-                              </Badge>
-                            ) : (
-                              <Badge variant="outline" className="bg-muted text-muted-foreground">
-                                Pending
-                              </Badge>
-                            )}
-                          </div>
-                        </div>
-                      </>
-                    )}
-
-                    <Separator className="my-2" />
-
-                    {/* Grand Total */}
-                    <div className="flex justify-between text-lg font-bold">
-                      <span>Total Amount</span>
-                      <span className="text-primary">${reservation.total_amount.toFixed(2)}</span>
                     </div>
                   </>
                 )}
 
+                {/* Tax */}
+                {(showInclBreakdown || taxAmount > 0) && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                    <span>${taxAmount.toFixed(2)}</span>
+                  </div>
+                )}
+
+                <Separator className="my-2" />
+
+                {/* Grand Total */}
+                <div className="flex justify-between text-lg font-bold">
+                  <span>{showInclBreakdown ? "Total Amount (incl. tax)" : "Total Amount"}</span>
+                  <span className="text-primary">${grandTotal.toFixed(2)}</span>
+                </div>
+              </div>
+            );
+          })()}
                 {/* Deposit (shown for inclusive too, outside the conditional) */}
                 {showInclBreakdown && reservation.deposit_amount != null && reservation.deposit_amount > 0 && (
                   <>
