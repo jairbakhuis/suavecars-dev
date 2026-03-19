@@ -171,6 +171,27 @@ export function InvoiceDetailsDialog({
     }
   }, [invoice]);
 
+  // For rental invoices, compute breakdown from the single source of truth (before early returns)
+  const rentalPricing = useMemo(() => {
+    if (!invoice || invoice.invoice_type !== "rental" || !invoice.reservations) return null;
+    const res = invoice.reservations;
+    return calculateReservationPricing({
+      startDate: new Date(res.start_date),
+      endDate: new Date(res.end_date),
+      gracePeriodHours: parseFloat(getSetting("grace_period_hours") || "0"),
+      dailyRate: res.daily_rate,
+      weeklyRate: (res as any).vehicles?.car_models?.weekly_rate,
+      monthlyRate: (res as any).vehicles?.car_models?.monthly_rate,
+      pickupFee: (res as any).pickup_location?.pickup_fee || 0,
+      dropoffFee: (res as any).return_location?.dropoff_fee || 0,
+      extrasTotal: reservationExtras.reduce((sum, item: any) => sum + (item.total_price || 0), 0),
+      discountAmount: invoice.discount_amount || 0,
+      taxRate,
+      ratesIncludeTax,
+      seasons,
+    });
+  }, [invoice, reservationExtras, taxRate, ratesIncludeTax, seasons, getSetting]);
+
   // Keep rental invoices aligned with the reservation pricing calculation
   useEffect(() => {
     if (!invoice || !rentalPricing) return;
