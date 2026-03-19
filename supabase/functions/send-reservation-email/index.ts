@@ -1933,7 +1933,16 @@ serve(async (req) => {
           license_plate: vehicle.license_plate,
           car_model: carModel ? { brand: carModel.brand, model: carModel.model, year: carModel.year } : null,
         } : null,
-        invoice: null as any,
+        invoice: invoice ? {
+          invoice_number: invoice.invoice_number,
+          invoice_type: invoice.invoice_type,
+          subtotal: invoice.subtotal,
+          discount_amount: invoice.discount_amount,
+          tax_amount: invoice.tax_amount,
+          total_amount: invoice.total_amount,
+          notes: invoice.notes,
+          payment_status: invoice.payment_status,
+        } : null,
         extras: extras.map((e: any) => ({
           name: e.rental_extras?.name,
           quantity: e.quantity,
