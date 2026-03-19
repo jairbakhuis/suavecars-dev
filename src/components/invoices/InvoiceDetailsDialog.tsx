@@ -191,15 +191,16 @@ export function InvoiceDetailsDialog({
     if (pf > 0) fT += showInclBreakdown ? rc(pf / (1 + tr / 100)) : pf;
     if (df > 0) fT += showInclBreakdown ? rc(df / (1 + tr / 100)) : df;
 
-    const gp = parseFloat(getSetting("grace_period_hours") || "0");
+    const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
     const days = reservation
-      ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gp)
+      ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
       : 0;
     let rental = (reservation?.daily_rate || 0) * days;
     if (showInclBreakdown && rental > 0) rental = rc(rental / (1 + tr / 100));
 
     const disc = invoice.discount_amount || 0;
-    const subAfterDisc = rc(rental + extT + fT - disc);
+    const computedSubBeforeDisc = rc(rental + extT + fT);
+    const subAfterDisc = rc(computedSubBeforeDisc - disc);
     const tax = tr > 0 ? rc(subAfterDisc * (tr / 100)) : 0;
     const total = rc(subAfterDisc + tax);
 
@@ -207,7 +208,7 @@ export function InvoiceDetailsDialog({
       updateInvoice.mutateAsync({
         id: invoice.id,
         total_amount: total,
-        subtotal: rc(subAfterDisc + disc),
+        subtotal: computedSubBeforeDisc,
         tax_amount: tax,
       }).catch(() => {});
     }
