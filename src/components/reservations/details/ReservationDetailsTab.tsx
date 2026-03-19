@@ -1534,10 +1534,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
           {(() => {
             const showInclBreakdown = ratesIncludeTax && taxRate > 0;
             const getExTax = (amt: number) => showInclBreakdown ? extractTaxFromInclusive(amt, taxRate).exTax : amt;
-            const expectedRentalAmount = reservation.daily_rate * rentalDays;
-            const rentalLabel = Math.abs(baseRentalCost - expectedRentalAmount) > 0.01
-              ? `Vehicle Rental (${rentalDays} days, adjusted pricing)`
-              : `Vehicle Rental (${rentalDays} days × $${reservation.daily_rate}/day)`;
+            const rentalLabel = `Vehicle Rental (${rentalDays} days × $${reservation.daily_rate}/day)`;
 
             return (
               <div className="space-y-2">
