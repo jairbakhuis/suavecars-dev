@@ -279,58 +279,27 @@ export function InvoiceDetailsDialog({
   const amountBreakdown = invoice.invoice_type === "settlement"
     ? null
     : (() => {
-        const showInclBreakdown = ratesIncludeTax && taxRate > 0;
-        let extrasTotal = 0;
-        for (const re of reservationExtras as any[]) {
-          let itemTotal = re.total_price || 0;
-          if (showInclBreakdown && itemTotal > 0) {
-            itemTotal = roundCurrency(itemTotal / (1 + taxRate / 100));
-          }
-          extrasTotal += itemTotal;
-        }
-
-        let feesTotal = 0;
-        if (invoicePickupFee > 0) {
-          feesTotal += showInclBreakdown
-            ? roundCurrency(invoicePickupFee / (1 + taxRate / 100))
-            : invoicePickupFee;
-        }
-        if (invoiceDropoffFee > 0) {
-          feesTotal += showInclBreakdown
-            ? roundCurrency(invoiceDropoffFee / (1 + taxRate / 100))
-            : invoiceDropoffFee;
-        }
-
-        const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
-        const invoiceRentalDays = reservation
-          ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
-          : 0;
-        let rentalAmount = (reservation?.daily_rate || 0) * invoiceRentalDays;
-        if (showInclBreakdown && rentalAmount > 0) {
-          rentalAmount = roundCurrency(rentalAmount / (1 + taxRate / 100));
-        }
-
+        const reservationTotal = roundCurrency(reservation?.total_amount ?? invoice.total_amount ?? 0);
         const discountAmount = invoice.discount_amount || 0;
-        const subtotalAfterDiscount = roundCurrency(rentalAmount + extrasTotal + feesTotal - discountAmount);
-        const displayTax = taxRate > 0 ? roundCurrency(subtotalAfterDiscount * (taxRate / 100)) : 0;
-        const displayTotal = showInclBreakdown || taxRate > 0
-          ? roundCurrency(subtotalAfterDiscount + displayTax)
-          : subtotalAfterDiscount;
+        const subtotalAfterDiscount = taxRate > 0
+          ? roundCurrency(reservationTotal / (1 + taxRate / 100))
+          : reservationTotal;
+        const displayTax = taxRate > 0
+          ? roundCurrency(reservationTotal - subtotalAfterDiscount)
+          : 0;
+        const computedSubtotal = roundCurrency(subtotalAfterDiscount + discountAmount);
 
         return {
+          computedSubtotal,
           subtotalAfterDiscount,
           displayTax,
-          displayTotal,
+          displayTotal: reservationTotal,
         };
       })();
 
   const effectiveInvoiceTotal = invoice.invoice_type === "settlement"
     ? roundCurrency(invoice.total_amount || 0)
-    : amountBreakdown?.displayTotal ?? roundCurrency(
-        invoice.total_amount > 0
-          ? invoice.total_amount
-          : invoice.subtotal + (invoice.tax_amount || 0) - (invoice.discount_amount || 0)
-      );
+    : amountBreakdown?.displayTotal ?? roundCurrency(reservation?.total_amount ?? invoice.total_amount ?? 0);
   const remainingBalance = Math.max(0, roundCurrency(effectiveInvoiceTotal - amountPaid));
 
   const buildPdfData = () => ({
