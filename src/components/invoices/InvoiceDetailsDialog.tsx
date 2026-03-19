@@ -276,28 +276,18 @@ export function InvoiceDetailsDialog({
 
   const amountBreakdown = invoice.invoice_type === "settlement"
     ? null
-    : (() => {
-        const reservationTotal = roundCurrency(reservation?.total_amount ?? invoice.total_amount ?? 0);
-        const discountAmount = invoice.discount_amount || 0;
-        const subtotalAfterDiscount = taxRate > 0
-          ? roundCurrency(reservationTotal / (1 + taxRate / 100))
-          : reservationTotal;
-        const displayTax = taxRate > 0
-          ? roundCurrency(reservationTotal - subtotalAfterDiscount)
-          : 0;
-        const computedSubtotal = roundCurrency(subtotalAfterDiscount + discountAmount);
-
-        return {
-          computedSubtotal,
-          subtotalAfterDiscount,
-          displayTax,
-          displayTotal: reservationTotal,
-        };
-      })();
+    : buildInvoicePricingBreakdown({
+        subtotalBeforeDiscount: reservation?.subtotal_before_discount ?? invoice.subtotal,
+        discountAmount: invoice.discount_amount,
+        taxAmount: invoice.tax_amount,
+        totalAmount: invoice.total_amount,
+        taxRate,
+        ratesIncludeTax,
+      });
 
   const effectiveInvoiceTotal = invoice.invoice_type === "settlement"
     ? roundCurrency(invoice.total_amount || 0)
-    : amountBreakdown?.displayTotal ?? roundCurrency(reservation?.total_amount ?? invoice.total_amount ?? 0);
+    : amountBreakdown?.total ?? roundCurrency(invoice.total_amount || 0);
   const remainingBalance = Math.max(0, roundCurrency(effectiveInvoiceTotal - amountPaid));
 
   const buildPdfData = () => ({
