@@ -1,5 +1,7 @@
 import { useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useDemo } from "@/contexts/DemoContext";
+import { DemoNotice } from "@/components/demo/DemoNotice";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -31,6 +33,7 @@ const Dashboard = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { tenantSlug } = useTenant();
+  const { isDemo } = useDemo();
   const { data: vehicles = [], isLoading: vehiclesLoading } = useVehicles();
   const updateVehicle = useUpdateVehicle();
   const { data: reservations = [], isLoading: reservationsLoading } = useReservations();
@@ -435,6 +438,12 @@ const Dashboard = () => {
           isLoading={reservationsLoading}
         />
       </div>
+
+      {isDemo && (
+        <div className="mb-8">
+          <DemoNotice />
+        </div>
+      )}
 
       {/* Alerts Section */}
       {(vehiclesNeedingMaintenance.length > 0 || vehiclesInMaintenance.length > 0 || vehiclesNeedingRoadTaxRenewal.length > 0 || vehiclesNeedingInspection.length > 0) && (

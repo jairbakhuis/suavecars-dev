@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 
 // Platform pages
@@ -45,6 +45,7 @@ import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 import { ScrollToTop } from "./components/ScrollToTop";
 import TenantRouteWrapper, { CustomDomainTenantWrapper } from "./components/tenant/TenantRouteWrapper";
 import { CustomDomainDetector, useCustomDomain } from "./components/routing/CustomDomainDetector";
+import DemoRouteWrapper from "./components/demo/DemoRouteWrapper";
 
 const queryClient = new QueryClient();
 
@@ -112,6 +113,19 @@ function AppRoutes() {
       {/* Public routes — must be before /:slug to avoid slug collision */}
       <Route path="/pay-invoice/:invoiceId" element={<PayInvoice />} />
       <Route path="/api-docs" element={<ApiDocs />} />
+
+      {/* Demo routes — no auth required, read-only */}
+      <Route path="/demo" element={<DemoRouteWrapper />}>
+        <Route index element={<Navigate to="/demo/admin" replace />} />
+        <Route path="vehicles" element={<Vehicles />} />
+        <Route path="vehicles/:id" element={<VehicleDetails />} />
+        <Route path="admin" element={<Dashboard />} />
+        <Route path="admin/fleet" element={<Fleet />} />
+        <Route path="admin/reservations" element={<Reservations />} />
+        <Route path="admin/clients" element={<Clients />} />
+        <Route path="admin/invoices" element={<Invoices />} />
+        <Route path="admin/analytics" element={<Analytics />} />
+      </Route>
 
       <Route path="/:slug" element={<TenantRouteWrapper />}>
         <Route index element={<Home />} />

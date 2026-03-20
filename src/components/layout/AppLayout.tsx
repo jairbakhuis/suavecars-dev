@@ -1,5 +1,7 @@
 import { ReactNode, useState, useRef, useEffect } from "react";
 import { OnboardingGuide } from "@/components/onboarding/OnboardingGuide";
+import { useDemo } from "@/contexts/DemoContext";
+import { DemoLayout } from "@/components/demo/DemoLayout";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
@@ -154,6 +156,17 @@ interface AppLayoutProps {
 }
 
 export function AppLayout({ children }: AppLayoutProps) {
+  const { isDemo } = useDemo();
+  
+  // In demo mode, use the DemoLayout instead
+  if (isDemo) {
+    return <DemoLayout>{children}</DemoLayout>;
+  }
+
+  return <AppLayoutInner>{children}</AppLayoutInner>;
+}
+
+function AppLayoutInner({ children }: AppLayoutProps) {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
