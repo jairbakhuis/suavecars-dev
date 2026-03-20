@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { useBusinessSettings, useUpdateBusinessSetting } from "@/hooks/use-settings";
 import { useTenant } from "@/contexts/TenantContext";
@@ -20,6 +21,7 @@ import {
   ExternalLink,
   Loader2,
   Unplug,
+  Percent,
 } from "lucide-react";
 
 interface StripeStatus {
@@ -31,12 +33,25 @@ interface StripeStatus {
   business_profile?: { name?: string };
 }
 
+export interface PaymentSurchargeConfig {
+  percentage: number;
+  label: string;
+}
+
+export type PaymentSurcharges = Record<string, PaymentSurchargeConfig>;
+
 const PAYMENT_METHODS = [
   { key: "cash", label: "Cash", icon: DollarSign, description: "Accept cash payments at pickup/return" },
   { key: "card", label: "Card (POS)", icon: CreditCard, description: "Accept card payments via POS terminal" },
   { key: "bank_transfer", label: "Bank Transfer", icon: Building2, description: "Accept bank transfer payments" },
   { key: "stripe", label: "Stripe (Online)", icon: Zap, description: "Accept online payments via Stripe" },
 ];
+
+export function parsePaymentSurcharges(settings: { key: string; value: string }[]): PaymentSurcharges {
+  const raw = settings.find((s) => s.key === "payment_surcharges")?.value;
+  if (!raw) return {};
+  try { return JSON.parse(raw); } catch { return {}; }
+}
 
 export function PaymentSettingsTab() {
   const { t } = useTranslation();
@@ -53,6 +68,9 @@ export function PaymentSettingsTab() {
   const enabledMethods: string[] = enabledMethodsStr
     ? (() => { try { return JSON.parse(enabledMethodsStr); } catch { return ["cash", "card", "bank_transfer"]; } })()
     : ["cash", "card", "bank_transfer"];
+
+  // Parse surcharges
+  const surcharges = parsePaymentSurcharges(settings);
 
   // Fetch Stripe status on mount
   useEffect(() => {
@@ -179,6 +197,35 @@ export function PaymentSettingsTab() {
     toast.success(`Payment method ${enabled ? "enabled" : "disabled"}`);
   };
 
+  const updateSurcharge = async (methodKey: string, field: "percentage" | "label", value: string) => {
+    const updated = { ...surcharges };
+    if (!updated[methodKey]) {
+      const methodDef = PAYMENT_METHODS.find(m => m.key === methodKey);
+      updated[methodKey] = { percentage: 0, label: `${methodDef?.label || methodKey} surcharge` };
+    }
+
+    if (field === "percentage") {
+      const num = parseFloat(value);
+      if (value !== "" && (isNaN(num) || num < 0 || num > 100)) {
+        toast.error("Surcharge must be between 0 and 100%");
+        return;
+      }
+      updated[methodKey].percentage = value === "" ? 0 : num;
+    } else {
+      updated[methodKey].label = value;
+    }
+
+    // Remove entry if both empty
+    if (updated[methodKey].percentage === 0 && !updated[methodKey].label) {
+      delete updated[methodKey];
+    }
+
+    await updateSetting.mutateAsync({
+      key: "payment_surcharges",
+      value: JSON.stringify(updated),
+    });
+  };
+
   return (
     <div className="space-y-6">
       {/* Payment Methods */}
@@ -197,26 +244,68 @@ export function PaymentSettingsTab() {
             const Icon = method.icon;
             const isEnabled = enabledMethods.includes(method.key);
             const isStripeDisabled = method.key === "stripe" && !stripeStatus?.onboarding_complete;
+            const surcharge = surcharges[method.key];
 
             return (
-              <div key={method.key} className="flex items-center justify-between py-2">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-md bg-muted">
-                    <Icon className="h-4 w-4" />
+              <div key={method.key} className="space-y-3">
+                <div className="flex items-center justify-between py-2">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-md bg-muted">
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <Label className="font-medium">{method.label}</Label>
+                      <p className="text-sm text-muted-foreground">{method.description}</p>
+                      {isStripeDisabled && (
+                        <p className="text-xs text-amber-600 mt-1">Connect Stripe account below to enable</p>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <Label className="font-medium">{method.label}</Label>
-                    <p className="text-sm text-muted-foreground">{method.description}</p>
-                    {isStripeDisabled && (
-                      <p className="text-xs text-amber-600 mt-1">Connect Stripe account below to enable</p>
+                  <Switch
+                    checked={isEnabled}
+                    onCheckedChange={(checked) => togglePaymentMethod(method.key, checked)}
+                    disabled={isStripeDisabled}
+                  />
+                </div>
+
+                {/* Surcharge settings - shown when method is enabled */}
+                {isEnabled && (
+                  <div className="ml-12 pl-3 border-l-2 border-muted space-y-2 pb-2">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Percent className="h-3.5 w-3.5" />
+                      <span>Surcharge (optional)</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Surcharge %</Label>
+                        <Input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step="0.01"
+                          placeholder="0"
+                          value={surcharge?.percentage || ""}
+                          onChange={(e) => updateSurcharge(method.key, "percentage", e.target.value)}
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Label</Label>
+                        <Input
+                          placeholder={`${method.label} surcharge`}
+                          value={surcharge?.label || ""}
+                          onChange={(e) => updateSurcharge(method.key, "label", e.target.value)}
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                    </div>
+                    {surcharge?.percentage > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        A {surcharge.percentage}% surcharge will be added when this payment method is selected
+                      </p>
                     )}
                   </div>
-                </div>
-                <Switch
-                  checked={isEnabled}
-                  onCheckedChange={(checked) => togglePaymentMethod(method.key, checked)}
-                  disabled={isStripeDisabled}
-                />
+                )}
               </div>
             );
           })}
