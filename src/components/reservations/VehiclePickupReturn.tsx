@@ -633,6 +633,27 @@ export function VehiclePickupReturn({
     }
   };
 
+  const handleSendInspectionEmail = async () => {
+    if (!reservation.clients?.email) return;
+    setSendingEmail(true);
+    try {
+      await supabase.functions.invoke("send-inspection-email", {
+        body: {
+          reservationId: reservation.id,
+          inspectionType: type,
+          recipientEmail: reservation.clients.email,
+        },
+      });
+      toast.success(`${isReturn ? "Return" : "Pickup"} confirmation email sent to customer`);
+      onOpenChange(false);
+    } catch (emailError) {
+      console.error(`Failed to send ${type} email:`, emailError);
+      toast.error("Failed to send email");
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
   const progressValue = (currentStep / TOTAL_STEPS) * 100;
 
   // Get step labels based on pickup vs return
