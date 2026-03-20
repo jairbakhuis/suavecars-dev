@@ -617,30 +617,12 @@ export function VehiclePickupReturn({
         }
       }
 
-      // Send inspection email to client (only if email exists)
-      if (reservation.clients?.email) {
-        try {
-          await supabase.functions.invoke("send-inspection-email", {
-            body: {
-              reservationId: reservation.id,
-              inspectionType: type,
-              recipientEmail: reservation.clients.email,
-            },
-          });
-          console.log(`${type} email sent successfully`);
-        } catch (emailError) {
-          console.error(`Failed to send ${type} email:`, emailError);
-          // Don't fail the process if email fails
-        }
-      }
-
-      const hasEmail = !!reservation.clients?.email;
       toast.success(
         isReturn
-          ? `Vehicle returned successfully.${hasEmail ? " Confirmation email sent." : ""}`
-          : `Vehicle pickup completed successfully. Invoice created.${hasEmail ? " Email sent." : ""}`
+          ? "Vehicle returned successfully."
+          : "Vehicle pickup completed successfully. Invoice created."
       );
-      onOpenChange(false);
+      setIsCompleted(true);
     } catch (error) {
       console.error("Inspection error:", error);
       toast.error("Failed to complete inspection");
