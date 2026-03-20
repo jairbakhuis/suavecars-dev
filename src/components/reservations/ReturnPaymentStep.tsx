@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { DollarSign, CreditCard, AlertTriangle, Check, Receipt, Fuel, Plus, Trash2, Zap, ExternalLink, Loader2 } from "lucide-react";
+import { DollarSign, CreditCard, AlertTriangle, Check, Receipt, Fuel, Plus, Trash2, Zap, ExternalLink, Loader2, Percent } from "lucide-react";
 import { Reservation } from "@/hooks/use-reservations";
 import { Invoice } from "@/hooks/use-invoices";
 import { useCurrency } from "@/hooks/use-currency";
@@ -22,6 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { calculateTax, extractTaxFromInclusive } from "@/lib/pricing-utils";
 import { DamageMarker } from "./VehicleDamageDiagram";
+import { parsePaymentSurcharges } from "@/components/settings/PaymentSettingsTab";
 
 export interface ExtraCharge {
   id: string;
@@ -93,6 +94,9 @@ export function ReturnPaymentStep({
   const { tenantId } = useTenant();
   const { data: settings = [] } = useBusinessSettings();
   const [creatingCheckout, setCreatingCheckout] = useState(false);
+
+  // Parse surcharges
+  const surcharges = useMemo(() => parsePaymentSurcharges(settings), [settings]);
 
   // Parse enabled payment methods
   const enabledMethodsStr = settings.find((s) => s.key === "payment_methods_enabled")?.value;
@@ -837,6 +841,27 @@ export function ReturnPaymentStep({
                 <SelectItem value="other">Other</SelectItem>
               </SelectContent>
             </Select>
+
+            {/* Surcharge Preview */}
+            {(() => {
+              const sc = form.paymentMethod ? surcharges[form.paymentMethod] : null;
+              if (!sc || !sc.percentage || sc.percentage <= 0) return null;
+              const grossCharges = remainingRental + totalDamageCost + fuelCharge + totalExtraCharges;
+              const surchargeAmt = Math.round(grossCharges * (sc.percentage / 100) * 100) / 100;
+              return (
+                <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 dark:bg-amber-950/20 dark:border-amber-800">
+                  <Percent className="h-4 w-4 text-amber-600 shrink-0" />
+                  <div className="flex-1 text-sm">
+                    <p className="font-medium text-amber-800 dark:text-amber-200">
+                      {sc.label || `${form.paymentMethod} surcharge`} ({sc.percentage}%): {formatCurrency(surchargeAmt)}
+                    </p>
+                    <p className="text-amber-600 dark:text-amber-400">
+                      New total: {formatCurrency(grossCharges + surchargeAmt)}
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
 
             {form.paymentMethod === "stripe" && totalCollectingNow > 0 && (
               <Button

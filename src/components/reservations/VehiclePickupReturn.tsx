@@ -38,6 +38,7 @@ import { useCreateInvoice, useInvoices, useUpdateInvoice } from "@/hooks/use-inv
 import { insertInvoiceItems, buildNotesFromItems } from "@/hooks/use-invoice-items";
 import type { InvoiceItemLineType } from "@/hooks/use-invoice-items";
 import { useBusinessSettings } from "@/hooks/use-settings";
+import { parsePaymentSurcharges } from "@/components/settings/PaymentSettingsTab";
 import { useTenant } from "@/contexts/TenantContext";
 import { supabase } from "@/integrations/supabase/client";
 import { VehicleDamageDiagram, DamageMarker, ExistingDamage } from "./VehicleDamageDiagram";
@@ -444,13 +445,25 @@ export function VehiclePickupReturn({
           const hasRemainingRental = remainingRentalBalance > 0;
           const rentalAmountForSettlement = hasRemainingRental ? remainingRentalBalance : 0;
 
-          const totalCharges = totalDamageCost + fuelCharge + totalExtraCharges;
-          const hasSomethingToSettle = totalCharges > 0 || depositHeld > 0 || hasRemainingRental;
+           const totalCharges = totalDamageCost + fuelCharge + totalExtraCharges;
 
-          if (hasSomethingToSettle) {
+              // Calculate return surcharge
+              const returnSurcharges = parsePaymentSurcharges(businessSettings);
+              const returnSurchargeConfig = returnPaymentForm.paymentMethod
+                ? returnSurcharges[returnPaymentForm.paymentMethod] : null;
+              const grossChargesForSurcharge = rentalAmountForSettlement + totalCharges;
+              const returnSurchargeAmount = returnSurchargeConfig?.percentage
+                ? Math.round(grossChargesForSurcharge * (returnSurchargeConfig.percentage / 100) * 100) / 100
+                : 0;
+              const returnSurchargeLabel = returnSurchargeConfig?.label || `${returnPaymentForm.paymentMethod} surcharge`;
+
+              const hasSomethingToSettle = totalCharges > 0 || depositHeld > 0 || hasRemainingRental || returnSurchargeAmount > 0;
+
+              if (hasSomethingToSettle) {
             try {
-              // Calculate tax on settlement charges (damage, fuel, extras)
-              const taxCalcCharges = calculateTax(totalCharges, returnTaxRate, returnRatesIncludeTax);
+              // Calculate tax on settlement charges (damage, fuel, extras, surcharge)
+              const totalChargesWithSurcharge = totalCharges + returnSurchargeAmount;
+              const taxCalcCharges = calculateTax(totalChargesWithSurcharge, returnTaxRate, returnRatesIncludeTax);
 
               // For remaining rental, use the original invoice's tax breakdown (already calculated correctly)
               let rentalSubtotalForSettlement = 0;
@@ -495,6 +508,7 @@ export function VehiclePickupReturn({
                   zohoLineItems.push(`${ec.description}: ${ec.amount}`);
                 }
               }
+              if (returnSurchargeAmount > 0) zohoLineItems.push(`${returnSurchargeLabel}: ${returnSurchargeAmount}`);
 
               // Human-readable notes after the parseable line
               const noteLines: string[] = [];
@@ -506,6 +520,7 @@ export function VehiclePickupReturn({
               if (fuelCharge > 0) noteLines.push(`Fuel surcharge: ${fuelCharge} (${pickupFuelLabel} to ${returnFuelLabel}, ${fuelDifferenceEighths} x 1/8 tank)`);
               if (totalDamageCost > 0) noteLines.push(`Damage costs: ${totalDamageCost} (${damageMarkers.length} item(s))`);
               if (totalExtraCharges > 0) noteLines.push(`Extra charges total: ${totalExtraCharges}`);
+              if (returnSurchargeAmount > 0) noteLines.push(`${returnSurchargeLabel}: ${returnSurchargeAmount}`);
               if (settlementTaxAmount > 0) noteLines.push(`Tax (${returnTaxRate}%${returnRatesIncludeTax ? " incl." : ""}): ${Math.round(settlementTaxAmount * 100) / 100}`);
               if (totalDepositApplied > 0) noteLines.push(`Deposit applied to charges: ${totalDepositApplied}`);
               if (depositRefunded > 0) noteLines.push(`Deposit refunded: ${depositRefunded} via ${returnPaymentForm.paymentMethod || "n/a"}`);
@@ -521,6 +536,10 @@ export function VehiclePickupReturn({
                 if (ec.amount > 0 && ec.description) {
                   settlementLineItems.push({ description: ec.description, quantity: 1, unit_amount: ec.amount, total_amount: ec.amount, line_type: "other" });
                 }
+              }
+              // Add surcharge line item
+              if (returnSurchargeAmount > 0) {
+                settlementLineItems.push({ description: returnSurchargeLabel, quantity: 1, unit_amount: returnSurchargeAmount, total_amount: returnSurchargeAmount, line_type: "fee" });
               }
 
               const settlementInvoice = await createInvoice.mutateAsync({
@@ -578,9 +597,19 @@ export function VehiclePickupReturn({
         });
 
         // 5. Update or create rental invoice for pickup
+        // Calculate surcharge if applicable
+        const pickupSurcharges = parsePaymentSurcharges(businessSettings);
+        const pickupSurchargeConfig = paymentForm.paymentReceived && paymentForm.paymentMethod
+          ? pickupSurcharges[paymentForm.paymentMethod] : null;
+        const pickupSurchargeAmount = pickupSurchargeConfig?.percentage
+          ? Math.round((reservation.total_amount || 0) * (pickupSurchargeConfig.percentage / 100) * 100) / 100
+          : 0;
+        const pickupSurchargeLabel = pickupSurchargeConfig?.label || `${paymentForm.paymentMethod} surcharge`;
+        const pickupTotalWithSurcharge = (reservation.total_amount || 0) + pickupSurchargeAmount;
+
         const computedPaymentStatus = (() => {
           if (!paymentForm.paymentReceived) return "pending" as const;
-          const total = reservation.total_amount || 0;
+          const total = pickupTotalWithSurcharge;
           const paid = paymentForm.amountPaid || 0;
           if (paid <= 0) return "pending" as const;
           if (paid + 1e-9 >= total) return "paid" as const;
@@ -592,7 +621,7 @@ export function VehiclePickupReturn({
         if (rentalInvoice) {
           // Update existing invoice: set invoice_date (activates the invoice) and payment info
           const todayDate = new Date().toISOString().split("T")[0];
-          await updateInvoice.mutateAsync({
+          const updatePayload: any = {
             id: rentalInvoice.id,
             amount_paid: amountPaidValue,
             payment_status: computedPaymentStatus,
@@ -604,18 +633,34 @@ export function VehiclePickupReturn({
               : null,
             deposit_received: paymentForm.depositReceived ? paymentForm.depositAmount : 0,
             invoice_date: todayDate,
-          } as any);
+          };
+          // Add surcharge to invoice total
+          if (pickupSurchargeAmount > 0) {
+            updatePayload.total_amount = pickupTotalWithSurcharge;
+          }
+          await updateInvoice.mutateAsync(updatePayload);
+
+          // Insert surcharge line item
+          if (pickupSurchargeAmount > 0 && tenantId) {
+            await insertInvoiceItems(rentalInvoice.id, tenantId, [{
+              description: pickupSurchargeLabel,
+              quantity: 1,
+              unit_amount: pickupSurchargeAmount,
+              total_amount: pickupSurchargeAmount,
+              line_type: "fee" as InvoiceItemLineType,
+            }]);
+          }
         } else {
           // Calculate proper subtotal/tax split for the fallback invoice
           const pickupTaxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
           const pickupRatesIncludeTax = businessSettings.find((s) => s.key === "rates_include_tax")?.value === "true";
-          const pickupTotal = reservation.total_amount;
+          const pickupTotal = pickupTotalWithSurcharge;
           // Use calculateTax to properly split subtotal/tax
           const pickupTaxResult = calculateTax(pickupTotal, pickupTaxRate, pickupRatesIncludeTax);
           const pickupSubtotal = pickupTaxResult.subtotal;
           const pickupTaxAmount = pickupTaxResult.taxAmount;
 
-          await createInvoice.mutateAsync({
+          const newInvoice = await createInvoice.mutateAsync({
             reservation_id: reservation.id,
             client_id: reservation.client_id,
             subtotal: Math.round(pickupSubtotal * 100) / 100,
@@ -636,6 +681,17 @@ export function VehiclePickupReturn({
             deposit_applied: 0,
             invoice_date: new Date().toISOString().split("T")[0],
           });
+
+          // Insert surcharge line item into the newly created invoice
+          if (pickupSurchargeAmount > 0 && tenantId && newInvoice?.id) {
+            await insertInvoiceItems(newInvoice.id, tenantId, [{
+              description: pickupSurchargeLabel,
+              quantity: 1,
+              unit_amount: pickupSurchargeAmount,
+              total_amount: pickupSurchargeAmount,
+              line_type: "fee" as InvoiceItemLineType,
+            }]);
+          }
         }
       }
 

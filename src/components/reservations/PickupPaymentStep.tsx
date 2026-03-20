@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -11,13 +11,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { DollarSign, CreditCard, Receipt, Check, Zap, ExternalLink, Loader2 } from "lucide-react";
+import { DollarSign, CreditCard, Receipt, Check, Zap, ExternalLink, Loader2, Percent } from "lucide-react";
 import { Reservation } from "@/hooks/use-reservations";
 import { useCurrency } from "@/hooks/use-currency";
 import { useTenant } from "@/contexts/TenantContext";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { parsePaymentSurcharges } from "@/components/settings/PaymentSettingsTab";
 
 export interface PaymentFormData {
   paymentReceived: boolean;
@@ -59,10 +60,26 @@ export function PickupPaymentStep({
     ? (() => { try { return JSON.parse(enabledMethodsStr); } catch { return ["cash", "card", "bank_transfer"]; } })()
     : ["cash", "card", "bank_transfer"];
 
+  // Parse surcharges
+  const surcharges = useMemo(() => parsePaymentSurcharges(settings), [settings]);
+
   // Always include "other" as an option
   const availableMethods = PAYMENT_METHOD_OPTIONS.filter(
     (m) => enabledMethods.includes(m.value) || m.value === "other"
   );
+
+  // Calculate surcharge for current method
+  const currentSurcharge = useMemo(() => {
+    if (!form.paymentReceived || !form.paymentMethod) return null;
+    const config = surcharges[form.paymentMethod];
+    if (!config || !config.percentage || config.percentage <= 0) return null;
+    const surchargeAmount = Math.round(totalAmount * (config.percentage / 100) * 100) / 100;
+    return {
+      label: config.label || `${form.paymentMethod} surcharge`,
+      percentage: config.percentage,
+      amount: surchargeAmount,
+    };
+  }, [form.paymentReceived, form.paymentMethod, surcharges, totalAmount]);
 
   const handleStripeCheckout = async (amount: number, type: "deposit" | "rental") => {
     setCreatingCheckout(true);
@@ -90,6 +107,7 @@ export function PickupPaymentStep({
   };
 
   const isStripeSelected = form.paymentMethod === "stripe";
+  const effectiveTotal = totalAmount + (currentSurcharge?.amount || 0);
 
   return (
     <div className="space-y-4">
@@ -231,6 +249,21 @@ export function PickupPaymentStep({
             </div>
           )}
 
+          {/* Surcharge Preview */}
+          {currentSurcharge && (
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 dark:bg-amber-950/20 dark:border-amber-800">
+              <Percent className="h-4 w-4 text-amber-600 shrink-0" />
+              <div className="flex-1 text-sm">
+                <p className="font-medium text-amber-800 dark:text-amber-200">
+                  {currentSurcharge.label} ({currentSurcharge.percentage}%): {formatCurrency(currentSurcharge.amount)}
+                </p>
+                <p className="text-amber-600 dark:text-amber-400">
+                  New total: {formatCurrency(effectiveTotal)}
+                </p>
+              </div>
+            </div>
+          )}
+
           {form.paymentReceived && isStripeSelected && (
             <Button
               variant="outline"
@@ -263,6 +296,12 @@ export function PickupPaymentStep({
               <span className="text-muted-foreground">Rental Total</span>
               <span>{formatCurrency(totalAmount)}</span>
             </div>
+            {currentSurcharge && (
+              <div className="flex justify-between text-amber-600">
+                <span>{currentSurcharge.label} ({currentSurcharge.percentage}%)</span>
+                <span>+{formatCurrency(currentSurcharge.amount)}</span>
+              </div>
+            )}
             {form.depositReceived && form.depositAmount > 0 && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Security Deposit</span>
@@ -271,7 +310,7 @@ export function PickupPaymentStep({
             )}
             <div className="border-t pt-2 flex justify-between font-medium">
               <span>Total Due</span>
-              <span>{formatCurrency(totalAmount + (form.depositReceived ? form.depositAmount : 0))}</span>
+              <span>{formatCurrency(effectiveTotal + (form.depositReceived ? form.depositAmount : 0))}</span>
             </div>
             {(form.paymentReceived || form.depositReceived) && (
               <>
@@ -289,7 +328,7 @@ export function PickupPaymentStep({
                   <span>
                     {formatCurrency(Math.max(
                       0,
-                      totalAmount +
+                      effectiveTotal +
                         (form.depositReceived ? form.depositAmount : 0) -
                         (form.paymentReceived ? form.amountPaid : 0) -
                         (form.depositReceived ? form.depositAmount : 0)
