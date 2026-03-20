@@ -766,8 +766,8 @@ export function VehicleDetailsDialog({
                         </CardHeader>
                         <CardContent className="px-4 pb-3 space-y-2">
                           <div className="grid grid-cols-2 gap-3">
-                            {renderTile(checkOut, "Check-Out", "bg-blue-50/50 dark:bg-blue-950/20", "N/A")}
                             {renderTile(checkIn, "Check-In", "bg-emerald-50/50 dark:bg-emerald-950/20", "Pending return")}
+                            {renderTile(checkOut, "Check-Out", "bg-blue-50/50 dark:bg-blue-950/20", "N/A")}
                           </div>
                           {kmDriven !== null && (
                             <div className="flex items-center justify-end gap-4 text-xs text-muted-foreground pt-1">
