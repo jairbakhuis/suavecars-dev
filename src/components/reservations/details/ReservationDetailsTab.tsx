@@ -375,8 +375,10 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       if ((editData.notes || "") !== (reservation.notes || "")) {
         changes.push({ label: "Notes", from: reservation.notes || "(empty)", to: editData.notes || "(empty)" });
       }
+      if ((editData.local_address || "") !== ((reservation as any).local_address || "")) {
+        changes.push({ label: "Local Address", from: (reservation as any).local_address || "(empty)", to: editData.local_address || "(empty)" });
+      }
 
-      // Send cancellation email if status changed to cancelled
       if (editData.status === "cancelled" && reservation.status !== "cancelled") {
         try {
           await supabase.functions.invoke("send-reservation-email", {
