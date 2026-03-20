@@ -159,6 +159,39 @@ export function VehicleDetailsDialog({
     }
   };
 
+  const fuelLevelIndex = (level: string): number => {
+    const map: Record<string, number> = {
+      empty: 0, two_eighths: 1, quarter: 1, three_eighths: 2,
+      half: 3, four_eighths: 3, five_eighths: 4,
+      three_quarters: 5, six_eighths: 5, seven_eighths: 6, full: 7,
+    };
+    return map[level] ?? -1;
+  };
+
+  const inspectionGroups = useMemo(() => {
+    if (!vehicleInspections.length) return [];
+    const grouped: Record<string, { checkOut?: typeof vehicleInspections[0]; checkIn?: typeof vehicleInspections[0] }> = {};
+    for (const insp of vehicleInspections) {
+      const rid = insp.reservation_id;
+      if (!grouped[rid]) grouped[rid] = {};
+      if (insp.inspection_type === "check_out" || insp.inspection_type === "pickup") {
+        grouped[rid].checkOut = insp;
+      } else {
+        grouped[rid].checkIn = insp;
+      }
+    }
+    return Object.entries(grouped)
+      .map(([reservationId, { checkOut, checkIn }]) => {
+        const res = reservations.find((r) => r.id === reservationId);
+        return { reservationId, checkOut, checkIn, reservation: res };
+      })
+      .sort((a, b) => {
+        const dateA = a.checkOut?.inspected_at || a.checkIn?.inspected_at || "";
+        const dateB = b.checkOut?.inspected_at || b.checkIn?.inspected_at || "";
+        return dateB.localeCompare(dateA);
+      });
+  }, [vehicleInspections, reservations]);
+
   return (
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>
