@@ -41,8 +41,9 @@ export function useTenant() {
  * 1. URL slug param (:slug in /t/:slug/...)
  * 2. Custom domain (window.location.hostname)
  */
-export function TenantProvider({ children }: { children: ReactNode }) {
-  const { slug } = useParams<{ slug: string }>();
+export function TenantProvider({ children, slugOverride }: { children: ReactNode; slugOverride?: string }) {
+  const { slug: paramSlug } = useParams<{ slug: string }>();
+  const slug = slugOverride || paramSlug;
   const [state, setState] = useState<TenantContextType>(defaultState);
 
   useEffect(() => {
