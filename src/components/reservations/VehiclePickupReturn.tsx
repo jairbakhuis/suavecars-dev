@@ -38,6 +38,7 @@ import { useCreateInvoice, useInvoices, useUpdateInvoice } from "@/hooks/use-inv
 import { insertInvoiceItems, buildNotesFromItems } from "@/hooks/use-invoice-items";
 import type { InvoiceItemLineType } from "@/hooks/use-invoice-items";
 import { useBusinessSettings } from "@/hooks/use-settings";
+import { parsePaymentSurcharges } from "@/components/settings/PaymentSettingsTab";
 import { useTenant } from "@/contexts/TenantContext";
 import { supabase } from "@/integrations/supabase/client";
 import { VehicleDamageDiagram, DamageMarker, ExistingDamage } from "./VehicleDamageDiagram";
