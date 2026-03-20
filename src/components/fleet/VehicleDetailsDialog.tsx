@@ -73,6 +73,7 @@ export function VehicleDetailsDialog({
   const { data: insuranceRecords = [] } = useVehicleInsurance(vehicle?.id || "");
   const { data: roadTaxRecords = [] } = useVehicleRoadTax(vehicle?.id || "");
   const { data: periodicInspections = [] } = useVehiclePeriodicInspections(vehicle?.id || "");
+  const { data: reservations = [] } = useReservations();
 
   const updateVehicle = useUpdateVehicle();
   const [markAvailableOpen, setMarkAvailableOpen] = useState(false);
