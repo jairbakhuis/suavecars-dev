@@ -86,11 +86,29 @@ export function useCreateVehicleInspection() {
         console.error("Failed to update vehicle mileage:", vehicleError);
       }
 
+      // Sync contract mileage/fuel from inspection
+      if (inspection.reservation_id) {
+        const isPickup = inspection.inspection_type === "check_out" || inspection.inspection_type === "pickup";
+        const contractUpdate = isPickup
+          ? { start_mileage: inspection.mileage, fuel_level_start: inspection.fuel_level }
+          : { end_mileage: inspection.mileage, fuel_level_end: inspection.fuel_level };
+
+        const { error: contractError } = await supabase
+          .from("contracts")
+          .update(contractUpdate)
+          .eq("reservation_id", inspection.reservation_id);
+
+        if (contractError) {
+          console.error("Failed to sync contract from inspection:", contractError);
+        }
+      }
+
       return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vehicle-inspections"] });
       queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+      queryClient.invalidateQueries({ queryKey: ["contracts"] });
     },
   });
 }
