@@ -90,6 +90,19 @@ function AppRoutes() {
           <Route path="admin/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
         </Route>
 
+        {/* Demo routes on custom domain */}
+        <Route path="/demo" element={<DemoRouteWrapper />}>
+          <Route index element={<Navigate to="/demo/admin" replace />} />
+          <Route path="vehicles" element={<Vehicles />} />
+          <Route path="vehicles/:id" element={<VehicleDetails />} />
+          <Route path="admin" element={<Dashboard />} />
+          <Route path="admin/fleet" element={<Fleet />} />
+          <Route path="admin/reservations" element={<Reservations />} />
+          <Route path="admin/clients" element={<Clients />} />
+          <Route path="admin/invoices" element={<Invoices />} />
+          <Route path="admin/analytics" element={<Analytics />} />
+        </Route>
+
         <Route path="*" element={<NotFound />} />
       </Routes>
     );
