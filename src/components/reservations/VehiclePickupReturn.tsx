@@ -1377,39 +1377,43 @@ export function VehiclePickupReturn({
           </div>
         </ScrollArea>
 
-        <Separator />
+        {!isCompleted && (
+          <>
+            <Separator />
 
-        {/* Navigation Buttons */}
-        <div className="flex justify-between pt-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <div className="flex gap-2">
-            {currentStep > 1 && (
-              <Button variant="outline" onClick={handleBack}>
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back
+            {/* Navigation Buttons */}
+            <div className="flex justify-between pt-2">
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
+                Cancel
               </Button>
-            )}
-            {currentStep < TOTAL_STEPS ? (
-              <Button onClick={handleNext}>
-                Next
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            ) : (
-              <Button
-                onClick={handleSubmit}
-                disabled={isSubmitting}
-              >
-                {isSubmitting
-                  ? "Saving..."
-                  : isReturn
-                  ? "Complete Return"
-                  : "Complete Pickup"}
-              </Button>
-            )}
-          </div>
-        </div>
+              <div className="flex gap-2">
+                {currentStep > 1 && (
+                  <Button variant="outline" onClick={handleBack}>
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back
+                  </Button>
+                )}
+                {currentStep < TOTAL_STEPS ? (
+                  <Button onClick={handleNext}>
+                    Next
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={handleSubmit}
+                    disabled={isSubmitting}
+                  >
+                    {isSubmitting
+                      ? "Saving..."
+                      : isReturn
+                      ? "Complete Return"
+                      : "Complete Pickup"}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </>
+        )}
       </DialogContent>
 
       {/* Signature Pad Dialog */}
