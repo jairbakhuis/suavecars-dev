@@ -37,7 +37,7 @@ export function OnboardingGuide() {
     typeof window !== "undefined" && window.innerWidth < 640
   );
 
-  if (!isVisible) return null;
+  if (!isVisible || isDemo) return null;
 
   const completedCount = completedSteps.length;
   const totalSteps = steps.length;
