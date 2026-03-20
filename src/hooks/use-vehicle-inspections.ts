@@ -108,6 +108,7 @@ export function useCreateVehicleInspection() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vehicle-inspections"] });
       queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+      queryClient.invalidateQueries({ queryKey: ["contracts"] });
     },
   });
 }
