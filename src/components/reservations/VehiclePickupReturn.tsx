@@ -1105,6 +1105,48 @@ export function VehiclePickupReturn({
             {/* STEP 5 (or 4 for return without payment): Confirmation */}
             {currentStep === TOTAL_STEPS && (
               <div className="space-y-4">
+                {/* Success state after completion */}
+                {isCompleted && (
+                  <Card className="border-green-500 bg-green-50 dark:bg-green-950/20">
+                    <CardContent className="pt-6">
+                      <div className="flex flex-col items-center gap-3 text-center">
+                        <CheckCircle className="h-10 w-10 text-green-600" />
+                        <div>
+                          <p className="text-lg font-semibold text-foreground">
+                            {isReturn ? "Vehicle Return Completed" : "Vehicle Pickup Completed"}
+                          </p>
+                          <p className="text-sm text-muted-foreground mt-1">
+                            All records have been saved successfully.
+                          </p>
+                        </div>
+                        {reservation.clients?.email && (
+                          <div className="flex flex-col items-center gap-2 mt-2 w-full max-w-sm">
+                            <Button
+                              onClick={handleSendInspectionEmail}
+                              disabled={sendingEmail}
+                              className="w-full"
+                            >
+                              <Mail className="mr-2 h-4 w-4" />
+                              {sendingEmail
+                                ? "Sending..."
+                                : `Send ${isReturn ? "Return" : "Pickup"} Email to Client`}
+                            </Button>
+                            <p className="text-xs text-muted-foreground">
+                              This will send the {isReturn ? "return inspection & settlement" : "pickup inspection"} documents to {reservation.clients.email}
+                            </p>
+                          </div>
+                        )}
+                        <Button
+                          variant="outline"
+                          onClick={() => onOpenChange(false)}
+                          className="mt-2"
+                        >
+                          Close
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-base flex items-center gap-2">
