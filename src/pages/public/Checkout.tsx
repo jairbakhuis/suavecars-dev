@@ -359,6 +359,7 @@ export default function Checkout() {
       biller_email: hasSeparateBiller ? billerEmail || null : null,
       biller_address: hasSeparateBiller ? billerAddress || null : null,
       date_of_birth: dobValue,
+      local_address: localAddress || null,
       ...(tenantId ? { tenant_id: tenantId } : {}),
     });
 
