@@ -114,7 +114,19 @@ function AppRoutes() {
       <Route path="/pay-invoice/:invoiceId" element={<PayInvoice />} />
       <Route path="/api-docs" element={<ApiDocs />} />
 
-      <Route path="/:slug" element={<TenantRouteWrapper />}>
+      {/* Demo routes — no auth required, read-only */}
+      <Route path="/demo" element={<DemoRouteWrapper />}>
+        <Route index element={<Home />} />
+        <Route path="vehicles" element={<Vehicles />} />
+        <Route path="vehicles/:id" element={<VehicleDetails />} />
+        <Route path="admin" element={<Dashboard />} />
+        <Route path="admin/fleet" element={<Fleet />} />
+        <Route path="admin/reservations" element={<Reservations />} />
+        <Route path="admin/clients" element={<Clients />} />
+        <Route path="admin/invoices" element={<Invoices />} />
+        <Route path="admin/analytics" element={<Analytics />} />
+      </Route>
+
         <Route index element={<Home />} />
         <Route path="vehicles" element={<Vehicles />} />
         <Route path="vehicles/:id" element={<VehicleDetails />} />
