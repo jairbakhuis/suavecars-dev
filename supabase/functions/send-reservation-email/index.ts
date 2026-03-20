@@ -150,6 +150,15 @@ function formatDate(dateStr: string): string {
   return `${month} ${day}, ${year} at ${hours}:${minutes}`;
 }
 
+function formatDateOnly(dateStr: string): string {
+  const d = new Date(dateStr);
+  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const month = months[d.getUTCMonth()];
+  const day = d.getUTCDate();
+  const year = d.getUTCFullYear();
+  return `${month} ${day}, ${year}`;
+}
+
 async function loadLogoAsBase64(url: string, timeoutMs = 4000): Promise<string | null> {
   try {
     const controller = new AbortController();
@@ -423,7 +432,7 @@ function generateInvoicePDF(data: {
     y += 5;
 
     if (data.client.date_of_birth) {
-      infoRow("Date of Birth:", formatDate(data.client.date_of_birth));
+      infoRow("Date of Birth:", formatDateOnly(data.client.date_of_birth));
     }
     if (data.client.email) {
       infoRowRight("Email:", data.client.email);
@@ -1222,7 +1231,7 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     infoRow("Name:", clientName);
     if (invoiceData.client.driver_license_number) infoRowRight("Driver's License Nr.:", invoiceData.client.driver_license_number);
     y += 5;
-    if (invoiceData.client.date_of_birth) infoRow("Date of Birth:", formatDate(invoiceData.client.date_of_birth));
+    if (invoiceData.client.date_of_birth) infoRow("Date of Birth:", formatDateOnly(invoiceData.client.date_of_birth));
     if (invoiceData.client.email) infoRowRight("Email:", invoiceData.client.email);
     y += 5;
     if (invoiceData.client.phone) infoRow("Phone:", invoiceData.client.phone);
