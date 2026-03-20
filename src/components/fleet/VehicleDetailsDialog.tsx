@@ -120,9 +120,9 @@ export function VehicleDetailsDialog({
       const rid = insp.reservation_id;
       if (!grouped[rid]) grouped[rid] = {};
       if (insp.inspection_type === "check_out" || insp.inspection_type === "pickup") {
-        grouped[rid].checkOut = insp;
-      } else {
         grouped[rid].checkIn = insp;
+      } else {
+        grouped[rid].checkOut = insp;
       }
     }
     return Object.entries(grouped)
@@ -695,9 +695,9 @@ export function VehicleDetailsDialog({
                       ? `${format(new Date(reservation.start_date), "MMM d")} – ${format(new Date(reservation.end_date), "MMM d, yyyy")}`
                       : null;
 
-                    const kmDriven = checkIn && checkOut ? checkIn.mileage - checkOut.mileage : null;
+                    const kmDriven = checkIn && checkOut ? checkOut.mileage - checkIn.mileage : null;
                     const fuelDelta = checkIn && checkOut
-                      ? fuelLevelIndex(checkIn.fuel_level) - fuelLevelIndex(checkOut.fuel_level)
+                      ? fuelLevelIndex(checkOut.fuel_level) - fuelLevelIndex(checkIn.fuel_level)
                       : null;
 
                     const renderTile = (
@@ -766,8 +766,8 @@ export function VehicleDetailsDialog({
                         </CardHeader>
                         <CardContent className="px-4 pb-3 space-y-2">
                           <div className="grid grid-cols-2 gap-3">
-                            {renderTile(checkIn, "Check-In", "bg-emerald-50/50 dark:bg-emerald-950/20", "Pending return")}
-                            {renderTile(checkOut, "Check-Out", "bg-blue-50/50 dark:bg-blue-950/20", "N/A")}
+                            {renderTile(checkIn, "Check-In", "bg-emerald-50/50 dark:bg-emerald-950/20", "N/A")}
+                            {renderTile(checkOut, "Check-Out", "bg-blue-50/50 dark:bg-blue-950/20", "Pending return")}
                           </div>
                           {kmDriven !== null && (
                             <div className="flex items-center justify-end gap-4 text-xs text-muted-foreground pt-1">
