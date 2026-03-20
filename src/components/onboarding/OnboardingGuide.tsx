@@ -15,8 +15,10 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useOnboarding, OnboardingStep } from "@/hooks/use-onboarding";
 import { cn } from "@/lib/utils";
+import { useDemo } from "@/contexts/DemoContext";
 
 export function OnboardingGuide() {
+  const { isDemo } = useDemo();
   const {
     steps,
     completedSteps,
