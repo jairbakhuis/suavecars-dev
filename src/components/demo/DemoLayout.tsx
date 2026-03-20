@@ -184,6 +184,14 @@ export function DemoLayout({ children }: DemoLayoutProps) {
                   </button>
                 );
               })}
+              <div className="my-2 border-t" />
+              <button
+                onClick={() => handleNavClick("/demo")}
+                className="flex items-center gap-3 rounded-lg px-4 py-3 text-base font-medium transition-colors text-left w-full text-foreground hover:bg-muted"
+              >
+                <ExternalLink className="h-5 w-5 shrink-0" />
+                <span>View Website</span>
+              </button>
             </nav>
           </DrawerContent>
         </Drawer>
