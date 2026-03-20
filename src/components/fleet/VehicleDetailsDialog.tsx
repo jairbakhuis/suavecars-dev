@@ -695,9 +695,9 @@ export function VehicleDetailsDialog({
                       ? `${format(new Date(reservation.start_date), "MMM d")} – ${format(new Date(reservation.end_date), "MMM d, yyyy")}`
                       : null;
 
-                    const kmDriven = checkIn && checkOut ? checkIn.mileage - checkOut.mileage : null;
+                    const kmDriven = checkIn && checkOut ? checkOut.mileage - checkIn.mileage : null;
                     const fuelDelta = checkIn && checkOut
-                      ? fuelLevelIndex(checkIn.fuel_level) - fuelLevelIndex(checkOut.fuel_level)
+                      ? fuelLevelIndex(checkOut.fuel_level) - fuelLevelIndex(checkIn.fuel_level)
                       : null;
 
                     const renderTile = (
