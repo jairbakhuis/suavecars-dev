@@ -579,9 +579,19 @@ export function VehiclePickupReturn({
         });
 
         // 5. Update or create rental invoice for pickup
+        // Calculate surcharge if applicable
+        const pickupSurcharges = parsePaymentSurcharges(businessSettings);
+        const pickupSurchargeConfig = paymentForm.paymentReceived && paymentForm.paymentMethod
+          ? pickupSurcharges[paymentForm.paymentMethod] : null;
+        const pickupSurchargeAmount = pickupSurchargeConfig?.percentage
+          ? Math.round((reservation.total_amount || 0) * (pickupSurchargeConfig.percentage / 100) * 100) / 100
+          : 0;
+        const pickupSurchargeLabel = pickupSurchargeConfig?.label || `${paymentForm.paymentMethod} surcharge`;
+        const pickupTotalWithSurcharge = (reservation.total_amount || 0) + pickupSurchargeAmount;
+
         const computedPaymentStatus = (() => {
           if (!paymentForm.paymentReceived) return "pending" as const;
-          const total = reservation.total_amount || 0;
+          const total = pickupTotalWithSurcharge;
           const paid = paymentForm.amountPaid || 0;
           if (paid <= 0) return "pending" as const;
           if (paid + 1e-9 >= total) return "paid" as const;
@@ -593,7 +603,7 @@ export function VehiclePickupReturn({
         if (rentalInvoice) {
           // Update existing invoice: set invoice_date (activates the invoice) and payment info
           const todayDate = new Date().toISOString().split("T")[0];
-          await updateInvoice.mutateAsync({
+          const updatePayload: any = {
             id: rentalInvoice.id,
             amount_paid: amountPaidValue,
             payment_status: computedPaymentStatus,
@@ -605,18 +615,34 @@ export function VehiclePickupReturn({
               : null,
             deposit_received: paymentForm.depositReceived ? paymentForm.depositAmount : 0,
             invoice_date: todayDate,
-          } as any);
+          };
+          // Add surcharge to invoice total
+          if (pickupSurchargeAmount > 0) {
+            updatePayload.total_amount = pickupTotalWithSurcharge;
+          }
+          await updateInvoice.mutateAsync(updatePayload);
+
+          // Insert surcharge line item
+          if (pickupSurchargeAmount > 0 && tenantId) {
+            await insertInvoiceItems(rentalInvoice.id, tenantId, [{
+              description: pickupSurchargeLabel,
+              quantity: 1,
+              unit_amount: pickupSurchargeAmount,
+              total_amount: pickupSurchargeAmount,
+              line_type: "fee" as InvoiceItemLineType,
+            }]);
+          }
         } else {
           // Calculate proper subtotal/tax split for the fallback invoice
           const pickupTaxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
           const pickupRatesIncludeTax = businessSettings.find((s) => s.key === "rates_include_tax")?.value === "true";
-          const pickupTotal = reservation.total_amount;
+          const pickupTotal = pickupTotalWithSurcharge;
           // Use calculateTax to properly split subtotal/tax
           const pickupTaxResult = calculateTax(pickupTotal, pickupTaxRate, pickupRatesIncludeTax);
           const pickupSubtotal = pickupTaxResult.subtotal;
           const pickupTaxAmount = pickupTaxResult.taxAmount;
 
-          await createInvoice.mutateAsync({
+          const newInvoice = await createInvoice.mutateAsync({
             reservation_id: reservation.id,
             client_id: reservation.client_id,
             subtotal: Math.round(pickupSubtotal * 100) / 100,
@@ -637,6 +663,17 @@ export function VehiclePickupReturn({
             deposit_applied: 0,
             invoice_date: new Date().toISOString().split("T")[0],
           });
+
+          // Insert surcharge line item into the newly created invoice
+          if (pickupSurchargeAmount > 0 && tenantId && newInvoice?.id) {
+            await insertInvoiceItems(newInvoice.id, tenantId, [{
+              description: pickupSurchargeLabel,
+              quantity: 1,
+              unit_amount: pickupSurchargeAmount,
+              total_amount: pickupSurchargeAmount,
+              line_type: "fee" as InvoiceItemLineType,
+            }]);
+          }
         }
       }
 
