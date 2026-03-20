@@ -18,6 +18,8 @@ import { resolveCustomerPrice } from "@/lib/customer-exception-utils";
 import { useCreateContract } from "@/hooks/use-contracts";
 import { useAddReservationExtra, useRentalExtras } from "@/hooks/use-rental-extras";
 import { useCreateInvoice } from "@/hooks/use-invoices";
+import { insertInvoiceItems, buildNotesFromItems } from "@/hooks/use-invoice-items";
+import type { InvoiceItemLineType } from "@/hooks/use-invoice-items";
 import { useVehicles } from "@/hooks/use-vehicles";
 import { useCarModels } from "@/hooks/use-car-models";
 import { useLocations } from "@/hooks/use-locations";

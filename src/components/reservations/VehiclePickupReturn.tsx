@@ -35,6 +35,8 @@ import { useUpdateReservation, Reservation } from "@/hooks/use-reservations";
 import { useUpdateVehicle, Vehicle } from "@/hooks/use-vehicles";
 import { useContracts, useUpdateContract } from "@/hooks/use-contracts";
 import { useCreateInvoice, useInvoices, useUpdateInvoice } from "@/hooks/use-invoices";
+import { insertInvoiceItems, buildNotesFromItems } from "@/hooks/use-invoice-items";
+import type { InvoiceItemLineType } from "@/hooks/use-invoice-items";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { supabase } from "@/integrations/supabase/client";
 import { VehicleDamageDiagram, DamageMarker, ExistingDamage } from "./VehicleDamageDiagram";
