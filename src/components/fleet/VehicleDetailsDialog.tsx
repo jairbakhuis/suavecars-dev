@@ -100,65 +100,9 @@ export function VehicleDetailsDialog({
     openDelete,
     DeleteConfirmDialog,
   } = useDamageEditDialog();
-
-  if (!vehicle) return null;
-
-  const hasStatusDates = ["maintenance", "reserved"].includes(vehicle.status);
-  const effectiveStatus = getEffectiveStatus(vehicle);
-  const overdue = isStatusOverdue(vehicle);
-
-  const handleMarkAvailable = async () => {
-    try {
-      await updateVehicle.mutateAsync({
-        id: vehicle.id,
-        status: "available",
-        status_start_date: null,
-        status_end_date: null,
-        status_notes: null,
-      } as any);
-      toast.success("Vehicle marked as available");
-      setMarkAvailableOpen(false);
-    } catch (error) {
-      toast.error("Failed to update vehicle status");
-    }
-  };
-
   const vehicleInspections = inspections.filter(
-    (i) => i.vehicle_id === vehicle.id
+    (i) => i.vehicle_id === vehicle?.id
   );
-  const unrepairedDamages = damageReports.filter((r) => !r.repaired_at);
-  const repairedDamages = damageReports.filter((r) => r.repaired_at);
-
-  const vehicleName = vehicle.car_models
-    ? `${vehicle.car_models.brand} ${vehicle.car_models.model}`
-    : "Unknown Model";
-
-  const fuelLevelLabel = (level: string) => {
-    switch (level) {
-      case "empty":
-        return "Empty";
-      case "two_eighths":
-        return "2/8";
-      case "quarter":
-        return "2/8";
-      case "three_eighths":
-        return "3/8";
-      case "half":
-      case "four_eighths":
-        return "4/8";
-      case "five_eighths":
-        return "5/8";
-      case "six_eighths":
-      case "three_quarters":
-        return "6/8";
-      case "seven_eighths":
-        return "7/8";
-      case "full":
-        return "Full";
-      default:
-        return level;
-    }
-  };
 
   const fuelLevelIndex = (level: string): number => {
     const map: Record<string, number> = {
@@ -192,6 +136,62 @@ export function VehicleDetailsDialog({
         return dateB.localeCompare(dateA);
       });
   }, [vehicleInspections, reservations]);
+
+  if (!vehicle) return null;
+
+  const hasStatusDates = ["maintenance", "reserved"].includes(vehicle.status);
+  const effectiveStatus = getEffectiveStatus(vehicle);
+  const overdue = isStatusOverdue(vehicle);
+
+  const handleMarkAvailable = async () => {
+    try {
+      await updateVehicle.mutateAsync({
+        id: vehicle.id,
+        status: "available",
+        status_start_date: null,
+        status_end_date: null,
+        status_notes: null,
+      } as any);
+      toast.success("Vehicle marked as available");
+      setMarkAvailableOpen(false);
+    } catch (error) {
+      toast.error("Failed to update vehicle status");
+    }
+  };
+
+  const unrepairedDamages = damageReports.filter((r) => !r.repaired_at);
+  const repairedDamages = damageReports.filter((r) => r.repaired_at);
+
+  const vehicleName = vehicle.car_models
+    ? `${vehicle.car_models.brand} ${vehicle.car_models.model}`
+    : "Unknown Model";
+
+  const fuelLevelLabel = (level: string) => {
+    switch (level) {
+      case "empty":
+        return "Empty";
+      case "two_eighths":
+        return "2/8";
+      case "quarter":
+        return "2/8";
+      case "three_eighths":
+        return "3/8";
+      case "half":
+      case "four_eighths":
+        return "4/8";
+      case "five_eighths":
+        return "5/8";
+      case "six_eighths":
+      case "three_quarters":
+        return "6/8";
+      case "seven_eighths":
+        return "7/8";
+      case "full":
+        return "Full";
+      default:
+        return level;
+    }
+  };
 
   return (
     <>
