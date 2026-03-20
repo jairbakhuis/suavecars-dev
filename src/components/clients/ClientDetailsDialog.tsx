@@ -243,6 +243,11 @@ export function ClientDetailsDialog({
       toast.error("First name, last name and phone are required");
       return;
     }
+    const phoneDigits = (editData.phone || "").replace(/[^\d]/g, "");
+    if (phoneDigits.length < 7) {
+      toast.error("Please enter a valid phone number (not just the country code)");
+      return;
+    }
     if (!editData.date_of_birth) {
       toast.error("Date of birth is required");
       return;

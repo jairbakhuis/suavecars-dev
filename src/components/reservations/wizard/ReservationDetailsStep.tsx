@@ -263,6 +263,11 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
       toast.error("Please fill in first name, last name, phone, and date of birth");
       return;
     }
+    const phoneDigits = newClientForm.phone.replace(/[^\d]/g, "");
+    if (phoneDigits.length < 7) {
+      toast.error("Please enter a valid phone number (not just the country code)");
+      return;
+    }
     if (licenseRequired && (!newClientForm.driver_license_number || !newClientForm.driver_license_expiry)) {
       toast.error("Please fill in driver's license number and expiry date");
       return;
