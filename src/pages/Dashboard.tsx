@@ -33,6 +33,7 @@ const Dashboard = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { tenantSlug } = useTenant();
+  const { isDemo } = useDemo();
   const { data: vehicles = [], isLoading: vehiclesLoading } = useVehicles();
   const updateVehicle = useUpdateVehicle();
   const { data: reservations = [], isLoading: reservationsLoading } = useReservations();
