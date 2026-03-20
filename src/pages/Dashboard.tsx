@@ -439,6 +439,12 @@ const Dashboard = () => {
         />
       </div>
 
+      {isDemo && (
+        <div className="mb-8">
+          <DemoNotice />
+        </div>
+      )}
+
       {/* Alerts Section */}
       {(vehiclesNeedingMaintenance.length > 0 || vehiclesInMaintenance.length > 0 || vehiclesNeedingRoadTaxRenewal.length > 0 || vehiclesNeedingInspection.length > 0) && (
         <div className="mb-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
