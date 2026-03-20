@@ -127,6 +127,7 @@ function AppRoutes() {
         <Route path="admin/analytics" element={<Analytics />} />
       </Route>
 
+      <Route path="/:slug" element={<TenantRouteWrapper />}>
         <Route index element={<Home />} />
         <Route path="vehicles" element={<Vehicles />} />
         <Route path="vehicles/:id" element={<VehicleDetails />} />
