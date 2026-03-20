@@ -95,6 +95,9 @@ export function ReturnPaymentStep({
   const { data: settings = [] } = useBusinessSettings();
   const [creatingCheckout, setCreatingCheckout] = useState(false);
 
+  // Parse surcharges
+  const surcharges = useMemo(() => parsePaymentSurcharges(settings), [settings]);
+
   // Parse enabled payment methods
   const enabledMethodsStr = settings.find((s) => s.key === "payment_methods_enabled")?.value;
   const enabledMethods: string[] = enabledMethodsStr
