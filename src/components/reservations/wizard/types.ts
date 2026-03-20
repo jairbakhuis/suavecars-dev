@@ -92,6 +92,7 @@ export const initialWizardState: WizardState = {
   pickup_location_details: "",
   return_location_details: "",
   notes: "",
+  local_address: "",
   date_of_birth: "",
   communication_preference: "email",
   has_separate_biller: false,

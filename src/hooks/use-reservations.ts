@@ -24,6 +24,7 @@ export interface Reservation {
   deposit_received: boolean;
   deposit_received_at: string | null;
   notes: string | null;
+  local_address: string | null;
   communication_preference: string;
   pickup_location_details: string | null;
   return_location_details: string | null;

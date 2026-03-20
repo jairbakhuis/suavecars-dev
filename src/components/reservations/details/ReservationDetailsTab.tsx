@@ -1131,6 +1131,12 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                 </div>
               </div>
             )}
+            {(reservation as any).local_address && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Local Address</span>
+                <span className="font-medium text-right">{(reservation as any).local_address}</span>
+              </div>
+            )}
             {reservation.notes && (
               <>
                 <Separator />
