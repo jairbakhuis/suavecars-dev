@@ -656,6 +656,16 @@ export default function Checkout() {
                     minimumAge={minimumAge}
                     licenseRequired={licenseRequired}
                   >
+                    {/* Local Address */}
+                    <div className="space-y-2">
+                      <Label className="text-sm">{t("booking.customerForm.localAddress", "Local Address")}</Label>
+                      <Input
+                        value={localAddress}
+                        onChange={(e) => setLocalAddress(e.target.value)}
+                        placeholder={t("booking.customerForm.localAddressPlaceholder", "Hotel name, resort, or local address")}
+                      />
+                    </div>
+
                     {/* Biller section inside the customer form */}
                     <div className="space-y-3 border rounded-lg p-4">
                       <div className="flex items-center justify-between">
