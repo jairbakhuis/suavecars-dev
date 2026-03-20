@@ -100,6 +100,8 @@ function AppRoutes() {
           <Route path="admin/reservations" element={<Reservations />} />
           <Route path="admin/clients" element={<Clients />} />
           <Route path="admin/invoices" element={<Invoices />} />
+          <Route path="admin/coupons" element={<Coupons />} />
+          <Route path="admin/damage-reports" element={<DamageReports />} />
           <Route path="admin/analytics" element={<Analytics />} />
         </Route>
 
@@ -137,6 +139,8 @@ function AppRoutes() {
         <Route path="admin/reservations" element={<Reservations />} />
         <Route path="admin/clients" element={<Clients />} />
         <Route path="admin/invoices" element={<Invoices />} />
+        <Route path="admin/coupons" element={<Coupons />} />
+        <Route path="admin/damage-reports" element={<DamageReports />} />
         <Route path="admin/analytics" element={<Analytics />} />
       </Route>
 
