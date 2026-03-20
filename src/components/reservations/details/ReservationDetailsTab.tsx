@@ -228,6 +228,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       pickup_location_id: reservation.pickup_location_id || "",
       return_location_id: reservation.return_location_id || "",
       notes: reservation.notes || "",
+      local_address: (reservation as any).local_address || "",
       communication_preference: reservation.communication_preference || "email",
     });
     setIsEditing(true);
