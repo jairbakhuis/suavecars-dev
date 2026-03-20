@@ -163,6 +163,10 @@ export function AppLayout({ children }: AppLayoutProps) {
     return <DemoLayout>{children}</DemoLayout>;
   }
 
+  return <AppLayoutInner>{children}</AppLayoutInner>;
+}
+
+function AppLayoutInner({ children }: AppLayoutProps) {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
