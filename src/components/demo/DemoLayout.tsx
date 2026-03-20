@@ -140,7 +140,7 @@ export function DemoLayout({ children }: DemoLayoutProps) {
               to="/demo"
               className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
             >
-              <ExternalLink className="h-5 w-5 shrink-0" />
+              <Globe className="h-5 w-5 shrink-0" />
               {sidebarOpen && <span>View Website</span>}
             </Link>
           </nav>
