@@ -137,7 +137,7 @@ export function DemoLayout({ children }: DemoLayoutProps) {
 
             <div className="my-2 border-t border-sidebar-border" />
             <Link
-              to="/demo"
+              to="/demo/home"
               className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
             >
               <Globe className="h-5 w-5 shrink-0" />
