@@ -15,8 +15,10 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useOnboarding, OnboardingStep } from "@/hooks/use-onboarding";
 import { cn } from "@/lib/utils";
+import { useDemo } from "@/contexts/DemoContext";
 
 export function OnboardingGuide() {
+  const { isDemo } = useDemo();
   const {
     steps,
     completedSteps,
@@ -35,7 +37,7 @@ export function OnboardingGuide() {
     typeof window !== "undefined" && window.innerWidth < 640
   );
 
-  if (!isVisible) return null;
+  if (!isVisible || isDemo) return null;
 
   const completedCount = completedSteps.length;
   const totalSteps = steps.length;
