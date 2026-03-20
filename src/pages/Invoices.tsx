@@ -424,7 +424,7 @@ const Invoices = () => {
           .map((item) => `${item.description.trim()}: ${item.amount.toFixed(2)}`)
           .join("; ");
 
-        await createInvoice.mutateAsync({
+        const createdInvoice = await createInvoice.mutateAsync({
           reservation_id: form.reservation_id,
           client_id: form.client_id,
           subtotal: isDamageInvoice && damageFormValues ? damageFormValues.totalDamages : lineSubtotal,
@@ -454,6 +454,23 @@ const Invoices = () => {
           deposit_received: isDamageInvoice && damageFormValues?.depositReceived ? damageFormValues.depositAmount : null,
           deposit_applied: isDamageInvoice && damageFormValues ? damageFormValues.depositApplied : null,
         });
+
+        // Insert structured line items into invoice_items table
+        if (tenantId && createdInvoice?.id && !isDamageInvoice) {
+          const structuredItems = lineItems
+            .filter((item) => item.description?.trim() && item.amount > 0)
+            .map((item) => ({
+              description: item.description.trim(),
+              quantity: 1,
+              unit_amount: item.amount,
+              total_amount: item.amount,
+              line_type: "other" as const,
+            }));
+          if (structuredItems.length > 0) {
+            await insertInvoiceItems(createdInvoice.id, tenantId, structuredItems);
+          }
+        }
+
         toast.success("Invoice created");
       }
       setDialogOpen(false);
