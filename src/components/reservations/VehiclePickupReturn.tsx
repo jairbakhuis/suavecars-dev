@@ -59,6 +59,8 @@ import {
   Upload,
   X,
   Image,
+  Mail,
+  CheckCircle,
 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -153,6 +155,8 @@ export function VehiclePickupReturn({
   const [inspectionPhotos, setInspectionPhotos] = useState<string[]>([]);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCompleted, setIsCompleted] = useState(false);
+  const [sendingEmail, setSendingEmail] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   // Step 1: Inspection form
@@ -615,35 +619,38 @@ export function VehiclePickupReturn({
         }
       }
 
-      // Send inspection email to client (only if email exists)
-      if (reservation.clients?.email) {
-        try {
-          await supabase.functions.invoke("send-inspection-email", {
-            body: {
-              reservationId: reservation.id,
-              inspectionType: type,
-              recipientEmail: reservation.clients.email,
-            },
-          });
-          console.log(`${type} email sent successfully`);
-        } catch (emailError) {
-          console.error(`Failed to send ${type} email:`, emailError);
-          // Don't fail the process if email fails
-        }
-      }
-
-      const hasEmail = !!reservation.clients?.email;
       toast.success(
         isReturn
-          ? `Vehicle returned successfully.${hasEmail ? " Confirmation email sent." : ""}`
-          : `Vehicle pickup completed successfully. Invoice created.${hasEmail ? " Email sent." : ""}`
+          ? "Vehicle returned successfully."
+          : "Vehicle pickup completed successfully. Invoice created."
       );
-      onOpenChange(false);
+      setIsCompleted(true);
     } catch (error) {
       console.error("Inspection error:", error);
       toast.error("Failed to complete inspection");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleSendInspectionEmail = async () => {
+    if (!reservation.clients?.email) return;
+    setSendingEmail(true);
+    try {
+      await supabase.functions.invoke("send-inspection-email", {
+        body: {
+          reservationId: reservation.id,
+          inspectionType: type,
+          recipientEmail: reservation.clients.email,
+        },
+      });
+      toast.success(`${isReturn ? "Return" : "Pickup"} confirmation email sent to customer`);
+      onOpenChange(false);
+    } catch (emailError) {
+      console.error(`Failed to send ${type} email:`, emailError);
+      toast.error("Failed to send email");
+    } finally {
+      setSendingEmail(false);
     }
   };
 
@@ -1098,6 +1105,49 @@ export function VehiclePickupReturn({
             {/* STEP 5 (or 4 for return without payment): Confirmation */}
             {currentStep === TOTAL_STEPS && (
               <div className="space-y-4">
+                {/* Success state after completion */}
+                {isCompleted && (
+                  <Card className="border-green-500 bg-green-50 dark:bg-green-950/20">
+                    <CardContent className="pt-6">
+                      <div className="flex flex-col items-center gap-3 text-center">
+                        <CheckCircle className="h-10 w-10 text-green-600" />
+                        <div>
+                          <p className="text-lg font-semibold text-foreground">
+                            {isReturn ? "Vehicle Return Completed" : "Vehicle Pickup Completed"}
+                          </p>
+                          <p className="text-sm text-muted-foreground mt-1">
+                            All records have been saved successfully.
+                          </p>
+                        </div>
+                        {reservation.clients?.email && (
+                          <div className="flex flex-col items-center gap-2 mt-2 w-full max-w-sm">
+                            <Button
+                              onClick={handleSendInspectionEmail}
+                              disabled={sendingEmail}
+                              className="w-full"
+                            >
+                              <Mail className="mr-2 h-4 w-4" />
+                              {sendingEmail
+                                ? "Sending..."
+                                : `Send ${isReturn ? "Return" : "Pickup"} Email to Client`}
+                            </Button>
+                            <p className="text-xs text-muted-foreground">
+                              This will send the {isReturn ? "return inspection & settlement" : "pickup inspection"} documents to {reservation.clients.email}
+                            </p>
+                          </div>
+                        )}
+                        <Button
+                          variant="outline"
+                          onClick={() => onOpenChange(false)}
+                          className="mt-2"
+                        >
+                          Close
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+                {!isCompleted && (<>
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-base flex items-center gap-2">
@@ -1282,7 +1332,9 @@ export function VehiclePickupReturn({
                     </CardContent>
                   </Card>
                 )}
+                </>)}
 
+                {!isCompleted && (
                 <Card className="border-muted">
                   <CardContent className="pt-4">
                     <div className="text-sm text-center space-y-1">
@@ -1321,44 +1373,49 @@ export function VehiclePickupReturn({
                     </div>
                   </CardContent>
                 </Card>
+                )}
               </div>
             )}
           </div>
         </ScrollArea>
 
-        <Separator />
+        {!isCompleted && (
+          <>
+            <Separator />
 
-        {/* Navigation Buttons */}
-        <div className="flex justify-between pt-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <div className="flex gap-2">
-            {currentStep > 1 && (
-              <Button variant="outline" onClick={handleBack}>
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back
+            {/* Navigation Buttons */}
+            <div className="flex justify-between pt-2">
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
+                Cancel
               </Button>
-            )}
-            {currentStep < TOTAL_STEPS ? (
-              <Button onClick={handleNext}>
-                Next
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            ) : (
-              <Button
-                onClick={handleSubmit}
-                disabled={isSubmitting}
-              >
-                {isSubmitting
-                  ? "Saving..."
-                  : isReturn
-                  ? "Complete Return"
-                  : "Complete Pickup"}
-              </Button>
-            )}
-          </div>
-        </div>
+              <div className="flex gap-2">
+                {currentStep > 1 && (
+                  <Button variant="outline" onClick={handleBack}>
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back
+                  </Button>
+                )}
+                {currentStep < TOTAL_STEPS ? (
+                  <Button onClick={handleNext}>
+                    Next
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={handleSubmit}
+                    disabled={isSubmitting}
+                  >
+                    {isSubmitting
+                      ? "Saving..."
+                      : isReturn
+                      ? "Complete Return"
+                      : "Complete Pickup"}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </>
+        )}
       </DialogContent>
 
       {/* Signature Pad Dialog */}
