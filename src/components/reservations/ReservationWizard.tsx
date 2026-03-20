@@ -333,10 +333,47 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
       const discountLabel = discountLabels.length > 0 ? discountLabels.join("; ") : null;
       
       // For the invoice subtotal, use the pre-tax amount from calculateTax
-      // The taxResult.subtotal is already the pre-tax base (works for both inclusive and exclusive)
-      // Add back discountAmount since discount is stored separately on the invoice
       const preTaxPreDiscount = Math.round((taxResult.subtotal + discountAmount + couponDiscountAmount) * 100) / 100;
+
+      // Build invoice line items
+      const invoiceLineItems: { description: string; quantity: number; unit_amount: number; total_amount: number; line_type: InvoiceItemLineType }[] = [];
       
+      // Rental line item
+      const { rentalDays, rentalSubtotal: rentalSubAmt, pickupFee: pFee, dropoffFee: dFee } = calculateTotals();
+      invoiceLineItems.push({
+        description: `Vehicle Rental (${rentalDays} day${rentalDays !== 1 ? "s" : ""})`,
+        quantity: rentalDays,
+        unit_amount: dailyRate,
+        total_amount: rentalSubAmt,
+        line_type: "rental",
+      });
+
+      // Extras
+      for (const extra of state.selectedExtras) {
+        const rentalExtra = rentalExtras.find(re => re.id === extra.extra_id);
+        invoiceLineItems.push({
+          description: rentalExtra?.name || "Extra",
+          quantity: extra.quantity,
+          unit_amount: extra.unit_price,
+          total_amount: extra.total_price,
+          line_type: "extra",
+        });
+      }
+
+      // Pickup/dropoff fees
+      if (pFee > 0) {
+        const loc = locations.find(l => l.id === state.pickup_location_id);
+        invoiceLineItems.push({ description: `Pickup Fee${loc ? ` (${loc.name})` : ""}`, quantity: 1, unit_amount: pFee, total_amount: pFee, line_type: "fee" });
+      }
+      if (dFee > 0) {
+        const loc = locations.find(l => l.id === state.return_location_id);
+        invoiceLineItems.push({ description: `Drop-off Fee${loc ? ` (${loc.name})` : ""}`, quantity: 1, unit_amount: dFee, total_amount: dFee, line_type: "fee" });
+      }
+
+      // Build notes backup from line items + discount labels
+      const lineItemNotes = buildNotesFromItems(invoiceLineItems);
+      const combinedNotes = [lineItemNotes, discountLabel].filter(Boolean).join("\n");
+
       const invoice = await createInvoice.mutateAsync({
         reservation_id: reservation.id,
         client_id: state.client_id,
@@ -349,11 +386,16 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         due_date: undefined,
         paid_at: null,
         payment_method: null,
-        notes: discountLabel,
+        notes: combinedNotes || null,
         invoice_type: "rental",
         deposit_received: null,
         deposit_applied: null,
       });
+
+      // 6. Insert invoice line items
+      if (tenantId && invoice?.id) {
+        await insertInvoiceItems(invoice.id, tenantId, invoiceLineItems);
+      }
 
       // Update state with reservation, contract, and invoice info
       setState((prev) => ({
