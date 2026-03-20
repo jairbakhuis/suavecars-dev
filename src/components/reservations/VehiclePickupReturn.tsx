@@ -35,7 +35,10 @@ import { useUpdateReservation, Reservation } from "@/hooks/use-reservations";
 import { useUpdateVehicle, Vehicle } from "@/hooks/use-vehicles";
 import { useContracts, useUpdateContract } from "@/hooks/use-contracts";
 import { useCreateInvoice, useInvoices, useUpdateInvoice } from "@/hooks/use-invoices";
+import { insertInvoiceItems, buildNotesFromItems } from "@/hooks/use-invoice-items";
+import type { InvoiceItemLineType } from "@/hooks/use-invoice-items";
 import { useBusinessSettings } from "@/hooks/use-settings";
+import { useTenant } from "@/contexts/TenantContext";
 import { supabase } from "@/integrations/supabase/client";
 import { VehicleDamageDiagram, DamageMarker, ExistingDamage } from "./VehicleDamageDiagram";
 import { SignaturePad } from "@/components/contracts/SignaturePad";
@@ -110,6 +113,7 @@ export function VehiclePickupReturn({
   onOpenChange,
   type,
 }: VehiclePickupReturnProps) {
+  const { tenantId } = useTenant();
   const { data: inspections = [] } = useReservationInspections(reservation.id);
   const { data: existingDamages = [] } = useVehicleDamageReports(vehicle.id);
   const { data: contracts = [] } = useContracts();
@@ -508,7 +512,18 @@ export function VehiclePickupReturn({
               if (totalAmount > 0 && totalPaymentReceived > 0) noteLines.push(`Amount collected from customer: ${totalPaymentReceived} via ${returnPaymentForm.paymentMethod || "n/a"}`);
               if (totalAmount > 0 && totalPaymentReceived < totalAmount) noteLines.push(`Amount still due from customer: ${totalAmount - totalPaymentReceived}`);
 
-              await createInvoice.mutateAsync({
+              // Build structured invoice line items for the settlement
+              const settlementLineItems: { description: string; quantity: number; unit_amount: number; total_amount: number; line_type: InvoiceItemLineType }[] = [];
+              if (hasRemainingRental) settlementLineItems.push({ description: `Vehicle rental (from ${rentalInvoice.invoice_number})`, quantity: 1, unit_amount: rentalAmountForSettlement, total_amount: rentalAmountForSettlement, line_type: "rental" });
+              if (totalDamageCost > 0) settlementLineItems.push({ description: `Damage charges (${damageMarkers.length} item(s))`, quantity: 1, unit_amount: totalDamageCost, total_amount: totalDamageCost, line_type: "other" });
+              if (fuelCharge > 0) settlementLineItems.push({ description: `Fuel surcharge`, quantity: 1, unit_amount: fuelCharge, total_amount: fuelCharge, line_type: "fee" });
+              for (const ec of returnPaymentForm.extraCharges) {
+                if (ec.amount > 0 && ec.description) {
+                  settlementLineItems.push({ description: ec.description, quantity: 1, unit_amount: ec.amount, total_amount: ec.amount, line_type: "other" });
+                }
+              }
+
+              const settlementInvoice = await createInvoice.mutateAsync({
                 reservation_id: reservation.id,
                 client_id: reservation.client_id,
                 subtotal: Math.round(settlementSubtotal * 100) / 100,
@@ -525,6 +540,11 @@ export function VehiclePickupReturn({
                 deposit_received: depositHeld,
                 deposit_applied: totalDepositApplied,
               });
+
+              // Insert structured line items
+              if (tenantId && settlementInvoice?.id) {
+                await insertInvoiceItems(settlementInvoice.id, tenantId, settlementLineItems);
+              }
 
               // Void the original rental invoice when rental is consolidated into settlement
               if (hasRemainingRental) {
