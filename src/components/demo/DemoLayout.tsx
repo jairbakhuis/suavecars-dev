@@ -62,7 +62,9 @@ export function DemoLayout({ children }: DemoLayoutProps) {
     { title: "Reservations", href: `${basePath}/reservations`, icon: Calendar },
     { title: "Clients", href: `${basePath}/clients`, icon: Users },
     { title: "Invoices", href: `${basePath}/invoices`, icon: Receipt },
+    { title: "Coupons", href: `${basePath}/coupons`, icon: Tag },
     { title: "Analytics", href: `${basePath}/analytics`, icon: BarChart2 },
+    { title: "Damage Reports", href: `${basePath}/damage-reports`, icon: AlertTriangle },
   ];
 
   const handleNavClick = (href: string) => {
