@@ -120,9 +120,9 @@ export function VehicleDetailsDialog({
       const rid = insp.reservation_id;
       if (!grouped[rid]) grouped[rid] = {};
       if (insp.inspection_type === "check_out" || insp.inspection_type === "pickup") {
-        grouped[rid].checkOut = insp;
-      } else {
         grouped[rid].checkIn = insp;
+      } else {
+        grouped[rid].checkOut = insp;
       }
     }
     return Object.entries(grouped)
