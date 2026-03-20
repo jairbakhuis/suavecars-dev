@@ -93,6 +93,7 @@ function AppRoutes() {
         {/* Demo routes on custom domain */}
         <Route path="/demo" element={<DemoRouteWrapper />}>
           <Route index element={<Navigate to="/demo/admin" replace />} />
+          <Route path="home" element={<Home />} />
           <Route path="vehicles" element={<Vehicles />} />
           <Route path="vehicles/:id" element={<VehicleDetails />} />
           <Route path="admin" element={<Dashboard />} />
@@ -132,7 +133,7 @@ function AppRoutes() {
       {/* Demo routes — no auth required, read-only */}
       <Route path="/demo" element={<DemoRouteWrapper />}>
         <Route index element={<Navigate to="/demo/admin" replace />} />
-        <Route path="vehicles" element={<Vehicles />} />
+        <Route path="home" element={<Home />} />
         <Route path="vehicles/:id" element={<VehicleDetails />} />
         <Route path="admin" element={<Dashboard />} />
         <Route path="admin/fleet" element={<Fleet />} />
