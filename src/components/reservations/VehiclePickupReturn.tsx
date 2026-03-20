@@ -1147,7 +1147,7 @@ export function VehiclePickupReturn({
                     </CardContent>
                   </Card>
                 )}
-                {!isCompleted && (
+                {!isCompleted && (<>
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-base flex items-center gap-2">
