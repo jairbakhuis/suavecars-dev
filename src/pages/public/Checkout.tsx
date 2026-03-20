@@ -85,6 +85,7 @@ export default function Checkout() {
   const [billerEmail, setBillerEmail] = useState("");
   const [billerAddress, setBillerAddress] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<CouponValidationResult | null>(null);
+  const [localAddress, setLocalAddress] = useState("");
 
   const { data: vehicle, isLoading: vehicleLoading } = usePublicVehicle(vehicleId || undefined);
   const { data: extras, isLoading: extrasLoading } = usePublicExtras();
