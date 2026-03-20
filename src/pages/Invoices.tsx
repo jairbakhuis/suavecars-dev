@@ -52,6 +52,7 @@ import { useDamageReports, DamageReport } from "@/hooks/use-damage-reports";
 import { InvoiceTypeSelector } from "@/components/invoices/InvoiceTypeSelector";
 import { DamageInvoiceForm } from "@/components/invoices/DamageInvoiceForm";
 import { InvoiceLineItems, InvoiceLineItem } from "@/components/invoices/InvoiceLineItems";
+import { insertInvoiceItems, buildNotesFromItems } from "@/hooks/use-invoice-items";
 import { InvoiceDetailsDialog } from "@/components/invoices/InvoiceDetailsDialog";
 import { Plus, Trash2, Edit, Receipt, DollarSign, AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Clock, Car, Flame, Fuel, CalendarClock, EyeOff, Download, CalendarIcon, RotateCcw, Percent, Check, Calculator, RefreshCw } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
