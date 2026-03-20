@@ -85,6 +85,7 @@ export default function Checkout() {
   const [billerEmail, setBillerEmail] = useState("");
   const [billerAddress, setBillerAddress] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<CouponValidationResult | null>(null);
+  const [localAddress, setLocalAddress] = useState("");
 
   const { data: vehicle, isLoading: vehicleLoading } = usePublicVehicle(vehicleId || undefined);
   const { data: extras, isLoading: extrasLoading } = usePublicExtras();
@@ -358,6 +359,7 @@ export default function Checkout() {
       biller_email: hasSeparateBiller ? billerEmail || null : null,
       biller_address: hasSeparateBiller ? billerAddress || null : null,
       date_of_birth: dobValue,
+      local_address: localAddress || null,
       ...(tenantId ? { tenant_id: tenantId } : {}),
     });
 
@@ -654,6 +656,16 @@ export default function Checkout() {
                     minimumAge={minimumAge}
                     licenseRequired={licenseRequired}
                   >
+                    {/* Local Address */}
+                    <div className="space-y-2">
+                      <Label className="text-sm">{t("booking.customerForm.localAddress", "Local Address")}</Label>
+                      <Input
+                        value={localAddress}
+                        onChange={(e) => setLocalAddress(e.target.value)}
+                        placeholder={t("booking.customerForm.localAddressPlaceholder", "Hotel name, resort, or local address")}
+                      />
+                    </div>
+
                     {/* Biller section inside the customer form */}
                     <div className="space-y-3 border rounded-lg p-4">
                       <div className="flex items-center justify-between">

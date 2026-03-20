@@ -130,6 +130,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     pickup_location_id: reservation.pickup_location_id || "",
     return_location_id: reservation.return_location_id || "",
     notes: reservation.notes || "",
+    local_address: (reservation as any).local_address || "",
     communication_preference: reservation.communication_preference || "email",
   });
 
@@ -227,6 +228,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       pickup_location_id: reservation.pickup_location_id || "",
       return_location_id: reservation.return_location_id || "",
       notes: reservation.notes || "",
+      local_address: (reservation as any).local_address || "",
       communication_preference: reservation.communication_preference || "email",
     });
     setIsEditing(true);
@@ -294,6 +296,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         pickup_location_id: editData.pickup_location_id || null,
         return_location_id: editData.return_location_id || null,
         notes: editData.notes || null,
+        local_address: editData.local_address || null,
         communication_preference: editData.communication_preference,
         daily_rate: dailyRate,
         total_amount: totalAmount,
@@ -372,8 +375,10 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       if ((editData.notes || "") !== (reservation.notes || "")) {
         changes.push({ label: "Notes", from: reservation.notes || "(empty)", to: editData.notes || "(empty)" });
       }
+      if ((editData.local_address || "") !== ((reservation as any).local_address || "")) {
+        changes.push({ label: "Local Address", from: (reservation as any).local_address || "(empty)", to: editData.local_address || "(empty)" });
+      }
 
-      // Send cancellation email if status changed to cancelled
       if (editData.status === "cancelled" && reservation.status !== "cancelled") {
         try {
           await supabase.functions.invoke("send-reservation-email", {
@@ -913,6 +918,15 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         </div>
 
         <div className="space-y-2">
+          <Label>Local Address</Label>
+          <Input
+            value={editData.local_address}
+            onChange={(e) => setEditData(prev => ({ ...prev, local_address: e.target.value }))}
+            placeholder="Hotel name, resort, or local address"
+          />
+        </div>
+
+        <div className="space-y-2">
           <Label>Notes</Label>
           <Textarea
             value={editData.notes}
@@ -1129,6 +1143,12 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                   <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
                   <span>{(reservation as any).return_location_details}</span>
                 </div>
+              </div>
+            )}
+            {(reservation as any).local_address && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Local Address</span>
+                <span className="font-medium text-right">{(reservation as any).local_address}</span>
               </div>
             )}
             {reservation.notes && (

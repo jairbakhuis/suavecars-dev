@@ -235,6 +235,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         deposit_received: false,
         deposit_received_at: null,
         notes: state.notes || null,
+        local_address: state.local_address || null,
         communication_preference: state.communication_preference || "email",
         pickup_location_details: state.pickup_location_details || null,
         return_location_details: state.return_location_details || null,
