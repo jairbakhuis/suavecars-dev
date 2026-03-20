@@ -59,6 +59,8 @@ import {
   Upload,
   X,
   Image,
+  Mail,
+  CheckCircle,
 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
