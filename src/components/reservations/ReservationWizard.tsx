@@ -48,6 +48,7 @@ const WIZARD_STEPS = [
 export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps) {
   const [state, setState] = useState<WizardState>(initialWizardState);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { tenantId } = useTenant();
 
   const createReservation = useCreateReservation();
   const createContract = useCreateContract();
