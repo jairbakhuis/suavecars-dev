@@ -1,5 +1,7 @@
 import { ReactNode, useState, useRef, useEffect } from "react";
 import { OnboardingGuide } from "@/components/onboarding/OnboardingGuide";
+import { useDemo } from "@/contexts/DemoContext";
+import { DemoLayout } from "@/components/demo/DemoLayout";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
