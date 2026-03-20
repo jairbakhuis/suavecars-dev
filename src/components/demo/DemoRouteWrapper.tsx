@@ -32,7 +32,7 @@ function DemoTenantGuard() {
  */
 export default function DemoRouteWrapper() {
   return (
-    <TenantProvider>
+    <TenantProvider slugOverride="demo">
       <DisplayCurrencyProvider>
         <DemoProvider>
           <DemoTenantGuard />
