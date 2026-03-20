@@ -167,7 +167,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 }
 
 function AppLayoutInner({ children }: AppLayoutProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -194,6 +194,14 @@ function AppLayoutInner({ children }: AppLayoutProps) {
   const { user, profile, signOut, isSuperAdmin } = useAuth();
   const { data: settings = [] } = useBusinessSettings();
   const { tenantId, tenantSlug, tenantName, tenantLogoUrl, subscriptionStatus } = useTenant();
+
+  // Apply tenant's language setting when entering admin
+  useEffect(() => {
+    const langSetting = settings.find((s) => s.key === "website_language");
+    if (langSetting?.value && langSetting.value !== i18n.language) {
+      i18n.changeLanguage(langSetting.value);
+    }
+  }, [settings, i18n]);
 
   const getSetting = (key: string, defaultValue: string = "") => 
     settings.find((s) => s.key === key)?.value || defaultValue;
