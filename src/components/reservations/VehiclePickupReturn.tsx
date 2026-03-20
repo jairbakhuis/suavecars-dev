@@ -1332,6 +1332,7 @@ export function VehiclePickupReturn({
                   </Card>
                 )}
 
+                {!isCompleted && (
                 <Card className="border-muted">
                   <CardContent className="pt-4">
                     <div className="text-sm text-center space-y-1">
@@ -1370,6 +1371,7 @@ export function VehiclePickupReturn({
                     </div>
                   </CardContent>
                 </Card>
+                )}
               </div>
             )}
           </div>
