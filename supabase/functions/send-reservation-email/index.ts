@@ -150,6 +150,15 @@ function formatDate(dateStr: string): string {
   return `${month} ${day}, ${year} at ${hours}:${minutes}`;
 }
 
+function formatDateOnly(dateStr: string): string {
+  const d = new Date(dateStr);
+  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const month = months[d.getUTCMonth()];
+  const day = d.getUTCDate();
+  const year = d.getUTCFullYear();
+  return `${month} ${day}, ${year}`;
+}
+
 async function loadLogoAsBase64(url: string, timeoutMs = 4000): Promise<string | null> {
   try {
     const controller = new AbortController();
