@@ -93,6 +93,7 @@ function AppRoutes() {
         {/* Demo routes on custom domain */}
         <Route path="/demo" element={<DemoRouteWrapper />}>
           <Route index element={<Navigate to="/demo/admin" replace />} />
+          <Route path="home" element={<Home />} />
           <Route path="vehicles" element={<Vehicles />} />
           <Route path="vehicles/:id" element={<VehicleDetails />} />
           <Route path="admin" element={<Dashboard />} />
