@@ -64,13 +64,15 @@ serve(async (req) => {
       logMap.set(log.reservation_id, existing);
     }
 
-    // Find reservations missing a successful send and under retry cap
+    // Find reservations that have a failed send attempt and are under retry cap.
+    // If there's no log at all, skip — it means the email was never triggered
+    // (e.g. admin-created reservations where email is intentionally manual).
     const missingEmail = recentReservations.filter((r: any) => {
       const logInfo = logMap.get(r.id);
-      if (!logInfo) return true; // No log at all
+      if (!logInfo) return false; // No log = email was never intended, skip
       if (logInfo.hasSent) return false; // Already sent successfully
       if (logInfo.maxRetries >= 3) return false; // Max retries reached
-      return true;
+      return true; // Has a failed attempt, retry it
     });
 
     console.log(`Found ${missingEmail.length} reservations missing confirmation email out of ${recentReservations.length} checked.`);
