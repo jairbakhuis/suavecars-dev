@@ -71,6 +71,7 @@ import { useTenant } from "@/contexts/TenantContext";
 
 const Invoices = () => {
   const { t } = useTranslation();
+  const { tenantId } = useTenant();
   const { data: invoices = [], isLoading } = useInvoices();
   const { data: reservations = [] } = useReservations();
   const { data: clients = [] } = useClients();
