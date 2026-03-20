@@ -45,6 +45,7 @@ import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 import { ScrollToTop } from "./components/ScrollToTop";
 import TenantRouteWrapper, { CustomDomainTenantWrapper } from "./components/tenant/TenantRouteWrapper";
 import { CustomDomainDetector, useCustomDomain } from "./components/routing/CustomDomainDetector";
+import DemoRouteWrapper from "./components/demo/DemoRouteWrapper";
 
 const queryClient = new QueryClient();
 
