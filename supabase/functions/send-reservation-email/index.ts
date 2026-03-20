@@ -1231,7 +1231,7 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     infoRow("Name:", clientName);
     if (invoiceData.client.driver_license_number) infoRowRight("Driver's License Nr.:", invoiceData.client.driver_license_number);
     y += 5;
-    if (invoiceData.client.date_of_birth) infoRow("Date of Birth:", formatDate(invoiceData.client.date_of_birth));
+    if (invoiceData.client.date_of_birth) infoRow("Date of Birth:", formatDateOnly(invoiceData.client.date_of_birth));
     if (invoiceData.client.email) infoRowRight("Email:", invoiceData.client.email);
     y += 5;
     if (invoiceData.client.phone) infoRow("Phone:", invoiceData.client.phone);
