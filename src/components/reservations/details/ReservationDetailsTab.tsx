@@ -916,6 +916,15 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         </div>
 
         <div className="space-y-2">
+          <Label>Local Address</Label>
+          <Input
+            value={editData.local_address}
+            onChange={(e) => setEditData(prev => ({ ...prev, local_address: e.target.value }))}
+            placeholder="Hotel name, resort, or local address"
+          />
+        </div>
+
+        <div className="space-y-2">
           <Label>Notes</Label>
           <Textarea
             value={editData.notes}
