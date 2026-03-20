@@ -116,7 +116,7 @@ function AppRoutes() {
 
       {/* Demo routes — no auth required, read-only */}
       <Route path="/demo" element={<DemoRouteWrapper />}>
-        <Route index element={<Home />} />
+        <Route index element={<Navigate to="/demo/admin" replace />} />
         <Route path="vehicles" element={<Vehicles />} />
         <Route path="vehicles/:id" element={<VehicleDetails />} />
         <Route path="admin" element={<Dashboard />} />
