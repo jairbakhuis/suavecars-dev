@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Vehicle, useUpdateVehicle } from "@/hooks/use-vehicles";
 import { useReservations } from "@/hooks/use-reservations";
 import { useVehicleInspections } from "@/hooks/use-vehicle-inspections";
@@ -73,6 +73,7 @@ export function VehicleDetailsDialog({
   const { data: insuranceRecords = [] } = useVehicleInsurance(vehicle?.id || "");
   const { data: roadTaxRecords = [] } = useVehicleRoadTax(vehicle?.id || "");
   const { data: periodicInspections = [] } = useVehiclePeriodicInspections(vehicle?.id || "");
+  const { data: reservations = [] } = useReservations();
 
   const updateVehicle = useUpdateVehicle();
   const [markAvailableOpen, setMarkAvailableOpen] = useState(false);
@@ -99,6 +100,42 @@ export function VehicleDetailsDialog({
     openDelete,
     DeleteConfirmDialog,
   } = useDamageEditDialog();
+  const vehicleInspections = inspections.filter(
+    (i) => i.vehicle_id === vehicle?.id
+  );
+
+  const fuelLevelIndex = (level: string): number => {
+    const map: Record<string, number> = {
+      empty: 0, two_eighths: 1, quarter: 1, three_eighths: 2,
+      half: 3, four_eighths: 3, five_eighths: 4,
+      three_quarters: 5, six_eighths: 5, seven_eighths: 6, full: 7,
+    };
+    return map[level] ?? -1;
+  };
+
+  const inspectionGroups = useMemo(() => {
+    if (!vehicleInspections.length) return [];
+    const grouped: Record<string, { checkOut?: typeof vehicleInspections[0]; checkIn?: typeof vehicleInspections[0] }> = {};
+    for (const insp of vehicleInspections) {
+      const rid = insp.reservation_id;
+      if (!grouped[rid]) grouped[rid] = {};
+      if (insp.inspection_type === "check_out" || insp.inspection_type === "pickup") {
+        grouped[rid].checkOut = insp;
+      } else {
+        grouped[rid].checkIn = insp;
+      }
+    }
+    return Object.entries(grouped)
+      .map(([reservationId, { checkOut, checkIn }]) => {
+        const res = reservations.find((r) => r.id === reservationId);
+        return { reservationId, checkOut, checkIn, reservation: res };
+      })
+      .sort((a, b) => {
+        const dateA = a.checkOut?.inspected_at || a.checkIn?.inspected_at || "";
+        const dateB = b.checkOut?.inspected_at || b.checkIn?.inspected_at || "";
+        return dateB.localeCompare(dateA);
+      });
+  }, [vehicleInspections, reservations]);
 
   if (!vehicle) return null;
 
@@ -122,9 +159,6 @@ export function VehicleDetailsDialog({
     }
   };
 
-  const vehicleInspections = inspections.filter(
-    (i) => i.vehicle_id === vehicle.id
-  );
   const unrepairedDamages = damageReports.filter((r) => !r.repaired_at);
   const repairedDamages = damageReports.filter((r) => r.repaired_at);
 
@@ -643,108 +677,112 @@ export function VehicleDetailsDialog({
               <div className="flex h-48 items-center justify-center">
                 <div className="h-8 w-8 animate-spin rounded-full border-4 border-accent border-t-transparent" />
               </div>
-            ) : vehicleInspections.length === 0 ? (
+            ) : inspectionGroups.length === 0 ? (
               <Card>
                 <CardContent className="flex h-48 items-center justify-center text-muted-foreground">
                   No inspections recorded for this vehicle
                 </CardContent>
               </Card>
             ) : (
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    Inspection History ({vehicleInspections.length})
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ScrollArea className="h-[300px] pr-4">
-                    <div className="space-y-3">
-                      {vehicleInspections.map((inspection) => (
-                        <div
-                          key={inspection.id}
-                          className="rounded-lg border p-4 space-y-3"
-                        >
+              <ScrollArea className="h-[420px] pr-4">
+                <div className="space-y-4">
+                  {inspectionGroups.map(({ reservationId, checkOut, checkIn, reservation }) => {
+                    const clientName = reservation?.clients
+                      ? `${reservation.clients.first_name} ${reservation.clients.last_name}`
+                      : null;
+                    const resNumber = reservation?.reservation_number || reservationId.slice(0, 8);
+                    const dateRange = reservation
+                      ? `${format(new Date(reservation.start_date), "MMM d")} – ${format(new Date(reservation.end_date), "MMM d, yyyy")}`
+                      : null;
+
+                    const kmDriven = checkIn && checkOut ? checkIn.mileage - checkOut.mileage : null;
+                    const fuelDelta = checkIn && checkOut
+                      ? fuelLevelIndex(checkIn.fuel_level) - fuelLevelIndex(checkOut.fuel_level)
+                      : null;
+
+                    const renderTile = (
+                      inspection: typeof vehicleInspections[0] | undefined,
+                      label: string,
+                      accentClass: string,
+                      pendingText: string
+                    ) => {
+                      if (!inspection) {
+                        return (
+                          <div className={`rounded-lg border-2 border-dashed p-4 flex items-center justify-center text-muted-foreground text-sm ${accentClass}`}>
+                            {pendingText}
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className={`rounded-lg border p-4 space-y-2 ${accentClass}`}>
                           <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <StatusBadge
-                                variant={
-                                  inspection.inspection_type === "check_out"
-                                    ? "confirmed"
-                                    : "completed"
-                                }
-                              >
-                                {inspection.inspection_type === "check_out"
-                                  ? "Check-Out"
-                                  : "Check-In"}
-                              </StatusBadge>
-                              <span className="text-sm text-muted-foreground">
-                                {format(
-                                  new Date(inspection.inspected_at),
-                                  "MMM d, yyyy HH:mm"
-                                )}
-                              </span>
-                            </div>
-                            {inspection.inspected_by && (
-                              <span className="text-xs text-muted-foreground">
-                                By: {inspection.inspected_by}
-                              </span>
-                            )}
+                            <span className="text-xs font-semibold uppercase tracking-wide">{label}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {format(new Date(inspection.inspected_at), "MMM d, yyyy HH:mm")}
+                            </span>
                           </div>
-
-                          <div className="grid grid-cols-2 gap-4 text-sm">
-                            <div className="flex items-center gap-2">
-                              <Gauge className="h-4 w-4 text-muted-foreground" />
-                              <span>
-                                Mileage:{" "}
-                                <strong>
-                                  {inspection.mileage.toLocaleString()} km
-                                </strong>
-                              </span>
+                          <div className="grid grid-cols-2 gap-2 text-sm">
+                            <div className="flex items-center gap-1.5">
+                              <Gauge className="h-3.5 w-3.5 text-muted-foreground" />
+                              <span>{inspection.mileage.toLocaleString()} km</span>
                             </div>
-                            <div className="flex items-center gap-2">
-                              <Fuel className="h-4 w-4 text-muted-foreground" />
-                              <span>
-                                Fuel:{" "}
-                                <strong>
-                                  {fuelLevelLabel(inspection.fuel_level)}
-                                </strong>
-                              </span>
+                            <div className="flex items-center gap-1.5">
+                              <Fuel className="h-3.5 w-3.5 text-muted-foreground" />
+                              <span>{fuelLevelLabel(inspection.fuel_level)}</span>
                             </div>
                           </div>
-
-                          {(inspection.exterior_condition ||
-                            inspection.interior_condition) && (
-                            <div className="grid grid-cols-2 gap-4 text-sm">
+                          {(inspection.exterior_condition || inspection.interior_condition) && (
+                            <div className="grid grid-cols-2 gap-2 text-xs">
                               {inspection.exterior_condition && (
-                                <div>
-                                  <span className="text-muted-foreground">
-                                    Exterior:
-                                  </span>{" "}
-                                  {inspection.exterior_condition}
-                                </div>
+                                <div><span className="text-muted-foreground">Ext:</span> {inspection.exterior_condition}</div>
                               )}
                               {inspection.interior_condition && (
-                                <div>
-                                  <span className="text-muted-foreground">
-                                    Interior:
-                                  </span>{" "}
-                                  {inspection.interior_condition}
-                                </div>
+                                <div><span className="text-muted-foreground">Int:</span> {inspection.interior_condition}</div>
                               )}
                             </div>
                           )}
-
                           {inspection.notes && (
-                            <p className="text-sm text-muted-foreground border-t pt-2">
+                            <p className="text-xs text-muted-foreground border-t pt-1.5 mt-1">
                               {inspection.notes}
                             </p>
                           )}
                         </div>
-                      ))}
-                    </div>
-                  </ScrollArea>
-                </CardContent>
-              </Card>
+                      );
+                    };
+
+                    return (
+                      <Card key={reservationId}>
+                        <CardHeader className="pb-2 pt-3 px-4">
+                          <div className="flex items-center justify-between text-sm">
+                            <div className="flex items-center gap-2 font-medium">
+                              <ClipboardCheck className="h-4 w-4 text-muted-foreground" />
+                              {resNumber}
+                              {clientName && <span className="text-muted-foreground font-normal">· {clientName}</span>}
+                            </div>
+                            {dateRange && (
+                              <span className="text-xs text-muted-foreground">{dateRange}</span>
+                            )}
+                          </div>
+                        </CardHeader>
+                        <CardContent className="px-4 pb-3 space-y-2">
+                          <div className="grid grid-cols-2 gap-3">
+                            {renderTile(checkIn, "Check-In", "bg-emerald-50/50 dark:bg-emerald-950/20", "Pending return")}
+                            {renderTile(checkOut, "Check-Out", "bg-blue-50/50 dark:bg-blue-950/20", "N/A")}
+                          </div>
+                          {kmDriven !== null && (
+                            <div className="flex items-center justify-end gap-4 text-xs text-muted-foreground pt-1">
+                              <span>Δ {kmDriven.toLocaleString()} km</span>
+                              {fuelDelta !== null && (
+                                <span>Fuel: {fuelDelta > 0 ? "+" : ""}{fuelDelta}/8</span>
+                              )}
+                            </div>
+                          )}
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </ScrollArea>
             )}
           </TabsContent>
 
