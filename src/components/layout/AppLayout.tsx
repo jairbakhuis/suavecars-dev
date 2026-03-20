@@ -156,6 +156,13 @@ interface AppLayoutProps {
 }
 
 export function AppLayout({ children }: AppLayoutProps) {
+  const { isDemo } = useDemo();
+  
+  // In demo mode, use the DemoLayout instead
+  if (isDemo) {
+    return <DemoLayout>{children}</DemoLayout>;
+  }
+
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
