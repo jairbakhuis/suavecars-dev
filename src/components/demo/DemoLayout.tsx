@@ -11,6 +11,7 @@ import {
   X,
   ChevronLeft,
   BarChart2,
+  ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -129,6 +130,15 @@ export function DemoLayout({ children }: DemoLayoutProps) {
                 </Link>
               );
             })}
+
+            <div className="my-2 border-t border-sidebar-border" />
+            <Link
+              to="/demo"
+              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
+            >
+              <ExternalLink className="h-5 w-5 shrink-0" />
+              {sidebarOpen && <span>View Website</span>}
+            </Link>
           </nav>
         </aside>
       )}
@@ -174,6 +184,14 @@ export function DemoLayout({ children }: DemoLayoutProps) {
                   </button>
                 );
               })}
+              <div className="my-2 border-t" />
+              <button
+                onClick={() => handleNavClick("/demo")}
+                className="flex items-center gap-3 rounded-lg px-4 py-3 text-base font-medium transition-colors text-left w-full text-foreground hover:bg-muted"
+              >
+                <ExternalLink className="h-5 w-5 shrink-0" />
+                <span>View Website</span>
+              </button>
             </nav>
           </DrawerContent>
         </Drawer>
