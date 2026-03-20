@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Vehicle, useUpdateVehicle } from "@/hooks/use-vehicles";
 import { useReservations } from "@/hooks/use-reservations";
 import { useVehicleInspections } from "@/hooks/use-vehicle-inspections";
