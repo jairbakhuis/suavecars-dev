@@ -296,6 +296,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         pickup_location_id: editData.pickup_location_id || null,
         return_location_id: editData.return_location_id || null,
         notes: editData.notes || null,
+        local_address: editData.local_address || null,
         communication_preference: editData.communication_preference,
         daily_rate: dailyRate,
         total_amount: totalAmount,
