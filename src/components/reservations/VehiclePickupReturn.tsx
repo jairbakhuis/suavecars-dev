@@ -1332,6 +1332,7 @@ export function VehiclePickupReturn({
                     </CardContent>
                   </Card>
                 )}
+                </>)}
 
                 {!isCompleted && (
                 <Card className="border-muted">
