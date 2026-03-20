@@ -112,6 +112,7 @@ export function VehiclePickupReturn({
   onOpenChange,
   type,
 }: VehiclePickupReturnProps) {
+  const { tenantId } = useTenant();
   const { data: inspections = [] } = useReservationInspections(reservation.id);
   const { data: existingDamages = [] } = useVehicleDamageReports(vehicle.id);
   const { data: contracts = [] } = useContracts();
