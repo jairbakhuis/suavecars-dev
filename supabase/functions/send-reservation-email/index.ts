@@ -432,7 +432,7 @@ function generateInvoicePDF(data: {
     y += 5;
 
     if (data.client.date_of_birth) {
-      infoRow("Date of Birth:", formatDate(data.client.date_of_birth));
+      infoRow("Date of Birth:", formatDateOnly(data.client.date_of_birth));
     }
     if (data.client.email) {
       infoRowRight("Email:", data.client.email);
