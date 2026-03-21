@@ -246,6 +246,7 @@ function generateInvoicePDF(data: {
   reservationStatus?: string;
   paymentStatus?: string;
   amountPaid?: number;
+  grossSubtotal: number;
   discountAmount: number;
   logoBase64?: string | null;
   dualCurrencySymbol?: string;
@@ -551,6 +552,7 @@ function generateInvoicePDF(data: {
   if (showInclusiveBreakdown) {
     // Inclusive mode: Subtotal (excl. tax), Tax (X%), Total (incl. tax)
     const fallbackInclusive = extractTaxServer(data.totalAmount, data.taxRate);
+    const grossSubtotalExTax = data.grossSubtotal > 0 ? extractTaxServer(data.grossSubtotal, data.taxRate).exTax : fallbackInclusive.exTax;
     const subtotalExTax = data.subtotal > 0 ? data.subtotal : fallbackInclusive.exTax;
     const taxDisplay = data.taxAmount > 0 ? data.taxAmount : fallbackInclusive.tax;
 
@@ -559,7 +561,7 @@ function generateInvoicePDF(data: {
     doc.setTextColor(...DARK_GRAY);
     doc.text("Subtotal (excl. tax)", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(subtotalExTax), col4X - 3, y, { align: "right" });
+    doc.text(fmt(data.discountAmount > 0 ? grossSubtotalExTax : subtotalExTax), col4X - 3, y, { align: "right" });
     y += 6;
 
     doc.setTextColor(...DARK_GRAY);
@@ -599,13 +601,13 @@ function generateInvoicePDF(data: {
     y += 10;
   } else {
     // Exclusive mode (original logic)
-    // Subtotal
+    // Subtotal (before discount)
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...DARK_GRAY);
     doc.text("Subtotal", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(data.subtotal), col4X - 3, y, { align: "right" });
+    doc.text(fmt(data.discountAmount > 0 ? data.grossSubtotal : data.grossSubtotal), col4X - 3, y, { align: "right" });
     y += 6;
 
     // Discount
@@ -1326,6 +1328,7 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
 
   if (showInclusiveBreakdownMerged) {
     const fallbackInclusive = extractTaxMerged(invoiceData.totalAmount, invoiceData.taxRate);
+    const grossSubtotalExTax = invoiceData.grossSubtotal > 0 ? extractTaxMerged(invoiceData.grossSubtotal, invoiceData.taxRate).exTax : fallbackInclusive.exTax;
     const subtotalExTax = invoiceData.subtotal > 0 ? invoiceData.subtotal : fallbackInclusive.exTax;
     const taxDisplay = invoiceData.taxAmount > 0 ? invoiceData.taxAmount : fallbackInclusive.tax;
 
@@ -1334,7 +1337,7 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     doc.setTextColor(...DARK_GRAY);
     doc.text("Subtotal (excl. tax)", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(subtotalExTax), col4X - 3, y, { align: "right" });
+    doc.text(fmt(invoiceData.discountAmount > 0 ? grossSubtotalExTax : subtotalExTax), col4X - 3, y, { align: "right" });
     y += 6;
 
     doc.setTextColor(...DARK_GRAY);
@@ -1376,7 +1379,7 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     doc.setTextColor(...DARK_GRAY);
     doc.text("Subtotal", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(invoiceData.subtotal), col4X - 3, y, { align: "right" });
+    doc.text(fmt(invoiceData.grossSubtotal), col4X - 3, y, { align: "right" });
     y += 6;
 
     if (invoiceData.discountAmount > 0) {
@@ -2190,6 +2193,7 @@ serve(async (req) => {
       ratesIncludeTax,
       taxAmount: convert(taxAmount),
       subtotal: convert(subtotalExTax),
+      grossSubtotal: convert(grossSubtotal),
       discountAmount: convert(discountAmount),
       depositEnabled,
       depositAmount: convert(depositAmount),
@@ -2314,7 +2318,9 @@ serve(async (req) => {
     };
     const fmtCharge = (amount: number) => fmt(toExTaxAmount(amount));
     const subtotalLabel = ratesIncludeTax && taxRate > 0 ? "Subtotal (excl. tax)" : "Subtotal";
-    const subtotalDisplay = subtotalExTax;
+    const subtotalDisplay = discountAmount > 0
+      ? (ratesIncludeTax && taxRate > 0 ? toExTaxAmount(grossSubtotal) : grossSubtotal)
+      : subtotalExTax;
 
     const extrasHtml = extras.length > 0
       ? extras.map((e: any) => `
@@ -2676,11 +2682,17 @@ serve(async (req) => {
         <td style="padding: 6px 0; color: #64748b;">${e.rental_extra?.name || "Extra"} × ${e.quantity || 1}</td>
         <td style="padding: 6px 0; text-align: right;">${fmt(e.total_price || 0)}</td>
       </tr>`).join("") : ""}
-      ${taxRate > 0 ? `
+      ${taxRate > 0 || discountAmount > 0 ? `
       <tr>
         <td style="padding: 6px 0; color: #64748b;">Subtotal</td>
-        <td style="padding: 6px 0; text-align: right;">${fmt(subtotalExTax)}</td>
-      </tr>
+        <td style="padding: 6px 0; text-align: right;">${fmt(discountAmount > 0 ? grossSubtotal : subtotalExTax)}</td>
+      </tr>` : ""}
+      ${discountAmount > 0 ? `
+      <tr>
+        <td style="padding: 6px 0; color: #166534;">Discount</td>
+        <td style="padding: 6px 0; text-align: right; color: #166534;">-${fmt(discountAmount)}</td>
+      </tr>` : ""}
+      ${taxRate > 0 ? `
       <tr>
         <td style="padding: 6px 0; color: #64748b;">Tax (${taxRate}%)</td>
         <td style="padding: 6px 0; text-align: right;">${fmt(taxAmount)}</td>
