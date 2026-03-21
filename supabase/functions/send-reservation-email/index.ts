@@ -1328,6 +1328,7 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
 
   if (showInclusiveBreakdownMerged) {
     const fallbackInclusive = extractTaxMerged(invoiceData.totalAmount, invoiceData.taxRate);
+    const grossSubtotalExTax = invoiceData.grossSubtotal > 0 ? extractTaxMerged(invoiceData.grossSubtotal, invoiceData.taxRate).exTax : fallbackInclusive.exTax;
     const subtotalExTax = invoiceData.subtotal > 0 ? invoiceData.subtotal : fallbackInclusive.exTax;
     const taxDisplay = invoiceData.taxAmount > 0 ? invoiceData.taxAmount : fallbackInclusive.tax;
 
@@ -1336,7 +1337,7 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     doc.setTextColor(...DARK_GRAY);
     doc.text("Subtotal (excl. tax)", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(subtotalExTax), col4X - 3, y, { align: "right" });
+    doc.text(fmt(invoiceData.discountAmount > 0 ? grossSubtotalExTax : subtotalExTax), col4X - 3, y, { align: "right" });
     y += 6;
 
     doc.setTextColor(...DARK_GRAY);
