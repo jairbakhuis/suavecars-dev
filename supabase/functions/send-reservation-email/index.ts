@@ -600,13 +600,13 @@ function generateInvoicePDF(data: {
     y += 10;
   } else {
     // Exclusive mode (original logic)
-    // Subtotal
+    // Subtotal (before discount)
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...DARK_GRAY);
     doc.text("Subtotal", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(data.subtotal), col4X - 3, y, { align: "right" });
+    doc.text(fmt(data.discountAmount > 0 ? data.grossSubtotal : data.grossSubtotal), col4X - 3, y, { align: "right" });
     y += 6;
 
     // Discount
