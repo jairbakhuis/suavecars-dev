@@ -246,6 +246,7 @@ function generateInvoicePDF(data: {
   reservationStatus?: string;
   paymentStatus?: string;
   amountPaid?: number;
+  grossSubtotal: number;
   discountAmount: number;
   logoBase64?: string | null;
   dualCurrencySymbol?: string;
