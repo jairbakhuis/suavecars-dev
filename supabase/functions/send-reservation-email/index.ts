@@ -1379,7 +1379,7 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     doc.setTextColor(...DARK_GRAY);
     doc.text("Subtotal", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(invoiceData.subtotal), col4X - 3, y, { align: "right" });
+    doc.text(fmt(invoiceData.grossSubtotal), col4X - 3, y, { align: "right" });
     y += 6;
 
     if (invoiceData.discountAmount > 0) {
