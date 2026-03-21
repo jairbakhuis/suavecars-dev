@@ -552,6 +552,7 @@ function generateInvoicePDF(data: {
   if (showInclusiveBreakdown) {
     // Inclusive mode: Subtotal (excl. tax), Tax (X%), Total (incl. tax)
     const fallbackInclusive = extractTaxServer(data.totalAmount, data.taxRate);
+    const grossSubtotalExTax = data.grossSubtotal > 0 ? extractTaxServer(data.grossSubtotal, data.taxRate).exTax : fallbackInclusive.exTax;
     const subtotalExTax = data.subtotal > 0 ? data.subtotal : fallbackInclusive.exTax;
     const taxDisplay = data.taxAmount > 0 ? data.taxAmount : fallbackInclusive.tax;
 
@@ -560,7 +561,7 @@ function generateInvoicePDF(data: {
     doc.setTextColor(...DARK_GRAY);
     doc.text("Subtotal (excl. tax)", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(subtotalExTax), col4X - 3, y, { align: "right" });
+    doc.text(fmt(data.discountAmount > 0 ? grossSubtotalExTax : subtotalExTax), col4X - 3, y, { align: "right" });
     y += 6;
 
     doc.setTextColor(...DARK_GRAY);
