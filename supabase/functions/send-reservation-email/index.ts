@@ -2682,11 +2682,17 @@ serve(async (req) => {
         <td style="padding: 6px 0; color: #64748b;">${e.rental_extra?.name || "Extra"} × ${e.quantity || 1}</td>
         <td style="padding: 6px 0; text-align: right;">${fmt(e.total_price || 0)}</td>
       </tr>`).join("") : ""}
-      ${taxRate > 0 ? `
+      ${taxRate > 0 || discountAmount > 0 ? `
       <tr>
         <td style="padding: 6px 0; color: #64748b;">Subtotal</td>
-        <td style="padding: 6px 0; text-align: right;">${fmt(subtotalExTax)}</td>
-      </tr>
+        <td style="padding: 6px 0; text-align: right;">${fmt(discountAmount > 0 ? grossSubtotal : subtotalExTax)}</td>
+      </tr>` : ""}
+      ${discountAmount > 0 ? `
+      <tr>
+        <td style="padding: 6px 0; color: #166534;">Discount</td>
+        <td style="padding: 6px 0; text-align: right; color: #166534;">-${fmt(discountAmount)}</td>
+      </tr>` : ""}
+      ${taxRate > 0 ? `
       <tr>
         <td style="padding: 6px 0; color: #64748b;">Tax (${taxRate}%)</td>
         <td style="padding: 6px 0; text-align: right;">${fmt(taxAmount)}</td>
