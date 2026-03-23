@@ -11,6 +11,20 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.6.0",
+    date: "2026-03-23",
+    title: "Discount-Based Pricing & Invoice Subtotal Fix",
+    changes: [
+      "Replaced fixed weekly/monthly rates with discount percentages — vehicles now use weekly and monthly discount % fields that automatically apply based on rental duration",
+      "New pricing calculation — rentals of 7–29 days apply the weekly discount, 30+ days apply the monthly discount, with clear tier labels shown in all price breakdowns",
+      "Vehicle form updated — weekly and monthly rate fields replaced with discount percentage inputs, with live preview of calculated totals",
+      "One-time migration prompt — existing tenants see a modal on login to review and update their vehicle discount percentages",
+      "Invoice subtotal fix — invoices now correctly show the gross subtotal before discounts, then the discount amount, then the final total",
+      "Demo phone numbers — placeholder phone numbers added for demo clients missing contact info",
+      "Date of birth display — removed time portion (00:00) from date of birth on invoices and documents",
+    ],
+  },
+  {
     version: "2.5.0",
     date: "2026-03-14",
     title: "Tax-Inclusive Display Breakdown & Invoice Fixes",
