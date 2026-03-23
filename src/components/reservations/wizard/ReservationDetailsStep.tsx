@@ -39,7 +39,7 @@ import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2, ChevronLeft, 
 import { calculateAge, validateMinimumAge } from "@/lib/age-utils";
 import { countries } from "@/lib/countries";
 import { format, addDays, addMonths, isSameDay } from "date-fns";
-import { calculateRentalDays } from "@/lib/pricing-utils";
+import { calculateRentalDays, calculateTieredPricing } from "@/lib/pricing-utils";
 import { combineDateAndTime } from "@/lib/date-time-utils";
 import { getBufferedEndTime } from "@/lib/buffer-utils";
 import { cn } from "@/lib/utils";
@@ -224,18 +224,27 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
     const endDateTime = combineDateAndTime(state.end_date, state.return_time);
     const gracePeriodHours = parseFloat(settings.find(s => s.key === "grace_period_hours")?.value || "0");
     const days = calculateRentalDays(startDateTime, endDateTime, gracePeriodHours);
+
+    // Apply weekly/monthly discount percentages
+    const tiered = calculateTieredPricing(days, {
+      dailyRate: baseRate,
+      weeklyDiscountPct: model.weekly_discount_percentage,
+      monthlyDiscountPct: model.monthly_discount_percentage,
+    });
+    const effectiveRate = tiered.effectiveDailyRate;
+
     let totalRentalCost = 0;
     const breakdown: { date: Date; rate: number; multiplier: number }[] = [];
     
     for (let i = 0; i < days; i++) {
       const currentDate = addDays(state.start_date, i);
       const multiplier = getSeasonMultiplier(seasons, currentDate);
-      const dayRate = baseRate * multiplier;
+      const dayRate = effectiveRate * multiplier;
       totalRentalCost += dayRate;
       breakdown.push({ date: currentDate, rate: dayRate, multiplier });
     }
     
-    return { totalRentalCost, days, breakdown };
+    return { totalRentalCost, days, breakdown, tierLabel: tiered.tierLabel, discountPct: tiered.discountPct, effectiveRate };
   };
 
   const calculateTotal = () => {
@@ -896,18 +905,23 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
 
       {/* Price Summary */}
       {state.vehicle_id && state.start_date && state.end_date && (() => {
-        const { totalRentalCost, days, breakdown } = calculateRentalWithSeasons();
+        const { totalRentalCost, days, breakdown, tierLabel, discountPct, effectiveRate } = calculateRentalWithSeasons();
         const seasonalApplied = hasSeasonalPricing();
         const baseRate = getBaseRate();
         
         return (
           <div className="rounded-lg bg-muted p-4 space-y-2">
             {!seasonalApplied ? (
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">
-                  {days} days @ ${baseRate}/day
-                </span>
-                <span>${totalRentalCost.toLocaleString()}</span>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">
+                    {days} days @ ${(effectiveRate || baseRate).toFixed(2)}/day
+                    {discountPct > 0 && (
+                      <span className="ml-1 text-primary">({tierLabel})</span>
+                    )}
+                  </span>
+                  <span>${totalRentalCost.toLocaleString()}</span>
+                </div>
               </div>
             ) : (
               <div className="space-y-1">
