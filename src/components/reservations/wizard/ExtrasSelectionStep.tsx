@@ -510,8 +510,14 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
           <span className="text-muted-foreground">
             Rental ({rentalDays} days @ ${dailyRate}/day)
           </span>
-          <span>${rentalCost.toFixed(2)}</span>
+          <span>${fullRateRentalCost.toFixed(2)}</span>
         </div>
+        {tieredDiscountAmount > 0 && (
+          <div className="flex items-center justify-between text-sm text-green-600 dark:text-green-400">
+            <span>{tieredDiscountLabel}</span>
+            <span>-${tieredDiscountAmount.toFixed(2)}</span>
+          </div>
+        )}
         {pickupFee > 0 && (
           <div className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">Pickup fee</span>
