@@ -4,6 +4,7 @@ import { generateExportHash, getExportStatus } from "@/lib/export/export-hash";
 import { useTenant } from "@/contexts/TenantContext";
 import { useQuery } from "@tanstack/react-query";
 import { useZohoStatus, useSyncInvoiceToZoho } from "@/hooks/use-zoho-sync";
+import { usePaymentRecords, useCreatePaymentRecord } from "@/hooks/use-payment-records";
 import {
   Dialog,
   DialogContent,
@@ -89,6 +90,10 @@ export function InvoiceDetailsDialog({
   const { data: zohoStatus } = useZohoStatus();
   const syncToZoho = useSyncInvoiceToZoho();
 
+  // Payment records
+  const { data: paymentRecords = [] } = usePaymentRecords(invoiceId);
+  const createPaymentRecord = useCreatePaymentRecord();
+
   // Fetch fresh invoice data
   const { data: invoice, isLoading: isLoadingInvoice } = useQuery({
     queryKey: ["invoices", invoiceId],
@@ -156,6 +161,8 @@ export function InvoiceDetailsDialog({
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [paidDatePickerOpen, setPaidDatePickerOpen] = useState(false);
   const [editingPaidDate, setEditingPaidDate] = useState<Date | undefined>(undefined);
+  const [partialPaymentDate, setPartialPaymentDate] = useState<Date | undefined>(undefined);
+  const [showPartialDatePicker, setShowPartialDatePicker] = useState(false);
   const { hasPermission } = usePermissions();
   const taxRate = parseFloat(getSetting("tax_rate") || "0");
   const ratesIncludeTax = getSetting("rates_include_tax") === "true";
@@ -168,6 +175,8 @@ export function InvoiceDetailsDialog({
       setPaymentAmount(0);
       setIsRecordingPayment(false);
       setEditingPaidDate(invoice.paid_date ? new Date(invoice.paid_date + "T00:00:00") : undefined);
+      setPartialPaymentDate(undefined);
+      setShowPartialDatePicker(false);
     }
   }, [invoice]);
 
@@ -338,6 +347,8 @@ export function InvoiceDetailsDialog({
   const startRecordingPayment = () => {
     setPaymentAmount(remainingBalance);
     setPaymentMethod("");
+    setPartialPaymentDate(undefined);
+    setShowPartialDatePicker(false);
     setIsRecordingPayment(true);
   };
 
@@ -385,6 +396,20 @@ export function InvoiceDetailsDialog({
       }
 
       await updateInvoice.mutateAsync(updatePayload);
+
+      // Insert payment record when marking as paid via edit form
+      if (paymentStatus === "paid" && invoice.payment_status !== "paid") {
+        const paidDateStr = editingPaidDate
+          ? editingPaidDate.toISOString().split("T")[0]
+          : new Date().toISOString().split("T")[0];
+        await createPaymentRecord.mutateAsync({
+          invoice_id: invoice.id,
+          amount: effectiveTotal - amountPaid,
+          payment_date: paidDateStr,
+          payment_method: paymentMethod || null,
+        });
+      }
+
       toast.success("Invoice updated successfully");
       setIsEditing(false);
       setPaidDatePickerOpen(false);
@@ -404,7 +429,26 @@ export function InvoiceDetailsDialog({
       return;
     }
 
+    if (!partialPaymentDate) {
+      toast.error("Please select a payment date");
+      return;
+    }
+
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    if (partialPaymentDate > today) {
+      toast.error("Payment date cannot be in the future");
+      return;
+    }
+
+    const invoiceDateStr = (invoice as any).invoice_date || invoice.created_at;
+    const invoiceDate = invoiceDateStr ? new Date(invoiceDateStr) : null;
+    if (invoiceDate && partialPaymentDate < new Date(invoiceDate.toISOString().split("T")[0] + "T00:00:00")) {
+      toast.warning("Warning: Payment date is before the invoice date");
+    }
+
     const cappedAmount = Math.min(paymentAmount, remainingBalance);
+    const paymentDateStr = partialPaymentDate.toISOString().split("T")[0];
 
     try {
       const effectiveTotal = effectiveInvoiceTotal;
@@ -427,12 +471,22 @@ export function InvoiceDetailsDialog({
         payment_status: newStatus,
         payment_method: method,
         paid_at: newStatus === "paid" ? new Date().toISOString() : null,
-        paid_date: newStatus === "paid" ? new Date().toISOString().split("T")[0] : undefined,
+        paid_date: newStatus === "paid" ? paymentDateStr : undefined,
+      });
+
+      // Insert payment record
+      await createPaymentRecord.mutateAsync({
+        invoice_id: invoice.id,
+        amount: cappedAmount,
+        payment_date: paymentDateStr,
+        payment_method: method,
       });
 
       toast.success(`Payment of ${formatSimple(cappedAmount)} recorded`);
       setIsRecordingPayment(false);
       setPaymentAmount(0);
+      setPartialPaymentDate(undefined);
+      setShowPartialDatePicker(false);
 
       if (invoice.zoho_invoice_id) {
         toast.info("Syncing payment update to Zoho...");
@@ -445,6 +499,8 @@ export function InvoiceDetailsDialog({
 
   const handleQuickPayFull = async (method: string) => {
     try {
+      const todayStr = new Date().toISOString().split("T")[0];
+
       await updateInvoice.mutateAsync({
         id: invoice.id,
         amount_paid: effectiveInvoiceTotal,
@@ -452,8 +508,17 @@ export function InvoiceDetailsDialog({
         payment_status: "paid",
         payment_method: method,
         paid_at: new Date().toISOString(),
-        paid_date: new Date().toISOString().split("T")[0],
+        paid_date: todayStr,
       });
+
+      // Insert payment record for full amount
+      await createPaymentRecord.mutateAsync({
+        invoice_id: invoice.id,
+        amount: remainingBalance,
+        payment_date: todayStr,
+        payment_method: method,
+      });
+
       toast.success("Full payment recorded");
 
       if (invoice.zoho_invoice_id) {
@@ -975,11 +1040,70 @@ export function InvoiceDetailsDialog({
                           Max: {formatCurrency(remainingBalance)}
                         </p>
                       </div>
+
+                      {/* Payment Date Selection */}
+                      <div className="space-y-2 rounded-lg border p-3 bg-muted/50">
+                        <Label className="text-sm font-medium">Payment Date</Label>
+                        <div className="flex gap-2 items-center">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={partialPaymentDate && partialPaymentDate.toISOString().split("T")[0] === new Date().toISOString().split("T")[0] ? "default" : "outline"}
+                            onClick={() => {
+                              setPartialPaymentDate(new Date());
+                              setShowPartialDatePicker(false);
+                            }}
+                          >
+                            <Check className="h-4 w-4 mr-1" />
+                            Paid Today
+                          </Button>
+                          <Popover open={showPartialDatePicker} onOpenChange={setShowPartialDatePicker}>
+                            <PopoverTrigger asChild>
+                              <Button variant="outline" size="sm" type="button">
+                                <CalendarIcon className="h-4 w-4 mr-1" />
+                                {partialPaymentDate && partialPaymentDate.toISOString().split("T")[0] !== new Date().toISOString().split("T")[0]
+                                  ? format(partialPaymentDate, "MMM d, yyyy")
+                                  : "Pick a Date"}
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start">
+                              <Calendar
+                                mode="single"
+                                selected={partialPaymentDate}
+                                onSelect={(d) => {
+                                  if (d) {
+                                    const today = new Date();
+                                    today.setHours(23, 59, 59, 999);
+                                    if (d > today) {
+                                      toast.error("Payment date cannot be in the future");
+                                      return;
+                                    }
+                                    setPartialPaymentDate(d);
+                                    setShowPartialDatePicker(false);
+                                  }
+                                }}
+                                disabled={(date) => date > new Date()}
+                                initialFocus
+                                className={cn("p-3 pointer-events-auto")}
+                              />
+                            </PopoverContent>
+                          </Popover>
+                        </div>
+                        {partialPaymentDate && (
+                          <p className="text-xs text-muted-foreground">
+                            Selected: {format(partialPaymentDate, "MMMM d, yyyy")}
+                          </p>
+                        )}
+                        {!partialPaymentDate && (
+                          <p className="text-xs text-destructive">Please select a payment date</p>
+                        )}
+                      </div>
+
                       <div className="flex flex-wrap gap-2">
                         <Button
                           size="sm"
                           onClick={() => handleRecordPayment("cash")}
-                          disabled={updateInvoice.isPending || paymentAmount <= 0}
+                          disabled={updateInvoice.isPending || paymentAmount <= 0 || !partialPaymentDate}
                         >
                           <DollarSign className="h-4 w-4 mr-1" />
                           Pay Cash
@@ -988,7 +1112,7 @@ export function InvoiceDetailsDialog({
                           size="sm"
                           variant="outline"
                           onClick={() => handleRecordPayment("card")}
-                          disabled={updateInvoice.isPending || paymentAmount <= 0}
+                          disabled={updateInvoice.isPending || paymentAmount <= 0 || !partialPaymentDate}
                         >
                           <CreditCard className="h-4 w-4 mr-1" />
                           Pay Card
@@ -997,14 +1121,18 @@ export function InvoiceDetailsDialog({
                           size="sm"
                           variant="outline"
                           onClick={() => handleRecordPayment("bank_transfer")}
-                          disabled={updateInvoice.isPending || paymentAmount <= 0}
+                          disabled={updateInvoice.isPending || paymentAmount <= 0 || !partialPaymentDate}
                         >
                           Bank
                         </Button>
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => setIsRecordingPayment(false)}
+                          onClick={() => {
+                            setIsRecordingPayment(false);
+                            setPartialPaymentDate(undefined);
+                            setShowPartialDatePicker(false);
+                          }}
                         >
                           <X className="h-4 w-4 mr-1" />
                           Cancel
@@ -1154,6 +1282,40 @@ export function InvoiceDetailsDialog({
                       <Check className="h-4 w-4 mr-1" />
                       Save Changes
                     </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Payment History */}
+            {paymentRecords.length > 0 && (
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Receipt className="h-4 w-4" />
+                    Payment History
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {paymentRecords.map((pr) => (
+                      <div key={pr.id} className="flex items-center justify-between text-sm py-1.5 border-b last:border-0">
+                        <div className="flex items-center gap-2">
+                          <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
+                          <span>{format(new Date(pr.payment_date + "T00:00:00"), "MMM d, yyyy")}</span>
+                          {pr.payment_method && (
+                            <Badge variant="outline" className="text-xs capitalize">
+                              {pr.payment_method.replace("_", " ")}
+                            </Badge>
+                          )}
+                        </div>
+                        <span className="font-medium">{formatCurrency(pr.amount)}</span>
+                      </div>
+                    ))}
+                    <div className="flex items-center justify-between pt-2 text-sm font-semibold border-t">
+                      <span>Total paid</span>
+                      <span>{formatCurrency(paymentRecords.reduce((sum, pr) => sum + pr.amount, 0))} of {formatCurrency(effectiveInvoiceTotal)}</span>
+                    </div>
                   </div>
                 </CardContent>
               </Card>

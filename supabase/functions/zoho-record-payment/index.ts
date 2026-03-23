@@ -25,8 +25,9 @@ function mapPaymentMode(method: string | null): string {
  *
  * Records a customer payment in Zoho Books for a paid invoice.
  * If the invoice doesn't have a zoho_invoice_id, it first syncs the invoice.
+ * Supports syncing individual payment_records when paymentRecordId is provided.
  *
- * POST body: { tenantId, invoiceId }
+ * POST body: { tenantId, invoiceId, paymentRecordId? }
  */
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -43,7 +44,7 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json();
-    const { tenantId, invoiceId } = body;
+    const { tenantId, invoiceId, paymentRecordId } = body;
 
     if (!tenantId || !invoiceId) {
       return new Response(
@@ -72,8 +73,25 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Only record payment if invoice is paid
-    if (invoice.payment_status !== "paid" || !invoice.amount_paid || invoice.amount_paid <= 0) {
+    // If syncing a specific payment record, fetch it
+    let paymentRecord: any = null;
+    if (paymentRecordId) {
+      const { data: pr, error: prErr } = await adminClient
+        .from("payment_records")
+        .select("*")
+        .eq("id", paymentRecordId)
+        .single();
+      if (prErr || !pr) {
+        return new Response(
+          JSON.stringify({ error: "Payment record not found" }),
+          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      paymentRecord = pr;
+    }
+
+    // Only record payment if invoice is paid or has payment records
+    if (!paymentRecord && (invoice.payment_status !== "paid" || !invoice.amount_paid || invoice.amount_paid <= 0)) {
       return new Response(
         JSON.stringify({ error: "Invoice is not paid or has no amount_paid" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -89,7 +107,7 @@ Deno.serve(async (req) => {
 
     const zohoExportCurrency = tenantRow?.zoho_export_currency;
     if (!zohoExportCurrency) {
-      await updateSyncStatus(adminClient, invoiceId, "failed", "Zoho export currency is not configured for this tenant");
+      await updateSyncStatus(adminClient, invoiceId, "failed", "Zoho export currency is not configured for this tenant", paymentRecordId);
       return new Response(
         JSON.stringify({ error: "Zoho export currency is not configured for this tenant" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -113,7 +131,7 @@ Deno.serve(async (req) => {
       const rateSetting = bizSettings?.find((s: any) => s.key === `exchange_rate_${zohoExportCurrency}`)?.value;
       const rate = rateSetting ? parseFloat(rateSetting) : 0;
       if (!rate || rate <= 0) {
-        await updateSyncStatus(adminClient, invoiceId, "failed", `No exchange rate configured for ${zohoExportCurrency}`);
+        await updateSyncStatus(adminClient, invoiceId, "failed", `No exchange rate configured for ${zohoExportCurrency}`, paymentRecordId);
         return new Response(
           JSON.stringify({ error: `No exchange rate configured for ${zohoExportCurrency}` }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -121,7 +139,7 @@ Deno.serve(async (req) => {
       }
       conversionRate = rate;
     } else {
-      await updateSyncStatus(adminClient, invoiceId, "failed", "Invoice currency does not match the configured Zoho export currency");
+      await updateSyncStatus(adminClient, invoiceId, "failed", "Invoice currency does not match the configured Zoho export currency", paymentRecordId);
       return new Response(
         JSON.stringify({ error: "Invoice currency does not match the configured Zoho export currency" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -143,7 +161,7 @@ Deno.serve(async (req) => {
       const syncData = await syncResp.json();
 
       if (!syncResp.ok || syncData.error) {
-        await updateSyncStatus(adminClient, invoiceId, "failed", syncData.error || "Failed to sync invoice before recording payment");
+        await updateSyncStatus(adminClient, invoiceId, "failed", syncData.error || "Failed to sync invoice before recording payment", paymentRecordId);
         return new Response(
           JSON.stringify({ error: "Failed to sync invoice to Zoho before recording payment", details: syncData }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -153,7 +171,7 @@ Deno.serve(async (req) => {
     }
 
     if (!zohoInvoiceId) {
-      await updateSyncStatus(adminClient, invoiceId, "failed", "No Zoho invoice ID available after sync");
+      await updateSyncStatus(adminClient, invoiceId, "failed", "No Zoho invoice ID available after sync", paymentRecordId);
       return new Response(
         JSON.stringify({ error: "No Zoho invoice ID available" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -172,7 +190,7 @@ Deno.serve(async (req) => {
     const tokenData = await tokenResp.json();
 
     if (!tokenResp.ok || tokenData.error) {
-      await updateSyncStatus(adminClient, invoiceId, "failed", tokenData.error || "Token refresh failed");
+      await updateSyncStatus(adminClient, invoiceId, "failed", tokenData.error || "Token refresh failed", paymentRecordId);
       return new Response(JSON.stringify(tokenData), {
         status: tokenResp.status,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -192,7 +210,7 @@ Deno.serve(async (req) => {
     const zohoContactId = client?.zoho_contact_id;
 
     if (!zohoContactId) {
-      await updateSyncStatus(adminClient, invoiceId, "failed", "Client has no Zoho contact ID");
+      await updateSyncStatus(adminClient, invoiceId, "failed", "Client has no Zoho contact ID", paymentRecordId);
       return new Response(
         JSON.stringify({ error: "Client has no Zoho contact ID. Sync the contact first." }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -224,26 +242,39 @@ Deno.serve(async (req) => {
       // Non-fatal — fall back to invoice.amount_paid
     }
 
-    const convertedAmountPaid = Math.round(Number(invoice.amount_paid) * conversionRate * 100) / 100;
+    // Use payment record amount if available, otherwise full invoice amount_paid
+    const rawAmount = paymentRecord
+      ? Number(paymentRecord.amount)
+      : Number(invoice.amount_paid);
+    const convertedAmount = Math.round(rawAmount * conversionRate * 100) / 100;
     const paymentAmount = zohoBalance != null
-      ? Math.max(0, Math.min(convertedAmountPaid, zohoBalance))
-      : convertedAmountPaid;
+      ? Math.max(0, Math.min(convertedAmount, zohoBalance))
+      : convertedAmount;
 
     if (paymentAmount <= 0) {
       // Already fully paid in Zoho
-      await updateSyncStatus(adminClient, invoiceId, "synced");
+      await updateSyncStatus(adminClient, invoiceId, "synced", null, paymentRecordId);
       return new Response(
         JSON.stringify({ success: true, message: "Invoice already paid in Zoho" }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
+    // Determine payment date
+    const paymentDate = paymentRecord
+      ? paymentRecord.payment_date
+      : (invoice.paid_date || invoice.paid_at?.split("T")[0] || new Date().toISOString().split("T")[0]);
+
+    const paymentMethodForZoho = paymentRecord
+      ? paymentRecord.payment_method
+      : invoice.payment_method;
+
     // Record payment
     const paymentPayload = {
       customer_id: zohoContactId,
-      payment_mode: mapPaymentMode(invoice.payment_method),
+      payment_mode: mapPaymentMode(paymentMethodForZoho),
       amount: paymentAmount,
-      date: invoice.paid_date || invoice.paid_at?.split("T")[0] || new Date().toISOString().split("T")[0],
+      date: paymentDate,
       invoices: [
         {
           invoice_id: zohoInvoiceId,
@@ -264,7 +295,7 @@ Deno.serve(async (req) => {
 
     if (!payResp.ok || payData.code !== 0) {
       console.error("Zoho payment recording failed:", payData);
-      await updateSyncStatus(adminClient, invoiceId, "failed", payData.message || "Payment recording failed");
+      await updateSyncStatus(adminClient, invoiceId, "failed", payData.message || "Payment recording failed", paymentRecordId);
       return new Response(
         JSON.stringify({ error: "Failed to record payment in Zoho", details: payData.message }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -272,7 +303,20 @@ Deno.serve(async (req) => {
     }
 
     // Update sync status
-    await updateSyncStatus(adminClient, invoiceId, "synced");
+    await updateSyncStatus(adminClient, invoiceId, "synced", null, paymentRecordId);
+
+    // If we have a payment record, update it with the Zoho payment ID
+    if (paymentRecordId && payData.payment?.payment_id) {
+      await adminClient
+        .from("payment_records")
+        .update({
+          zoho_payment_id: payData.payment.payment_id,
+          zoho_synced_at: new Date().toISOString(),
+          zoho_sync_status: "synced",
+          zoho_sync_error: null,
+        })
+        .eq("id", paymentRecordId);
+    }
 
     // Update tenant last_sync_at
     await adminClient
@@ -301,7 +345,8 @@ async function updateSyncStatus(
   adminClient: ReturnType<typeof createClient>,
   invoiceId: string,
   status: string,
-  error?: string | null
+  error?: string | null,
+  paymentRecordId?: string
 ) {
   const updates: Record<string, unknown> = {
     zoho_sync_status: status,
@@ -309,4 +354,16 @@ async function updateSyncStatus(
     zoho_synced_at: status === "synced" ? new Date().toISOString() : undefined,
   };
   await adminClient.from("invoices").update(updates).eq("id", invoiceId);
+
+  // Also update payment record sync status if applicable
+  if (paymentRecordId) {
+    await adminClient
+      .from("payment_records")
+      .update({
+        zoho_sync_status: status === "synced" ? "synced" : "failed",
+        zoho_sync_error: error || null,
+        zoho_synced_at: status === "synced" ? new Date().toISOString() : undefined,
+      })
+      .eq("id", paymentRecordId);
+  }
 }

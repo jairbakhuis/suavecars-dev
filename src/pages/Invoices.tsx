@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTranslation } from "react-i18next";
+import { useCreatePaymentRecord } from "@/hooks/use-payment-records";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
@@ -79,6 +80,7 @@ const Invoices = () => {
   const createInvoice = useCreateInvoice();
   const updateInvoice = useUpdateInvoice();
   const deleteInvoice = useDeleteInvoice();
+  const createPaymentRecord = useCreatePaymentRecord();
   const { format: formatCurrency, formatSimple } = useCurrency();
   const { getSetting } = useSettings();
   const { data: businessSettings = [] } = useBusinessSettings();
@@ -416,6 +418,23 @@ const Invoices = () => {
           paid_date: form.payment_status === "paid" ? editPaidDate : (form.payment_status === "pending" ? null : undefined),
           notes: form.notes || null,
         });
+
+        // Insert payment record when payment amount changes
+        const existingInvoice = invoices?.find(i => i.id === editingId);
+        const previousAmountPaid = existingInvoice?.amount_paid || 0;
+        if (amountPaid > previousAmountPaid) {
+          const paymentDelta = amountPaid - previousAmountPaid;
+          const paymentDate = form.payment_status === "paid" && editPaidDate
+            ? editPaidDate
+            : new Date().toISOString().split("T")[0];
+          await createPaymentRecord.mutateAsync({
+            invoice_id: editingId,
+            amount: paymentDelta,
+            payment_date: paymentDate,
+            payment_method: form.payment_method || null,
+          });
+        }
+
         toast.success("Invoice updated");
       } else {
       const isDamageInvoice = form.invoice_type === "damage";
