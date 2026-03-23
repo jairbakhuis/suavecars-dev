@@ -49,9 +49,21 @@ export function PriceSummary({
   const subtotal = fullRateTotal + extrasTotal + locationFees;
   const totalDiscounts = tieredDiscountAmount + couponDiscount;
   const subtotalAfterDiscount = subtotal - totalDiscounts;
-  const taxResult = calculateTax(subtotalAfterDiscount, taxRate, ratesIncludeTax);
-  const taxAmount = taxResult.taxAmount;
-  const total = taxResult.total;
+
+  // When rates include tax, subtotalAfterDiscount IS the final inclusive total.
+  // Never divide the day rate by the tax rate — just extract tax from the final total for display.
+  let total: number;
+  let taxAmount: number;
+
+  if (ratesIncludeTax && taxRate > 0) {
+    total = subtotalAfterDiscount;
+    const extracted = extractTaxFromInclusive(total, taxRate);
+    taxAmount = extracted.tax;
+  } else {
+    const taxResult = calculateTax(subtotalAfterDiscount, taxRate, false);
+    taxAmount = taxResult.taxAmount;
+    total = taxResult.total;
+  }
 
   // Tax-inclusive display mode
   const showInclusiveBreakdown = ratesIncludeTax && taxRate > 0;
