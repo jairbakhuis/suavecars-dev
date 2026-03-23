@@ -303,19 +303,29 @@ Deno.serve(async (req) => {
     }
 
     // Update sync status
-    await updateSyncStatus(adminClient, invoiceId, "synced", null, paymentRecordId);
-
-    // If we have a payment record, update it with the Zoho payment ID
-    if (paymentRecordId && payData.payment?.payment_id) {
+    if (paymentRecordId) {
+      // Update individual payment record
       await adminClient
         .from("payment_records")
         .update({
-          zoho_payment_id: payData.payment.payment_id,
+          zoho_payment_id: payData.payment?.payment_id || null,
           zoho_synced_at: new Date().toISOString(),
           zoho_sync_status: "synced",
           zoho_sync_error: null,
         })
         .eq("id", paymentRecordId);
+
+      // Also update invoice zoho_synced_at
+      await adminClient
+        .from("invoices")
+        .update({
+          zoho_sync_status: "synced",
+          zoho_synced_at: new Date().toISOString(),
+          zoho_sync_error: null,
+        })
+        .eq("id", invoiceId);
+    } else {
+      await updateSyncStatus(adminClient, invoiceId, "synced", null);
     }
 
     // Update tenant last_sync_at
