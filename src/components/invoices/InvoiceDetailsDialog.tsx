@@ -415,7 +415,26 @@ export function InvoiceDetailsDialog({
       return;
     }
 
+    if (!partialPaymentDate) {
+      toast.error("Please select a payment date");
+      return;
+    }
+
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    if (partialPaymentDate > today) {
+      toast.error("Payment date cannot be in the future");
+      return;
+    }
+
+    const invoiceDateStr = (invoice as any).invoice_date || invoice.created_at;
+    const invoiceDate = invoiceDateStr ? new Date(invoiceDateStr) : null;
+    if (invoiceDate && partialPaymentDate < new Date(invoiceDate.toISOString().split("T")[0] + "T00:00:00")) {
+      toast.warning("Warning: Payment date is before the invoice date");
+    }
+
     const cappedAmount = Math.min(paymentAmount, remainingBalance);
+    const paymentDateStr = partialPaymentDate.toISOString().split("T")[0];
 
     try {
       const effectiveTotal = effectiveInvoiceTotal;
@@ -438,12 +457,22 @@ export function InvoiceDetailsDialog({
         payment_status: newStatus,
         payment_method: method,
         paid_at: newStatus === "paid" ? new Date().toISOString() : null,
-        paid_date: newStatus === "paid" ? new Date().toISOString().split("T")[0] : undefined,
+        paid_date: newStatus === "paid" ? paymentDateStr : undefined,
+      });
+
+      // Insert payment record
+      await createPaymentRecord.mutateAsync({
+        invoice_id: invoice.id,
+        amount: cappedAmount,
+        payment_date: paymentDateStr,
+        payment_method: method,
       });
 
       toast.success(`Payment of ${formatSimple(cappedAmount)} recorded`);
       setIsRecordingPayment(false);
       setPaymentAmount(0);
+      setPartialPaymentDate(undefined);
+      setShowPartialDatePicker(false);
 
       if (invoice.zoho_invoice_id) {
         toast.info("Syncing payment update to Zoho...");
@@ -456,6 +485,8 @@ export function InvoiceDetailsDialog({
 
   const handleQuickPayFull = async (method: string) => {
     try {
+      const todayStr = new Date().toISOString().split("T")[0];
+
       await updateInvoice.mutateAsync({
         id: invoice.id,
         amount_paid: effectiveInvoiceTotal,
@@ -463,8 +494,17 @@ export function InvoiceDetailsDialog({
         payment_status: "paid",
         payment_method: method,
         paid_at: new Date().toISOString(),
-        paid_date: new Date().toISOString().split("T")[0],
+        paid_date: todayStr,
       });
+
+      // Insert payment record for full amount
+      await createPaymentRecord.mutateAsync({
+        invoice_id: invoice.id,
+        amount: remainingBalance,
+        payment_date: todayStr,
+        payment_method: method,
+      });
+
       toast.success("Full payment recorded");
 
       if (invoice.zoho_invoice_id) {
