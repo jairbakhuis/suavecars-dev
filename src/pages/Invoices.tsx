@@ -1459,8 +1459,8 @@ const Invoices = () => {
             disabled={
               updateInvoice.isPending || 
               (form.payment_status === "paid" && !editPaidDate) ||
-              (form.payment_status === "partial" && form.amount_paid <= 0) ||
-              (form.payment_status === "partial" && form.amount_paid > 0 && !editPartialPaidDate)
+              (form.payment_status === "partial" && editingId && newPartialPayment <= 0) ||
+              (form.payment_status === "partial" && editingId && newPartialPayment > 0 && !editPartialPaidDate)
             }
           >
             Update Invoice
