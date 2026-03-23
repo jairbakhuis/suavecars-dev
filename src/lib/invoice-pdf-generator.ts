@@ -787,7 +787,7 @@ export interface MergedPackageData {
 
 export async function generateMergedPackagePdf(data: MergedPackageData): Promise<Blob> {
   const { invoiceData, contractData, customTemplate, contractNumber } = data;
-  const { invoice, companyInfo, taxRate = 0, currencyCode = "EUR", logoUrl, extras = [], dualCurrencyCode, dualCurrencyRate, pickupFee = 0, dropoffFee = 0, pickupLocationName, dropoffLocationName, downpaymentEnabled, downpaymentAmount, downpaymentBankName, downpaymentBankAccount, downpaymentBankHolder, downpaymentBicSwift } = invoiceData;
+  const { invoice, companyInfo, taxRate = 0, currencyCode = "EUR", logoUrl, extras = [], dualCurrencyCode, dualCurrencyRate, pickupFee = 0, dropoffFee = 0, pickupLocationName, dropoffLocationName, downpaymentEnabled, downpaymentAmount, downpaymentBankName, downpaymentBankAccount, downpaymentBankHolder, downpaymentBicSwift, tieredDiscountAmount = 0, tieredDiscountLabel } = invoiceData;
   const fmt = (amount: number) => formatCurrencySimple(amount, currencyCode);
   const fmtDual = dualCurrencyCode && dualCurrencyRate ? (amount: number) => formatCurrencySimple(amount * dualCurrencyRate, dualCurrencyCode) : null;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
