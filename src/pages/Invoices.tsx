@@ -1200,7 +1200,7 @@ const Invoices = () => {
 
             // Calculate tiered discount for display
             const editCarModel = editRes?.vehicles?.car_models;
-            const editGracePeriod = parseFloat(settings.find(s => s.key === "grace_period_hours")?.value || "0");
+            const editGracePeriod = parseFloat(businessSettings.find(s => s.key === "grace_period_hours")?.value || "0");
             const editRentalDays = editRes ? calculateRentalDays(new Date(editRes.start_date), new Date(editRes.end_date), editGracePeriod) : 0;
             const editTiered = editCarModel && editRentalDays > 0 ? calculateTieredPricing(editRentalDays, {
               dailyRate: editRes?.daily_rate || 0,
