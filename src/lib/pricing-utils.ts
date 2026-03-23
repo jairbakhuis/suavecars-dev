@@ -45,8 +45,12 @@ export interface DiscountRates {
 export interface RentalRateResult {
   /** The effective daily rate after discount */
   applicableRate: number;
-  /** Total rental cost */
+  /** Total rental cost (after discount) */
   total: number;
+  /** Full-rate total (before tiered discount) */
+  fullRateTotal: number;
+  /** Tiered discount amount */
+  tieredDiscountAmount: number;
   /** Human-readable tier label */
   tierLabel: string;
   /** Number of rental days */
