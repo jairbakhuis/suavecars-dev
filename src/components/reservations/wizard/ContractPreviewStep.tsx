@@ -202,7 +202,7 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
       description: `Vehicle Rental (${rentalDays} day${rentalDays !== 1 ? "s" : ""})`,
       quantity: rentalDays,
       unitPrice: dailyRate,
-      total: rentalSubtotal,
+      total: tieredDiscountAmt > 0 ? Math.round(fullRateRental * 100) / 100 : rentalSubtotal,
     },
     ...state.selectedExtras.map((extra) => ({
       description: extra.name,
@@ -211,6 +211,15 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
       total: extra.total_price,
     })),
   ];
+
+  if (tieredDiscountAmt > 0) {
+    lineItems.push({
+      description: rentalCalc.tierLabel,
+      quantity: 1,
+      unitPrice: -Math.round(tieredDiscountAmt * 100) / 100,
+      total: -Math.round(tieredDiscountAmt * 100) / 100,
+    });
+  }
 
   if (pickupFee > 0) {
     lineItems.push({
