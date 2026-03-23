@@ -389,60 +389,89 @@ const Invoices = () => {
     try {
       if (editingId) {
         const total = calculateTotal();
-        const amountPaid = form.payment_status === "paid" ? total : form.payment_status === "pending" ? 0 : form.amount_paid;
-
-        // Validate partial: must have amount > 0 and < total
-        if (form.payment_status === "partial" && (amountPaid <= 0 || amountPaid >= total)) {
-          toast.error("Partial payment requires an amount greater than 0 and less than the total");
-          return;
-        }
-        // Validate partial: must have a payment date
-        if (form.payment_status === "partial" && amountPaid > 0 && !editPartialPaidDate) {
-          toast.error("Please select a payment date");
-          return;
-        }
-        // Validate paid: must have a paid date
-        if (form.payment_status === "paid" && !editPaidDate) {
-          toast.error("Please select a paid date");
-          return;
-        }
-
-        const normalizedSubtotal = ratesIncludeTax
-          ? Math.max(0, form.subtotal - (form.tax_amount || 0))
-          : form.subtotal;
-
-        await updateInvoice.mutateAsync({
-          id: editingId,
-          subtotal: normalizedSubtotal,
-          tax_amount: form.tax_amount || null,
-          discount_amount: form.discount_amount || null,
-          total_amount: total,
-          payment_status: form.payment_status,
-          amount_paid: amountPaid,
-          payment_method: form.payment_method || null,
-          paid_at: form.payment_status === "paid"
-            ? (invoices?.find(i => i.id === editingId)?.paid_at || new Date().toISOString())
-            : (amountPaid > 0 ? (invoices?.find(i => i.id === editingId)?.paid_at || null) : null),
-          paid_date: form.payment_status === "paid" ? editPaidDate : (form.payment_status === "pending" ? null : undefined),
-          notes: form.notes || null,
-        });
-
-        // Insert payment record when payment amount changes
         const existingInvoice = invoices?.find(i => i.id === editingId);
         const previousAmountPaid = existingInvoice?.amount_paid || 0;
-        if (amountPaid > previousAmountPaid) {
-          const paymentDelta = amountPaid - previousAmountPaid;
-          const paymentDate = form.payment_status === "paid" && editPaidDate
-            ? editPaidDate
-            : form.payment_status === "partial" && editPartialPaidDate
-              ? editPartialPaidDate
-              : new Date().toISOString().split("T")[0];
+
+        if (form.payment_status === "partial") {
+          // New partial payment flow: add newPartialPayment to existing amount
+          if (newPartialPayment <= 0) {
+            toast.error("Please enter a new payment amount greater than 0");
+            return;
+          }
+          const newTotalPaid = previousAmountPaid + newPartialPayment;
+          if (newTotalPaid > total) {
+            toast.error("New payment amount exceeds the open balance");
+            return;
+          }
+          if (!editPartialPaidDate) {
+            toast.error("Please select a payment date");
+            return;
+          }
+
+          const finalStatus = newTotalPaid >= total ? "paid" : "partial";
+
+          await updateInvoice.mutateAsync({
+            id: editingId,
+            subtotal: ratesIncludeTax ? Math.max(0, form.subtotal - (form.tax_amount || 0)) : form.subtotal,
+            tax_amount: form.tax_amount || null,
+            discount_amount: form.discount_amount || null,
+            total_amount: total,
+            payment_status: finalStatus,
+            amount_paid: newTotalPaid,
+            payment_method: form.payment_method || null,
+            paid_at: finalStatus === "paid" ? new Date().toISOString() : (existingInvoice?.paid_at || null),
+            paid_date: finalStatus === "paid" ? editPartialPaidDate : undefined,
+            notes: form.notes || null,
+          });
+
           await createPaymentRecord.mutateAsync({
             invoice_id: editingId,
-            amount: paymentDelta,
-            payment_date: paymentDate,
+            amount: newPartialPayment,
+            payment_date: editPartialPaidDate,
             payment_method: form.payment_method || null,
           });
+        } else {
+          // Existing flow for paid/pending/overdue/refunded
+          const amountPaid = form.payment_status === "paid" ? total : form.payment_status === "pending" ? 0 : form.amount_paid;
+
+          if (form.payment_status === "paid" && !editPaidDate) {
+            toast.error("Please select a paid date");
+            return;
+          }
+
+          const normalizedSubtotal = ratesIncludeTax
+            ? Math.max(0, form.subtotal - (form.tax_amount || 0))
+            : form.subtotal;
+
+          await updateInvoice.mutateAsync({
+            id: editingId,
+            subtotal: normalizedSubtotal,
+            tax_amount: form.tax_amount || null,
+            discount_amount: form.discount_amount || null,
+            total_amount: total,
+            payment_status: form.payment_status,
+            amount_paid: amountPaid,
+            payment_method: form.payment_method || null,
+            paid_at: form.payment_status === "paid"
+              ? (existingInvoice?.paid_at || new Date().toISOString())
+              : (amountPaid > 0 ? (existingInvoice?.paid_at || null) : null),
+            paid_date: form.payment_status === "paid" ? editPaidDate : (form.payment_status === "pending" ? null : undefined),
+            notes: form.notes || null,
+          });
+
+          // Insert payment record when payment amount changes (for paid status)
+          if (amountPaid > previousAmountPaid) {
+            const paymentDelta = amountPaid - previousAmountPaid;
+            const paymentDate = form.payment_status === "paid" && editPaidDate
+              ? editPaidDate
+              : new Date().toISOString().split("T")[0];
+            await createPaymentRecord.mutateAsync({
+              invoice_id: editingId,
+              amount: paymentDelta,
+              payment_date: paymentDate,
+              payment_method: form.payment_method || null,
+            });
+          }
         }
 
         toast.success("Invoice updated");
