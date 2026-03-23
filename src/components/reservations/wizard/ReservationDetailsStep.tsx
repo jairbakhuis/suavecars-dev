@@ -915,13 +915,16 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">
-                    {days} days @ ${(effectiveRate || baseRate).toFixed(2)}/day
-                    {discountPct > 0 && (
-                      <span className="ml-1 text-primary">({tierLabel})</span>
-                    )}
+                    {days} days @ ${baseRate.toFixed(2)}/day
                   </span>
-                  <span>${totalRentalCost.toLocaleString()}</span>
+                  <span>${(baseRate * days).toLocaleString()}</span>
                 </div>
+                {discountPct > 0 && (
+                  <div className="flex items-center justify-between text-sm text-green-600">
+                    <span>{tierLabel}</span>
+                    <span>-${(baseRate * days - totalRentalCost).toLocaleString()}</span>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-1">
