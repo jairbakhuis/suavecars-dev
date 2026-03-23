@@ -408,6 +408,15 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
       unitPrice: dailyRate,
       total: days * dailyRate,
     });
+
+    if (tieredDiscountAmount > 0 && tieredDiscountLabel) {
+      lineItems.push({
+        description: tieredDiscountLabel,
+        quantity: 1,
+        unitPrice: -tieredDiscountAmount,
+        total: -tieredDiscountAmount,
+      });
+    }
   } else if (invoice.invoice_type === "damage") {
     lineItems.push({
       description: "Damage Repair Costs",
