@@ -42,10 +42,13 @@ export function PriceSummary({
 
   const rateResult = calculateRentalRate(dailyRate, days, weeklyDiscountPct, monthlyDiscountPct);
   const rentalTotal = rateResult.total;
+  const fullRateTotal = rateResult.fullRateTotal;
+  const tieredDiscountAmount = rateResult.tieredDiscountAmount;
   const extrasTotal = extras.reduce((sum, extra) => sum + extra.price, 0);
   const locationFees = pickupFee + dropoffFee;
-  const subtotal = rentalTotal + extrasTotal + locationFees;
-  const subtotalAfterDiscount = subtotal - couponDiscount;
+  const subtotal = fullRateTotal + extrasTotal + locationFees;
+  const totalDiscounts = tieredDiscountAmount + couponDiscount;
+  const subtotalAfterDiscount = subtotal - totalDiscounts;
   const taxResult = calculateTax(subtotalAfterDiscount, taxRate, ratesIncludeTax);
   const taxAmount = taxResult.taxAmount;
   const total = taxResult.total;
