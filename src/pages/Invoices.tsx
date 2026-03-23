@@ -233,6 +233,8 @@ const Invoices = () => {
 
   const [editPaidDate, setEditPaidDate] = useState<string | null>(null);
   const [showEditPaidDatePicker, setShowEditPaidDatePicker] = useState(false);
+  const [editPartialPaidDate, setEditPartialPaidDate] = useState<string | null>(new Date().toISOString().split("T")[0]);
+  const [showEditPartialPaidDatePicker, setShowEditPartialPaidDatePicker] = useState(false);
 
   const [form, setForm] = useState({
     reservation_id: "",
@@ -393,6 +395,11 @@ const Invoices = () => {
           toast.error("Partial payment requires an amount greater than 0 and less than the total");
           return;
         }
+        // Validate partial: must have a payment date
+        if (form.payment_status === "partial" && amountPaid > 0 && !editPartialPaidDate) {
+          toast.error("Please select a payment date");
+          return;
+        }
         // Validate paid: must have a paid date
         if (form.payment_status === "paid" && !editPaidDate) {
           toast.error("Please select a paid date");
@@ -426,7 +433,9 @@ const Invoices = () => {
           const paymentDelta = amountPaid - previousAmountPaid;
           const paymentDate = form.payment_status === "paid" && editPaidDate
             ? editPaidDate
-            : new Date().toISOString().split("T")[0];
+            : form.payment_status === "partial" && editPartialPaidDate
+              ? editPartialPaidDate
+              : new Date().toISOString().split("T")[0];
           await createPaymentRecord.mutateAsync({
             invoice_id: editingId,
             amount: paymentDelta,
@@ -506,6 +515,8 @@ const Invoices = () => {
     setDamageFormValues(null);
     setEditPaidDate(null);
     setShowEditPaidDatePicker(false);
+    setEditPartialPaidDate(new Date().toISOString().split("T")[0]);
+    setShowEditPartialPaidDatePicker(false);
     setLineItems([{ id: crypto.randomUUID(), description: "", amount: 0 }]);
     setForm({
       reservation_id: "",
@@ -1089,6 +1100,66 @@ const Invoices = () => {
                 <p className="text-xs text-destructive">Amount paid must be greater than 0</p>
               )}
             </div>
+
+            {/* Partial Payment Date Picker — shown when status is "partial" and amount > 0 */}
+            {form.payment_status === "partial" && form.amount_paid > 0 && (
+              <div className="space-y-3 rounded-lg border p-3 bg-muted/50">
+                <Label className="text-sm font-medium">When was this payment received?</Label>
+                <div className="flex gap-2 items-center">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={editPartialPaidDate === new Date().toISOString().split("T")[0] ? "default" : "outline"}
+                    onClick={() => {
+                      setEditPartialPaidDate(new Date().toISOString().split("T")[0]);
+                      setShowEditPartialPaidDatePicker(false);
+                    }}
+                  >
+                    <Check className="h-4 w-4 mr-1" />
+                    Paid Today
+                  </Button>
+                  <Popover open={showEditPartialPaidDatePicker} onOpenChange={setShowEditPartialPaidDatePicker}>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" size="sm" type="button">
+                        <CalendarIcon className="h-4 w-4 mr-1" />
+                        {editPartialPaidDate && editPartialPaidDate !== new Date().toISOString().split("T")[0]
+                          ? format(new Date(editPartialPaidDate + "T00:00:00"), "MMM d, yyyy")
+                          : "Pick a Date"}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={editPartialPaidDate ? new Date(editPartialPaidDate + "T00:00:00") : undefined}
+                        onSelect={(d) => {
+                          if (d) {
+                            const today = new Date();
+                            today.setHours(23, 59, 59, 999);
+                            if (d > today) {
+                              toast.error("Payment date cannot be in the future");
+                              return;
+                            }
+                            setEditPartialPaidDate(d.toISOString().split("T")[0]);
+                            setShowEditPartialPaidDatePicker(false);
+                          }
+                        }}
+                        disabled={(date) => date > new Date()}
+                        initialFocus
+                        className={cn("p-3 pointer-events-auto")}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+                {editPartialPaidDate && (
+                  <p className="text-xs text-muted-foreground">
+                    Selected: {format(new Date(editPartialPaidDate + "T00:00:00"), "MMMM d, yyyy")}
+                  </p>
+                )}
+                {!editPartialPaidDate && (
+                  <p className="text-xs text-destructive">Please select a payment date</p>
+                )}
+              </div>
+            )}
             <div className="space-y-2">
               <Label>Payment Method</Label>
               <Select
@@ -1295,7 +1366,8 @@ const Invoices = () => {
             disabled={
               updateInvoice.isPending || 
               (form.payment_status === "paid" && !editPaidDate) ||
-              (form.payment_status === "partial" && form.amount_paid <= 0)
+              (form.payment_status === "partial" && form.amount_paid <= 0) ||
+              (form.payment_status === "partial" && form.amount_paid > 0 && !editPartialPaidDate)
             }
           >
             Update Invoice
