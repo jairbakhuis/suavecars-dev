@@ -224,18 +224,27 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
     const endDateTime = combineDateAndTime(state.end_date, state.return_time);
     const gracePeriodHours = parseFloat(settings.find(s => s.key === "grace_period_hours")?.value || "0");
     const days = calculateRentalDays(startDateTime, endDateTime, gracePeriodHours);
+
+    // Apply weekly/monthly discount percentages
+    const tiered = calculateTieredPricing(days, {
+      dailyRate: baseRate,
+      weeklyDiscountPct: model.weekly_discount_percentage,
+      monthlyDiscountPct: model.monthly_discount_percentage,
+    });
+    const effectiveRate = tiered.effectiveDailyRate;
+
     let totalRentalCost = 0;
     const breakdown: { date: Date; rate: number; multiplier: number }[] = [];
     
     for (let i = 0; i < days; i++) {
       const currentDate = addDays(state.start_date, i);
       const multiplier = getSeasonMultiplier(seasons, currentDate);
-      const dayRate = baseRate * multiplier;
+      const dayRate = effectiveRate * multiplier;
       totalRentalCost += dayRate;
       breakdown.push({ date: currentDate, rate: dayRate, multiplier });
     }
     
-    return { totalRentalCost, days, breakdown };
+    return { totalRentalCost, days, breakdown, tierLabel: tiered.tierLabel, discountPct: tiered.discountPct, effectiveRate };
   };
 
   const calculateTotal = () => {
