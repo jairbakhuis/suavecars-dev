@@ -1312,6 +1312,30 @@ export function InvoiceDetailsDialog({
                               {pr.payment_method.replace("_", " ")}
                             </Badge>
                           )}
+                          {/* Zoho sync status indicator */}
+                          {zohoStatus?.connected ? (
+                            pr.zoho_sync_status === "synced" ? (
+                              <Check className="h-3.5 w-3.5 text-status-available" />
+                            ) : pr.zoho_sync_status === "failed" ? (
+                              <div className="flex items-center gap-1">
+                                <AlertTriangle className="h-3.5 w-3.5 text-destructive" />
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-5 px-1.5 text-xs text-destructive hover:text-destructive"
+                                  disabled={syncPaymentRecord.isPending}
+                                  onClick={() => syncPaymentRecord.mutate({ invoiceId: invoice.id, paymentRecordId: pr.id })}
+                                >
+                                  {syncPaymentRecord.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                                  Retry
+                                </Button>
+                              </div>
+                            ) : (
+                              <Loader2 className="h-3.5 w-3.5 text-warning animate-spin" />
+                            )
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
                         </div>
                         <span className="font-medium">{formatCurrency(pr.amount)}</span>
                       </div>
