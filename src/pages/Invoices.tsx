@@ -433,7 +433,9 @@ const Invoices = () => {
           const paymentDelta = amountPaid - previousAmountPaid;
           const paymentDate = form.payment_status === "paid" && editPaidDate
             ? editPaidDate
-            : new Date().toISOString().split("T")[0];
+            : form.payment_status === "partial" && editPartialPaidDate
+              ? editPartialPaidDate
+              : new Date().toISOString().split("T")[0];
           await createPaymentRecord.mutateAsync({
             invoice_id: editingId,
             amount: paymentDelta,
