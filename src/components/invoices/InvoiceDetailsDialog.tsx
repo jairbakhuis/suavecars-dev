@@ -89,6 +89,7 @@ export function InvoiceDetailsDialog({
   // Zoho sync
   const { data: zohoStatus } = useZohoStatus();
   const syncToZoho = useSyncInvoiceToZoho();
+  const syncPaymentRecord = useSyncPaymentRecordToZoho();
 
   // Payment records
   const { data: paymentRecords = [] } = usePaymentRecords(invoiceId);
