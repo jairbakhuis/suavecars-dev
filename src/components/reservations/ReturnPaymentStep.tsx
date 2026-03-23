@@ -913,8 +913,7 @@ export function ReturnPaymentStep({
               const ritVal = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
               const showInclBreakdown = ritVal && taxRateVal > 0 ? taxRateVal : 0;
               
-              const getExTax = (amt: number) => showInclBreakdown ? extractTaxFromInclusive(amt, showInclBreakdown).exTax : amt;
-              
+              // Show all amounts at gross (tax-inclusive). Extract tax once from the total.
               const grossTotal = remainingRental + totalDamageCost + fuelCharge + totalExtraCharges;
               const inclusiveInfo = showInclBreakdown ? extractTaxFromInclusive(grossTotal, showInclBreakdown) : null;
               
@@ -924,7 +923,7 @@ export function ReturnPaymentStep({
                     <div className="flex justify-between">
                       <span>Rental Balance{!form.collectRemainingRental ? " (deferred)" : ""}</span>
                       <span className={form.collectRemainingRental ? "text-green-600" : "text-muted-foreground"}>
-                        +{formatCurrency(getExTax(remainingRental))}
+                        +{formatCurrency(remainingRental)}
                       </span>
                     </div>
                   )}
@@ -932,7 +931,7 @@ export function ReturnPaymentStep({
                     <div className="flex justify-between">
                       <span>Damage Charges{!form.collectDamagePayment ? " (deferred)" : ""}</span>
                       <span className={form.collectDamagePayment ? "text-green-600" : "text-muted-foreground"}>
-                        +{formatCurrency(getExTax(remainingDamageCost))}
+                        +{formatCurrency(remainingDamageCost)}
                       </span>
                     </div>
                   )}
@@ -940,7 +939,7 @@ export function ReturnPaymentStep({
                     <div className="flex justify-between">
                       <span>Fuel Charges{!form.collectFuelPayment ? " (deferred)" : ""}</span>
                       <span className={form.collectFuelPayment ? "text-green-600" : "text-muted-foreground"}>
-                        +{formatCurrency(getExTax(remainingFuelCost))}
+                        +{formatCurrency(remainingFuelCost)}
                       </span>
                     </div>
                   )}
@@ -948,7 +947,7 @@ export function ReturnPaymentStep({
                     <div className="flex justify-between">
                       <span>Extra Charges{!form.collectExtraPayment ? " (deferred)" : ""}</span>
                       <span className={form.collectExtraPayment ? "text-green-600" : "text-muted-foreground"}>
-                        +{formatCurrency(getExTax(remainingExtraCost))}
+                        +{formatCurrency(remainingExtraCost)}
                       </span>
                     </div>
                   )}

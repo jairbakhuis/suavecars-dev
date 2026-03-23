@@ -274,7 +274,21 @@ export function calculateReservationPricing({
   const safeDiscountAmount = roundCurrency(Math.max(0, discountAmount));
   const totalDiscountAmount = roundCurrency(tieredDiscountAmt + safeDiscountAmount);
   const subtotalAfterDiscount = roundCurrency(Math.max(0, subtotalBeforeDiscount - totalDiscountAmount));
-  const taxResult = calculateTax(subtotalAfterDiscount, taxRate, ratesIncludeTax);
+
+  // When rates include tax, subtotalAfterDiscount IS the final inclusive total.
+  // Extract tax from it for display; never divide the day rate by the tax rate.
+  let finalTotal: number;
+  let finalTaxAmount: number;
+
+  if (ratesIncludeTax && taxRate > 0) {
+    finalTotal = subtotalAfterDiscount;
+    const extracted = extractTaxFromInclusive(finalTotal, taxRate);
+    finalTaxAmount = extracted.tax;
+  } else {
+    const taxResult = calculateTax(subtotalAfterDiscount, taxRate, false);
+    finalTaxAmount = taxResult.taxAmount;
+    finalTotal = taxResult.total;
+  }
 
   return {
     rentalDays,
@@ -291,8 +305,8 @@ export function calculateReservationPricing({
     discountAmount: safeDiscountAmount,
     subtotalBeforeDiscount,
     subtotalAfterDiscount,
-    taxAmount: roundCurrency(taxResult.taxAmount),
-    total: roundCurrency(taxResult.total),
+    taxAmount: roundCurrency(finalTaxAmount),
+    total: roundCurrency(finalTotal),
   };
 }
 

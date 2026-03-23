@@ -450,14 +450,8 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   // Tax-inclusive display mode
   const showInclusiveBreakdown = ratesIncludeTax && taxRate > 0;
 
-  // For inclusive mode, compute ex-tax for each line item display
-  const getExTaxAmount = (amount: number): number => {
-    if (!showInclusiveBreakdown) return amount;
-    if (isNaN(amount) || amount <= 0) return amount;
-    return extractTaxFromInclusive(amount, taxRate).exTax;
-  };
-
-  // Render line items (show ex-tax amounts when inclusive)
+  // Line items are always shown at their GROSS (tax-inclusive) amounts.
+  // Tax is extracted once from the final total, never per line item.
   let rowIndex = 0;
   lineItems.forEach((item) => {
     checkPageBreak(7);
@@ -470,8 +464,8 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     doc.setTextColor(...BLACK);
     doc.text(item.description, col1X + 3, y);
     doc.text(String(item.quantity), col2X, y, { align: "center" });
-    doc.text(fmt(showInclusiveBreakdown ? getExTaxAmount(item.unitPrice) : item.unitPrice), col3X, y, { align: "center" });
-    doc.text(fmt(getExTaxAmount(item.total)), col4X - 3, y, { align: "right" });
+    doc.text(fmt(item.unitPrice), col3X, y, { align: "center" });
+    doc.text(fmt(item.total), col4X - 3, y, { align: "right" });
     y += 6;
     rowIndex++;
   });
@@ -485,10 +479,10 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   const totalsLabelX = col3X - 10;
 
   if (showInclusiveBreakdown) {
-    // Inclusive mode: Subtotal (excl. tax), Tax (X%), Total (incl. tax)
+    // Inclusive mode: extract tax from the final total, not per line item
     const fallbackInclusive = extractTaxFromInclusive(invoice.total_amount, taxRate);
-    const subtotalExTax = invoice.subtotal > 0 ? invoice.subtotal : fallbackInclusive.exTax;
-    const taxDisplay = (invoice.tax_amount || 0) > 0 ? (invoice.tax_amount || 0) : fallbackInclusive.tax;
+    const subtotalExTax = fallbackInclusive.exTax;
+    const taxDisplay = fallbackInclusive.tax;
 
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");

@@ -1592,45 +1592,47 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         <CardContent>
           {(() => {
             const showInclBreakdown = ratesIncludeTax && taxRate > 0;
-            const getExTax = (amt: number) => showInclBreakdown ? extractTaxFromInclusive(amt, taxRate).exTax : amt;
+            // Show all line items at GROSS (tax-inclusive) amounts. Extract tax once from the final total.
             const rentalLabel = `Vehicle Rental (${rentalDays} days × $${reservation.daily_rate}/day)`;
             const fullRateRental = pricingBreakdown.fullRateRentalSubtotal;
             const tieredDisc = pricingBreakdown.tieredDiscountAmount;
             const tieredLabel = pricingBreakdown.tieredDiscountLabel;
+            const displayTotal = pricingBreakdown.total;
+            const inclusiveTaxInfo = showInclBreakdown ? extractTaxFromInclusive(displayTotal, taxRate) : null;
 
             return (
               <div className="space-y-2">
-                {/* Base Rental (full rate) */}
+                {/* Base Rental (full rate) — gross amount */}
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">
                     {rentalLabel}
                   </span>
-                  <span>${getExTax(tieredDisc > 0 ? fullRateRental : baseRentalCost).toFixed(2)}</span>
+                  <span>${(tieredDisc > 0 ? fullRateRental : baseRentalCost).toFixed(2)}</span>
                 </div>
 
-                {/* Tiered Discount (weekly/monthly) */}
+                {/* Tiered Discount (weekly/monthly) — gross amount */}
                 {tieredDisc > 0 && (
                   <div className="flex justify-between text-green-600">
                     <span>{tieredLabel}</span>
-                    <span>-${getExTax(tieredDisc).toFixed(2)}</span>
+                    <span>-${tieredDisc.toFixed(2)}</span>
                   </div>
                 )}
 
-                {/* Location Fees */}
+                {/* Location Fees — gross amounts */}
                 {pickupFee > 0 && (
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Pickup Fee</span>
-                    <span>${getExTax(pickupFee).toFixed(2)}</span>
+                    <span>${pickupFee.toFixed(2)}</span>
                   </div>
                 )}
                 {dropoffFee > 0 && (
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Drop-off Fee</span>
-                    <span>${getExTax(dropoffFee).toFixed(2)}</span>
+                    <span>${dropoffFee.toFixed(2)}</span>
                   </div>
                 )}
 
-                {/* Extras */}
+                {/* Extras — gross amounts */}
                 {reservationExtras.length > 0 && (
                   <>
                     <Separator className="my-2" />
@@ -1641,7 +1643,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                           {resExtra.rental_extras?.name}
                           {resExtra.quantity > 1 ? ` (×${resExtra.quantity})` : ""}
                         </span>
-                        <span>${getExTax(resExtra.total_price).toFixed(2)}</span>
+                        <span>${resExtra.total_price.toFixed(2)}</span>
                       </div>
                     ))}
                   </>
@@ -1649,19 +1651,24 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
                 <Separator className="my-2" />
 
-                {/* Subtotal */}
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">
-                    {showInclBreakdown ? "Subtotal (excl. tax)" : "Subtotal"}
-                  </span>
-                  <span>${(showInclBreakdown ? extractTaxFromInclusive(subtotalBeforeDiscount, taxRate).exTax : subtotalBeforeDiscount).toFixed(2)}</span>
-                </div>
+                {/* Tax-inclusive: show subtotal excl tax extracted from final total */}
+                {showInclBreakdown ? (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Subtotal (excl. tax)</span>
+                    <span>${(inclusiveTaxInfo?.exTax ?? 0).toFixed(2)}</span>
+                  </div>
+                ) : (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Subtotal</span>
+                    <span>${subtotalBeforeDiscount.toFixed(2)}</span>
+                  </div>
+                )}
 
                 {/* Discount */}
                 {currentDiscountAmount > 0 && (
                   <div className="flex justify-between text-sm text-green-600">
                     <span>Discount {currentDiscountLabel ? `(${currentDiscountLabel})` : ""}</span>
-                    <span>-${(showInclBreakdown ? getExTax(currentDiscountAmount) : currentDiscountAmount).toFixed(2)}</span>
+                    <span>-${currentDiscountAmount.toFixed(2)}</span>
                   </div>
                 )}
 
@@ -1687,11 +1694,11 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                   </>
                 )}
 
-                {/* Tax */}
+                {/* Tax — extracted from final total for inclusive mode */}
                 {(showInclBreakdown || taxAmount > 0) && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                    <span>${taxAmount.toFixed(2)}</span>
+                    <span>${(showInclBreakdown ? (inclusiveTaxInfo?.tax ?? taxAmount) : taxAmount).toFixed(2)}</span>
                   </div>
                 )}
 
