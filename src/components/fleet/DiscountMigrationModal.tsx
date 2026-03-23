@@ -17,6 +17,7 @@ export function DiscountMigrationModal() {
   const { tenantId } = useTenant();
   const navigate = useNavigate();
   const adminBasePath = useAdminBasePath();
+  const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [loading, setLoading] = useState(true);
 
