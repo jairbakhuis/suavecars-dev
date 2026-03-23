@@ -1487,14 +1487,16 @@ export function InvoiceDetailsDialog({
                       weeklyDiscountPct: carModel?.weekly_discount_percentage,
                       monthlyDiscountPct: carModel?.monthly_discount_percentage,
                     });
-                    let rentalAmount = roundCurrency(tieredBreakdown.rentalTotal);
+                    const fullRateRental = roundCurrency(tieredBreakdown.fullRateTotal);
+                    const tieredDiscAmt = roundCurrency(tieredBreakdown.tieredDiscountAmount);
+                    let rentalAmount = tieredDiscAmt > 0 ? fullRateRental : roundCurrency(tieredBreakdown.rentalTotal);
                     if (showInclBreakdown && rentalAmount > 0) {
                       rentalAmount = roundCurrency(rentalAmount / (1 + taxRate / 100));
                     }
 
                     // Subtotal = sum of all line items
                     const computedSubtotal = roundCurrency(rentalAmount + extrasTotal + feesTotal);
-                    const discountAmount = amountBreakdown?.discountAmount ?? 0;
+                    const discountAmount = (amountBreakdown?.discountAmount ?? 0) + (showInclBreakdown && tieredDiscAmt > 0 ? roundCurrency(tieredDiscAmt / (1 + taxRate / 100)) : tieredDiscAmt);
                     const displayTax = amountBreakdown?.taxAmount ?? 0;
                     const displayTotal = amountBreakdown?.total ?? roundCurrency(invoice.total_amount ?? 0);
                     const rentalLabel = reservation
@@ -1507,6 +1509,12 @@ export function InvoiceDetailsDialog({
                           <span className="text-muted-foreground">{rentalLabel}</span>
                           <span>{formatCurrency(rentalAmount)}</span>
                         </div>
+                        {tieredDiscAmt > 0 && (
+                          <div className="flex justify-between text-green-600">
+                            <span>{tieredBreakdown.tierLabel}</span>
+                            <span>-{formatCurrency(showInclBreakdown ? roundCurrency(tieredDiscAmt / (1 + taxRate / 100)) : tieredDiscAmt)}</span>
+                          </div>
+                        )}
                         {lineItems.map((item, idx) => (
                           <div key={idx} className="flex justify-between">
                             <span className="text-muted-foreground">{item.label}</span>

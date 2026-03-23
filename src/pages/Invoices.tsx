@@ -66,7 +66,7 @@ import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { getExportStatus, ExportStatus } from "@/lib/export/export-hash";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { calculateTax, buildInvoicePricingBreakdown } from "@/lib/pricing-utils";
+import { calculateTax, buildInvoicePricingBreakdown, calculateTieredPricing, calculateRentalDays, roundCurrency } from "@/lib/pricing-utils";
 import { useTenant } from "@/contexts/TenantContext";
 
 const Invoices = () => {
@@ -1198,14 +1198,36 @@ const Invoices = () => {
             const rentalAmount = Math.max(0, displaySubtotal - extrasTotal - feesTotal);
             const hasLineItems = lineItems.length > 0;
 
+            // Calculate tiered discount for display
+            const editCarModel = editRes?.vehicles?.car_models;
+            const editGracePeriod = parseFloat(businessSettings.find(s => s.key === "grace_period_hours")?.value || "0");
+            const editRentalDays = editRes ? calculateRentalDays(new Date(editRes.start_date), new Date(editRes.end_date), editGracePeriod) : 0;
+            const editTiered = editCarModel && editRentalDays > 0 ? calculateTieredPricing(editRentalDays, {
+              dailyRate: editRes?.daily_rate || 0,
+              weeklyDiscountPct: editCarModel.weekly_discount_percentage,
+              monthlyDiscountPct: editCarModel.monthly_discount_percentage,
+            }) : null;
+            const tieredDiscAmt = editTiered ? roundCurrency(editTiered.tieredDiscountAmount) : 0;
+            let displayTieredDisc = tieredDiscAmt;
+            if (showInclBreakdown && displayTieredDisc > 0) {
+              displayTieredDisc = roundCurrency(displayTieredDisc / (1 + taxRate / 100));
+            }
+            const displayRentalFull = tieredDiscAmt > 0 ? rentalAmount + displayTieredDisc : rentalAmount;
+
             return (
               <div className="rounded-lg bg-muted p-4 space-y-2 text-sm">
                 {hasLineItems && (
                   <>
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Vehicle rental</span>
-                      <span>{formatCurrency(rentalAmount)}</span>
+                      <span>{formatCurrency(displayRentalFull)}</span>
                     </div>
+                    {displayTieredDisc > 0 && editTiered && (
+                      <div className="flex justify-between text-green-600">
+                        <span>{editTiered.tierLabel}</span>
+                        <span>-{formatCurrency(displayTieredDisc)}</span>
+                      </div>
+                    )}
                     {lineItems.map((item, idx) => (
                       <div key={idx} className="flex justify-between">
                         <span className="text-muted-foreground">{item.label}</span>

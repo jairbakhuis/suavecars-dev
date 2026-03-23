@@ -42,10 +42,13 @@ export function PriceSummary({
 
   const rateResult = calculateRentalRate(dailyRate, days, weeklyDiscountPct, monthlyDiscountPct);
   const rentalTotal = rateResult.total;
+  const fullRateTotal = rateResult.fullRateTotal;
+  const tieredDiscountAmount = rateResult.tieredDiscountAmount;
   const extrasTotal = extras.reduce((sum, extra) => sum + extra.price, 0);
   const locationFees = pickupFee + dropoffFee;
-  const subtotal = rentalTotal + extrasTotal + locationFees;
-  const subtotalAfterDiscount = subtotal - couponDiscount;
+  const subtotal = fullRateTotal + extrasTotal + locationFees;
+  const totalDiscounts = tieredDiscountAmount + couponDiscount;
+  const subtotalAfterDiscount = subtotal - totalDiscounts;
   const taxResult = calculateTax(subtotalAfterDiscount, taxRate, ratesIncludeTax);
   const taxAmount = taxResult.taxAmount;
   const total = taxResult.total;
@@ -66,15 +69,17 @@ export function PriceSummary({
       <div className="space-y-2 text-sm">
         <div className="flex justify-between">
           <span className="text-muted-foreground">
-            {days} {days === 1 ? t("common.day") : t("common.days")} × {format(rateResult.applicableRate)}/day
-            {rateResult.discountPct > 0 && (
-              <span className="text-green-600 dark:text-green-400 ml-1">
-                ({rateResult.discountPct}% off)
-              </span>
-            )}
+            {days} {days === 1 ? t("common.day") : t("common.days")} × {format(dailyRate)}/day
           </span>
-          <span>{format(getExTax(rentalTotal))}</span>
+          <span>{format(getExTax(fullRateTotal))}</span>
         </div>
+
+        {tieredDiscountAmount > 0 && (
+          <div className="flex justify-between text-green-600 dark:text-green-400">
+            <span>{rateResult.tierLabel}</span>
+            <span>-{format(getExTax(tieredDiscountAmount))}</span>
+          </div>
+        )}
 
         {extras.map((extra, index) => (
           <div key={index} className="flex justify-between">

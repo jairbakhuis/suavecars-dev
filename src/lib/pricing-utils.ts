@@ -45,8 +45,12 @@ export interface DiscountRates {
 export interface RentalRateResult {
   /** The effective daily rate after discount */
   applicableRate: number;
-  /** Total rental cost */
+  /** Total rental cost (after discount) */
   total: number;
+  /** Full-rate total (before tiered discount) */
+  fullRateTotal: number;
+  /** Tiered discount amount */
+  tieredDiscountAmount: number;
   /** Human-readable tier label */
   tierLabel: string;
   /** Number of rental days */
@@ -84,8 +88,10 @@ export function calculateRentalRate(
 
   const rateRounded = Math.round(applicableRate * 100) / 100;
   const total = Math.round(rateRounded * days * 100) / 100;
+  const fullRateTotal = Math.round(dayRate * days * 100) / 100;
+  const tieredDiscountAmount = Math.round((fullRateTotal - total) * 100) / 100;
 
-  return { applicableRate: rateRounded, total, tierLabel, days, discountPct };
+  return { applicableRate: rateRounded, total, fullRateTotal, tieredDiscountAmount, tierLabel, days, discountPct };
 }
 
 // Legacy compatibility: TieredRates maps to DiscountRates
@@ -99,6 +105,10 @@ export interface TieredPricingBreakdown {
   weeklyTotal: number;
   dailyTotal: number;
   rentalTotal: number;
+  /** Full-rate total before tiered discount */
+  fullRateTotal: number;
+  /** Tiered discount amount (weekly/monthly) */
+  tieredDiscountAmount: number;
   effectiveDailyRate: number;
   /** Tier label for display */
   tierLabel: string;
@@ -129,6 +139,8 @@ export function calculateTieredPricing(
     weeklyTotal: 0,
     dailyTotal: result.total,
     rentalTotal: result.total,
+    fullRateTotal: result.fullRateTotal,
+    tieredDiscountAmount: result.tieredDiscountAmount,
     effectiveDailyRate: result.applicableRate,
     tierLabel: result.tierLabel,
     discountPct: result.discountPct,
@@ -155,6 +167,14 @@ export interface SeasonRateInput {
 export interface ReservationPricingBreakdown {
   rentalDays: number;
   baseRentalSubtotal: number;
+  /** Full-rate rental subtotal before tiered discount */
+  fullRateRentalSubtotal: number;
+  /** Tiered discount amount (weekly/monthly percentage) */
+  tieredDiscountAmount: number;
+  /** Tier label for display (e.g. "Weekly rate — 10% off") */
+  tieredDiscountLabel: string;
+  /** Tiered discount percentage */
+  tieredDiscountPct: number;
   seasonalAdjustment: number;
   rentalSubtotal: number;
   pickupFee: number;
@@ -239,17 +259,30 @@ export function calculateReservationPricing({
     }
   }
 
+  // Use full rate for rental subtotal, tiered discount shown separately
+  const fullRateRentalSubtotal = roundCurrency(tiered.fullRateTotal);
+  const tieredDiscountAmt = roundCurrency(tiered.tieredDiscountAmount);
   const baseRentalSubtotal = roundCurrency(tiered.rentalTotal);
   const roundedSeasonalAdjustment = roundCurrency(seasonalAdjustment);
   const rentalSubtotal = roundCurrency(baseRentalSubtotal + roundedSeasonalAdjustment);
-  const subtotalBeforeDiscount = roundCurrency(rentalSubtotal + pickupFee + dropoffFee + extrasTotal);
+  
+  // Subtotal before discount uses full rate + seasonal + fees + extras
+  const fullRentalWithSeasonal = roundCurrency(fullRateRentalSubtotal + roundedSeasonalAdjustment);
+  const subtotalBeforeDiscount = roundCurrency(fullRentalWithSeasonal + pickupFee + dropoffFee + extrasTotal);
+  
+  // Total discount = tiered discount + manual discounts
   const safeDiscountAmount = roundCurrency(Math.max(0, discountAmount));
-  const subtotalAfterDiscount = roundCurrency(Math.max(0, subtotalBeforeDiscount - safeDiscountAmount));
+  const totalDiscountAmount = roundCurrency(tieredDiscountAmt + safeDiscountAmount);
+  const subtotalAfterDiscount = roundCurrency(Math.max(0, subtotalBeforeDiscount - totalDiscountAmount));
   const taxResult = calculateTax(subtotalAfterDiscount, taxRate, ratesIncludeTax);
 
   return {
     rentalDays,
     baseRentalSubtotal,
+    fullRateRentalSubtotal,
+    tieredDiscountAmount: tieredDiscountAmt,
+    tieredDiscountLabel: tiered.tierLabel,
+    tieredDiscountPct: tiered.discountPct,
     seasonalAdjustment: roundedSeasonalAdjustment,
     rentalSubtotal,
     pickupFee: roundCurrency(pickupFee),

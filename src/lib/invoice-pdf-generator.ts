@@ -42,6 +42,9 @@ export interface InvoicePDFData {
   downpaymentBankAccount?: string;
   downpaymentBankHolder?: string;
   downpaymentBicSwift?: string;
+  /** Tiered discount (weekly/monthly) info for display */
+  tieredDiscountAmount?: number;
+  tieredDiscountLabel?: string;
 }
 
 // Color constants — neutral palette
@@ -53,7 +56,7 @@ const TABLE_HEADER_BG = [240, 240, 240] as const;
 const ROW_ALT_BG = [248, 248, 248] as const;
 
 export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
-  const { invoice, companyInfo, taxRate = 0, ratesIncludeTax = false, currencyCode = "EUR", logoUrl, extras = [], dualCurrencyCode, dualCurrencyRate, pickupFee = 0, dropoffFee = 0, pickupLocationName, dropoffLocationName, downpaymentEnabled, downpaymentAmount, downpaymentBankName, downpaymentBankAccount, downpaymentBankHolder, downpaymentBicSwift } = data;
+  const { invoice, companyInfo, taxRate = 0, ratesIncludeTax = false, currencyCode = "EUR", logoUrl, extras = [], dualCurrencyCode, dualCurrencyRate, pickupFee = 0, dropoffFee = 0, pickupLocationName, dropoffLocationName, downpaymentEnabled, downpaymentAmount, downpaymentBankName, downpaymentBankAccount, downpaymentBankHolder, downpaymentBicSwift, tieredDiscountAmount = 0, tieredDiscountLabel } = data;
   const fmt = (amount: number) => formatCurrencySimple(amount, currencyCode);
   const fmtDual = dualCurrencyCode && dualCurrencyRate ? (amount: number) => formatCurrencySimple(amount * dualCurrencyRate, dualCurrencyCode) : null;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -405,6 +408,15 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
       unitPrice: dailyRate,
       total: days * dailyRate,
     });
+
+    if (tieredDiscountAmount > 0 && tieredDiscountLabel) {
+      lineItems.push({
+        description: tieredDiscountLabel,
+        quantity: 1,
+        unitPrice: -tieredDiscountAmount,
+        total: -tieredDiscountAmount,
+      });
+    }
   } else if (invoice.invoice_type === "damage") {
     lineItems.push({
       description: "Damage Repair Costs",
@@ -775,7 +787,7 @@ export interface MergedPackageData {
 
 export async function generateMergedPackagePdf(data: MergedPackageData): Promise<Blob> {
   const { invoiceData, contractData, customTemplate, contractNumber } = data;
-  const { invoice, companyInfo, taxRate = 0, currencyCode = "EUR", logoUrl, extras = [], dualCurrencyCode, dualCurrencyRate, pickupFee = 0, dropoffFee = 0, pickupLocationName, dropoffLocationName, downpaymentEnabled, downpaymentAmount, downpaymentBankName, downpaymentBankAccount, downpaymentBankHolder, downpaymentBicSwift } = invoiceData;
+  const { invoice, companyInfo, taxRate = 0, currencyCode = "EUR", logoUrl, extras = [], dualCurrencyCode, dualCurrencyRate, pickupFee = 0, dropoffFee = 0, pickupLocationName, dropoffLocationName, downpaymentEnabled, downpaymentAmount, downpaymentBankName, downpaymentBankAccount, downpaymentBankHolder, downpaymentBicSwift, tieredDiscountAmount = 0, tieredDiscountLabel } = invoiceData;
   const fmt = (amount: number) => formatCurrencySimple(amount, currencyCode);
   const fmtDual = dualCurrencyCode && dualCurrencyRate ? (amount: number) => formatCurrencySimple(amount * dualCurrencyRate, dualCurrencyCode) : null;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -1022,6 +1034,9 @@ export async function generateMergedPackagePdf(data: MergedPackageData): Promise
     const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
     const dailyRate = reservation.daily_rate || 0;
     lineItems.push({ description: "Daily Car Rental Rate", quantity: days, unitPrice: dailyRate, total: days * dailyRate });
+    if (tieredDiscountAmount > 0 && tieredDiscountLabel) {
+      lineItems.push({ description: tieredDiscountLabel, quantity: 1, unitPrice: -tieredDiscountAmount, total: -tieredDiscountAmount });
+    }
   }
   extras.forEach((extra) => lineItems.push(extra));
   if (pickupFee > 0) lineItems.push({ description: `Pickup Fee${pickupLocationName ? ` (${pickupLocationName})` : ""}`, quantity: 1, unitPrice: pickupFee, total: pickupFee });
