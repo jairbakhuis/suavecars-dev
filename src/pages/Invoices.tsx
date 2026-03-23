@@ -1110,32 +1110,60 @@ const Invoices = () => {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label>Amount Paid</Label>
-              <Input
-                type="number"
-                value={form.amount_paid}
-                min={0}
-                max={calculateTotal()}
-                onChange={(e) => {
-                  const val = Math.min(parseFloat(e.target.value) || 0, calculateTotal());
-                  const total = calculateTotal();
-                  const newStatus = val >= total ? "paid" : val > 0 ? "partial" : "pending";
-                  setForm({ ...form, amount_paid: val, payment_status: newStatus });
-                  if (newStatus === "paid" && !editPaidDate) setShowEditPaidDatePicker(true);
-                  if (newStatus !== "paid") { setEditPaidDate(null); setShowEditPaidDatePicker(false); }
-                }}
-                disabled={form.payment_status === "paid"}
-              />
-              {editingId && (
-                <p className="text-xs text-muted-foreground">
-                  Open balance: {formatCurrency(Math.max(0, calculateTotal() - (form.amount_paid || 0)))}
-                </p>
-              )}
-              {form.payment_status === "partial" && form.amount_paid <= 0 && (
-                <p className="text-xs text-destructive">Amount paid must be greater than 0</p>
-              )}
-            </div>
+            {form.payment_status === "partial" && editingId ? (
+              <>
+                <div className="space-y-2">
+                  <Label className="text-muted-foreground">Already paid</Label>
+                  <Input
+                    type="text"
+                    value={formatCurrency(form.amount_paid || 0)}
+                    disabled
+                    className="bg-muted text-muted-foreground"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>New Payment Amount</Label>
+                  <Input
+                    type="number"
+                    value={newPartialPayment || ""}
+                    min={0}
+                    max={Math.max(0, calculateTotal() - (form.amount_paid || 0))}
+                    placeholder="Enter new payment amount"
+                    onChange={(e) => {
+                      const val = Math.min(
+                        parseFloat(e.target.value) || 0,
+                        Math.max(0, calculateTotal() - (form.amount_paid || 0))
+                      );
+                      setNewPartialPayment(val);
+                    }}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="space-y-2">
+                <Label>Amount Paid</Label>
+                <Input
+                  type="number"
+                  value={form.amount_paid}
+                  min={0}
+                  max={calculateTotal()}
+                  onChange={(e) => {
+                    const val = Math.min(parseFloat(e.target.value) || 0, calculateTotal());
+                    const total = calculateTotal();
+                    const newStatus = val >= total ? "paid" : val > 0 ? "partial" : "pending";
+                    setForm({ ...form, amount_paid: val, payment_status: newStatus });
+                    if (newStatus === "paid" && !editPaidDate) setShowEditPaidDatePicker(true);
+                    if (newStatus !== "paid") { setEditPaidDate(null); setShowEditPaidDatePicker(false); }
+                  }}
+                  disabled={form.payment_status === "paid"}
+                />
+                {editingId && (
+                  <p className="text-xs text-muted-foreground">
+                    Open balance: {formatCurrency(Math.max(0, calculateTotal() - (form.amount_paid || 0)))}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label>Payment Method</Label>
