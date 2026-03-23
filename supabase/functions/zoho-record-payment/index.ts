@@ -348,14 +348,17 @@ async function updateSyncStatus(
   error?: string | null,
   paymentRecordId?: string
 ) {
-  const updates: Record<string, unknown> = {
-    zoho_sync_status: status,
-    zoho_sync_error: error || null,
-    zoho_synced_at: status === "synced" ? new Date().toISOString() : undefined,
-  };
-  await adminClient.from("invoices").update(updates).eq("id", invoiceId);
+  // Only update invoice sync status if NOT syncing an individual payment record
+  if (!paymentRecordId) {
+    const updates: Record<string, unknown> = {
+      zoho_sync_status: status,
+      zoho_sync_error: error || null,
+      zoho_synced_at: status === "synced" ? new Date().toISOString() : undefined,
+    };
+    await adminClient.from("invoices").update(updates).eq("id", invoiceId);
+  }
 
-  // Also update payment record sync status if applicable
+  // Update payment record sync status
   if (paymentRecordId) {
     await adminClient
       .from("payment_records")
