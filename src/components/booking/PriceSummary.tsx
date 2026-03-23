@@ -56,10 +56,7 @@ export function PriceSummary({
   // Tax-inclusive display mode
   const showInclusiveBreakdown = ratesIncludeTax && taxRate > 0;
 
-  // For inclusive mode, extract tax from each line item for display
-  const getExTax = (amount: number) => showInclusiveBreakdown ? extractTaxFromInclusive(amount, taxRate).exTax : amount;
-
-  // Calculate aggregate tax from total (not per-line) to avoid rounding issues
+  // Extract tax from the final discounted total only — never per line item
   const inclusiveTaxInfo = showInclusiveBreakdown ? extractTaxFromInclusive(total, taxRate) : null;
 
   return (
