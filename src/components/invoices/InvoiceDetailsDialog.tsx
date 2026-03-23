@@ -90,6 +90,10 @@ export function InvoiceDetailsDialog({
   const { data: zohoStatus } = useZohoStatus();
   const syncToZoho = useSyncInvoiceToZoho();
 
+  // Payment records
+  const { data: paymentRecords = [] } = usePaymentRecords(invoiceId);
+  const createPaymentRecord = useCreatePaymentRecord();
+
   // Fetch fresh invoice data
   const { data: invoice, isLoading: isLoadingInvoice } = useQuery({
     queryKey: ["invoices", invoiceId],
