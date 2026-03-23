@@ -905,18 +905,23 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
 
       {/* Price Summary */}
       {state.vehicle_id && state.start_date && state.end_date && (() => {
-        const { totalRentalCost, days, breakdown } = calculateRentalWithSeasons();
+        const { totalRentalCost, days, breakdown, tierLabel, discountPct, effectiveRate } = calculateRentalWithSeasons();
         const seasonalApplied = hasSeasonalPricing();
         const baseRate = getBaseRate();
         
         return (
           <div className="rounded-lg bg-muted p-4 space-y-2">
             {!seasonalApplied ? (
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">
-                  {days} days @ ${baseRate}/day
-                </span>
-                <span>${totalRentalCost.toLocaleString()}</span>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">
+                    {days} days @ ${(effectiveRate || baseRate).toFixed(2)}/day
+                    {discountPct > 0 && (
+                      <span className="ml-1 text-primary">({tierLabel})</span>
+                    )}
+                  </span>
+                  <span>${totalRentalCost.toLocaleString()}</span>
+                </div>
               </div>
             ) : (
               <div className="space-y-1">
