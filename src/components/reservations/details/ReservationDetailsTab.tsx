@@ -1594,16 +1594,27 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
             const showInclBreakdown = ratesIncludeTax && taxRate > 0;
             const getExTax = (amt: number) => showInclBreakdown ? extractTaxFromInclusive(amt, taxRate).exTax : amt;
             const rentalLabel = `Vehicle Rental (${rentalDays} days × $${reservation.daily_rate}/day)`;
+            const fullRateRental = pricingBreakdown.fullRateRentalSubtotal;
+            const tieredDisc = pricingBreakdown.tieredDiscountAmount;
+            const tieredLabel = pricingBreakdown.tieredDiscountLabel;
 
             return (
               <div className="space-y-2">
-                {/* Base Rental */}
+                {/* Base Rental (full rate) */}
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">
                     {rentalLabel}
                   </span>
-                  <span>${getExTax(baseRentalCost).toFixed(2)}</span>
+                  <span>${getExTax(tieredDisc > 0 ? fullRateRental : baseRentalCost).toFixed(2)}</span>
                 </div>
+
+                {/* Tiered Discount (weekly/monthly) */}
+                {tieredDisc > 0 && (
+                  <div className="flex justify-between text-green-600">
+                    <span>{tieredLabel}</span>
+                    <span>-${getExTax(tieredDisc).toFixed(2)}</span>
+                  </div>
+                )}
 
                 {/* Location Fees */}
                 {pickupFee > 0 && (
