@@ -1477,14 +1477,9 @@ export function InvoiceDetailsDialog({
                           <p className="font-semibold mb-1">Charges:</p>
                           {(() => {
                             const showInclBreakdown = ratesIncludeTax && taxRate > 0;
-                            const getExTax = (amt: number) => {
-                              if (!showInclBreakdown) return amt;
-                              if (isNaN(amt) || amt <= 0) return amt;
-                              return extractTaxFromInclusive(amt, taxRate).exTax;
-                            };
-                            // Compute aggregate tax from total charges
-                            const grossCharges = invoice.subtotal + (invoice.tax_amount || 0);
-                            const inclusiveInfo = showInclBreakdown ? extractTaxFromInclusive(grossCharges, taxRate) : null;
+                            // Show charge items at gross amounts; extract tax from the total once
+                            const grossTotal = invoice.total_amount || 0;
+                            const inclusiveInfo = showInclBreakdown ? extractTaxFromInclusive(grossTotal, taxRate) : null;
 
                             return (
                               <>
@@ -1492,13 +1487,13 @@ export function InvoiceDetailsDialog({
                                   chargeItems.map((item, idx) => (
                                     <div key={idx} className="flex justify-between pl-2 text-destructive">
                                       <span>{item.label}</span>
-                                      <span>{formatCurrency(getExTax(item.amount))}</span>
+                                      <span>{formatCurrency(item.amount)}</span>
                                     </div>
                                   ))
                                 ) : totalCharges > 0 ? (
                                   <div className="flex justify-between pl-2 text-destructive">
                                     <span>Total charges</span>
-                                    <span>{formatCurrency(showInclBreakdown ? getExTax(totalCharges) : totalCharges)}</span>
+                                    <span>{formatCurrency(totalCharges)}</span>
                                   </div>
                                 ) : (
                                   <div className="flex justify-between pl-2">
@@ -1506,7 +1501,7 @@ export function InvoiceDetailsDialog({
                                     <span>{formatCurrency(0)}</span>
                                   </div>
                                 )}
-                                {showInclBreakdown && inclusiveInfo && grossCharges > 0 ? (
+                                {showInclBreakdown && inclusiveInfo && grossTotal > 0 ? (
                                   <>
                                     <div className="flex justify-between font-semibold mt-1">
                                       <span>Subtotal (excl. tax):</span>
@@ -1518,7 +1513,7 @@ export function InvoiceDetailsDialog({
                                     </div>
                                     <div className="flex justify-between font-semibold mt-1">
                                       <span>Total charges (incl. tax):</span>
-                                      <span>{formatCurrency(grossCharges)}</span>
+                                      <span>{formatCurrency(grossTotal)}</span>
                                     </div>
                                   </>
                                 ) : (
