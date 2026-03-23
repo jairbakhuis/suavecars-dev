@@ -1668,7 +1668,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                 {currentDiscountAmount > 0 && (
                   <div className="flex justify-between text-sm text-green-600">
                     <span>Discount {currentDiscountLabel ? `(${currentDiscountLabel})` : ""}</span>
-                    <span>-${(showInclBreakdown ? getExTax(currentDiscountAmount) : currentDiscountAmount).toFixed(2)}</span>
+                    <span>-${currentDiscountAmount.toFixed(2)}</span>
                   </div>
                 )}
 
@@ -1694,11 +1694,11 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                   </>
                 )}
 
-                {/* Tax */}
+                {/* Tax — extracted from final total for inclusive mode */}
                 {(showInclBreakdown || taxAmount > 0) && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                    <span>${taxAmount.toFixed(2)}</span>
+                    <span>${(showInclBreakdown ? (inclusiveTaxInfo?.tax ?? taxAmount) : taxAmount).toFixed(2)}</span>
                   </div>
                 )}
 
