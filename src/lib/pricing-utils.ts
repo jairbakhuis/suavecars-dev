@@ -139,6 +139,8 @@ export function calculateTieredPricing(
     weeklyTotal: 0,
     dailyTotal: result.total,
     rentalTotal: result.total,
+    fullRateTotal: result.fullRateTotal,
+    tieredDiscountAmount: result.tieredDiscountAmount,
     effectiveDailyRate: result.applicableRate,
     tierLabel: result.tierLabel,
     discountPct: result.discountPct,
