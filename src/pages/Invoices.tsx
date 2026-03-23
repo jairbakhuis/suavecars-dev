@@ -418,6 +418,23 @@ const Invoices = () => {
           paid_date: form.payment_status === "paid" ? editPaidDate : (form.payment_status === "pending" ? null : undefined),
           notes: form.notes || null,
         });
+
+        // Insert payment record when payment amount changes
+        const existingInvoice = invoices?.find(i => i.id === editingId);
+        const previousAmountPaid = existingInvoice?.amount_paid || 0;
+        if (amountPaid > previousAmountPaid) {
+          const paymentDelta = amountPaid - previousAmountPaid;
+          const paymentDate = form.payment_status === "paid" && editPaidDate
+            ? editPaidDate
+            : new Date().toISOString().split("T")[0];
+          await createPaymentRecord.mutateAsync({
+            invoice_id: editingId,
+            amount: paymentDelta,
+            payment_date: paymentDate,
+            payment_method: form.payment_method || null,
+          });
+        }
+
         toast.success("Invoice updated");
       } else {
       const isDamageInvoice = form.invoice_type === "damage";
