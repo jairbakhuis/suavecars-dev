@@ -305,8 +305,8 @@ export function calculateReservationPricing({
     discountAmount: safeDiscountAmount,
     subtotalBeforeDiscount,
     subtotalAfterDiscount,
-    taxAmount: roundCurrency(taxResult.taxAmount),
-    total: roundCurrency(taxResult.total),
+    taxAmount: roundCurrency(finalTaxAmount),
+    total: roundCurrency(finalTotal),
   };
 }
 
