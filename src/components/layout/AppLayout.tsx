@@ -1,4 +1,5 @@
 import { ReactNode, useState, useRef, useEffect } from "react";
+import { DiscountMigrationModal } from "@/components/fleet/DiscountMigrationModal";
 import { OnboardingGuide } from "@/components/onboarding/OnboardingGuide";
 import { useDemo } from "@/contexts/DemoContext";
 import { DemoLayout } from "@/components/demo/DemoLayout";
