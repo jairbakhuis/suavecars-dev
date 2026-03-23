@@ -115,7 +115,7 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
   const totalDiscountAmount = discounts.reduce(
     (sum, d) => sum + calculateSingleDiscountAmount(d), 0
   );
-  const grandTotal = rentalCost + deliveryFees + extrasTotal - totalDiscountAmount;
+  const grandTotal = fullRateRentalCost + deliveryFees + extrasTotal - tieredDiscountAmount - totalDiscountAmount;
 
   // Group extras by category
   const groupedExtras = extras.reduce((acc, extra) => {
