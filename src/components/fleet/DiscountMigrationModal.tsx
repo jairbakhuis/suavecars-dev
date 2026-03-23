@@ -16,7 +16,7 @@ import { AlertTriangle } from "lucide-react";
 export function DiscountMigrationModal() {
   const { tenantId } = useTenant();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
+  const adminBasePath = useAdminBasePath();
   const [dismissed, setDismissed] = useState(false);
   const [loading, setLoading] = useState(true);
 
