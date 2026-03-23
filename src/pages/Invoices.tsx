@@ -1382,7 +1382,7 @@ const Invoices = () => {
             const displayRentalAmount = tieredDiscAmt > 0 ? fullRateRental : rentalAfterDisc;
 
             // Gross total and tax extraction from the final total
-            const grossTotal = form.total_amount || 0;
+            const grossTotal = calculateTotal();
             const inclusiveTaxInfo = showInclBreakdown ? extractTaxFromInclusive(grossTotal, taxRate) : null;
             const displayTax = showInclBreakdown ? (inclusiveTaxInfo?.tax ?? 0) : (form.tax_amount || 0);
 
