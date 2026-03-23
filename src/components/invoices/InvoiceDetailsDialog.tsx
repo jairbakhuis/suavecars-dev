@@ -403,21 +403,18 @@ export function InvoiceDetailsDialog({
         const paidDateStr = editingPaidDate
           ? editingPaidDate.toISOString().split("T")[0]
           : new Date().toISOString().split("T")[0];
-        await createPaymentRecord.mutateAsync({
+        const pr = await createPaymentRecord.mutateAsync({
           invoice_id: invoice.id,
           amount: effectiveTotal - amountPaid,
           payment_date: paidDateStr,
           payment_method: paymentMethod || null,
         });
-      }
 
-      toast.success("Invoice updated successfully");
-      setIsEditing(false);
-      setPaidDatePickerOpen(false);
-
-      if (invoice.zoho_invoice_id) {
-        toast.info("Syncing payment update to Zoho...");
-        syncToZoho.mutateAsync(invoice.id).catch(() => {});
+        // Sync individual payment record to Zoho
+        if (invoice.zoho_invoice_id && pr?.id) {
+          toast.info("Syncing payment to Zoho...");
+          syncPaymentRecord.mutateAsync({ invoiceId: invoice.id, paymentRecordId: pr.id }).catch(() => {});
+        }
       }
     } catch (error) {
       toast.error("Failed to update invoice");
