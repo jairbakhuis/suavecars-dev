@@ -1026,11 +1026,70 @@ export function InvoiceDetailsDialog({
                           Max: {formatCurrency(remainingBalance)}
                         </p>
                       </div>
+
+                      {/* Payment Date Selection */}
+                      <div className="space-y-2 rounded-lg border p-3 bg-muted/50">
+                        <Label className="text-sm font-medium">Payment Date</Label>
+                        <div className="flex gap-2 items-center">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={partialPaymentDate && partialPaymentDate.toISOString().split("T")[0] === new Date().toISOString().split("T")[0] ? "default" : "outline"}
+                            onClick={() => {
+                              setPartialPaymentDate(new Date());
+                              setShowPartialDatePicker(false);
+                            }}
+                          >
+                            <Check className="h-4 w-4 mr-1" />
+                            Paid Today
+                          </Button>
+                          <Popover open={showPartialDatePicker} onOpenChange={setShowPartialDatePicker}>
+                            <PopoverTrigger asChild>
+                              <Button variant="outline" size="sm" type="button">
+                                <CalendarIcon className="h-4 w-4 mr-1" />
+                                {partialPaymentDate && partialPaymentDate.toISOString().split("T")[0] !== new Date().toISOString().split("T")[0]
+                                  ? format(partialPaymentDate, "MMM d, yyyy")
+                                  : "Pick a Date"}
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start">
+                              <Calendar
+                                mode="single"
+                                selected={partialPaymentDate}
+                                onSelect={(d) => {
+                                  if (d) {
+                                    const today = new Date();
+                                    today.setHours(23, 59, 59, 999);
+                                    if (d > today) {
+                                      toast.error("Payment date cannot be in the future");
+                                      return;
+                                    }
+                                    setPartialPaymentDate(d);
+                                    setShowPartialDatePicker(false);
+                                  }
+                                }}
+                                disabled={(date) => date > new Date()}
+                                initialFocus
+                                className={cn("p-3 pointer-events-auto")}
+                              />
+                            </PopoverContent>
+                          </Popover>
+                        </div>
+                        {partialPaymentDate && (
+                          <p className="text-xs text-muted-foreground">
+                            Selected: {format(partialPaymentDate, "MMMM d, yyyy")}
+                          </p>
+                        )}
+                        {!partialPaymentDate && (
+                          <p className="text-xs text-destructive">Please select a payment date</p>
+                        )}
+                      </div>
+
                       <div className="flex flex-wrap gap-2">
                         <Button
                           size="sm"
                           onClick={() => handleRecordPayment("cash")}
-                          disabled={updateInvoice.isPending || paymentAmount <= 0}
+                          disabled={updateInvoice.isPending || paymentAmount <= 0 || !partialPaymentDate}
                         >
                           <DollarSign className="h-4 w-4 mr-1" />
                           Pay Cash
@@ -1039,7 +1098,7 @@ export function InvoiceDetailsDialog({
                           size="sm"
                           variant="outline"
                           onClick={() => handleRecordPayment("card")}
-                          disabled={updateInvoice.isPending || paymentAmount <= 0}
+                          disabled={updateInvoice.isPending || paymentAmount <= 0 || !partialPaymentDate}
                         >
                           <CreditCard className="h-4 w-4 mr-1" />
                           Pay Card
@@ -1048,14 +1107,18 @@ export function InvoiceDetailsDialog({
                           size="sm"
                           variant="outline"
                           onClick={() => handleRecordPayment("bank_transfer")}
-                          disabled={updateInvoice.isPending || paymentAmount <= 0}
+                          disabled={updateInvoice.isPending || paymentAmount <= 0 || !partialPaymentDate}
                         >
                           Bank
                         </Button>
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => setIsRecordingPayment(false)}
+                          onClick={() => {
+                            setIsRecordingPayment(false);
+                            setPartialPaymentDate(undefined);
+                            setShowPartialDatePicker(false);
+                          }}
                         >
                           <X className="h-4 w-4 mr-1" />
                           Cancel
