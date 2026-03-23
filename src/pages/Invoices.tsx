@@ -1087,6 +1087,10 @@ const Invoices = () => {
                     setShowEditPaidDatePicker(false);
                   } else {
                     setForm({ ...form, payment_status: status });
+                    if (status === "partial") {
+                      setNewPartialPayment(0);
+                      setEditPartialPaidDate(new Date().toISOString().split("T")[0]);
+                    }
                     if (status !== "refunded") {
                       setEditPaidDate(null);
                       setShowEditPaidDatePicker(false);
