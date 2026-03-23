@@ -105,6 +105,10 @@ export interface TieredPricingBreakdown {
   weeklyTotal: number;
   dailyTotal: number;
   rentalTotal: number;
+  /** Full-rate total before tiered discount */
+  fullRateTotal: number;
+  /** Tiered discount amount (weekly/monthly) */
+  tieredDiscountAmount: number;
   effectiveDailyRate: number;
   /** Tier label for display */
   tierLabel: string;
