@@ -542,14 +542,14 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
   const carModel = vehicle.car_models;
   const days = Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)));
 
-  // Calculate daily rate with seasonal pricing
+  // Calculate daily rate with discount percentages
   let dailyRate = carModel.daily_rate || 0;
 
-  // Check for weekly/monthly rates
-  if (days >= 30 && carModel.monthly_rate) {
-    dailyRate = carModel.monthly_rate / 30;
-  } else if (days >= 7 && carModel.weekly_rate) {
-    dailyRate = carModel.weekly_rate / 7;
+  // Apply discount percentages for longer rentals
+  if (days >= 30 && carModel.monthly_discount_percentage && carModel.monthly_discount_percentage > 0) {
+    dailyRate = dailyRate * (1 - carModel.monthly_discount_percentage / 100);
+  } else if (days >= 7 && carModel.weekly_discount_percentage && carModel.weekly_discount_percentage > 0) {
+    dailyRate = dailyRate * (1 - carModel.weekly_discount_percentage / 100);
   }
 
   // Apply seasonal multiplier if applicable
