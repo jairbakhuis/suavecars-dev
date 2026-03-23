@@ -416,6 +416,10 @@ export function InvoiceDetailsDialog({
           syncPaymentRecord.mutateAsync({ invoiceId: invoice.id, paymentRecordId: pr.id }).catch(() => {});
         }
       }
+
+      toast.success("Invoice updated successfully");
+      setIsEditing(false);
+      setPaidDatePickerOpen(false);
     } catch (error) {
       toast.error("Failed to update invoice");
     }
