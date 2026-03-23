@@ -817,28 +817,53 @@ const Fleet = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>{t("fleet.weeklyRate")}</Label>
+                  <Label>Weekly discount %</Label>
                   <Input
                     type="number"
-                    value={modelForm.weekly_rate || ""}
-                    onChange={(e) =>
-                      setModelForm({ ...modelForm, weekly_rate: e.target.value ? parseFloat(e.target.value) : 0 })
-                    }
-                    placeholder="0.00"
+                    min="0"
+                    max="99"
+                    value={modelForm.weekly_discount_percentage ?? ""}
+                    onChange={(e) => {
+                      const val = e.target.value ? parseFloat(e.target.value) : null;
+                      setModelForm({ ...modelForm, weekly_discount_percentage: val });
+                    }}
+                    placeholder="e.g. 10"
                   />
+                  <p className="text-xs text-muted-foreground">Applied automatically for rentals of 7–29 days. Leave empty for no discount.</p>
+                  {modelForm.weekly_discount_percentage !== null && modelForm.weekly_discount_percentage !== undefined && (modelForm.weekly_discount_percentage < 0 || modelForm.weekly_discount_percentage > 99) && (
+                    <p className="text-xs text-destructive">Must be between 0 and 99</p>
+                  )}
                 </div>
                 <div className="space-y-2">
-                  <Label>{t("fleet.monthlyRate")}</Label>
+                  <Label>Monthly discount %</Label>
                   <Input
                     type="number"
-                    value={modelForm.monthly_rate || ""}
-                    onChange={(e) =>
-                      setModelForm({ ...modelForm, monthly_rate: e.target.value ? parseFloat(e.target.value) : 0 })
-                    }
-                    placeholder="0.00"
+                    min="0"
+                    max="99"
+                    value={modelForm.monthly_discount_percentage ?? ""}
+                    onChange={(e) => {
+                      const val = e.target.value ? parseFloat(e.target.value) : null;
+                      setModelForm({ ...modelForm, monthly_discount_percentage: val });
+                    }}
+                    placeholder="e.g. 20"
                   />
+                  <p className="text-xs text-muted-foreground">Applied automatically for rentals of 30 days or more. Leave empty for no discount.</p>
+                  {modelForm.monthly_discount_percentage !== null && modelForm.monthly_discount_percentage !== undefined && (modelForm.monthly_discount_percentage < 0 || modelForm.monthly_discount_percentage > 99) && (
+                    <p className="text-xs text-destructive">Must be between 0 and 99</p>
+                  )}
                 </div>
               </div>
+              {/* Live discount preview */}
+              {modelForm.daily_rate > 0 && (modelForm.weekly_discount_percentage || modelForm.monthly_discount_percentage) ? (
+                <div className="rounded-md border bg-muted/50 p-3 space-y-1 text-sm">
+                  {modelForm.weekly_discount_percentage != null && modelForm.weekly_discount_percentage > 0 && modelForm.weekly_discount_percentage <= 99 && (
+                    <p>7 days × {formatCurrency(Math.round(modelForm.daily_rate * (1 - modelForm.weekly_discount_percentage / 100) * 100) / 100)}/day with {modelForm.weekly_discount_percentage}% off = {formatCurrency(Math.round(modelForm.daily_rate * (1 - modelForm.weekly_discount_percentage / 100) * 7 * 100) / 100)} total</p>
+                  )}
+                  {modelForm.monthly_discount_percentage != null && modelForm.monthly_discount_percentage > 0 && modelForm.monthly_discount_percentage <= 99 && (
+                    <p>30 days × {formatCurrency(Math.round(modelForm.daily_rate * (1 - modelForm.monthly_discount_percentage / 100) * 100) / 100)}/day with {modelForm.monthly_discount_percentage}% off = {formatCurrency(Math.round(modelForm.daily_rate * (1 - modelForm.monthly_discount_percentage / 100) * 30 * 100) / 100)} total</p>
+                  )}
+                </div>
+              ) : null}
               
               {/* Image Upload Section */}
               <div className="space-y-2">
