@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { calculateRentalDays } from "@/lib/pricing-utils";
+import { calculateRentalDays, calculateTieredPricing } from "@/lib/pricing-utils";
 import { combineDateAndTime } from "@/lib/date-time-utils";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { Minus, Plus, Shield, Wrench, Sparkles, DollarSign, Percent, Tag, Trash2 } from "lucide-react";
@@ -76,7 +76,17 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
   const model = getVehicleModel(state.vehicle_id);
   const dailyRate = model?.daily_rate || 0;
   const { pickupFee, dropoffFee } = getLocationFees();
-  const rentalCost = rentalDays * dailyRate;
+  
+  const tiered = calculateTieredPricing(rentalDays, {
+    dailyRate,
+    weeklyDiscountPct: model?.weekly_discount_percentage,
+    monthlyDiscountPct: model?.monthly_discount_percentage,
+  });
+  const fullRateRentalCost = tiered.fullRateTotal;
+  const rentalCost = tiered.rentalTotal;
+  const tieredDiscountAmount = tiered.tieredDiscountAmount;
+  const tieredDiscountLabel = tiered.tierLabel;
+  const tieredDiscountPct = tiered.discountPct;
   const deliveryFees = pickupFee + dropoffFee;
 
   const extrasTotal = state.selectedExtras.reduce((sum, extra) => sum + extra.total_price, 0);
@@ -105,7 +115,7 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
   const totalDiscountAmount = discounts.reduce(
     (sum, d) => sum + calculateSingleDiscountAmount(d), 0
   );
-  const grandTotal = rentalCost + deliveryFees + extrasTotal - totalDiscountAmount;
+  const grandTotal = fullRateRentalCost + deliveryFees + extrasTotal - tieredDiscountAmount - totalDiscountAmount;
 
   // Group extras by category
   const groupedExtras = extras.reduce((acc, extra) => {
@@ -500,8 +510,14 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
           <span className="text-muted-foreground">
             Rental ({rentalDays} days @ ${dailyRate}/day)
           </span>
-          <span>${rentalCost.toFixed(2)}</span>
+          <span>${fullRateRentalCost.toFixed(2)}</span>
         </div>
+        {tieredDiscountAmount > 0 && (
+          <div className="flex items-center justify-between text-sm text-green-600 dark:text-green-400">
+            <span>{tieredDiscountLabel}</span>
+            <span>-${tieredDiscountAmount.toFixed(2)}</span>
+          </div>
+        )}
         {pickupFee > 0 && (
           <div className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">Pickup fee</span>
