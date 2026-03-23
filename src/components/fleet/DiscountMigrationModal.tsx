@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTenant } from "@/contexts/TenantContext";
+import { useAdminBasePath } from "@/hooks/use-base-path";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
@@ -15,6 +16,7 @@ import { AlertTriangle } from "lucide-react";
 export function DiscountMigrationModal() {
   const { tenantId } = useTenant();
   const navigate = useNavigate();
+  const adminBasePath = useAdminBasePath();
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -52,7 +54,7 @@ export function DiscountMigrationModal() {
       // Continue anyway
     }
     setOpen(false);
-    navigate("fleet");
+    navigate(`${adminBasePath}/fleet`);
   };
 
   const handleRemindLater = () => {
