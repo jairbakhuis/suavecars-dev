@@ -259,17 +259,30 @@ export function calculateReservationPricing({
     }
   }
 
+  // Use full rate for rental subtotal, tiered discount shown separately
+  const fullRateRentalSubtotal = roundCurrency(tiered.fullRateTotal);
+  const tieredDiscountAmt = roundCurrency(tiered.tieredDiscountAmount);
   const baseRentalSubtotal = roundCurrency(tiered.rentalTotal);
   const roundedSeasonalAdjustment = roundCurrency(seasonalAdjustment);
   const rentalSubtotal = roundCurrency(baseRentalSubtotal + roundedSeasonalAdjustment);
-  const subtotalBeforeDiscount = roundCurrency(rentalSubtotal + pickupFee + dropoffFee + extrasTotal);
+  
+  // Subtotal before discount uses full rate + seasonal + fees + extras
+  const fullRentalWithSeasonal = roundCurrency(fullRateRentalSubtotal + roundedSeasonalAdjustment);
+  const subtotalBeforeDiscount = roundCurrency(fullRentalWithSeasonal + pickupFee + dropoffFee + extrasTotal);
+  
+  // Total discount = tiered discount + manual discounts
   const safeDiscountAmount = roundCurrency(Math.max(0, discountAmount));
-  const subtotalAfterDiscount = roundCurrency(Math.max(0, subtotalBeforeDiscount - safeDiscountAmount));
+  const totalDiscountAmount = roundCurrency(tieredDiscountAmt + safeDiscountAmount);
+  const subtotalAfterDiscount = roundCurrency(Math.max(0, subtotalBeforeDiscount - totalDiscountAmount));
   const taxResult = calculateTax(subtotalAfterDiscount, taxRate, ratesIncludeTax);
 
   return {
     rentalDays,
     baseRentalSubtotal,
+    fullRateRentalSubtotal,
+    tieredDiscountAmount: tieredDiscountAmt,
+    tieredDiscountLabel: tiered.tierLabel,
+    tieredDiscountPct: tiered.discountPct,
     seasonalAdjustment: roundedSeasonalAdjustment,
     rentalSubtotal,
     pickupFee: roundCurrency(pickupFee),
