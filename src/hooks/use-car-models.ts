@@ -12,8 +12,8 @@ export interface CarModel {
   transmission: string | null;
   fuel_type: string | null;
   daily_rate: number;
-  weekly_rate: number | null;
-  monthly_rate: number | null;
+  weekly_discount_percentage: number | null;
+  monthly_discount_percentage: number | null;
   deposit_amount: number | null;
   image_url: string | null;
   features: string[] | null;
