@@ -1186,8 +1186,36 @@ const Invoices = () => {
             </div>
           </div>
 
-          {/* Partial Payment Date Picker — shown when status is "partial" and amount > 0 */}
-          {form.payment_status === "partial" && form.amount_paid > 0 && (
+          {/* Partial Payment Running Total */}
+          {form.payment_status === "partial" && editingId && newPartialPayment > 0 && (
+            <div className="space-y-2 rounded-lg border p-3 bg-muted/30">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Already paid:</span>
+                <span>{formatCurrency(form.amount_paid || 0)}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">New payment:</span>
+                <span>{formatCurrency(newPartialPayment)}</span>
+              </div>
+              <Separator />
+              <div className="flex justify-between text-sm font-medium">
+                <span>New total paid:</span>
+                <span>{formatCurrency((form.amount_paid || 0) + newPartialPayment)}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Open balance:</span>
+                <span>{formatCurrency(Math.max(0, calculateTotal() - (form.amount_paid || 0) - newPartialPayment))}</span>
+              </div>
+              {(form.amount_paid || 0) + newPartialPayment >= calculateTotal() && (
+                <p className="text-xs text-primary font-medium mt-1">
+                  ✓ This payment will mark the invoice as fully paid.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Partial Payment Date Picker — shown when status is "partial" and new payment > 0 */}
+          {form.payment_status === "partial" && newPartialPayment > 0 && (
             <div className="space-y-3 rounded-lg border p-3 bg-muted/50">
               <Label className="text-sm font-medium">When was this payment received?</Label>
               <div className="flex flex-wrap gap-2">
