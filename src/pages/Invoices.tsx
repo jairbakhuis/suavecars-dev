@@ -235,6 +235,7 @@ const Invoices = () => {
   const [showEditPaidDatePicker, setShowEditPaidDatePicker] = useState(false);
   const [editPartialPaidDate, setEditPartialPaidDate] = useState<string | null>(new Date().toISOString().split("T")[0]);
   const [showEditPartialPaidDatePicker, setShowEditPartialPaidDatePicker] = useState(false);
+  const [newPartialPayment, setNewPartialPayment] = useState<number>(0);
 
   const [form, setForm] = useState({
     reservation_id: "",
@@ -388,60 +389,89 @@ const Invoices = () => {
     try {
       if (editingId) {
         const total = calculateTotal();
-        const amountPaid = form.payment_status === "paid" ? total : form.payment_status === "pending" ? 0 : form.amount_paid;
-
-        // Validate partial: must have amount > 0 and < total
-        if (form.payment_status === "partial" && (amountPaid <= 0 || amountPaid >= total)) {
-          toast.error("Partial payment requires an amount greater than 0 and less than the total");
-          return;
-        }
-        // Validate partial: must have a payment date
-        if (form.payment_status === "partial" && amountPaid > 0 && !editPartialPaidDate) {
-          toast.error("Please select a payment date");
-          return;
-        }
-        // Validate paid: must have a paid date
-        if (form.payment_status === "paid" && !editPaidDate) {
-          toast.error("Please select a paid date");
-          return;
-        }
-
-        const normalizedSubtotal = ratesIncludeTax
-          ? Math.max(0, form.subtotal - (form.tax_amount || 0))
-          : form.subtotal;
-
-        await updateInvoice.mutateAsync({
-          id: editingId,
-          subtotal: normalizedSubtotal,
-          tax_amount: form.tax_amount || null,
-          discount_amount: form.discount_amount || null,
-          total_amount: total,
-          payment_status: form.payment_status,
-          amount_paid: amountPaid,
-          payment_method: form.payment_method || null,
-          paid_at: form.payment_status === "paid"
-            ? (invoices?.find(i => i.id === editingId)?.paid_at || new Date().toISOString())
-            : (amountPaid > 0 ? (invoices?.find(i => i.id === editingId)?.paid_at || null) : null),
-          paid_date: form.payment_status === "paid" ? editPaidDate : (form.payment_status === "pending" ? null : undefined),
-          notes: form.notes || null,
-        });
-
-        // Insert payment record when payment amount changes
         const existingInvoice = invoices?.find(i => i.id === editingId);
         const previousAmountPaid = existingInvoice?.amount_paid || 0;
-        if (amountPaid > previousAmountPaid) {
-          const paymentDelta = amountPaid - previousAmountPaid;
-          const paymentDate = form.payment_status === "paid" && editPaidDate
-            ? editPaidDate
-            : form.payment_status === "partial" && editPartialPaidDate
-              ? editPartialPaidDate
-              : new Date().toISOString().split("T")[0];
+
+        if (form.payment_status === "partial") {
+          // New partial payment flow: add newPartialPayment to existing amount
+          if (newPartialPayment <= 0) {
+            toast.error("Please enter a new payment amount greater than 0");
+            return;
+          }
+          const newTotalPaid = previousAmountPaid + newPartialPayment;
+          if (newTotalPaid > total) {
+            toast.error("New payment amount exceeds the open balance");
+            return;
+          }
+          if (!editPartialPaidDate) {
+            toast.error("Please select a payment date");
+            return;
+          }
+
+          const finalStatus = newTotalPaid >= total ? "paid" : "partial";
+
+          await updateInvoice.mutateAsync({
+            id: editingId,
+            subtotal: ratesIncludeTax ? Math.max(0, form.subtotal - (form.tax_amount || 0)) : form.subtotal,
+            tax_amount: form.tax_amount || null,
+            discount_amount: form.discount_amount || null,
+            total_amount: total,
+            payment_status: finalStatus,
+            amount_paid: newTotalPaid,
+            payment_method: form.payment_method || null,
+            paid_at: finalStatus === "paid" ? new Date().toISOString() : (existingInvoice?.paid_at || null),
+            paid_date: finalStatus === "paid" ? editPartialPaidDate : undefined,
+            notes: form.notes || null,
+          });
+
           await createPaymentRecord.mutateAsync({
             invoice_id: editingId,
-            amount: paymentDelta,
-            payment_date: paymentDate,
+            amount: newPartialPayment,
+            payment_date: editPartialPaidDate,
             payment_method: form.payment_method || null,
           });
+        } else {
+          // Existing flow for paid/pending/overdue/refunded
+          const amountPaid = form.payment_status === "paid" ? total : form.payment_status === "pending" ? 0 : form.amount_paid;
+
+          if (form.payment_status === "paid" && !editPaidDate) {
+            toast.error("Please select a paid date");
+            return;
+          }
+
+          const normalizedSubtotal = ratesIncludeTax
+            ? Math.max(0, form.subtotal - (form.tax_amount || 0))
+            : form.subtotal;
+
+          await updateInvoice.mutateAsync({
+            id: editingId,
+            subtotal: normalizedSubtotal,
+            tax_amount: form.tax_amount || null,
+            discount_amount: form.discount_amount || null,
+            total_amount: total,
+            payment_status: form.payment_status,
+            amount_paid: amountPaid,
+            payment_method: form.payment_method || null,
+            paid_at: form.payment_status === "paid"
+              ? (existingInvoice?.paid_at || new Date().toISOString())
+              : (amountPaid > 0 ? (existingInvoice?.paid_at || null) : null),
+            paid_date: form.payment_status === "paid" ? editPaidDate : (form.payment_status === "pending" ? null : undefined),
+            notes: form.notes || null,
+          });
+
+          // Insert payment record when payment amount changes (for paid status)
+          if (amountPaid > previousAmountPaid) {
+            const paymentDelta = amountPaid - previousAmountPaid;
+            const paymentDate = form.payment_status === "paid" && editPaidDate
+              ? editPaidDate
+              : new Date().toISOString().split("T")[0];
+            await createPaymentRecord.mutateAsync({
+              invoice_id: editingId,
+              amount: paymentDelta,
+              payment_date: paymentDate,
+              payment_method: form.payment_method || null,
+            });
+          }
         }
 
         toast.success("Invoice updated");
@@ -517,6 +547,7 @@ const Invoices = () => {
     setShowEditPaidDatePicker(false);
     setEditPartialPaidDate(new Date().toISOString().split("T")[0]);
     setShowEditPartialPaidDatePicker(false);
+    setNewPartialPayment(0);
     setLineItems([{ id: crypto.randomUUID(), description: "", amount: 0 }]);
     setForm({
       reservation_id: "",
@@ -539,6 +570,7 @@ const Invoices = () => {
     setWizardStep(2);
     setEditPaidDate(invoice.paid_date || null);
     setShowEditPaidDatePicker(false);
+    setNewPartialPayment(0);
 
     // In tax-inclusive mode, edit subtotal input represents tax-included amount.
     const displaySubtotal = ratesIncludeTax
@@ -1055,6 +1087,10 @@ const Invoices = () => {
                     setShowEditPaidDatePicker(false);
                   } else {
                     setForm({ ...form, payment_status: status });
+                    if (status === "partial") {
+                      setNewPartialPayment(0);
+                      setEditPartialPaidDate(new Date().toISOString().split("T")[0]);
+                    }
                     if (status !== "refunded") {
                       setEditPaidDate(null);
                       setShowEditPaidDatePicker(false);
@@ -1074,32 +1110,60 @@ const Invoices = () => {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label>Amount Paid</Label>
-              <Input
-                type="number"
-                value={form.amount_paid}
-                min={0}
-                max={calculateTotal()}
-                onChange={(e) => {
-                  const val = Math.min(parseFloat(e.target.value) || 0, calculateTotal());
-                  const total = calculateTotal();
-                  const newStatus = val >= total ? "paid" : val > 0 ? "partial" : "pending";
-                  setForm({ ...form, amount_paid: val, payment_status: newStatus });
-                  if (newStatus === "paid" && !editPaidDate) setShowEditPaidDatePicker(true);
-                  if (newStatus !== "paid") { setEditPaidDate(null); setShowEditPaidDatePicker(false); }
-                }}
-                disabled={form.payment_status === "paid"}
-              />
-              {editingId && (
-                <p className="text-xs text-muted-foreground">
-                  Open balance: {formatCurrency(Math.max(0, calculateTotal() - (form.amount_paid || 0)))}
-                </p>
-              )}
-              {form.payment_status === "partial" && form.amount_paid <= 0 && (
-                <p className="text-xs text-destructive">Amount paid must be greater than 0</p>
-              )}
-            </div>
+            {form.payment_status === "partial" && editingId ? (
+              <>
+                <div className="space-y-2">
+                  <Label className="text-muted-foreground">Already paid</Label>
+                  <Input
+                    type="text"
+                    value={formatCurrency(form.amount_paid || 0)}
+                    disabled
+                    className="bg-muted text-muted-foreground"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>New Payment Amount</Label>
+                  <Input
+                    type="number"
+                    value={newPartialPayment || ""}
+                    min={0}
+                    max={Math.max(0, calculateTotal() - (form.amount_paid || 0))}
+                    placeholder="Enter new payment amount"
+                    onChange={(e) => {
+                      const val = Math.min(
+                        parseFloat(e.target.value) || 0,
+                        Math.max(0, calculateTotal() - (form.amount_paid || 0))
+                      );
+                      setNewPartialPayment(val);
+                    }}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="space-y-2">
+                <Label>Amount Paid</Label>
+                <Input
+                  type="number"
+                  value={form.amount_paid}
+                  min={0}
+                  max={calculateTotal()}
+                  onChange={(e) => {
+                    const val = Math.min(parseFloat(e.target.value) || 0, calculateTotal());
+                    const total = calculateTotal();
+                    const newStatus = val >= total ? "paid" : val > 0 ? "partial" : "pending";
+                    setForm({ ...form, amount_paid: val, payment_status: newStatus });
+                    if (newStatus === "paid" && !editPaidDate) setShowEditPaidDatePicker(true);
+                    if (newStatus !== "paid") { setEditPaidDate(null); setShowEditPaidDatePicker(false); }
+                  }}
+                  disabled={form.payment_status === "paid"}
+                />
+                {editingId && (
+                  <p className="text-xs text-muted-foreground">
+                    Open balance: {formatCurrency(Math.max(0, calculateTotal() - (form.amount_paid || 0)))}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label>Payment Method</Label>
@@ -1122,8 +1186,36 @@ const Invoices = () => {
             </div>
           </div>
 
-          {/* Partial Payment Date Picker — shown when status is "partial" and amount > 0 */}
-          {form.payment_status === "partial" && form.amount_paid > 0 && (
+          {/* Partial Payment Running Total */}
+          {form.payment_status === "partial" && editingId && newPartialPayment > 0 && (
+            <div className="space-y-2 rounded-lg border p-3 bg-muted/30">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Already paid:</span>
+                <span>{formatCurrency(form.amount_paid || 0)}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">New payment:</span>
+                <span>{formatCurrency(newPartialPayment)}</span>
+              </div>
+              <Separator />
+              <div className="flex justify-between text-sm font-medium">
+                <span>New total paid:</span>
+                <span>{formatCurrency((form.amount_paid || 0) + newPartialPayment)}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Open balance:</span>
+                <span>{formatCurrency(Math.max(0, calculateTotal() - (form.amount_paid || 0) - newPartialPayment))}</span>
+              </div>
+              {(form.amount_paid || 0) + newPartialPayment >= calculateTotal() && (
+                <p className="text-xs text-primary font-medium mt-1">
+                  ✓ This payment will mark the invoice as fully paid.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Partial Payment Date Picker — shown when status is "partial" and new payment > 0 */}
+          {form.payment_status === "partial" && newPartialPayment > 0 && (
             <div className="space-y-3 rounded-lg border p-3 bg-muted/50">
               <Label className="text-sm font-medium">When was this payment received?</Label>
               <div className="flex flex-wrap gap-2">
@@ -1367,8 +1459,8 @@ const Invoices = () => {
             disabled={
               updateInvoice.isPending || 
               (form.payment_status === "paid" && !editPaidDate) ||
-              (form.payment_status === "partial" && form.amount_paid <= 0) ||
-              (form.payment_status === "partial" && form.amount_paid > 0 && !editPartialPaidDate)
+              (form.payment_status === "partial" && editingId && newPartialPayment <= 0) ||
+              (form.payment_status === "partial" && editingId && newPartialPayment > 0 && !editPartialPaidDate)
             }
           >
             Update Invoice
