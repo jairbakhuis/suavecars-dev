@@ -56,10 +56,7 @@ export function PriceSummary({
   // Tax-inclusive display mode
   const showInclusiveBreakdown = ratesIncludeTax && taxRate > 0;
 
-  // For inclusive mode, extract tax from each line item for display
-  const getExTax = (amount: number) => showInclusiveBreakdown ? extractTaxFromInclusive(amount, taxRate).exTax : amount;
-
-  // Calculate aggregate tax from total (not per-line) to avoid rounding issues
+  // Extract tax from the final discounted total only — never per line item
   const inclusiveTaxInfo = showInclusiveBreakdown ? extractTaxFromInclusive(total, taxRate) : null;
 
   return (
@@ -71,33 +68,33 @@ export function PriceSummary({
           <span className="text-muted-foreground">
             {days} {days === 1 ? t("common.day") : t("common.days")} × {format(dailyRate)}/day
           </span>
-          <span>{format(getExTax(fullRateTotal))}</span>
+          <span>{format(fullRateTotal)}</span>
         </div>
 
         {tieredDiscountAmount > 0 && (
           <div className="flex justify-between text-green-600 dark:text-green-400">
             <span>{rateResult.tierLabel}</span>
-            <span>-{format(getExTax(tieredDiscountAmount))}</span>
+            <span>-{format(tieredDiscountAmount)}</span>
           </div>
         )}
 
         {extras.map((extra, index) => (
           <div key={index} className="flex justify-between">
             <span className="text-muted-foreground">{extra.name}</span>
-            <span>{format(getExTax(extra.price))}</span>
+            <span>{format(extra.price)}</span>
           </div>
         ))}
 
         {pickupFee > 0 && (
           <div className="flex justify-between">
             <span className="text-muted-foreground">{t("booking.priceSummary.pickupFee")}</span>
-            <span>{format(getExTax(pickupFee))}</span>
+            <span>{format(pickupFee)}</span>
           </div>
         )}
         {dropoffFee > 0 && (
           <div className="flex justify-between">
             <span className="text-muted-foreground">{t("booking.priceSummary.dropoffFee")}</span>
-            <span>{format(getExTax(dropoffFee))}</span>
+            <span>{format(dropoffFee)}</span>
           </div>
         )}
       </div>
@@ -108,7 +105,7 @@ export function PriceSummary({
             <span className="flex items-center gap-1">
               🎉 {freeDaysApplied ? `${freeDaysApplied} Free Day${freeDaysApplied !== 1 ? "s" : ""} Applied` : (couponLabel || "Coupon Discount")}
             </span>
-            <span>-{format(showInclusiveBreakdown ? getExTax(couponDiscount) : couponDiscount)}</span>
+            <span>-{format(couponDiscount)}</span>
           </div>
         </div>
       )}
