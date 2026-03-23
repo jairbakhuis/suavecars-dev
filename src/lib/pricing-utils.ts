@@ -88,8 +88,10 @@ export function calculateRentalRate(
 
   const rateRounded = Math.round(applicableRate * 100) / 100;
   const total = Math.round(rateRounded * days * 100) / 100;
+  const fullRateTotal = Math.round(dayRate * days * 100) / 100;
+  const tieredDiscountAmount = Math.round((fullRateTotal - total) * 100) / 100;
 
-  return { applicableRate: rateRounded, total, tierLabel, days, discountPct };
+  return { applicableRate: rateRounded, total, fullRateTotal, tieredDiscountAmount, tierLabel, days, discountPct };
 }
 
 // Legacy compatibility: TieredRates maps to DiscountRates
