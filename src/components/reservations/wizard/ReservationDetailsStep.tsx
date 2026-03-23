@@ -39,7 +39,7 @@ import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2, ChevronLeft, 
 import { calculateAge, validateMinimumAge } from "@/lib/age-utils";
 import { countries } from "@/lib/countries";
 import { format, addDays, addMonths, isSameDay } from "date-fns";
-import { calculateRentalDays } from "@/lib/pricing-utils";
+import { calculateRentalDays, calculateTieredPricing } from "@/lib/pricing-utils";
 import { combineDateAndTime } from "@/lib/date-time-utils";
 import { getBufferedEndTime } from "@/lib/buffer-utils";
 import { cn } from "@/lib/utils";
