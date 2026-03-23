@@ -1342,46 +1342,32 @@ const Invoices = () => {
           </div>
           {(() => {
             const showInclBreakdown = ratesIncludeTax && taxRate > 0;
-            const displaySubtotal = ratesIncludeTax
-              ? form.subtotal - (form.tax_amount || 0)
-              : form.subtotal;
-            const displayTax = form.tax_amount || 0;
 
-            // Build line items from reservation extras and fees
+            // Build line items at GROSS (tax-inclusive) amounts — never divide by tax rate
             const lineItems: { label: string; amount: number }[] = [];
             let extrasTotal = 0;
             (editReservationExtras || []).forEach((re: any) => {
               const name = re.rental_extras?.name || "Extra";
-              let itemTotal = re.total_price || 0;
-              if (showInclBreakdown && itemTotal > 0) {
-                itemTotal = Math.round((itemTotal / (1 + taxRate / 100)) * 100) / 100;
-              }
+              const itemTotal = re.total_price || 0;
               extrasTotal += itemTotal;
               lineItems.push({ label: name, amount: itemTotal });
             });
 
-            // Pickup/dropoff fees
+            // Pickup/dropoff fees (gross amounts)
             const editRes = reservations.find(r => r.id === form.reservation_id);
             const pickupFee = editRes?.pickup_location?.pickup_fee || 0;
             const dropoffFee = editRes?.return_location?.dropoff_fee || 0;
             let feesTotal = 0;
             if (pickupFee > 0) {
-              let fee = pickupFee;
-              if (showInclBreakdown) fee = Math.round((fee / (1 + taxRate / 100)) * 100) / 100;
-              feesTotal += fee;
-              lineItems.push({ label: `Pickup fee${editRes?.pickup_location?.name ? ` (${editRes.pickup_location.name})` : ""}`, amount: fee });
+              feesTotal += pickupFee;
+              lineItems.push({ label: `Pickup fee${editRes?.pickup_location?.name ? ` (${editRes.pickup_location.name})` : ""}`, amount: pickupFee });
             }
             if (dropoffFee > 0) {
-              let fee = dropoffFee;
-              if (showInclBreakdown) fee = Math.round((fee / (1 + taxRate / 100)) * 100) / 100;
-              feesTotal += fee;
-              lineItems.push({ label: `Drop-off fee${editRes?.return_location?.name ? ` (${editRes.return_location.name})` : ""}`, amount: fee });
+              feesTotal += dropoffFee;
+              lineItems.push({ label: `Drop-off fee${editRes?.return_location?.name ? ` (${editRes.return_location.name})` : ""}`, amount: dropoffFee });
             }
 
-            const rentalAmount = Math.max(0, displaySubtotal - extrasTotal - feesTotal);
-            const hasLineItems = lineItems.length > 0;
-
-            // Calculate tiered discount for display
+            // Calculate tiered discount for display (gross amounts)
             const editCarModel = editRes?.vehicles?.car_models;
             const editGracePeriod = parseFloat(businessSettings.find(s => s.key === "grace_period_hours")?.value || "0");
             const editRentalDays = editRes ? calculateRentalDays(new Date(editRes.start_date), new Date(editRes.end_date), editGracePeriod) : 0;
@@ -1391,24 +1377,31 @@ const Invoices = () => {
               monthlyDiscountPct: editCarModel.monthly_discount_percentage,
             }) : null;
             const tieredDiscAmt = editTiered ? roundCurrency(editTiered.tieredDiscountAmount) : 0;
-            let displayTieredDisc = tieredDiscAmt;
-            if (showInclBreakdown && displayTieredDisc > 0) {
-              displayTieredDisc = roundCurrency(displayTieredDisc / (1 + taxRate / 100));
-            }
-            const displayRentalFull = tieredDiscAmt > 0 ? rentalAmount + displayTieredDisc : rentalAmount;
+            const fullRateRental = editTiered ? roundCurrency(editTiered.fullRateTotal) : 0;
+            const rentalAfterDisc = editTiered ? roundCurrency(editTiered.rentalTotal) : 0;
+            const displayRentalAmount = tieredDiscAmt > 0 ? fullRateRental : rentalAfterDisc;
+
+            // Gross total and tax extraction from the final total
+            const grossTotal = form.total_amount || 0;
+            const inclusiveTaxInfo = showInclBreakdown ? extractTaxFromInclusive(grossTotal, taxRate) : null;
+            const displayTax = showInclBreakdown ? (inclusiveTaxInfo?.tax ?? 0) : (form.tax_amount || 0);
+
+            const hasLineItems = lineItems.length > 0 || displayRentalAmount > 0;
 
             return (
               <div className="rounded-lg bg-muted p-4 space-y-2 text-sm">
                 {hasLineItems && (
                   <>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Vehicle rental</span>
-                      <span>{formatCurrency(displayRentalFull)}</span>
-                    </div>
-                    {displayTieredDisc > 0 && editTiered && (
+                    {displayRentalAmount > 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Vehicle rental</span>
+                        <span>{formatCurrency(displayRentalAmount)}</span>
+                      </div>
+                    )}
+                    {tieredDiscAmt > 0 && editTiered && (
                       <div className="flex justify-between text-green-600">
                         <span>{editTiered.tierLabel}</span>
-                        <span>-{formatCurrency(displayTieredDisc)}</span>
+                        <span>-{formatCurrency(tieredDiscAmt)}</span>
                       </div>
                     )}
                     {lineItems.map((item, idx) => (
@@ -1426,17 +1419,31 @@ const Invoices = () => {
                     <Separator className="my-1" />
                   </>
                 )}
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">
-                    {showInclBreakdown ? "Subtotal (excl. tax)" : "Subtotal"}
-                  </span>
-                  <span>{formatCurrency(displaySubtotal - form.discount_amount)}</span>
-                </div>
-                {(showInclBreakdown || displayTax > 0) && (
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Tax{taxRate > 0 ? ` (${taxRate}%)` : ""}</span>
-                    <span>{formatCurrency(displayTax)}</span>
-                  </div>
+
+                {showInclBreakdown ? (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Subtotal (excl. tax)</span>
+                      <span>{formatCurrency(inclusiveTaxInfo?.exTax ?? 0)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                      <span>{formatCurrency(displayTax)}</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Subtotal</span>
+                      <span>{formatCurrency(form.subtotal - form.discount_amount)}</span>
+                    </div>
+                    {displayTax > 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Tax{taxRate > 0 ? ` (${taxRate}%)` : ""}</span>
+                        <span>{formatCurrency(displayTax)}</span>
+                      </div>
+                    )}
+                  </>
                 )}
                 {!hasLineItems && form.discount_amount > 0 && (
                   <div className="flex justify-between text-green-600">
