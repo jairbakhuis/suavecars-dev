@@ -396,6 +396,20 @@ export function InvoiceDetailsDialog({
       }
 
       await updateInvoice.mutateAsync(updatePayload);
+
+      // Insert payment record when marking as paid via edit form
+      if (paymentStatus === "paid" && invoice.payment_status !== "paid") {
+        const paidDateStr = editingPaidDate
+          ? editingPaidDate.toISOString().split("T")[0]
+          : new Date().toISOString().split("T")[0];
+        await createPaymentRecord.mutateAsync({
+          invoice_id: invoice.id,
+          amount: effectiveTotal - amountPaid,
+          payment_date: paidDateStr,
+          payment_method: paymentMethod || null,
+        });
+      }
+
       toast.success("Invoice updated successfully");
       setIsEditing(false);
       setPaidDatePickerOpen(false);
