@@ -990,7 +990,7 @@ async function handleGetVehiclesWidget(supabase: any, tenantId: string, body: an
 
   let query = supabase
     .from("car_models")
-    .select("id, brand, model, category, daily_rate, weekly_rate, monthly_rate, seats, transmission, fuel_type, features, image_url, deposit_amount, year")
+    .select("id, brand, model, category, daily_rate, weekly_discount_percentage, monthly_discount_percentage, seats, transmission, fuel_type, features, image_url, deposit_amount, year")
     .eq("tenant_id", tenantId);
 
   if (category) query = query.eq("category", category);
