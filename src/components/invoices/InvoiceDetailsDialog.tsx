@@ -1633,37 +1633,30 @@ export function InvoiceDetailsDialog({
                 {(() => {
                     const showInclBreakdown = ratesIncludeTax && taxRate > 0;
 
-                    // Build line items: rental base + extras + pickup/dropoff fees
+                    // Build line items at GROSS (tax-inclusive) amounts — never divide by tax rate
                     const lineItems: { label: string; amount: number }[] = [];
 
-                    // Calculate extras total
+                    // Calculate extras total (gross amounts)
                     let extrasTotal = 0;
                     reservationExtras.forEach((re: any) => {
                       const name = re.rental_extras?.name || "Extra";
-                      let itemTotal = re.total_price || 0;
-                      if (showInclBreakdown && itemTotal > 0) {
-                        itemTotal = Math.round((itemTotal / (1 + taxRate / 100)) * 100) / 100;
-                      }
+                      const itemTotal = re.total_price || 0;
                       extrasTotal += itemTotal;
                       lineItems.push({ label: name, amount: itemTotal });
                     });
 
-                    // Pickup/dropoff fees
+                    // Pickup/dropoff fees (gross amounts)
                     let feesTotal = 0;
                     if (invoicePickupFee > 0) {
-                      let fee = invoicePickupFee;
-                      if (showInclBreakdown) fee = Math.round((fee / (1 + taxRate / 100)) * 100) / 100;
-                      feesTotal += fee;
-                      lineItems.push({ label: `Pickup fee${invoicePickupLocName ? ` (${invoicePickupLocName})` : ""}`, amount: fee });
+                      feesTotal += invoicePickupFee;
+                      lineItems.push({ label: `Pickup fee${invoicePickupLocName ? ` (${invoicePickupLocName})` : ""}`, amount: invoicePickupFee });
                     }
                     if (invoiceDropoffFee > 0) {
-                      let fee = invoiceDropoffFee;
-                      if (showInclBreakdown) fee = Math.round((fee / (1 + taxRate / 100)) * 100) / 100;
-                      feesTotal += fee;
-                      lineItems.push({ label: `Drop-off fee${invoiceDropoffLocName ? ` (${invoiceDropoffLocName})` : ""}`, amount: fee });
+                      feesTotal += invoiceDropoffFee;
+                      lineItems.push({ label: `Drop-off fee${invoiceDropoffLocName ? ` (${invoiceDropoffLocName})` : ""}`, amount: invoiceDropoffFee });
                     }
 
-                    // Vehicle rental computed from actual rates
+                    // Vehicle rental computed from actual rates (gross amounts)
                     const gracePeriodHours = parseFloat(getSetting("grace_period_hours") || "0");
                     const invoiceRentalDays = reservation
                       ? calculateRentalDays(new Date(reservation.start_date), new Date(reservation.end_date), gracePeriodHours)
@@ -1679,16 +1672,20 @@ export function InvoiceDetailsDialog({
                     });
                     const fullRateRental = roundCurrency(tieredBreakdown.fullRateTotal);
                     const tieredDiscAmt = roundCurrency(tieredBreakdown.tieredDiscountAmount);
-                    let rentalAmount = tieredDiscAmt > 0 ? fullRateRental : roundCurrency(tieredBreakdown.rentalTotal);
-                    if (showInclBreakdown && rentalAmount > 0) {
-                      rentalAmount = roundCurrency(rentalAmount / (1 + taxRate / 100));
-                    }
+                    const rentalAmount = tieredDiscAmt > 0 ? fullRateRental : roundCurrency(tieredBreakdown.rentalTotal);
 
-                    // Subtotal = sum of all line items
-                    const computedSubtotal = roundCurrency(rentalAmount + extrasTotal + feesTotal);
-                    const discountAmount = (amountBreakdown?.discountAmount ?? 0) + (showInclBreakdown && tieredDiscAmt > 0 ? roundCurrency(tieredDiscAmt / (1 + taxRate / 100)) : tieredDiscAmt);
-                    const displayTax = amountBreakdown?.taxAmount ?? 0;
+                    // All amounts are gross (tax-inclusive). Compute totals at gross level.
+                    const grossSubtotal = roundCurrency(rentalAmount + extrasTotal + feesTotal);
+                    const grossDiscount = roundCurrency((amountBreakdown?.discountAmount ?? 0) + tieredDiscAmt);
+                    const grossAfterDiscount = roundCurrency(Math.max(0, grossSubtotal - grossDiscount));
                     const displayTotal = amountBreakdown?.total ?? roundCurrency(invoice.total_amount ?? 0);
+
+                    // For tax-inclusive: extract tax from the final total, not per line item
+                    const inclusiveTaxInfo = showInclBreakdown ? extractTaxFromInclusive(displayTotal, taxRate) : null;
+                    const displayTax = showInclBreakdown
+                      ? (inclusiveTaxInfo?.tax ?? 0)
+                      : (amountBreakdown?.taxAmount ?? 0);
+
                     const rentalLabel = reservation
                       ? `Vehicle rental (${invoiceRentalDays} day${invoiceRentalDays !== 1 ? "s" : ""} × ${formatCurrency(dailyRate)}/day)`
                       : "Vehicle rental";
@@ -1702,7 +1699,7 @@ export function InvoiceDetailsDialog({
                         {tieredDiscAmt > 0 && (
                           <div className="flex justify-between text-green-600">
                             <span>{tieredBreakdown.tierLabel}</span>
-                            <span>-{formatCurrency(showInclBreakdown ? roundCurrency(tieredDiscAmt / (1 + taxRate / 100)) : tieredDiscAmt)}</span>
+                            <span>-{formatCurrency(tieredDiscAmt)}</span>
                           </div>
                         )}
                         {lineItems.map((item, idx) => (
@@ -1712,24 +1709,45 @@ export function InvoiceDetailsDialog({
                           </div>
                         ))}
                         <Separator />
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">
-                            {showInclBreakdown ? "Subtotal (excl. tax)" : "Subtotal"}
-                          </span>
-                          <span>{formatCurrency(computedSubtotal)}</span>
-                        </div>
-                        {discountAmount > 0 && (
-                          <div className="flex justify-between text-green-600">
-                            <span>Discount</span>
-                            <span>-{formatCurrency(discountAmount)}</span>
-                          </div>
+
+                        {showInclBreakdown ? (
+                          <>
+                            <div className="flex justify-between">
+                              <span className="text-muted-foreground">Subtotal (excl. tax)</span>
+                              <span>{formatCurrency(inclusiveTaxInfo?.exTax ?? 0)}</span>
+                            </div>
+                            {grossDiscount > 0 && (
+                              <div className="flex justify-between text-green-600">
+                                <span>Discount</span>
+                                <span>-{formatCurrency(amountBreakdown?.discountAmount ?? 0)}</span>
+                              </div>
+                            )}
+                            <div className="flex justify-between">
+                              <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                              <span>{formatCurrency(displayTax)}</span>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="flex justify-between">
+                              <span className="text-muted-foreground">Subtotal</span>
+                              <span>{formatCurrency(grossSubtotal)}</span>
+                            </div>
+                            {grossDiscount > 0 && (
+                              <div className="flex justify-between text-green-600">
+                                <span>Discount</span>
+                                <span>-{formatCurrency(grossDiscount)}</span>
+                              </div>
+                            )}
+                            {displayTax > 0 && (
+                              <div className="flex justify-between">
+                                <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                                <span>{formatCurrency(displayTax)}</span>
+                              </div>
+                            )}
+                          </>
                         )}
-                        {(showInclBreakdown || displayTax > 0) && (
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                            <span>{formatCurrency(displayTax)}</span>
-                          </div>
-                        )}
+
                         {taxRate > 0 && invoice.subtotal > 0 && !showInclBreakdown && canRecordPayments && !readOnly && (
                           <Button
                             variant="outline"

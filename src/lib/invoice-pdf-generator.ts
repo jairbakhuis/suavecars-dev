@@ -479,10 +479,10 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   const totalsLabelX = col3X - 10;
 
   if (showInclusiveBreakdown) {
-    // Inclusive mode: Subtotal (excl. tax), Tax (X%), Total (incl. tax)
+    // Inclusive mode: extract tax from the final total, not per line item
     const fallbackInclusive = extractTaxFromInclusive(invoice.total_amount, taxRate);
-    const subtotalExTax = invoice.subtotal > 0 ? invoice.subtotal : fallbackInclusive.exTax;
-    const taxDisplay = (invoice.tax_amount || 0) > 0 ? (invoice.tax_amount || 0) : fallbackInclusive.tax;
+    const subtotalExTax = fallbackInclusive.exTax;
+    const taxDisplay = fallbackInclusive.tax;
 
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
