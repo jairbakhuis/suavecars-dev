@@ -76,7 +76,17 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
   const model = getVehicleModel(state.vehicle_id);
   const dailyRate = model?.daily_rate || 0;
   const { pickupFee, dropoffFee } = getLocationFees();
-  const rentalCost = rentalDays * dailyRate;
+  
+  const tiered = calculateTieredPricing(rentalDays, {
+    dailyRate,
+    weeklyDiscountPct: model?.weekly_discount_percentage,
+    monthlyDiscountPct: model?.monthly_discount_percentage,
+  });
+  const fullRateRentalCost = tiered.fullRateTotal;
+  const rentalCost = tiered.rentalTotal;
+  const tieredDiscountAmount = tiered.tieredDiscountAmount;
+  const tieredDiscountLabel = tiered.tierLabel;
+  const tieredDiscountPct = tiered.discountPct;
   const deliveryFees = pickupFee + dropoffFee;
 
   const extrasTotal = state.selectedExtras.reduce((sum, extra) => sum + extra.total_price, 0);
