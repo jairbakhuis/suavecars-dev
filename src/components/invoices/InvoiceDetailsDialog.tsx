@@ -511,7 +511,7 @@ export function InvoiceDetailsDialog({
       });
 
       // Insert payment record for full amount
-      await createPaymentRecord.mutateAsync({
+      const pr = await createPaymentRecord.mutateAsync({
         invoice_id: invoice.id,
         amount: remainingBalance,
         payment_date: todayStr,
@@ -520,9 +520,10 @@ export function InvoiceDetailsDialog({
 
       toast.success("Full payment recorded");
 
-      if (invoice.zoho_invoice_id) {
-        toast.info("Syncing payment update to Zoho...");
-        syncToZoho.mutateAsync(invoice.id).catch(() => {});
+      // Sync individual payment record to Zoho
+      if (invoice.zoho_invoice_id && pr?.id) {
+        toast.info("Syncing payment to Zoho...");
+        syncPaymentRecord.mutateAsync({ invoiceId: invoice.id, paymentRecordId: pr.id }).catch(() => {});
       }
     } catch (error) {
       toast.error("Failed to record payment");
