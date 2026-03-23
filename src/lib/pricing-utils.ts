@@ -1,10 +1,8 @@
 /**
- * Tiered Rental Pricing Utility
+ * Rental Pricing Utility
  * 
- * Calculates rental cost using monthly (30 days), weekly (7 days), and daily rates.
- * Falls back to daily rate if weekly/monthly rates are not set.
- * 
- * Example: 38 days = 1 month (30d) + 1 week (7d) + 1 day
+ * Calculates rental cost using daily rate with optional discount percentages
+ * for weekly (7+ days) and monthly (30+ days) rentals.
  */
 
 /**
@@ -38,11 +36,60 @@ export function calculateRentalDays(
   return Math.max(1, fullDays);
 }
 
-export interface TieredRates {
+export interface DiscountRates {
   dailyRate: number;
-  weeklyRate?: number | null;
-  monthlyRate?: number | null;
+  weeklyDiscountPct?: number | null;
+  monthlyDiscountPct?: number | null;
 }
+
+export interface RentalRateResult {
+  /** The effective daily rate after discount */
+  applicableRate: number;
+  /** Total rental cost */
+  total: number;
+  /** Human-readable tier label */
+  tierLabel: string;
+  /** Number of rental days */
+  days: number;
+  /** Discount percentage applied (0 if none) */
+  discountPct: number;
+}
+
+/**
+ * Calculate rental rate based on daily rate and optional discount percentages.
+ * 
+ * - 30+ days: monthly discount applies (if set)
+ * - 7-29 days: weekly discount applies (if set)
+ * - Otherwise: daily rate with no discount
+ */
+export function calculateRentalRate(
+  dayRate: number,
+  days: number,
+  weeklyDiscountPct?: number | null,
+  monthlyDiscountPct?: number | null,
+): RentalRateResult {
+  let applicableRate = dayRate;
+  let tierLabel = "Daily rate";
+  let discountPct = 0;
+
+  if (days >= 30 && monthlyDiscountPct && monthlyDiscountPct > 0) {
+    applicableRate = dayRate * (1 - monthlyDiscountPct / 100);
+    tierLabel = `Monthly rate (${monthlyDiscountPct}% off)`;
+    discountPct = monthlyDiscountPct;
+  } else if (days >= 7 && weeklyDiscountPct && weeklyDiscountPct > 0) {
+    applicableRate = dayRate * (1 - weeklyDiscountPct / 100);
+    tierLabel = `Weekly rate (${weeklyDiscountPct}% off)`;
+    discountPct = weeklyDiscountPct;
+  }
+
+  const rateRounded = Math.round(applicableRate * 100) / 100;
+  const total = Math.round(rateRounded * days * 100) / 100;
+
+  return { applicableRate: rateRounded, total, tierLabel, days, discountPct };
+}
+
+// Legacy compatibility: TieredRates maps to DiscountRates
+export type TieredRates = DiscountRates;
 
 export interface TieredPricingBreakdown {
   months: number;
@@ -52,8 +99,50 @@ export interface TieredPricingBreakdown {
   weeklyTotal: number;
   dailyTotal: number;
   rentalTotal: number;
-  /** Effective daily average for display purposes */
   effectiveDailyRate: number;
+  /** Tier label for display */
+  tierLabel: string;
+  /** Discount percentage applied */
+  discountPct: number;
+}
+
+/**
+ * Calculate tiered pricing using discount percentages.
+ * Now uses a flat discount model instead of per-period splitting.
+ */
+export function calculateTieredPricing(
+  totalDays: number,
+  rates: DiscountRates
+): TieredPricingBreakdown {
+  const result = calculateRentalRate(
+    rates.dailyRate,
+    totalDays,
+    rates.weeklyDiscountPct,
+    rates.monthlyDiscountPct
+  );
+
+  return {
+    months: 0,
+    weeks: 0,
+    days: totalDays,
+    monthlyTotal: 0,
+    weeklyTotal: 0,
+    dailyTotal: result.total,
+    rentalTotal: result.total,
+    effectiveDailyRate: result.applicableRate,
+    tierLabel: result.tierLabel,
+    discountPct: result.discountPct,
+  };
+}
+
+/**
+ * Build a human-readable description of the pricing.
+ */
+export function formatTieredBreakdown(breakdown: TieredPricingBreakdown): string {
+  if (breakdown.discountPct > 0) {
+    return `${breakdown.days} day${breakdown.days !== 1 ? "s" : ""} — ${breakdown.tierLabel}`;
+  }
+  return `${breakdown.days} day${breakdown.days !== 1 ? "s" : ""}`;
 }
 
 export interface SeasonRateInput {
@@ -78,81 +167,8 @@ export interface ReservationPricingBreakdown {
   total: number;
 }
 
-const MONTH_DAYS = 30;
-const WEEK_DAYS = 7;
-
 export function roundCurrency(value: number): number {
   return Math.round(value * 100) / 100;
-}
-
-/**
- * Calculate the tiered rental breakdown for a given number of days.
- * 
- * Logic:
- * - If monthlyRate is set and days >= 30, use monthly rate for full months
- * - If weeklyRate is set and remaining days >= 7, use weekly rate for full weeks
- * - Remaining days use daily rate
- * - If weekly/monthly rates are not set (0 or null), fall back to daily rate for those periods
- */
-export function calculateTieredPricing(
-  totalDays: number,
-  rates: TieredRates
-): TieredPricingBreakdown {
-  const { dailyRate, weeklyRate, monthlyRate } = rates;
-  
-  let remaining = totalDays;
-  let months = 0;
-  let weeks = 0;
-  let days = 0;
-
-  const effectiveMonthlyRate = monthlyRate && monthlyRate > 0 ? monthlyRate : null;
-  const effectiveWeeklyRate = weeklyRate && weeklyRate > 0 ? weeklyRate : null;
-
-  if (effectiveMonthlyRate && remaining >= MONTH_DAYS) {
-    months = Math.floor(remaining / MONTH_DAYS);
-    remaining = remaining % MONTH_DAYS;
-  }
-
-  if (effectiveWeeklyRate && remaining >= WEEK_DAYS) {
-    weeks = Math.floor(remaining / WEEK_DAYS);
-    remaining = remaining % WEEK_DAYS;
-  }
-
-  days = remaining;
-
-  const monthlyTotal = months * (effectiveMonthlyRate || dailyRate * MONTH_DAYS);
-  const weeklyTotal = weeks * (effectiveWeeklyRate || dailyRate * WEEK_DAYS);
-  const dailyTotal = days * dailyRate;
-  const rentalTotal = monthlyTotal + weeklyTotal + dailyTotal;
-
-  return {
-    months,
-    weeks,
-    days,
-    monthlyTotal,
-    weeklyTotal,
-    dailyTotal,
-    rentalTotal,
-    effectiveDailyRate: totalDays > 0 ? rentalTotal / totalDays : dailyRate,
-  };
-}
-
-/**
- * Build a human-readable description of the tiered pricing breakdown.
- * e.g. "1 month + 1 week + 3 days"
- */
-export function formatTieredBreakdown(breakdown: TieredPricingBreakdown): string {
-  const parts: string[] = [];
-  if (breakdown.months > 0) {
-    parts.push(`${breakdown.months} month${breakdown.months !== 1 ? "s" : ""}`);
-  }
-  if (breakdown.weeks > 0) {
-    parts.push(`${breakdown.weeks} week${breakdown.weeks !== 1 ? "s" : ""}`);
-  }
-  if (breakdown.days > 0) {
-    parts.push(`${breakdown.days} day${breakdown.days !== 1 ? "s" : ""}`);
-  }
-  return parts.join(" + ") || "0 days";
 }
 
 export function getSeasonMultiplierForDate(seasons: SeasonRateInput[], date: Date): number {
@@ -169,8 +185,8 @@ export function calculateReservationPricing({
   endDate,
   gracePeriodHours = 0,
   dailyRate,
-  weeklyRate,
-  monthlyRate,
+  weeklyDiscountPct,
+  monthlyDiscountPct,
   pickupFee = 0,
   dropoffFee = 0,
   extrasTotal = 0,
@@ -178,13 +194,16 @@ export function calculateReservationPricing({
   taxRate = 0,
   ratesIncludeTax = false,
   seasons = [],
+  // Legacy support
+  weeklyRate,
+  monthlyRate,
 }: {
   startDate: Date;
   endDate: Date;
   gracePeriodHours?: number;
   dailyRate: number;
-  weeklyRate?: number | null;
-  monthlyRate?: number | null;
+  weeklyDiscountPct?: number | null;
+  monthlyDiscountPct?: number | null;
   pickupFee?: number;
   dropoffFee?: number;
   extrasTotal?: number;
@@ -192,12 +211,16 @@ export function calculateReservationPricing({
   taxRate?: number;
   ratesIncludeTax?: boolean;
   seasons?: SeasonRateInput[];
+  /** @deprecated use weeklyDiscountPct */
+  weeklyRate?: number | null;
+  /** @deprecated use monthlyDiscountPct */
+  monthlyRate?: number | null;
 }): ReservationPricingBreakdown {
   const rentalDays = calculateRentalDays(startDate, endDate, gracePeriodHours);
   const tiered = calculateTieredPricing(rentalDays, {
     dailyRate,
-    weeklyRate,
-    monthlyRate,
+    weeklyDiscountPct,
+    monthlyDiscountPct,
   });
 
   let seasonalAdjustment = 0;
@@ -259,13 +282,6 @@ export interface InvoicePricingBreakdown {
 
 /**
  * Calculate tax amounts, supporting both exclusive and inclusive modes.
- *
- * Exclusive (default): subtotal is pre-tax, tax = subtotal × rate%, total = subtotal + tax
- * Inclusive: amount already includes tax, tax = amount × rate / (100 + rate), subtotal = amount - tax
- *
- * @param amount - The base amount (subtotal if exclusive, total if inclusive)
- * @param taxRate - Tax rate as a percentage (e.g. 21 for 21%)
- * @param inclusive - Whether the amount already includes tax
  */
 export function calculateTax(amount: number, taxRate: number, inclusive: boolean = false): TaxCalculation {
   if (taxRate <= 0) {
@@ -273,7 +289,6 @@ export function calculateTax(amount: number, taxRate: number, inclusive: boolean
   }
 
   if (inclusive) {
-    // amount IS the total (rates include tax)
     const taxAmount = amount * taxRate / (100 + taxRate);
     const subtotal = amount - taxAmount;
     return {
@@ -282,7 +297,6 @@ export function calculateTax(amount: number, taxRate: number, inclusive: boolean
       total: amount,
     };
   } else {
-    // amount IS the subtotal (rates exclude tax)
     const taxAmount = amount * (taxRate / 100);
     return {
       subtotal: amount,
@@ -294,8 +308,6 @@ export function calculateTax(amount: number, taxRate: number, inclusive: boolean
 
 /**
  * Normalize stored invoice/reservation pricing into a single consistent breakdown.
- * Prefers stored subtotal/tax fields and only falls back to reverse-deriving from total
- * for legacy records that predate the subtotal/tax separation.
  */
 export function buildInvoicePricingBreakdown({
   subtotalBeforeDiscount,
@@ -312,8 +324,6 @@ export function buildInvoicePricingBreakdown({
   taxRate?: number;
   ratesIncludeTax?: boolean;
 }): InvoicePricingBreakdown {
-  
-
   const safeDiscount = roundCurrency(Math.max(0, discountAmount || 0));
   const safeTotal = roundCurrency(Math.max(0, totalAmount || 0));
   const hasStoredSubtotal = subtotalBeforeDiscount !== undefined && subtotalBeforeDiscount !== null;
@@ -357,14 +367,7 @@ export function buildInvoicePricingBreakdown({
 }
 
 /**
- * Extract the tax component from a tax-inclusive amount using backwards calculation.
- * 
- * Formula: tax = total - (total / (1 + rate/100))
- * Guarantees: exTax + tax === total (no rounding drift)
- *
- * @param inclusiveAmount - The all-in price that already includes tax
- * @param taxRate - Tax rate as a percentage (e.g. 9 for 9%)
- * @returns { exTax, tax, total } where exTax + tax === total
+ * Extract the tax component from a tax-inclusive amount.
  */
 export function extractTaxFromInclusive(
   inclusiveAmount: number,
@@ -375,7 +378,6 @@ export function extractTaxFromInclusive(
   }
   const tax = inclusiveAmount - inclusiveAmount / (1 + taxRate / 100);
   const taxRounded = Math.round(tax * 100) / 100;
-  // Derive exTax from total - tax to guarantee sum equality
   const exTax = Math.round((inclusiveAmount - taxRounded) * 100) / 100;
   return { exTax, tax: taxRounded, total: inclusiveAmount };
 }

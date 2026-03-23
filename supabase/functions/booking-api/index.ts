@@ -271,7 +271,7 @@ async function handleGetVehicles(supabase: any, tenantId: string, body: any) {
 
   let query = supabase
     .from("car_models")
-    .select("id, brand, model, category, daily_rate, weekly_rate, monthly_rate, seats, transmission, fuel_type, features, image_url, deposit_amount, year")
+    .select("id, brand, model, category, daily_rate, weekly_discount_percentage, monthly_discount_percentage, seats, transmission, fuel_type, features, image_url, deposit_amount, year")
     .eq("tenant_id", tenantId);
 
   if (category) {
@@ -542,14 +542,14 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
   const carModel = vehicle.car_models;
   const days = Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)));
 
-  // Calculate daily rate with seasonal pricing
+  // Calculate daily rate with discount percentages
   let dailyRate = carModel.daily_rate || 0;
 
-  // Check for weekly/monthly rates
-  if (days >= 30 && carModel.monthly_rate) {
-    dailyRate = carModel.monthly_rate / 30;
-  } else if (days >= 7 && carModel.weekly_rate) {
-    dailyRate = carModel.weekly_rate / 7;
+  // Apply discount percentages for longer rentals
+  if (days >= 30 && carModel.monthly_discount_percentage && carModel.monthly_discount_percentage > 0) {
+    dailyRate = dailyRate * (1 - carModel.monthly_discount_percentage / 100);
+  } else if (days >= 7 && carModel.weekly_discount_percentage && carModel.weekly_discount_percentage > 0) {
+    dailyRate = dailyRate * (1 - carModel.weekly_discount_percentage / 100);
   }
 
   // Apply seasonal multiplier if applicable
@@ -990,7 +990,7 @@ async function handleGetVehiclesWidget(supabase: any, tenantId: string, body: an
 
   let query = supabase
     .from("car_models")
-    .select("id, brand, model, category, daily_rate, weekly_rate, monthly_rate, seats, transmission, fuel_type, features, image_url, deposit_amount, year")
+    .select("id, brand, model, category, daily_rate, weekly_discount_percentage, monthly_discount_percentage, seats, transmission, fuel_type, features, image_url, deposit_amount, year")
     .eq("tenant_id", tenantId);
 
   if (category) query = query.eq("category", category);

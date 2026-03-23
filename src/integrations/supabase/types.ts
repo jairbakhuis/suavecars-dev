@@ -170,12 +170,12 @@ export type Database = {
           id: string
           image_url: string | null
           model: string
-          monthly_rate: number | null
+          monthly_discount_percentage: number | null
           seats: number | null
           tenant_id: string | null
           transmission: string | null
           updated_at: string
-          weekly_rate: number | null
+          weekly_discount_percentage: number | null
           year: number | null
         }
         Insert: {
@@ -189,12 +189,12 @@ export type Database = {
           id?: string
           image_url?: string | null
           model: string
-          monthly_rate?: number | null
+          monthly_discount_percentage?: number | null
           seats?: number | null
           tenant_id?: string | null
           transmission?: string | null
           updated_at?: string
-          weekly_rate?: number | null
+          weekly_discount_percentage?: number | null
           year?: number | null
         }
         Update: {
@@ -208,12 +208,12 @@ export type Database = {
           id?: string
           image_url?: string | null
           model?: string
-          monthly_rate?: number | null
+          monthly_discount_percentage?: number | null
           seats?: number | null
           tenant_id?: string | null
           transmission?: string | null
           updated_at?: string
-          weekly_rate?: number | null
+          weekly_discount_percentage?: number | null
           year?: number | null
         }
         Relationships: [
@@ -2168,6 +2168,7 @@ export type Database = {
           subscription_status: Database["public"]["Enums"]["subscription_status"]
           trial_ends_at: string | null
           updated_at: string
+          vehicle_discount_migration_acknowledged: boolean
           zoho_access_token: string | null
           zoho_connected: boolean
           zoho_connected_at: string | null
@@ -2197,6 +2198,7 @@ export type Database = {
           subscription_status?: Database["public"]["Enums"]["subscription_status"]
           trial_ends_at?: string | null
           updated_at?: string
+          vehicle_discount_migration_acknowledged?: boolean
           zoho_access_token?: string | null
           zoho_connected?: boolean
           zoho_connected_at?: string | null
@@ -2226,6 +2228,7 @@ export type Database = {
           subscription_status?: Database["public"]["Enums"]["subscription_status"]
           trial_ends_at?: string | null
           updated_at?: string
+          vehicle_discount_migration_acknowledged?: boolean
           zoho_access_token?: string | null
           zoho_connected?: boolean
           zoho_connected_at?: string | null

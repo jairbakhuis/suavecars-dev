@@ -180,8 +180,8 @@ export function InvoiceDetailsDialog({
       endDate: new Date(res.end_date),
       gracePeriodHours: parseFloat(getSetting("grace_period_hours") || "0"),
       dailyRate: res.daily_rate,
-      weeklyRate: (res as any).vehicles?.car_models?.weekly_rate,
-      monthlyRate: (res as any).vehicles?.car_models?.monthly_rate,
+      weeklyDiscountPct: (res as any).vehicles?.car_models?.weekly_discount_percentage,
+      monthlyDiscountPct: (res as any).vehicles?.car_models?.monthly_discount_percentage,
       pickupFee: (res as any).pickup_location?.pickup_fee || 0,
       dropoffFee: (res as any).return_location?.dropoff_fee || 0,
       extrasTotal: reservationExtras.reduce((sum, item: any) => sum + (item.total_price || 0), 0),
@@ -1484,8 +1484,8 @@ export function InvoiceDetailsDialog({
                     const carModel = reservation?.vehicles?.car_models;
                     const tieredBreakdown = calculateTieredPricing(invoiceRentalDays, {
                       dailyRate,
-                      weeklyRate: carModel?.weekly_rate,
-                      monthlyRate: carModel?.monthly_rate,
+                      weeklyDiscountPct: carModel?.weekly_discount_percentage,
+                      monthlyDiscountPct: carModel?.monthly_discount_percentage,
                     });
                     let rentalAmount = roundCurrency(tieredBreakdown.rentalTotal);
                     if (showInclBreakdown && rentalAmount > 0) {

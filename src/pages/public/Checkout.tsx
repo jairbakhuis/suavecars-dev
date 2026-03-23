@@ -316,10 +316,10 @@ export default function Checkout() {
     }
 
     const dailyRate = vehicle.car_model!.daily_rate;
-    const weeklyRate = vehicle.car_model!.weekly_rate;
-    const monthlyRate = vehicle.car_model!.monthly_rate;
+    const weeklyDiscountPct = vehicle.car_model!.weekly_discount_percentage;
+    const monthlyDiscountPct = vehicle.car_model!.monthly_discount_percentage;
     const { calculateTieredPricing } = await import("@/lib/pricing-utils");
-    const tiered = calculateTieredPricing(days, { dailyRate, weeklyRate, monthlyRate });
+    const tiered = calculateTieredPricing(days, { dailyRate, weeklyDiscountPct, monthlyDiscountPct });
     const rentalTotal = tiered.rentalTotal;
     const extrasTotal = extrasWithPrices.reduce((sum, e) => sum + e.price, 0);
     const pickupFee = selectedLocation?.pickup_fee || 0;
@@ -941,8 +941,8 @@ export default function Checkout() {
             <div className="sticky top-24">
               <PriceSummary
                 dailyRate={vehicle.car_model?.daily_rate || 0}
-                weeklyRate={vehicle.car_model?.weekly_rate}
-                monthlyRate={vehicle.car_model?.monthly_rate}
+                weeklyDiscountPct={vehicle.car_model?.weekly_discount_percentage}
+                monthlyDiscountPct={vehicle.car_model?.monthly_discount_percentage}
                 days={days}
                 extras={extrasWithPrices}
                 pickupFee={selectedLocation?.pickup_fee || 0}
