@@ -395,6 +395,11 @@ const Invoices = () => {
           toast.error("Partial payment requires an amount greater than 0 and less than the total");
           return;
         }
+        // Validate partial: must have a payment date
+        if (form.payment_status === "partial" && amountPaid > 0 && !editPartialPaidDate) {
+          toast.error("Please select a payment date");
+          return;
+        }
         // Validate paid: must have a paid date
         if (form.payment_status === "paid" && !editPaidDate) {
           toast.error("Please select a paid date");
