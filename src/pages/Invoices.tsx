@@ -518,6 +518,7 @@ const Invoices = () => {
     setShowEditPaidDatePicker(false);
     setEditPartialPaidDate(new Date().toISOString().split("T")[0]);
     setShowEditPartialPaidDatePicker(false);
+    setNewPartialPayment(0);
     setLineItems([{ id: crypto.randomUUID(), description: "", amount: 0 }]);
     setForm({
       reservation_id: "",
