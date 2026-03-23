@@ -104,6 +104,32 @@ export function useRecordPaymentToZoho() {
   });
 }
 
+/**
+ * Sync an individual payment record to Zoho Books.
+ */
+export function useSyncPaymentRecordToZoho() {
+  const { tenantId } = useTenant();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ invoiceId, paymentRecordId }: { invoiceId: string; paymentRecordId: string }) => {
+      const { data, error } = await supabase.functions.invoke("zoho-record-payment", {
+        body: { tenantId, invoiceId, paymentRecordId },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      return data;
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["payment-records", variables.invoiceId] });
+    },
+    onError: (err: Error) => {
+      console.warn("Zoho payment record sync failed:", err.message);
+    },
+  });
+}
+
 export function useTestZohoConnection() {
   const { tenantId } = useTenant();
 

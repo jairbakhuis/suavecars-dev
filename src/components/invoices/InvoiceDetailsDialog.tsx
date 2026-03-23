@@ -3,7 +3,7 @@ import { calculateTax, extractTaxFromInclusive, calculateRentalDays, calculateTi
 import { generateExportHash, getExportStatus } from "@/lib/export/export-hash";
 import { useTenant } from "@/contexts/TenantContext";
 import { useQuery } from "@tanstack/react-query";
-import { useZohoStatus, useSyncInvoiceToZoho } from "@/hooks/use-zoho-sync";
+import { useZohoStatus, useSyncInvoiceToZoho, useSyncPaymentRecordToZoho } from "@/hooks/use-zoho-sync";
 import { usePaymentRecords, useCreatePaymentRecord } from "@/hooks/use-payment-records";
 import {
   Dialog,
@@ -89,6 +89,7 @@ export function InvoiceDetailsDialog({
   // Zoho sync
   const { data: zohoStatus } = useZohoStatus();
   const syncToZoho = useSyncInvoiceToZoho();
+  const syncPaymentRecord = useSyncPaymentRecordToZoho();
 
   // Payment records
   const { data: paymentRecords = [] } = usePaymentRecords(invoiceId);
@@ -402,22 +403,23 @@ export function InvoiceDetailsDialog({
         const paidDateStr = editingPaidDate
           ? editingPaidDate.toISOString().split("T")[0]
           : new Date().toISOString().split("T")[0];
-        await createPaymentRecord.mutateAsync({
+        const pr = await createPaymentRecord.mutateAsync({
           invoice_id: invoice.id,
           amount: effectiveTotal - amountPaid,
           payment_date: paidDateStr,
           payment_method: paymentMethod || null,
         });
+
+        // Sync individual payment record to Zoho
+        if (invoice.zoho_invoice_id && pr?.id) {
+          toast.info("Syncing payment to Zoho...");
+          syncPaymentRecord.mutateAsync({ invoiceId: invoice.id, paymentRecordId: pr.id }).catch(() => {});
+        }
       }
 
       toast.success("Invoice updated successfully");
       setIsEditing(false);
       setPaidDatePickerOpen(false);
-
-      if (invoice.zoho_invoice_id) {
-        toast.info("Syncing payment update to Zoho...");
-        syncToZoho.mutateAsync(invoice.id).catch(() => {});
-      }
     } catch (error) {
       toast.error("Failed to update invoice");
     }
@@ -475,7 +477,7 @@ export function InvoiceDetailsDialog({
       });
 
       // Insert payment record
-      await createPaymentRecord.mutateAsync({
+      const pr = await createPaymentRecord.mutateAsync({
         invoice_id: invoice.id,
         amount: cappedAmount,
         payment_date: paymentDateStr,
@@ -488,9 +490,10 @@ export function InvoiceDetailsDialog({
       setPartialPaymentDate(undefined);
       setShowPartialDatePicker(false);
 
-      if (invoice.zoho_invoice_id) {
-        toast.info("Syncing payment update to Zoho...");
-        syncToZoho.mutateAsync(invoice.id).catch(() => {});
+      // Sync individual payment record to Zoho
+      if (invoice.zoho_invoice_id && pr?.id) {
+        toast.info("Syncing payment to Zoho...");
+        syncPaymentRecord.mutateAsync({ invoiceId: invoice.id, paymentRecordId: pr.id }).catch(() => {});
       }
     } catch (error) {
       toast.error("Failed to record payment");
@@ -512,7 +515,7 @@ export function InvoiceDetailsDialog({
       });
 
       // Insert payment record for full amount
-      await createPaymentRecord.mutateAsync({
+      const pr = await createPaymentRecord.mutateAsync({
         invoice_id: invoice.id,
         amount: remainingBalance,
         payment_date: todayStr,
@@ -521,9 +524,10 @@ export function InvoiceDetailsDialog({
 
       toast.success("Full payment recorded");
 
-      if (invoice.zoho_invoice_id) {
-        toast.info("Syncing payment update to Zoho...");
-        syncToZoho.mutateAsync(invoice.id).catch(() => {});
+      // Sync individual payment record to Zoho
+      if (invoice.zoho_invoice_id && pr?.id) {
+        toast.info("Syncing payment to Zoho...");
+        syncPaymentRecord.mutateAsync({ invoiceId: invoice.id, paymentRecordId: pr.id }).catch(() => {});
       }
     } catch (error) {
       toast.error("Failed to record payment");
@@ -1307,6 +1311,30 @@ export function InvoiceDetailsDialog({
                             <Badge variant="outline" className="text-xs capitalize">
                               {pr.payment_method.replace("_", " ")}
                             </Badge>
+                          )}
+                          {/* Zoho sync status indicator */}
+                          {zohoStatus?.connected ? (
+                            pr.zoho_sync_status === "synced" ? (
+                              <Check className="h-3.5 w-3.5 text-status-available" />
+                            ) : pr.zoho_sync_status === "failed" ? (
+                              <div className="flex items-center gap-1">
+                                <AlertTriangle className="h-3.5 w-3.5 text-destructive" />
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-5 px-1.5 text-xs text-destructive hover:text-destructive"
+                                  disabled={syncPaymentRecord.isPending}
+                                  onClick={() => syncPaymentRecord.mutate({ invoiceId: invoice.id, paymentRecordId: pr.id })}
+                                >
+                                  {syncPaymentRecord.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                                  Retry
+                                </Button>
+                              </div>
+                            ) : (
+                              <Loader2 className="h-3.5 w-3.5 text-warning animate-spin" />
+                            )
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
                           )}
                         </div>
                         <span className="font-medium">{formatCurrency(pr.amount)}</span>

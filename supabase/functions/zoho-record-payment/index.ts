@@ -303,19 +303,29 @@ Deno.serve(async (req) => {
     }
 
     // Update sync status
-    await updateSyncStatus(adminClient, invoiceId, "synced", null, paymentRecordId);
-
-    // If we have a payment record, update it with the Zoho payment ID
-    if (paymentRecordId && payData.payment?.payment_id) {
+    if (paymentRecordId) {
+      // Update individual payment record
       await adminClient
         .from("payment_records")
         .update({
-          zoho_payment_id: payData.payment.payment_id,
+          zoho_payment_id: payData.payment?.payment_id || null,
           zoho_synced_at: new Date().toISOString(),
           zoho_sync_status: "synced",
           zoho_sync_error: null,
         })
         .eq("id", paymentRecordId);
+
+      // Also update invoice zoho_synced_at
+      await adminClient
+        .from("invoices")
+        .update({
+          zoho_sync_status: "synced",
+          zoho_synced_at: new Date().toISOString(),
+          zoho_sync_error: null,
+        })
+        .eq("id", invoiceId);
+    } else {
+      await updateSyncStatus(adminClient, invoiceId, "synced", null);
     }
 
     // Update tenant last_sync_at
@@ -348,14 +358,17 @@ async function updateSyncStatus(
   error?: string | null,
   paymentRecordId?: string
 ) {
-  const updates: Record<string, unknown> = {
-    zoho_sync_status: status,
-    zoho_sync_error: error || null,
-    zoho_synced_at: status === "synced" ? new Date().toISOString() : undefined,
-  };
-  await adminClient.from("invoices").update(updates).eq("id", invoiceId);
+  // Only update invoice sync status if NOT syncing an individual payment record
+  if (!paymentRecordId) {
+    const updates: Record<string, unknown> = {
+      zoho_sync_status: status,
+      zoho_sync_error: error || null,
+      zoho_synced_at: status === "synced" ? new Date().toISOString() : undefined,
+    };
+    await adminClient.from("invoices").update(updates).eq("id", invoiceId);
+  }
 
-  // Also update payment record sync status if applicable
+  // Update payment record sync status
   if (paymentRecordId) {
     await adminClient
       .from("payment_records")
