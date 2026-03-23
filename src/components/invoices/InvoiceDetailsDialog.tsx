@@ -347,6 +347,8 @@ export function InvoiceDetailsDialog({
   const startRecordingPayment = () => {
     setPaymentAmount(remainingBalance);
     setPaymentMethod("");
+    setPartialPaymentDate(undefined);
+    setShowPartialDatePicker(false);
     setIsRecordingPayment(true);
   };
 
