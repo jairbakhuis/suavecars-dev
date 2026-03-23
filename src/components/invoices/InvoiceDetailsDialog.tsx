@@ -3,7 +3,7 @@ import { calculateTax, extractTaxFromInclusive, calculateRentalDays, calculateTi
 import { generateExportHash, getExportStatus } from "@/lib/export/export-hash";
 import { useTenant } from "@/contexts/TenantContext";
 import { useQuery } from "@tanstack/react-query";
-import { useZohoStatus, useSyncInvoiceToZoho } from "@/hooks/use-zoho-sync";
+import { useZohoStatus, useSyncInvoiceToZoho, useSyncPaymentRecordToZoho } from "@/hooks/use-zoho-sync";
 import { usePaymentRecords, useCreatePaymentRecord } from "@/hooks/use-payment-records";
 import {
   Dialog,
