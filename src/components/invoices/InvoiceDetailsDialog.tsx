@@ -1484,8 +1484,8 @@ export function InvoiceDetailsDialog({
                     const carModel = reservation?.vehicles?.car_models;
                     const tieredBreakdown = calculateTieredPricing(invoiceRentalDays, {
                       dailyRate,
-                      weeklyRate: carModel?.weekly_rate,
-                      monthlyRate: carModel?.monthly_rate,
+                      weeklyDiscountPct: carModel?.weekly_discount_percentage,
+                      monthlyDiscountPct: carModel?.monthly_discount_percentage,
                     });
                     let rentalAmount = roundCurrency(tieredBreakdown.rentalTotal);
                     if (showInclBreakdown && rentalAmount > 0) {

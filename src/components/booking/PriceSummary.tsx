@@ -2,7 +2,7 @@ import { Separator } from "@/components/ui/separator";
 import { useCurrency } from "@/hooks/use-currency";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { useTranslation } from "react-i18next";
-import { calculateTieredPricing, formatTieredBreakdown, calculateTax, extractTaxFromInclusive, type TieredRates } from "@/lib/pricing-utils";
+import { calculateRentalRate, calculateTax, extractTaxFromInclusive } from "@/lib/pricing-utils";
 
 interface PriceSummaryProps {
   dailyRate: number;
@@ -12,8 +12,8 @@ interface PriceSummaryProps {
   dropoffFee?: number;
   deposit?: number;
   showDeposit?: boolean;
-  weeklyRate?: number | null;
-  monthlyRate?: number | null;
+  weeklyDiscountPct?: number | null;
+  monthlyDiscountPct?: number | null;
   couponDiscount?: number;
   couponLabel?: string;
   freeDaysApplied?: number;
@@ -27,8 +27,8 @@ export function PriceSummary({
   dropoffFee = 0,
   deposit = 0,
   showDeposit = true,
-  weeklyRate,
-  monthlyRate,
+  weeklyDiscountPct,
+  monthlyDiscountPct,
   couponDiscount = 0,
   couponLabel,
   freeDaysApplied,
@@ -40,8 +40,8 @@ export function PriceSummary({
   const taxRate = parseFloat(settings.find((s) => s.key === "tax_rate")?.value || "0");
   const ratesIncludeTax = settings.find((s) => s.key === "rates_include_tax")?.value === "true";
 
-  const tiered = calculateTieredPricing(days, { dailyRate, weeklyRate, monthlyRate });
-  const rentalTotal = tiered.rentalTotal;
+  const rateResult = calculateRentalRate(dailyRate, days, weeklyDiscountPct, monthlyDiscountPct);
+  const rentalTotal = rateResult.total;
   const extrasTotal = extras.reduce((sum, extra) => sum + extra.price, 0);
   const locationFees = pickupFee + dropoffFee;
   const subtotal = rentalTotal + extrasTotal + locationFees;
@@ -49,8 +49,6 @@ export function PriceSummary({
   const taxResult = calculateTax(subtotalAfterDiscount, taxRate, ratesIncludeTax);
   const taxAmount = taxResult.taxAmount;
   const total = taxResult.total;
-
-  const breakdownLabel = formatTieredBreakdown(tiered);
 
   // Tax-inclusive display mode
   const showInclusiveBreakdown = ratesIncludeTax && taxRate > 0;
@@ -66,30 +64,17 @@ export function PriceSummary({
       <h3 className="font-semibold text-lg">{t("booking.priceSummary.title")}</h3>
 
       <div className="space-y-2 text-sm">
-        {tiered.months > 0 && (
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">
-              {tiered.months} {tiered.months === 1 ? t("common.month", "month") : t("common.months", "months")} × {format(monthlyRate || dailyRate * 30)}
-            </span>
-            <span>{format(getExTax(tiered.monthlyTotal))}</span>
-          </div>
-        )}
-        {tiered.weeks > 0 && (
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">
-              {tiered.weeks} {tiered.weeks === 1 ? t("common.week", "week") : t("common.weeks", "weeks")} × {format(weeklyRate || dailyRate * 7)}
-            </span>
-            <span>{format(getExTax(tiered.weeklyTotal))}</span>
-          </div>
-        )}
-        {tiered.days > 0 && (
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">
-              {tiered.days} {tiered.days === 1 ? t("common.day") : t("common.days")} × {format(dailyRate)}
-            </span>
-            <span>{format(getExTax(tiered.dailyTotal))}</span>
-          </div>
-        )}
+        <div className="flex justify-between">
+          <span className="text-muted-foreground">
+            {days} {days === 1 ? t("common.day") : t("common.days")} × {format(rateResult.applicableRate)}/day
+            {rateResult.discountPct > 0 && (
+              <span className="text-green-600 dark:text-green-400 ml-1">
+                ({rateResult.discountPct}% off)
+              </span>
+            )}
+          </span>
+          <span>{format(getExTax(rentalTotal))}</span>
+        </div>
 
         {extras.map((extra, index) => (
           <div key={index} className="flex justify-between">

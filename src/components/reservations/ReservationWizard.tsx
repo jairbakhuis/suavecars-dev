@@ -117,8 +117,8 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
     // Calculate rental subtotal with tiered pricing and seasonal adjustments
     const tiered = calculateTieredPricing(rentalDays, {
       dailyRate: baseRate,
-      weeklyRate: model?.weekly_rate,
-      monthlyRate: model?.monthly_rate,
+      weeklyDiscountPct: model?.weekly_discount_percentage,
+      monthlyDiscountPct: model?.monthly_discount_percentage,
     });
 
     // Apply seasonal multipliers on top of tiered pricing

@@ -273,8 +273,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     const selectedModel = selectedVehicle?.car_models;
     const tiered = calculateTieredPricing(editRentalDays, {
       dailyRate,
-      weeklyRate: selectedModel?.weekly_rate,
-      monthlyRate: selectedModel?.monthly_rate,
+      weeklyDiscountPct: selectedModel?.weekly_discount_percentage,
+      monthlyDiscountPct: selectedModel?.monthly_discount_percentage,
     });
     const newSubtotalBeforeDiscount = tiered.rentalTotal + newPickupFee + newDropoffFee + newExtrasTotal;
     

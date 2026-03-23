@@ -941,8 +941,8 @@ export default function Checkout() {
             <div className="sticky top-24">
               <PriceSummary
                 dailyRate={vehicle.car_model?.daily_rate || 0}
-                weeklyRate={vehicle.car_model?.weekly_rate}
-                monthlyRate={vehicle.car_model?.monthly_rate}
+                weeklyDiscountPct={vehicle.car_model?.weekly_discount_percentage}
+                monthlyDiscountPct={vehicle.car_model?.monthly_discount_percentage}
                 days={days}
                 extras={extrasWithPrices}
                 pickupFee={selectedLocation?.pickup_fee || 0}

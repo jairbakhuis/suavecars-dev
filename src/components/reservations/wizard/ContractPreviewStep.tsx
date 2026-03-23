@@ -100,8 +100,8 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
     if (!state.start_date || !state.end_date || !model) return 0;
     const tiered = calculateTieredPricing(rentalDays, {
       dailyRate: model.daily_rate,
-      weeklyRate: model.weekly_rate,
-      monthlyRate: model.monthly_rate,
+      weeklyDiscountPct: model.weekly_discount_percentage,
+      monthlyDiscountPct: model.monthly_discount_percentage,
     });
     // Apply seasonal adjustments
     let totalMultiplier = 0;
