@@ -1273,6 +1273,40 @@ export function InvoiceDetailsDialog({
               </Card>
             )}
 
+            {/* Payment History */}
+            {paymentRecords.length > 0 && (
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Receipt className="h-4 w-4" />
+                    Payment History
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {paymentRecords.map((pr) => (
+                      <div key={pr.id} className="flex items-center justify-between text-sm py-1.5 border-b last:border-0">
+                        <div className="flex items-center gap-2">
+                          <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
+                          <span>{format(new Date(pr.payment_date + "T00:00:00"), "MMM d, yyyy")}</span>
+                          {pr.payment_method && (
+                            <Badge variant="outline" className="text-xs capitalize">
+                              {pr.payment_method.replace("_", " ")}
+                            </Badge>
+                          )}
+                        </div>
+                        <span className="font-medium">{formatCurrency(pr.amount)}</span>
+                      </div>
+                    ))}
+                    <div className="flex items-center justify-between pt-2 text-sm font-semibold border-t">
+                      <span>Total paid</span>
+                      <span>{formatCurrency(paymentRecords.reduce((sum, pr) => sum + pr.amount, 0))} of {formatCurrency(effectiveInvoiceTotal)}</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             <Separator />
 
             {/* Invoice Details */}
