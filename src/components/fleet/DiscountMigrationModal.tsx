@@ -54,7 +54,7 @@ export function DiscountMigrationModal() {
       // Continue anyway
     }
     setOpen(false);
-    navigate("fleet");
+    navigate(`${adminBasePath}/fleet`);
   };
 
   const handleRemindLater = () => {
