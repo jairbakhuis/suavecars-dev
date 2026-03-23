@@ -167,6 +167,14 @@ export interface SeasonRateInput {
 export interface ReservationPricingBreakdown {
   rentalDays: number;
   baseRentalSubtotal: number;
+  /** Full-rate rental subtotal before tiered discount */
+  fullRateRentalSubtotal: number;
+  /** Tiered discount amount (weekly/monthly percentage) */
+  tieredDiscountAmount: number;
+  /** Tier label for display (e.g. "Weekly rate — 10% off") */
+  tieredDiscountLabel: string;
+  /** Tiered discount percentage */
+  tieredDiscountPct: number;
   seasonalAdjustment: number;
   rentalSubtotal: number;
   pickupFee: number;
