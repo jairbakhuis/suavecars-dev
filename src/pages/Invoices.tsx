@@ -233,6 +233,8 @@ const Invoices = () => {
 
   const [editPaidDate, setEditPaidDate] = useState<string | null>(null);
   const [showEditPaidDatePicker, setShowEditPaidDatePicker] = useState(false);
+  const [editPartialPaidDate, setEditPartialPaidDate] = useState<string | null>(new Date().toISOString().split("T")[0]);
+  const [showEditPartialPaidDatePicker, setShowEditPartialPaidDatePicker] = useState(false);
 
   const [form, setForm] = useState({
     reservation_id: "",
