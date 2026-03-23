@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTenant } from "@/contexts/TenantContext";
+import { useAdminBasePath } from "@/hooks/use-base-path";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
