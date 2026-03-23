@@ -161,6 +161,8 @@ export function InvoiceDetailsDialog({
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [paidDatePickerOpen, setPaidDatePickerOpen] = useState(false);
   const [editingPaidDate, setEditingPaidDate] = useState<Date | undefined>(undefined);
+  const [partialPaymentDate, setPartialPaymentDate] = useState<Date | undefined>(undefined);
+  const [showPartialDatePicker, setShowPartialDatePicker] = useState(false);
   const { hasPermission } = usePermissions();
   const taxRate = parseFloat(getSetting("tax_rate") || "0");
   const ratesIncludeTax = getSetting("rates_include_tax") === "true";
@@ -173,6 +175,8 @@ export function InvoiceDetailsDialog({
       setPaymentAmount(0);
       setIsRecordingPayment(false);
       setEditingPaidDate(invoice.paid_date ? new Date(invoice.paid_date + "T00:00:00") : undefined);
+      setPartialPaymentDate(undefined);
+      setShowPartialDatePicker(false);
     }
   }, [invoice]);
 
