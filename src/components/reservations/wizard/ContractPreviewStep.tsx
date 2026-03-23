@@ -97,7 +97,7 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
 
   // Calculate rental subtotal with tiered pricing and seasonal adjustments
   const calculateRentalSubtotal = () => {
-    if (!state.start_date || !state.end_date || !model) return 0;
+    if (!state.start_date || !state.end_date || !model) return { total: 0, fullRate: 0, tieredDiscount: 0, tierLabel: '' };
     const tiered = calculateTieredPricing(rentalDays, {
       dailyRate: model.daily_rate,
       weeklyDiscountPct: model.weekly_discount_percentage,
@@ -110,11 +110,20 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
       totalMultiplier += getSeasonMultiplier(seasons, currentDate);
     }
     const avgMultiplier = rentalDays > 0 ? totalMultiplier / rentalDays : 1;
-    return tiered.rentalTotal * avgMultiplier;
+    return {
+      total: tiered.rentalTotal * avgMultiplier,
+      fullRate: tiered.fullRateTotal * avgMultiplier,
+      tieredDiscount: tiered.tieredDiscountAmount * avgMultiplier,
+      tierLabel: tiered.tierLabel,
+      discountPct: tiered.discountPct,
+    };
   };
 
   const dailyRate = model?.daily_rate || 0;
-  const rentalSubtotal = calculateRentalSubtotal();
+  const rentalCalc = calculateRentalSubtotal();
+  const rentalSubtotal = rentalCalc.total;
+  const fullRateRental = rentalCalc.fullRate;
+  const tieredDiscountAmt = rentalCalc.tieredDiscount;
   const pickupFee = pickupLocation?.pickup_fee || 0;
   const dropoffFee = returnLocation?.dropoff_fee || 0;
   const extrasTotal = state.selectedExtras.reduce((sum, e) => sum + e.total_price, 0);
