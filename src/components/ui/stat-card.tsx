@@ -32,8 +32,8 @@ export function StatCard({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-sm font-medium text-muted-foreground leading-tight line-clamp-2">{title}</p>
-          <p className="text-xl sm:text-2xl xl:text-3xl font-bold tracking-tight truncate">{value}</p>
+          <p className="text-xs sm:text-sm font-medium text-muted-foreground leading-tight line-clamp-2">{title}</p>
+          <p className="text-lg sm:text-xl xl:text-2xl font-bold tracking-tight truncate">{value}</p>
           {secondaryValue && (
             <p className="text-xs text-muted-foreground/70 truncate">{secondaryValue}</p>
           )}

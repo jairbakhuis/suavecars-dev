@@ -1678,7 +1678,7 @@ const Invoices = () => {
       </PageHeader>
 
       {/* Enhanced Summary Stats */}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+      <div className="mb-6 grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7">
         <StatCard
           title={t("invoices.totalRevenue", "Total Revenue")}
           value={formatCurrency(totalRevenue)}
