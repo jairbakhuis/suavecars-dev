@@ -80,6 +80,7 @@ const Invoices = () => {
   const createInvoice = useCreateInvoice();
   const updateInvoice = useUpdateInvoice();
   const deleteInvoice = useDeleteInvoice();
+  const createPaymentRecord = useCreatePaymentRecord();
   const { format: formatCurrency, formatSimple } = useCurrency();
   const { getSetting } = useSettings();
   const { data: businessSettings = [] } = useBusinessSettings();
