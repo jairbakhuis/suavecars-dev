@@ -1034,6 +1034,9 @@ export async function generateMergedPackagePdf(data: MergedPackageData): Promise
     const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
     const dailyRate = reservation.daily_rate || 0;
     lineItems.push({ description: "Daily Car Rental Rate", quantity: days, unitPrice: dailyRate, total: days * dailyRate });
+    if (tieredDiscountAmount > 0 && tieredDiscountLabel) {
+      lineItems.push({ description: tieredDiscountLabel, quantity: 1, unitPrice: -tieredDiscountAmount, total: -tieredDiscountAmount });
+    }
   }
   extras.forEach((extra) => lineItems.push(extra));
   if (pickupFee > 0) lineItems.push({ description: `Pickup Fee${pickupLocationName ? ` (${pickupLocationName})` : ""}`, quantity: 1, unitPrice: pickupFee, total: pickupFee });
