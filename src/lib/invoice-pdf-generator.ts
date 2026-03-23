@@ -42,6 +42,9 @@ export interface InvoicePDFData {
   downpaymentBankAccount?: string;
   downpaymentBankHolder?: string;
   downpaymentBicSwift?: string;
+  /** Tiered discount (weekly/monthly) info for display */
+  tieredDiscountAmount?: number;
+  tieredDiscountLabel?: string;
 }
 
 // Color constants — neutral palette
