@@ -147,8 +147,8 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
 
   const discountAmount = calculateDiscountAmount();
   const couponDiscountAmount = state.appliedCoupon?.valid ? (state.appliedCoupon.discount_amount || 0) : 0;
-  const totalDiscount = discountAmount + couponDiscountAmount;
-  const subtotal = rentalSubtotal + pickupFee + dropoffFee + extrasTotal - totalDiscount;
+  const totalDiscount = discountAmount + couponDiscountAmount + tieredDiscountAmt;
+  const subtotal = fullRateRental + pickupFee + dropoffFee + extrasTotal - totalDiscount;
   const taxResult = calculateTax(subtotal, taxRate, ratesIncludeTax);
   const taxAmount = taxResult.taxAmount;
   const grandTotal = taxResult.total;
