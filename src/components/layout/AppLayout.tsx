@@ -1,5 +1,4 @@
 import { ReactNode, useState, useRef, useEffect } from "react";
-import { DiscountMigrationModal } from "@/components/fleet/DiscountMigrationModal";
 import { OnboardingGuide } from "@/components/onboarding/OnboardingGuide";
 import { useDemo } from "@/contexts/DemoContext";
 import { DemoLayout } from "@/components/demo/DemoLayout";
@@ -285,7 +284,6 @@ function AppLayoutInner({ children }: AppLayoutProps) {
 
   return (
     <div className="min-h-screen bg-background">
-      <DiscountMigrationModal />
       {/* God Mode Banner */}
       {showGodModeBanner && (
         <div className="fixed top-0 left-0 right-0 z-[100] flex items-center justify-between gap-3 bg-warning px-4 py-2 text-warning-foreground shadow-md">
