@@ -69,10 +69,25 @@ export function useCreateCarModel() {
 
 export function useUpdateCarModel() {
   const queryClient = useQueryClient();
+  const { tenantId } = useTenant();
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<CarModel> & { id: string }) => {
       const { data, error } = await supabase.from("car_models").update(updates).eq("id", id).select().single();
       if (error) throw error;
+
+      const touchedDiscountFields =
+        Object.prototype.hasOwnProperty.call(updates, "weekly_discount_percentage") ||
+        Object.prototype.hasOwnProperty.call(updates, "monthly_discount_percentage");
+
+      if (tenantId && touchedDiscountFields) {
+        const { error: tenantError } = await supabase
+          .from("tenants")
+          .update({ vehicle_discount_migration_acknowledged: true } as any)
+          .eq("id", tenantId);
+
+        if (tenantError) throw tenantError;
+      }
+
       return data;
     },
     onSuccess: () => {
@@ -80,6 +95,7 @@ export function useUpdateCarModel() {
       queryClient.invalidateQueries({ queryKey: ["public-vehicles"] });
       queryClient.invalidateQueries({ queryKey: ["public-car-models"] });
       queryClient.invalidateQueries({ queryKey: ["public-vehicle"] });
+      queryClient.invalidateQueries({ queryKey: ["tenant"] });
     },
   });
 }
