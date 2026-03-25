@@ -65,7 +65,8 @@ import {
   Vehicle,
 } from "@/hooks/use-vehicles";
 import { useVehicleDamageReports } from "@/hooks/use-damage-reports";
-import { useBusinessSettings, useCarCategories, useActiveConfigOptions } from "@/hooks/use-settings";
+import { useBusinessSettings, useCarCategories, useCreateCarCategory, useActiveConfigOptions, useCreateConfigOption } from "@/hooks/use-settings";
+import { CreatableSelectField } from "@/components/fleet/CreatableSelectField";
 import { checkMaintenanceStatus } from "@/hooks/use-maintenance";
 import { VehicleReturnInspection } from "@/components/fleet/VehicleReturnInspection";
 import { VehicleDetailsDialog } from "@/components/fleet/VehicleDetailsDialog";
