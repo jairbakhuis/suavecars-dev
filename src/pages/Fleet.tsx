@@ -65,7 +65,8 @@ import {
   Vehicle,
 } from "@/hooks/use-vehicles";
 import { useVehicleDamageReports } from "@/hooks/use-damage-reports";
-import { useBusinessSettings, useCarCategories, useActiveConfigOptions } from "@/hooks/use-settings";
+import { useBusinessSettings, useCarCategories, useCreateCarCategory, useActiveConfigOptions, useCreateConfigOption } from "@/hooks/use-settings";
+import { CreatableSelectField } from "@/components/fleet/CreatableSelectField";
 import { checkMaintenanceStatus } from "@/hooks/use-maintenance";
 import { VehicleReturnInspection } from "@/components/fleet/VehicleReturnInspection";
 import { VehicleDetailsDialog } from "@/components/fleet/VehicleDetailsDialog";
@@ -125,6 +126,8 @@ const Fleet = () => {
   const { data: carCategories = [] } = useCarCategories();
   const { data: fuelTypeOptions = [] } = useActiveConfigOptions("fuel_type");
   const { data: transmissionOptions = [] } = useActiveConfigOptions("transmission");
+  const createCarCategory = useCreateCarCategory();
+  const createConfigOption = useCreateConfigOption();
 
   // Get maintenance settings
   const intervalSetting = settings.find((s) => s.key === "maintenance_interval_km");
@@ -721,29 +724,19 @@ const Fleet = () => {
                     placeholder="e.g., 2024"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label>{t("fleet.category")} *</Label>
-                  <Select
-                    value={modelForm.category}
-                    onValueChange={(value) =>
-                      setModelForm({ ...modelForm, category: value })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder={t("common.select")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {carCategories.filter(c => c.is_active).map((cat) => (
-                        <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
-                      ))}
-                      {carCategories.filter(c => c.is_active).length === 0 && (
-                        <div className="px-2 py-3 text-sm text-muted-foreground text-center">
-                          {t("fleet.noCategoriesConfigured", "No categories configured. Add them in Settings → Categories.")}
-                        </div>
-                      )}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <CreatableSelectField
+                  label={t("fleet.category")}
+                  required
+                  value={modelForm.category}
+                  onValueChange={(value) => setModelForm({ ...modelForm, category: value })}
+                  options={carCategories.filter(c => c.is_active).map((cat) => ({ value: cat.name, label: cat.name }))}
+                  emptyMessage={t("fleet.noCategoriesConfigured", "No categories configured.")}
+                  createPlaceholder="e.g. Economy, SUV"
+                  onCreateNew={async (label) => {
+                    await createCarCategory.mutateAsync({ name: label, sort_order: carCategories.length + 1 });
+                    return label;
+                  }}
+                />
                 <div className="space-y-2">
                   <Label>{t("fleet.seats")}</Label>
                   <Input
@@ -757,52 +750,34 @@ const Fleet = () => {
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>{t("fleet.transmission")} *</Label>
-                  <Select
-                    value={modelForm.transmission}
-                    onValueChange={(value) =>
-                      setModelForm({ ...modelForm, transmission: value })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder={t("common.select")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {transmissionOptions.map((opt) => (
-                        <SelectItem key={opt.id} value={opt.value}>{opt.label}</SelectItem>
-                      ))}
-                      {transmissionOptions.length === 0 && (
-                        <div className="px-2 py-3 text-sm text-muted-foreground text-center">
-                          {t("fleet.noOptionsConfigured", "No options configured. Add them in Settings → Configuration Options.")}
-                        </div>
-                      )}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label>{t("fleet.fuelType")} *</Label>
-                  <Select
-                    value={modelForm.fuel_type}
-                    onValueChange={(value) =>
-                      setModelForm({ ...modelForm, fuel_type: value })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder={t("common.select")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {fuelTypeOptions.map((opt) => (
-                        <SelectItem key={opt.id} value={opt.value}>{opt.label}</SelectItem>
-                      ))}
-                      {fuelTypeOptions.length === 0 && (
-                        <div className="px-2 py-3 text-sm text-muted-foreground text-center">
-                          {t("fleet.noOptionsConfigured", "No options configured. Add them in Settings → Configuration Options.")}
-                        </div>
-                      )}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <CreatableSelectField
+                  label={t("fleet.transmission")}
+                  required
+                  value={modelForm.transmission}
+                  onValueChange={(value) => setModelForm({ ...modelForm, transmission: value })}
+                  options={transmissionOptions.map((opt) => ({ value: opt.value, label: opt.label }))}
+                  emptyMessage={t("fleet.noOptionsConfigured", "No options configured.")}
+                  createPlaceholder="e.g. Automatic, Manual"
+                  onCreateNew={async (label) => {
+                    const value = label.trim().toLowerCase().replace(/\s+/g, "_");
+                    await createConfigOption.mutateAsync({ category: "transmission", value, label, sort_order: transmissionOptions.length + 1 });
+                    return value;
+                  }}
+                />
+                <CreatableSelectField
+                  label={t("fleet.fuelType")}
+                  required
+                  value={modelForm.fuel_type}
+                  onValueChange={(value) => setModelForm({ ...modelForm, fuel_type: value })}
+                  options={fuelTypeOptions.map((opt) => ({ value: opt.value, label: opt.label }))}
+                  emptyMessage={t("fleet.noOptionsConfigured", "No options configured.")}
+                  createPlaceholder="e.g. Petrol, Diesel, Electric"
+                  onCreateNew={async (label) => {
+                    const value = label.trim().toLowerCase().replace(/\s+/g, "_");
+                    await createConfigOption.mutateAsync({ category: "fuel_type", value, label, sort_order: fuelTypeOptions.length + 1 });
+                    return value;
+                  }}
+                />
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div className="space-y-2">
