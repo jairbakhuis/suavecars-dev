@@ -126,6 +126,8 @@ const Fleet = () => {
   const { data: carCategories = [] } = useCarCategories();
   const { data: fuelTypeOptions = [] } = useActiveConfigOptions("fuel_type");
   const { data: transmissionOptions = [] } = useActiveConfigOptions("transmission");
+  const createCarCategory = useCreateCarCategory();
+  const createConfigOption = useCreateConfigOption();
 
   // Get maintenance settings
   const intervalSetting = settings.find((s) => s.key === "maintenance_interval_km");
