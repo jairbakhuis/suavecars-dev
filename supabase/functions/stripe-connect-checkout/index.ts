@@ -43,10 +43,77 @@ serve(async (req) => {
       });
     }
 
+    // Extract user ID from claims
+    const userId = claimsData.claims.sub as string;
+
     const adminClient = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
+
+    // 1. Verify caller belongs to the tenant (check tenant_users + super_admin bypass)
+    const isSuperAdmin = await adminClient.rpc("is_super_admin", { _user_id: userId });
+    if (!isSuperAdmin.data) {
+      const { data: membership, error: membershipError } = await adminClient
+        .from("tenant_users")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("tenant_id", tenantId)
+        .eq("is_active", true)
+        .maybeSingle();
+
+      if (membershipError || !membership) {
+        // Fallback: check legacy tenant_memberships
+        const { data: legacyMembership } = await adminClient
+          .from("tenant_memberships")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("tenant_id", tenantId)
+          .maybeSingle();
+
+        if (!legacyMembership) {
+          return new Response(JSON.stringify({ error: "Forbidden" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+      }
+    }
+
+    // 2. Verify reservation belongs to the tenant
+    const { data: reservationCheck, error: resError } = await adminClient
+      .from("reservations")
+      .select("id, tenant_id")
+      .eq("id", reservationId)
+      .single();
+
+    if (resError || !reservationCheck || reservationCheck.tenant_id !== tenantId) {
+      return new Response(JSON.stringify({ error: "Forbidden" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // 3. Verify amount matches actual invoice
+    const { data: invoice, error: invError } = await adminClient
+      .from("invoices")
+      .select("total_amount, amount_paid")
+      .eq("reservation_id", reservationId)
+      .eq("tenant_id", tenantId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (invError || !invoice) {
+      return new Response(JSON.stringify({ error: "Invoice not found" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const remainingBalance = invoice.total_amount - (invoice.amount_paid || 0);
+    if (Math.abs(amount - remainingBalance) > 0.01 && Math.abs(amount - invoice.total_amount) > 0.01) {
+      return new Response(JSON.stringify({ error: "Amount mismatch" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     // Get tenant's Stripe account
     const { data: tenant } = await adminClient
