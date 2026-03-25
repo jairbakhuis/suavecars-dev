@@ -724,29 +724,19 @@ const Fleet = () => {
                     placeholder="e.g., 2024"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label>{t("fleet.category")} *</Label>
-                  <Select
-                    value={modelForm.category}
-                    onValueChange={(value) =>
-                      setModelForm({ ...modelForm, category: value })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder={t("common.select")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {carCategories.filter(c => c.is_active).map((cat) => (
-                        <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
-                      ))}
-                      {carCategories.filter(c => c.is_active).length === 0 && (
-                        <div className="px-2 py-3 text-sm text-muted-foreground text-center">
-                          {t("fleet.noCategoriesConfigured", "No categories configured. Add them in Settings → Categories.")}
-                        </div>
-                      )}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <CreatableSelectField
+                  label={t("fleet.category")}
+                  required
+                  value={modelForm.category}
+                  onValueChange={(value) => setModelForm({ ...modelForm, category: value })}
+                  options={carCategories.filter(c => c.is_active).map((cat) => ({ value: cat.name, label: cat.name }))}
+                  emptyMessage={t("fleet.noCategoriesConfigured", "No categories configured.")}
+                  createPlaceholder="e.g. Economy, SUV"
+                  onCreateNew={async (label) => {
+                    await createCarCategory.mutateAsync({ name: label, sort_order: carCategories.length + 1 });
+                    return label;
+                  }}
+                />
                 <div className="space-y-2">
                   <Label>{t("fleet.seats")}</Label>
                   <Input
