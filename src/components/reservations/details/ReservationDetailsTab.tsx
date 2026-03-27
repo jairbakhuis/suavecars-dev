@@ -1176,6 +1176,21 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                 </div>
               </>
             )}
+            {(reservation as any).billing_organisation_id && (
+              <>
+                <Separator />
+                <div className="space-y-2">
+                  <span className="text-muted-foreground text-sm font-medium flex items-center gap-1">
+                    <Mail className="h-3.5 w-3.5" />
+                    Document Routing
+                  </span>
+                  <div className="rounded-md bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 px-3 py-2 text-sm space-y-1">
+                    <p>Driver documents → {reservation.clients?.email || "client email"}</p>
+                    <p>Invoice → {(reservation as any).biller_email || "organisation email"}</p>
+                  </div>
+                </div>
+              </>
+            )}
           </CardContent>
         </Card>
 
