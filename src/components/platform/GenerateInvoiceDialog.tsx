@@ -31,8 +31,11 @@ export function GenerateInvoiceDialog({ open, onOpenChange }: GenerateInvoiceDia
   const [includeMarketing, setIncludeMarketing] = useState(false);
   const [marketingPackage, setMarketingPackage] = useState<string>("");
 
+  const [customVehicleCount, setCustomVehicleCount] = useState<number | null>(null);
+
   const selectedTenant = tenants.find((t) => t.id === tenantId);
-  const vehicleCount = selectedTenant?.vehicle_count || 0;
+  const peakVehicleCount = selectedTenant?.vehicle_count || 0;
+  const vehicleCount = customVehicleCount ?? peakVehicleCount;
   const currency = (selectedTenant as any)?.billing_currency || "USD";
   const unitPrice = getUnitPrice(currency);
   const vehicleTotal = vehicleCount * unitPrice;
