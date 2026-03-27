@@ -169,8 +169,8 @@ export function useUpdateInvoice() {
       queryClient.invalidateQueries({ queryKey: ["analytics-revenue"] });
       queryClient.invalidateQueries({ queryKey: ["analytics-comparison"] });
       queryClient.invalidateQueries({ queryKey: ["analytics-bookings"] });
-      // Auto-sync updated invoice to Zoho only if invoice_date is set
-      if (isConnected && data?.id && (data as any).invoice_date) {
+      // Auto-sync updated invoice to Zoho when invoice_date is set OR zoho_invoice_id already exists
+      if (isConnected && data?.id && ((data as any).invoice_date || data.zoho_invoice_id)) {
         // If invoice was just marked as paid, record the payment
         if (data.payment_status === "paid" && data.paid_date) {
           recordPayment(data.id);
