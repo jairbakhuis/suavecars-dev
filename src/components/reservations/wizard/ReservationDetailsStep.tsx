@@ -269,6 +269,10 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
 
   const licenseRequired = settings.find(s => s.key === "license_required")?.value === "true";
 
+  // Organisation billing
+  const { data: clientOrgs = [] } = useClientOrganisations(state.client_id || undefined);
+  const linkedOrgs = clientOrgs.map((co: any) => co.organisation as Organisation).filter(Boolean);
+
   const handleCreateClient = async () => {
     if (!newClientForm.first_name || !newClientForm.last_name || !newClientForm.phone || !newClientForm.date_of_birth) {
       toast.error("Please fill in first name, last name, phone, and date of birth");
