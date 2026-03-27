@@ -49,6 +49,7 @@ import {
   Upload,
   ExternalLink,
   Send,
+  Building2,
 } from "lucide-react";
 
 interface ClientDetailsDialogProps {
