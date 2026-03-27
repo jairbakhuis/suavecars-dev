@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { TableFilters, FilterConfig } from "@/components/ui/table-filters";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Dialog,
   DialogContent,
@@ -16,15 +17,30 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   useClients,
   useCreateClient,
   useDeleteClient,
   Client,
 } from "@/hooks/use-clients";
+import {
+  useOrganisations,
+  useCreateOrganisation,
+  useLinkClientToOrg,
+  Organisation,
+} from "@/hooks/use-organisations";
 import { ClientDetailsDialog } from "@/components/clients/ClientDetailsDialog";
+import { OrganisationsTable } from "@/components/clients/OrganisationsTable";
+import { OrganisationForm } from "@/components/clients/OrganisationForm";
 import { WhatsAppDropdown } from "@/components/clients/WhatsAppDropdown";
 import { useCustomerExceptionCounts } from "@/hooks/use-customer-exceptions";
-import { Plus, Trash2, Edit, Phone, Mail, Tag } from "lucide-react";
+import { Plus, Trash2, Edit, Phone, Mail, Tag, Users, Building2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Tooltip,
@@ -39,6 +55,12 @@ const Clients = () => {
   const createClient = useCreateClient();
   const deleteClient = useDeleteClient();
   const { data: exceptionCounts } = useCustomerExceptionCounts();
+  const { data: organisations = [] } = useOrganisations();
+  const createOrganisation = useCreateOrganisation();
+  const linkClientToOrg = useLinkClientToOrg();
+
+  // Pill filter: "clients" or "organisations"
+  const [activeView, setActiveView] = useState<string>("clients");
 
   const clientFilters: FilterConfig[] = [
     {
@@ -59,10 +81,12 @@ const Clients = () => {
   ];
 
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogFormType, setDialogFormType] = useState<"client" | "organisation">("client");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [filteredClients, setFilteredClients] = useState<Client[]>([]);
+  const [selectedOrgIds, setSelectedOrgIds] = useState<string[]>([]);
 
   const handleFilteredClientsChange = useCallback((data: Client[]) => {
     setFilteredClients(data);
@@ -82,14 +106,14 @@ const Clients = () => {
     notes: "",
   });
 
-  const handleSubmit = async () => {
+  const handleSubmitClient = async () => {
     if (!form.first_name || !form.last_name || !form.phone || !form.date_of_birth) {
       toast.error("First name, last name, phone and date of birth are required");
       return;
     }
 
     try {
-      await createClient.mutateAsync({
+      const newClient = await createClient.mutateAsync({
         ...form,
         email: form.email?.trim() || null,
         id_type: null,
@@ -99,6 +123,19 @@ const Clients = () => {
         date_of_birth: form.date_of_birth,
         communication_preference: "email",
       });
+
+      // Link to selected organisations
+      for (const orgId of selectedOrgIds) {
+        try {
+          await linkClientToOrg.mutateAsync({
+            organisationId: orgId,
+            clientId: newClient.id,
+          });
+        } catch (e) {
+          console.warn("Failed to link org:", e);
+        }
+      }
+
       toast.success(t("messages.saveSuccess"));
       setDialogOpen(false);
       resetForm();
@@ -107,8 +144,20 @@ const Clients = () => {
     }
   };
 
+  const handleSubmitOrganisation = async (data: any) => {
+    try {
+      await createOrganisation.mutateAsync(data);
+      toast.success("Organisation created successfully");
+      setDialogOpen(false);
+      resetForm();
+    } catch (error) {
+      toast.error("Failed to create organisation");
+    }
+  };
+
   const resetForm = () => {
     setEditingId(null);
+    setSelectedOrgIds([]);
     setForm({
       first_name: "",
       last_name: "",
@@ -259,97 +308,110 @@ const Clients = () => {
           }}
         >
           <DialogTrigger asChild>
-            <Button>
+            <Button onClick={() => {
+              setDialogFormType(activeView === "organisations" ? "organisation" : "client");
+            }}>
               <Plus className="mr-2 h-4 w-4" />
-              {t("clients.addClient")}
+              Add New
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>
-                {editingId ? t("clients.editClient") : t("clients.newClient")}
+                {dialogFormType === "organisation" ? "New Organisation" : t("clients.newClient")}
               </DialogTitle>
             </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>{t("clients.firstName")} *</Label>
-                  <Input
-                    value={form.first_name}
-                    onChange={(e) =>
-                      setForm({ ...form, first_name: e.target.value })
-                    }
-                  />
+
+            {/* Pill toggle inside dialog */}
+            <ToggleGroup
+              type="single"
+              value={dialogFormType}
+              onValueChange={(val) => {
+                if (val) setDialogFormType(val as "client" | "organisation");
+              }}
+              className="justify-start"
+            >
+              <ToggleGroupItem value="client" className="text-sm px-4">
+                <Users className="h-4 w-4 mr-1" />
+                Client
+              </ToggleGroupItem>
+              <ToggleGroupItem value="organisation" className="text-sm px-4">
+                <Building2 className="h-4 w-4 mr-1" />
+                Organisation
+              </ToggleGroupItem>
+            </ToggleGroup>
+
+            {dialogFormType === "client" ? (
+              <div className="grid gap-4 py-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>{t("clients.firstName")} *</Label>
+                    <Input
+                      value={form.first_name}
+                      onChange={(e) => setForm({ ...form, first_name: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>{t("clients.lastName")} *</Label>
+                    <Input
+                      value={form.last_name}
+                      onChange={(e) => setForm({ ...form, last_name: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>{t("clients.phone")} *</Label>
+                    <Input
+                      value={form.phone}
+                      onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>{t("clients.email")}</Label>
+                    <Input
+                      type="email"
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    />
+                  </div>
                 </div>
                 <div className="space-y-2">
-                  <Label>{t("clients.lastName")} *</Label>
+                  <Label>{t("clients.address")}</Label>
                   <Input
-                    value={form.last_name}
-                    onChange={(e) =>
-                      setForm({ ...form, last_name: e.target.value })
-                    }
+                    value={form.address}
+                    onChange={(e) => setForm({ ...form, address: e.target.value })}
                   />
                 </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>{t("clients.phone")} *</Label>
-                  <Input
-                    value={form.phone}
-                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                  />
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>{t("clients.city")}</Label>
+                    <Input
+                      value={form.city}
+                      onChange={(e) => setForm({ ...form, city: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>{t("clients.country")}</Label>
+                    <Input
+                      value={form.country}
+                      onChange={(e) => setForm({ ...form, country: e.target.value })}
+                    />
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <Label>{t("clients.email")}</Label>
-                  <Input
-                    type="email"
-                    value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label>{t("clients.address")}</Label>
-                <Input
-                  value={form.address}
-                  onChange={(e) => setForm({ ...form, address: e.target.value })}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>{t("clients.city")}</Label>
-                  <Input
-                    value={form.city}
-                    onChange={(e) => setForm({ ...form, city: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>{t("clients.country")}</Label>
-                  <Input
-                    value={form.country}
-                    onChange={(e) =>
-                      setForm({ ...form, country: e.target.value })
-                    }
-                  />
-                </div>
-              </div>
                 <div className="space-y-2">
                   <Label>{t("clients.dateOfBirth", "Date of Birth")} *</Label>
                   <Input
                     type="date"
                     value={form.date_of_birth}
-                    onChange={(e) =>
-                      setForm({ ...form, date_of_birth: e.target.value })
-                    }
+                    onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })}
                   />
                 </div>
                 <div className="space-y-2">
                   <Label>{t("clients.licenseNumber")}</Label>
                   <Input
                     value={form.driver_license_number}
-                    onChange={(e) =>
-                      setForm({ ...form, driver_license_number: e.target.value })
-                    }
+                    onChange={(e) => setForm({ ...form, driver_license_number: e.target.value })}
                   />
                 </div>
                 <div className="space-y-2">
@@ -357,43 +419,116 @@ const Clients = () => {
                   <Input
                     type="date"
                     value={form.driver_license_expiry}
-                    onChange={(e) =>
-                      setForm({ ...form, driver_license_expiry: e.target.value })
-                    }
+                    onChange={(e) => setForm({ ...form, driver_license_expiry: e.target.value })}
                   />
                 </div>
-              <div className="space-y-2">
-                <Label>{t("common.notes")}</Label>
-                <Textarea
-                  value={form.notes}
-                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                />
+
+                {/* Linked Organisation (optional multi-select) */}
+                {organisations.length > 0 && (
+                  <div className="space-y-2">
+                    <Label>Linked Organisation(s)</Label>
+                    <Select
+                      value=""
+                      onValueChange={(val) => {
+                        if (!selectedOrgIds.includes(val)) {
+                          setSelectedOrgIds([...selectedOrgIds, val]);
+                        }
+                      }}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select organisation..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {organisations
+                          .filter((o) => !selectedOrgIds.includes(o.id))
+                          .map((o) => (
+                            <SelectItem key={o.id} value={o.id}>
+                              {o.name}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    {selectedOrgIds.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {selectedOrgIds.map((orgId) => {
+                          const org = organisations.find((o) => o.id === orgId);
+                          return (
+                            <span
+                              key={orgId}
+                              className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-primary/10 text-primary cursor-pointer"
+                              onClick={() => setSelectedOrgIds(selectedOrgIds.filter((id) => id !== orgId))}
+                            >
+                              <Building2 className="h-3 w-3" />
+                              {org?.name || orgId}
+                              ×
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <Label>{t("common.notes")}</Label>
+                  <Textarea
+                    value={form.notes}
+                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  />
+                </div>
+                <Button onClick={handleSubmitClient} disabled={createClient.isPending}>
+                  {t("clients.addClient")}
+                </Button>
               </div>
-              <Button
-                onClick={handleSubmit}
-                disabled={createClient.isPending}
-              >
-                {t("clients.addClient")}
-              </Button>
-            </div>
+            ) : (
+              <OrganisationForm
+                onSubmit={handleSubmitOrganisation}
+                isLoading={createOrganisation.isPending}
+                submitLabel="Add Organisation"
+              />
+            )}
           </DialogContent>
         </Dialog>
       </PageHeader>
 
-      <div className="space-y-4">
-        <TableFilters
-          filters={clientFilters}
-          data={clients}
-          onFilteredDataChange={handleFilteredClientsChange}
-        />
-        <DataTable
-          columns={columns}
-          data={filteredClients}
-          emptyMessage={t("clients.noMatchingClients")}
-          isLoading={isLoading}
-          onRowClick={(row) => openClientDetails(row)}
-        />
+      {/* Pill filter toggle */}
+      <div className="mb-4">
+        <ToggleGroup
+          type="single"
+          value={activeView}
+          onValueChange={(val) => {
+            if (val) setActiveView(val);
+          }}
+        >
+          <ToggleGroupItem value="clients" className="px-4 text-sm">
+            <Users className="h-4 w-4 mr-1" />
+            Clients
+          </ToggleGroupItem>
+          <ToggleGroupItem value="organisations" className="px-4 text-sm">
+            <Building2 className="h-4 w-4 mr-1" />
+            Organisations
+          </ToggleGroupItem>
+        </ToggleGroup>
       </div>
+
+      {activeView === "clients" ? (
+        <div className="space-y-4">
+          <TableFilters
+            filters={clientFilters}
+            data={clients}
+            onFilteredDataChange={handleFilteredClientsChange}
+          />
+          <DataTable
+            columns={columns}
+            data={filteredClients}
+            emptyMessage={t("clients.noMatchingClients")}
+            isLoading={isLoading}
+            onRowClick={(row) => openClientDetails(row)}
+          />
+        </div>
+      ) : (
+        <OrganisationsTable />
+      )}
 
       <ClientDetailsDialog
         client={selectedClient}
