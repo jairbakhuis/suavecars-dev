@@ -720,6 +720,15 @@ export function InvoiceDetailsDialog({
           </DialogTitle>
         </DialogHeader>
 
+        {/* Missing billing details warning for org-billed invoices */}
+        {billingOrg && (!billingOrg.address || !billingOrg.tax_id) && (
+          <div className="flex items-center gap-2 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-3 text-sm text-amber-700 dark:text-amber-300">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>This organisation is missing {!billingOrg.address ? "address" : ""}{!billingOrg.address && !billingOrg.tax_id ? " and " : ""}{!billingOrg.tax_id ? "tax ID" : ""}. Complete the organisation profile for proper invoicing.</span>
+          </div>
+        )}
+        </DialogHeader>
+
         <div className="space-y-6">
             {/* Locked invoice banner for staff on completed bookings */}
             {isCompletedBooking && !canEditInvoiceDetails && (
