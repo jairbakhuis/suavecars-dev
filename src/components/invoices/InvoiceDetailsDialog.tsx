@@ -727,7 +727,6 @@ export function InvoiceDetailsDialog({
             <span>This organisation is missing {!billingOrg.address ? "address" : ""}{!billingOrg.address && !billingOrg.tax_id ? " and " : ""}{!billingOrg.tax_id ? "tax ID" : ""}. Complete the organisation profile for proper invoicing.</span>
           </div>
         )}
-        </DialogHeader>
 
         <div className="space-y-6">
             {/* Locked invoice banner for staff on completed bookings */}
