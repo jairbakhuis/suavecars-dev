@@ -119,6 +119,22 @@ export function InvoiceDetailsDialog({
     enabled: !!invoiceId && open,
   });
 
+  // Fetch billing organisation if set
+  const billingOrgId = (invoice?.reservations as any)?.billing_organisation_id;
+  const { data: billingOrg } = useQuery({
+    queryKey: ["billing-org", billingOrgId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("organisations")
+        .select("name, email, address, tax_id")
+        .eq("id", billingOrgId)
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!billingOrgId,
+  });
+
   // Fetch reservation extras for the charges table
   const reservationId = invoice?.reservations?.id;
   const { data: reservationExtras = [] } = useQuery({
@@ -330,6 +346,7 @@ export function InvoiceDetailsDialog({
     downpaymentBankAccount: dpBankAccount,
     downpaymentBankHolder: dpBankHolder,
     downpaymentBicSwift: dpBicSwift,
+    billingOrganisation: billingOrg || null,
   });
 
   const handleOpenChange = (open: boolean) => {
@@ -702,6 +719,14 @@ export function InvoiceDetailsDialog({
             </Badge>
           </DialogTitle>
         </DialogHeader>
+
+        {/* Missing billing details warning for org-billed invoices */}
+        {billingOrg && (!billingOrg.address || !billingOrg.tax_id) && (
+          <div className="flex items-center gap-2 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-3 text-sm text-amber-700 dark:text-amber-300">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>This organisation is missing {!billingOrg.address ? "address" : ""}{!billingOrg.address && !billingOrg.tax_id ? " and " : ""}{!billingOrg.tax_id ? "tax ID" : ""}. Complete the organisation profile for proper invoicing.</span>
+          </div>
+        )}
 
         <div className="space-y-6">
             {/* Locked invoice banner for staff on completed bookings */}

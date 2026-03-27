@@ -37,6 +37,8 @@ import {
 } from "@/components/ui/command";
 import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2, ChevronLeft, ChevronRight, AlertTriangle, Info } from "lucide-react";
 import { calculateAge, validateMinimumAge } from "@/lib/age-utils";
+import { useClientOrganisations, Organisation } from "@/hooks/use-organisations";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { countries } from "@/lib/countries";
 import { format, addDays, addMonths, isSameDay } from "date-fns";
 import { calculateRentalDays, calculateTieredPricing } from "@/lib/pricing-utils";
@@ -267,6 +269,10 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
 
   const licenseRequired = settings.find(s => s.key === "license_required")?.value === "true";
 
+  // Organisation billing
+  const { data: clientOrgs = [] } = useClientOrganisations(state.client_id || undefined);
+  const linkedOrgs = clientOrgs.map((co: any) => co.organisation as Organisation).filter(Boolean);
+
   const handleCreateClient = async () => {
     if (!newClientForm.first_name || !newClientForm.last_name || !newClientForm.phone || !newClientForm.date_of_birth) {
       toast.error("Please fill in first name, last name, phone, and date of birth");
@@ -315,7 +321,16 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
         {/* Client Selection */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Label>Client *</Label>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Label className="flex items-center gap-1 cursor-help">Client * <Info className="h-3 w-3 text-muted-foreground" /></Label>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="max-w-xs">
+                  <p className="text-xs">Select the person picking up the vehicle. To bill a company, use the organisation billing option below.</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
             <Button
               type="button"
               variant="ghost"
@@ -844,44 +859,106 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
       </div>
 
 
-      {/* Biller Toggle */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
+      {/* Organisation Billing */}
+      {linkedOrgs.length > 0 && (
+        <div className="space-y-3">
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-muted-foreground" />
-            <Label>Biller</Label>
+            <Label>Bill to Organisation?</Label>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">
-              {state.has_separate_biller ? "Separate biller" : "Same as driver"}
-            </span>
-            <Switch
-              checked={state.has_separate_biller}
-              onCheckedChange={(checked) => setState((prev) => ({ ...prev, has_separate_biller: checked }))}
-            />
-          </div>
+          <Select
+            value={state.billing_organisation_id || "none"}
+            onValueChange={(value) => {
+              if (value === "none") {
+                setState((prev) => ({
+                  ...prev,
+                  billing_organisation_id: null,
+                  has_separate_biller: false,
+                  biller_name: "",
+                  biller_email: "",
+                  biller_address: "",
+                }));
+              } else {
+                const org = linkedOrgs.find((o) => o.id === value);
+                if (org) {
+                  setState((prev) => ({
+                    ...prev,
+                    billing_organisation_id: org.id,
+                    has_separate_biller: true,
+                    biller_name: org.name,
+                    biller_email: org.email,
+                    biller_address: org.address || "",
+                  }));
+                }
+              }
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select organisation" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No — bill to driver</SelectItem>
+              {linkedOrgs.map((org) => (
+                <SelectItem key={org.id} value={org.id}>
+                  {org.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {state.billing_organisation_id && (() => {
+            const selectedOrg = linkedOrgs.find((o) => o.id === state.billing_organisation_id);
+            return selectedOrg ? (
+              <div className="rounded-md bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 p-3 text-sm text-blue-700 dark:text-blue-300">
+                <p className="font-medium">Invoice will be sent to {selectedOrg.name} at {selectedOrg.email}</p>
+                {(!selectedOrg.address || !selectedOrg.tax_id) && (
+                  <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">⚠ Organisation is missing {!selectedOrg.address ? "address" : ""}{!selectedOrg.address && !selectedOrg.tax_id ? " and " : ""}{!selectedOrg.tax_id ? "tax ID" : ""}</p>
+                )}
+              </div>
+            ) : null;
+          })()}
         </div>
-        {state.has_separate_biller && (
-          <div className="space-y-3 rounded-lg border bg-muted/50 p-3">
-            <Input
-              placeholder="Biller / Company Name *"
-              value={state.biller_name}
-              onChange={(e) => setState((prev) => ({ ...prev, biller_name: e.target.value }))}
-            />
-            <Input
-              placeholder="Biller Email *"
-              type="email"
-              value={state.biller_email}
-              onChange={(e) => setState((prev) => ({ ...prev, biller_email: e.target.value }))}
-            />
-            <Input
-              placeholder="Biller Address"
-              value={state.biller_address}
-              onChange={(e) => setState((prev) => ({ ...prev, biller_address: e.target.value }))}
-            />
+      )}
+
+      {/* Biller Toggle (manual, only when no org billing) */}
+      {!state.billing_organisation_id && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-muted-foreground" />
+              <Label>Biller</Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">
+                {state.has_separate_biller ? "Separate biller" : "Same as driver"}
+              </span>
+              <Switch
+                checked={state.has_separate_biller}
+                onCheckedChange={(checked) => setState((prev) => ({ ...prev, has_separate_biller: checked }))}
+              />
+            </div>
           </div>
-        )}
-      </div>
+          {state.has_separate_biller && (
+            <div className="space-y-3 rounded-lg border bg-muted/50 p-3">
+              <Input
+                placeholder="Biller / Company Name *"
+                value={state.biller_name}
+                onChange={(e) => setState((prev) => ({ ...prev, biller_name: e.target.value }))}
+              />
+              <Input
+                placeholder="Biller Email *"
+                type="email"
+                value={state.biller_email}
+                onChange={(e) => setState((prev) => ({ ...prev, biller_email: e.target.value }))}
+              />
+              <Input
+                placeholder="Biller Address"
+                value={state.biller_address}
+                onChange={(e) => setState((prev) => ({ ...prev, biller_address: e.target.value }))}
+              />
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Local Address */}
       <div className="space-y-2">

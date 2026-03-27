@@ -45,6 +45,13 @@ export interface InvoicePDFData {
   /** Tiered discount (weekly/monthly) info for display */
   tieredDiscountAmount?: number;
   tieredDiscountLabel?: string;
+  /** Organisation billing */
+  billingOrganisation?: {
+    name: string;
+    email: string;
+    address?: string | null;
+    tax_id?: string | null;
+  } | null;
 }
 
 // Color constants — neutral palette
@@ -56,7 +63,7 @@ const TABLE_HEADER_BG = [240, 240, 240] as const;
 const ROW_ALT_BG = [248, 248, 248] as const;
 
 export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
-  const { invoice, companyInfo, taxRate = 0, ratesIncludeTax = false, currencyCode = "EUR", logoUrl, extras = [], dualCurrencyCode, dualCurrencyRate, pickupFee = 0, dropoffFee = 0, pickupLocationName, dropoffLocationName, downpaymentEnabled, downpaymentAmount, downpaymentBankName, downpaymentBankAccount, downpaymentBankHolder, downpaymentBicSwift, tieredDiscountAmount = 0, tieredDiscountLabel } = data;
+  const { invoice, companyInfo, taxRate = 0, ratesIncludeTax = false, currencyCode = "EUR", logoUrl, extras = [], dualCurrencyCode, dualCurrencyRate, pickupFee = 0, dropoffFee = 0, pickupLocationName, dropoffLocationName, downpaymentEnabled, downpaymentAmount, downpaymentBankName, downpaymentBankAccount, downpaymentBankHolder, downpaymentBicSwift, tieredDiscountAmount = 0, tieredDiscountLabel, billingOrganisation } = data;
   const fmt = (amount: number) => formatCurrencySimple(amount, currencyCode);
   const fmtDual = dualCurrencyCode && dualCurrencyRate ? (amount: number) => formatCurrencySimple(amount * dualCurrencyRate, dualCurrencyCode) : null;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -246,83 +253,111 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     y += 8;
   }
 
-  // ── RENTER INFORMATION ─────────────────────────────────────
+  // ── RENTER / BILLING PARTY INFORMATION ──────────────────────
   if (client) {
     const hasBiller = reservation && (reservation as any).has_separate_biller;
     const billerName = (reservation as any)?.biller_name;
     const billerEmailVal = (reservation as any)?.biller_email;
     const billerAddress = (reservation as any)?.biller_address;
 
-    sectionHeading("RENTER INFORMATION");
-
-    const clientName = `${client.first_name} ${client.last_name}`.trim();
-
-    // Row 1: Name + License
-    infoRow("Name:", clientName);
-    if (client.driver_license_number) {
-      doc.setFontSize(8.5);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(...MID_GRAY);
-      doc.text("Driver's License Nr.:", margin + halfWidth, y);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(...BLACK);
-      doc.text(client.driver_license_number, margin + halfWidth + 42, y);
-    }
-    y += 5;
-
-    // Row 2: DOB + Email
-    if (client.date_of_birth) {
-      infoRow("Date of Birth:", formatReservationDateTime(client.date_of_birth, "MMM d, yyyy"));
-    }
-    if (client.email) {
-      doc.setFontSize(8.5);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(...MID_GRAY);
-      doc.text("Email:", margin + halfWidth, y);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(...BLACK);
-      doc.text(client.email, margin + halfWidth + 42, y);
-    }
-    y += 5;
-
-    // Row 3: Phone + Address
-    if (client.phone) {
-      infoRow("Phone:", client.phone);
-    }
-    const addressParts = [client.address, client.city, client.country].filter(Boolean);
-    if (addressParts.length > 0) {
-      doc.setFontSize(8.5);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(...MID_GRAY);
-      doc.text("Address:", margin + halfWidth, y);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(...BLACK);
-      const addressText = addressParts.join(", ");
-      const addrLines = doc.splitTextToSize(addressText, halfWidth - 44);
-      addrLines.forEach((line: string, idx: number) => {
-        doc.text(line, margin + halfWidth + 42, y + idx * 4);
-      });
-    }
-    y += 10;
-
-    // ── BILLER INFORMATION (below renter) ─────────────────────
-    if (hasBiller && billerName) {
-      sectionHeading("BILLER INFORMATION");
-      infoRow("Company / Name:", billerName);
-      if (billerEmailVal) {
+    // When billing_organisation is provided, show org as primary billing party
+    if (billingOrganisation) {
+      sectionHeading("BILLING PARTY");
+      infoRow("Organisation:", billingOrganisation.name);
+      if (billingOrganisation.email) {
         doc.setFontSize(8.5);
         doc.setFont("helvetica", "bold");
         doc.setTextColor(...MID_GRAY);
         doc.text("Email:", margin + halfWidth, y);
         doc.setFont("helvetica", "normal");
         doc.setTextColor(...BLACK);
-        doc.text(billerEmailVal, margin + halfWidth + 42, y);
+        doc.text(billingOrganisation.email, margin + halfWidth + 42, y);
       }
       y += 5;
-      if (billerAddress) {
-        infoRow("Address:", billerAddress);
+      if (billingOrganisation.address) {
+        infoRow("Address:", billingOrganisation.address);
+        y += 5;
+      }
+      if (billingOrganisation.tax_id) {
+        infoRow("Tax ID:", billingOrganisation.tax_id);
+        y += 5;
+      }
+      // Renter line (secondary)
+      const clientName = `${client.first_name} ${client.last_name}`.trim();
+      infoRow("Renter:", clientName);
+      y += 10;
+    } else {
+      sectionHeading("RENTER INFORMATION");
+
+      const clientName = `${client.first_name} ${client.last_name}`.trim();
+
+      // Row 1: Name + License
+      infoRow("Name:", clientName);
+      if (client.driver_license_number) {
+        doc.setFontSize(8.5);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(...MID_GRAY);
+        doc.text("Driver's License Nr.:", margin + halfWidth, y);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(...BLACK);
+        doc.text(client.driver_license_number, margin + halfWidth + 42, y);
+      }
+      y += 5;
+
+      // Row 2: DOB + Email
+      if (client.date_of_birth) {
+        infoRow("Date of Birth:", formatReservationDateTime(client.date_of_birth, "MMM d, yyyy"));
+      }
+      if (client.email) {
+        doc.setFontSize(8.5);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(...MID_GRAY);
+        doc.text("Email:", margin + halfWidth, y);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(...BLACK);
+        doc.text(client.email, margin + halfWidth + 42, y);
+      }
+      y += 5;
+
+      // Row 3: Phone + Address
+      if (client.phone) {
+        infoRow("Phone:", client.phone);
+      }
+      const addressParts = [client.address, client.city, client.country].filter(Boolean);
+      if (addressParts.length > 0) {
+        doc.setFontSize(8.5);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(...MID_GRAY);
+        doc.text("Address:", margin + halfWidth, y);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(...BLACK);
+        const addressText = addressParts.join(", ");
+        const addrLines = doc.splitTextToSize(addressText, halfWidth - 44);
+        addrLines.forEach((line: string, idx: number) => {
+          doc.text(line, margin + halfWidth + 42, y + idx * 4);
+        });
       }
       y += 10;
+
+      // ── BILLER INFORMATION (below renter) ─────────────────────
+      if (hasBiller && billerName) {
+        sectionHeading("BILLER INFORMATION");
+        infoRow("Company / Name:", billerName);
+        if (billerEmailVal) {
+          doc.setFontSize(8.5);
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(...MID_GRAY);
+          doc.text("Email:", margin + halfWidth, y);
+          doc.setFont("helvetica", "normal");
+          doc.setTextColor(...BLACK);
+          doc.text(billerEmailVal, margin + halfWidth + 42, y);
+        }
+        y += 5;
+        if (billerAddress) {
+          infoRow("Address:", billerAddress);
+        }
+        y += 10;
+      }
     }
   }
 

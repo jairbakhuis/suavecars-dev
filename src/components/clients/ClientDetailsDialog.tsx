@@ -31,6 +31,7 @@ import { ReservationDocumentsCard } from "./ReservationDocumentsCard";
 import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
 import { CustomerExceptionsTab } from "./CustomerExceptionsTab";
 import { supabase } from "@/integrations/supabase/client";
+import { useClientOrganisations, useUnlinkClientFromOrg } from "@/hooks/use-organisations";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -48,6 +49,7 @@ import {
   Upload,
   ExternalLink,
   Send,
+  Building2,
 } from "lucide-react";
 
 interface ClientDetailsDialogProps {
@@ -132,6 +134,8 @@ export function ClientDetailsDialog({
   const { data: allDamageReports = [] } = useDamageReports();
   const { data: reminders = [] } = useCommunicationReminders();
   const activeReminders = reminders.filter((r) => r.is_active);
+  const { data: clientOrgs = [] } = useClientOrganisations(client?.id);
+  const unlinkOrg = useUnlinkClientFromOrg();
 
   const handleSendReminder = async (reminderId: string, reservationId: string) => {
     if (!client?.email) {
@@ -324,6 +328,32 @@ export function ClientDetailsDialog({
           </TabsList>
 
           <TabsContent value="details" className="flex-1 overflow-y-auto space-y-4 mt-4">
+            {/* Linked Organisations */}
+            {clientOrgs.length > 0 && (
+              <div className="space-y-2">
+                <span className="text-sm font-medium text-muted-foreground">Linked Organisations</span>
+                <div className="flex flex-wrap gap-2">
+                  {clientOrgs.map((co: any) => (
+                    <Badge key={co.id} variant="secondary" className="flex items-center gap-1">
+                      <Building2 className="h-3 w-3" />
+                      {co.organisation?.name || "Unknown"}
+                      {!isEditing && (
+                        <button
+                          className="ml-1 text-muted-foreground hover:text-destructive"
+                          onClick={() => {
+                            if (confirm(`Unlink from ${co.organisation?.name}?`)) {
+                              unlinkOrg.mutate({ organisationId: co.organisation_id, clientId: client!.id });
+                            }
+                          }}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      )}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="flex justify-end">
               {isEditing ? (
                 <div className="flex gap-2">
