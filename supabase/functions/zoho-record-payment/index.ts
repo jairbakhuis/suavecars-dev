@@ -6,6 +6,10 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+function isZohoRateLimitError(status: number, data: any): boolean {
+  return status === 429 || data?.code === 45 || String(data?.message || data?.details || "").toLowerCase().includes("maximum call rate limit");
+}
+
 /**
  * Maps SuaveCars payment methods to Zoho Books payment modes.
  */
@@ -161,6 +165,13 @@ Deno.serve(async (req) => {
       const syncData = await syncResp.json();
 
       if (!syncResp.ok || syncData.error) {
+        if (isZohoRateLimitError(syncResp.status, syncData)) {
+          await updateSyncStatus(adminClient, invoiceId, "pending", syncData.details || syncData.error || "Zoho rate limit reached", paymentRecordId);
+          return new Response(
+            JSON.stringify({ error: "Zoho rate limit reached", details: syncData.details || syncData.error, retryable: true }),
+            { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
         await updateSyncStatus(adminClient, invoiceId, "failed", syncData.error || "Failed to sync invoice before recording payment", paymentRecordId);
         return new Response(
           JSON.stringify({ error: "Failed to sync invoice to Zoho before recording payment", details: syncData }),
@@ -295,6 +306,13 @@ Deno.serve(async (req) => {
 
     if (!payResp.ok || payData.code !== 0) {
       console.error("Zoho payment recording failed:", payData);
+      if (isZohoRateLimitError(payResp.status, payData)) {
+        await updateSyncStatus(adminClient, invoiceId, "pending", payData.message || "Zoho rate limit reached", paymentRecordId);
+        return new Response(
+          JSON.stringify({ error: "Zoho rate limit reached", details: payData.message, retryable: true }),
+          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
       await updateSyncStatus(adminClient, invoiceId, "failed", payData.message || "Payment recording failed", paymentRecordId);
       return new Response(
         JSON.stringify({ error: "Failed to record payment in Zoho", details: payData.message }),
@@ -373,7 +391,7 @@ async function updateSyncStatus(
     await adminClient
       .from("payment_records")
       .update({
-        zoho_sync_status: status === "synced" ? "synced" : "failed",
+        zoho_sync_status: status,
         zoho_sync_error: error || null,
         zoho_synced_at: status === "synced" ? new Date().toISOString() : undefined,
       })
