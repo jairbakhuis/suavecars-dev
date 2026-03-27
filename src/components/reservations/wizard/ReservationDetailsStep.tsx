@@ -321,7 +321,16 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
         {/* Client Selection */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Label>Client *</Label>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Label className="flex items-center gap-1 cursor-help">Client * <Info className="h-3 w-3 text-muted-foreground" /></Label>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="max-w-xs">
+                  <p className="text-xs">Select the person picking up the vehicle. To bill a company, use the organisation billing option below.</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
             <Button
               type="button"
               variant="ghost"
