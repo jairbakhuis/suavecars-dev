@@ -62,6 +62,9 @@ export interface WizardState {
   signatureUrl: string | null;
   termsAccepted: boolean;
   
+  // Organisation billing
+  billing_organisation_id: string | null;
+
   // After submission
   reservationId: string | null;
   contractId: string | null;
