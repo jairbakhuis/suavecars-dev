@@ -806,6 +806,15 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
             }
             return null;
           })()}
+          {/* Local Address (optional) */}
+          <div className="space-y-1">
+            <Label className="text-xs">Local Address (optional)</Label>
+            <Input
+              value={state.local_address}
+              onChange={(e) => setState((prev) => ({ ...prev, local_address: e.target.value }))}
+              placeholder="Hotel name, resort, or local address"
+            />
+          </div>
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -959,16 +968,6 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
           )}
         </div>
       )}
-
-      {/* Local Address */}
-      <div className="space-y-2">
-        <Label>Local Address</Label>
-        <Input
-          value={state.local_address}
-          onChange={(e) => setState((prev) => ({ ...prev, local_address: e.target.value }))}
-          placeholder="Hotel name, resort, or local address"
-        />
-      </div>
 
       {/* Notes */}
       <div className="space-y-2">
