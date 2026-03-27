@@ -119,6 +119,22 @@ export function InvoiceDetailsDialog({
     enabled: !!invoiceId && open,
   });
 
+  // Fetch billing organisation if set
+  const billingOrgId = (invoice?.reservations as any)?.billing_organisation_id;
+  const { data: billingOrg } = useQuery({
+    queryKey: ["billing-org", billingOrgId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("organisations")
+        .select("name, email, address, tax_id")
+        .eq("id", billingOrgId)
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!billingOrgId,
+  });
+
   // Fetch reservation extras for the charges table
   const reservationId = invoice?.reservations?.id;
   const { data: reservationExtras = [] } = useQuery({
