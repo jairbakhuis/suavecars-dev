@@ -53,6 +53,7 @@ interface GenerateInvoiceInput {
   billing_period_end: string;
   marketing_label?: string;
   marketing_amount?: number;
+  vehicle_count_override?: number;
 }
 
 export function useGeneratePlatformInvoice() {
