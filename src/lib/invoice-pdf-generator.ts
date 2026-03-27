@@ -45,6 +45,13 @@ export interface InvoicePDFData {
   /** Tiered discount (weekly/monthly) info for display */
   tieredDiscountAmount?: number;
   tieredDiscountLabel?: string;
+  /** Organisation billing */
+  billingOrganisation?: {
+    name: string;
+    email: string;
+    address?: string | null;
+    tax_id?: string | null;
+  } | null;
 }
 
 // Color constants — neutral palette
