@@ -8,6 +8,10 @@ const corsHeaders = {
 
 const MAX_RETRIES = 3;
 
+function isZohoRateLimitError(status: number, data: any): boolean {
+  return status === 429 || data?.code === 45 || String(data?.message || data?.details || "").toLowerCase().includes("maximum call rate limit");
+}
+
 /**
  * Maps SuaveCars payment methods to Zoho Books payment modes.
  */
@@ -382,6 +386,13 @@ Deno.serve(async (req) => {
 
       if (!contactResp.ok || contactData.error) {
         console.error("Contact sync failed:", contactData);
+        if (isZohoRateLimitError(contactResp.status, contactData)) {
+          await updateInvoiceSyncStatus(adminClient, invoiceId, "pending", contactData.details || contactData.error || "Zoho rate limit reached");
+          return new Response(
+            JSON.stringify({ error: "Zoho rate limit reached", details: contactData.details || contactData.error, retryable: true }),
+            { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
         await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", contactData.error || "Contact sync failed");
         return new Response(
           JSON.stringify({ error: "Failed to sync contact to Zoho", details: contactData }),
@@ -678,6 +689,13 @@ Deno.serve(async (req) => {
 
       if (!createResp.ok || createData.code !== 0) {
         console.error("Zoho invoice creation failed:", createData);
+        if (isZohoRateLimitError(createResp.status, createData)) {
+          await updateInvoiceSyncStatus(adminClient, invoiceId, "pending", createData.message || "Zoho rate limit reached");
+          return new Response(
+            JSON.stringify({ error: "Zoho rate limit reached", details: createData.message, retryable: true }),
+            { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
         await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", createData.message || "Invoice creation failed");
         return new Response(
           JSON.stringify({ error: "Failed to create invoice in Zoho", details: createData.message }),

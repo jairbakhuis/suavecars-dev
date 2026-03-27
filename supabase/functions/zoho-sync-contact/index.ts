@@ -8,6 +8,10 @@ const corsHeaders = {
 
 const MAX_RETRIES = 3;
 
+function isZohoRateLimitError(status: number, data: any): boolean {
+  return status === 429 || data?.code === 45 || String(data?.message || "").toLowerCase().includes("maximum call rate limit");
+}
+
 /**
  * Retries a fetch call up to maxRetries times on failure.
  */
@@ -185,6 +189,12 @@ Deno.serve(async (req) => {
 
         if (!createResp.ok || createData.code !== 0) {
           console.error("Zoho contact creation failed:", createData);
+          if (isZohoRateLimitError(createResp.status, createData)) {
+            return new Response(
+              JSON.stringify({ error: "Zoho rate limit reached", details: createData.message, retryable: true }),
+              { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
           return new Response(
             JSON.stringify({ error: "Failed to create contact in Zoho", details: createData.message }),
             { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
