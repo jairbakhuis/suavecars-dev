@@ -2583,11 +2583,26 @@ serve(async (req) => {
     console.log("Sending email with separate Invoice and Contract PDF attachments...");
     
     // Determine biller email from reservation or request body
-    const billerEmail = (reservation.has_separate_biller && reservation.biller_email)
-      ? reservation.biller_email
-      : (requestBillerEmail || null);
+    // Organisation billing: when billing_organisation_id is set, invoice goes to org email
+    let orgEmail: string | null = null;
+    if (reservation.billing_organisation_id) {
+      const { data: orgData } = await supabase
+        .from("organisations")
+        .select("email")
+        .eq("id", reservation.billing_organisation_id)
+        .single();
+      if (orgData?.email) {
+        orgEmail = orgData.email;
+      }
+    }
 
-    // When a separate biller exists, send TO biller and CC client
+    const billerEmail = orgEmail
+      ? orgEmail
+      : (reservation.has_separate_biller && reservation.biller_email)
+        ? reservation.biller_email
+        : (requestBillerEmail || null);
+
+    // When a separate biller / org exists, send TO biller and CC client
     // Otherwise send TO client as usual
     const emailOptions: any = {
       from: `${emailSenderName} <noreply@suavecars.com>`,
