@@ -72,7 +72,7 @@ export function GenerateInvoiceDialog({ open, onOpenChange }: GenerateInvoiceDia
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label>Tenant</Label>
-            <Select value={tenantId} onValueChange={setTenantId}>
+            <Select value={tenantId} onValueChange={(v) => { setTenantId(v); setCustomVehicleCount(null); }}>
               <SelectTrigger><SelectValue placeholder="Select tenant" /></SelectTrigger>
               <SelectContent>
                 {tenants.filter((t) => (t as any).subscription_status !== "demo").map((t) => (
