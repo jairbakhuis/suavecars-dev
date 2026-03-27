@@ -346,6 +346,7 @@ export function InvoiceDetailsDialog({
     downpaymentBankAccount: dpBankAccount,
     downpaymentBankHolder: dpBankHolder,
     downpaymentBicSwift: dpBicSwift,
+    billingOrganisation: billingOrg || null,
   });
 
   const handleOpenChange = (open: boolean) => {
