@@ -31,8 +31,11 @@ export function GenerateInvoiceDialog({ open, onOpenChange }: GenerateInvoiceDia
   const [includeMarketing, setIncludeMarketing] = useState(false);
   const [marketingPackage, setMarketingPackage] = useState<string>("");
 
+  const [customVehicleCount, setCustomVehicleCount] = useState<number | null>(null);
+
   const selectedTenant = tenants.find((t) => t.id === tenantId);
-  const vehicleCount = selectedTenant?.vehicle_count || 0;
+  const peakVehicleCount = selectedTenant?.vehicle_count || 0;
+  const vehicleCount = customVehicleCount ?? peakVehicleCount;
   const currency = (selectedTenant as any)?.billing_currency || "USD";
   const unitPrice = getUnitPrice(currency);
   const vehicleTotal = vehicleCount * unitPrice;
@@ -51,9 +54,11 @@ export function GenerateInvoiceDialog({ open, onOpenChange }: GenerateInvoiceDia
       billing_period_end: periodEnd,
       marketing_label: includeMarketing && selectedMarketing ? selectedMarketing.label : undefined,
       marketing_amount: includeMarketing && selectedMarketing ? selectedMarketing.price : undefined,
+      vehicle_count_override: vehicleCount,
     });
     onOpenChange(false);
     setTenantId("");
+    setCustomVehicleCount(null);
     setIncludeMarketing(false);
     setMarketingPackage("");
   };
@@ -67,7 +72,7 @@ export function GenerateInvoiceDialog({ open, onOpenChange }: GenerateInvoiceDia
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label>Tenant</Label>
-            <Select value={tenantId} onValueChange={setTenantId}>
+            <Select value={tenantId} onValueChange={(v) => { setTenantId(v); setCustomVehicleCount(null); }}>
               <SelectTrigger><SelectValue placeholder="Select tenant" /></SelectTrigger>
               <SelectContent>
                 {tenants.filter((t) => (t as any).subscription_status !== "demo").map((t) => (
@@ -88,6 +93,32 @@ export function GenerateInvoiceDialog({ open, onOpenChange }: GenerateInvoiceDia
               <Input type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} required />
             </div>
           </div>
+
+          {tenantId && (
+            <div className="space-y-2">
+              <Label>Vehicle Count</Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  min={0}
+                  value={vehicleCount}
+                  onChange={(e) => setCustomVehicleCount(Math.max(0, parseInt(e.target.value) || 0))}
+                  className="w-32"
+                />
+                {customVehicleCount !== null && customVehicleCount !== peakVehicleCount && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setCustomVehicleCount(null)}
+                  >
+                    Reset to peak ({peakVehicleCount})
+                  </Button>
+                )}
+                <span className="text-xs text-muted-foreground">Peak: {peakVehicleCount}</span>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-3">
             <div className="flex items-center gap-2">
