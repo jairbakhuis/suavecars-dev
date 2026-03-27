@@ -133,6 +133,8 @@ export function ClientDetailsDialog({
   const { data: allDamageReports = [] } = useDamageReports();
   const { data: reminders = [] } = useCommunicationReminders();
   const activeReminders = reminders.filter((r) => r.is_active);
+  const { data: clientOrgs = [] } = useClientOrganisations(client?.id);
+  const unlinkOrg = useUnlinkClientFromOrg();
 
   const handleSendReminder = async (reminderId: string, reservationId: string) => {
     if (!client?.email) {
