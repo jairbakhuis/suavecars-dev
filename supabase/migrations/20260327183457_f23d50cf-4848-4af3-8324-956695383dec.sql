@@ -1,0 +1,1 @@
+ALTER TABLE public.reservations ADD COLUMN billing_organisation_id uuid;

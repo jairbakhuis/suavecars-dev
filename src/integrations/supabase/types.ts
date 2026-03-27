@@ -1166,6 +1166,55 @@ export type Database = {
           },
         ]
       }
+      organisation_clients: {
+        Row: {
+          client_id: string
+          created_at: string
+          id: string
+          organisation_id: string
+          role: string | null
+          tenant_id: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          id?: string
+          organisation_id: string
+          role?: string | null
+          tenant_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          id?: string
+          organisation_id?: string
+          role?: string | null
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organisation_clients_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organisation_clients_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organisation_clients_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organisations: {
         Row: {
           address: string | null
@@ -1701,6 +1750,7 @@ export type Database = {
           biller_address: string | null
           biller_email: string | null
           biller_name: string | null
+          billing_organisation_id: string | null
           client_id: string
           communication_preference: string
           coupon_code: string | null
@@ -1736,6 +1786,7 @@ export type Database = {
           biller_address?: string | null
           biller_email?: string | null
           biller_name?: string | null
+          billing_organisation_id?: string | null
           client_id: string
           communication_preference?: string
           coupon_code?: string | null
@@ -1771,6 +1822,7 @@ export type Database = {
           biller_address?: string | null
           biller_email?: string | null
           biller_name?: string | null
+          billing_organisation_id?: string | null
           client_id?: string
           communication_preference?: string
           coupon_code?: string | null
