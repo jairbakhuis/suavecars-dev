@@ -54,9 +54,11 @@ export function GenerateInvoiceDialog({ open, onOpenChange }: GenerateInvoiceDia
       billing_period_end: periodEnd,
       marketing_label: includeMarketing && selectedMarketing ? selectedMarketing.label : undefined,
       marketing_amount: includeMarketing && selectedMarketing ? selectedMarketing.price : undefined,
+      vehicle_count_override: vehicleCount,
     });
     onOpenChange(false);
     setTenantId("");
+    setCustomVehicleCount(null);
     setIncludeMarketing(false);
     setMarketingPackage("");
   };
