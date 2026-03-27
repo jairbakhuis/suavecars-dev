@@ -94,6 +94,32 @@ export function GenerateInvoiceDialog({ open, onOpenChange }: GenerateInvoiceDia
             </div>
           </div>
 
+          {tenantId && (
+            <div className="space-y-2">
+              <Label>Vehicle Count</Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  min={0}
+                  value={vehicleCount}
+                  onChange={(e) => setCustomVehicleCount(Math.max(0, parseInt(e.target.value) || 0))}
+                  className="w-32"
+                />
+                {customVehicleCount !== null && customVehicleCount !== peakVehicleCount && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setCustomVehicleCount(null)}
+                  >
+                    Reset to peak ({peakVehicleCount})
+                  </Button>
+                )}
+                <span className="text-xs text-muted-foreground">Peak: {peakVehicleCount}</span>
+              </div>
+            </div>
+          )}
+
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <Checkbox
