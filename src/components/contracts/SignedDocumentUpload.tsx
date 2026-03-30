@@ -11,6 +11,8 @@ import { Upload, FileText, Eye, Trash2, Loader2 } from "lucide-react";
 interface SignedDocumentUploadProps {
   contract: Contract;
   compact?: boolean;
+  reservationId?: string;
+  tenantId?: string;
 }
 
 export function SignedDocumentUpload({ contract, compact = false }: SignedDocumentUploadProps) {
