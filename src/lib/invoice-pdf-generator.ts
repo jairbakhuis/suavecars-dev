@@ -55,6 +55,10 @@ export interface InvoicePDFData {
     address?: string | null;
     tax_id?: string | null;
   } | null;
+  /** Settlement-specific data */
+  paymentRecords?: PaymentRecord[];
+  inspections?: VehicleInspection[];
+  invoiceItems?: InvoiceItem[];
 }
 
 // Color constants — neutral palette
