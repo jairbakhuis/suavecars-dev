@@ -7,6 +7,9 @@ import { extractTaxFromInclusive } from "@/lib/pricing-utils";
 import { addLogoToHeader } from "./pdf-logo-helper";
 import { ContractData, processContractTemplate } from "./contract-template";
 import { renderHtmlToPdf } from "./pdf-html-renderer";
+import type { PaymentRecord } from "@/hooks/use-payment-records";
+import type { VehicleInspection } from "@/hooks/use-vehicle-inspections";
+import type { InvoiceItem } from "@/hooks/use-invoice-items";
 
 export interface InvoiceLineItem {
   description: string;
