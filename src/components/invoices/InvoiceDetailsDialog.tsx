@@ -352,31 +352,50 @@ export function InvoiceDetailsDialog({
     : amountBreakdown?.total ?? roundCurrency(invoice.total_amount || 0);
   const remainingBalance = Math.max(0, roundCurrency(effectiveInvoiceTotal - amountPaid));
 
-  const buildPdfData = () => ({
-    invoice,
-    companyInfo,
-    taxRate,
-    ratesIncludeTax,
-    currencyCode,
-    logoUrl: tenantLogoUrl || undefined,
-    extras: extrasLineItems,
-    dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
-    dualCurrencyRate: dualRate,
-    pickupFee: invoicePickupFee,
-    dropoffFee: invoiceDropoffFee,
-    pickupLocationName: invoicePickupLocName,
-    dropoffLocationName: invoiceDropoffLocName,
-    downpaymentEnabled: dpEnabled,
-    downpaymentAmount: dpAmount,
-    downpaymentBankName: dpBankName,
-    downpaymentBankAccount: dpBankAccount,
-    downpaymentBankHolder: dpBankHolder,
-    downpaymentBicSwift: dpBicSwift,
-    billingOrganisation: billingOrg || null,
-    paymentRecords,
-    inspections: settlementInspections,
-    invoiceItems,
-  });
+  const buildPdfData = () => {
+    // Build rental reference for settlement PDFs
+    let rentalRef: InvoicePDFData["rentalInvoiceRef"] = null;
+    if (isSettlement && rentalInvoiceForRef && invoice.reservations) {
+      const res = invoice.reservations;
+      const start = new Date(res.start_date);
+      const end = new Date(res.end_date);
+      const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
+      rentalRef = {
+        invoiceNumber: rentalInvoiceForRef.invoice_number,
+        dailyRate: res.daily_rate || 0,
+        days,
+        total: rentalInvoiceForRef.total_amount || 0,
+        paidAt: rentalInvoiceForRef.paid_date || rentalInvoiceForRef.paid_at || null,
+      };
+    }
+
+    return {
+      invoice,
+      companyInfo,
+      taxRate,
+      ratesIncludeTax,
+      currencyCode,
+      logoUrl: tenantLogoUrl || undefined,
+      extras: extrasLineItems,
+      dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
+      dualCurrencyRate: dualRate,
+      pickupFee: invoicePickupFee,
+      dropoffFee: invoiceDropoffFee,
+      pickupLocationName: invoicePickupLocName,
+      dropoffLocationName: invoiceDropoffLocName,
+      downpaymentEnabled: dpEnabled,
+      downpaymentAmount: dpAmount,
+      downpaymentBankName: dpBankName,
+      downpaymentBankAccount: dpBankAccount,
+      downpaymentBankHolder: dpBankHolder,
+      downpaymentBicSwift: dpBicSwift,
+      billingOrganisation: billingOrg || null,
+      paymentRecords,
+      inspections: settlementInspections,
+      invoiceItems,
+      rentalInvoiceRef: rentalRef,
+    };
+  };
 
   const handleOpenChange = (open: boolean) => {
     if (!open) {
