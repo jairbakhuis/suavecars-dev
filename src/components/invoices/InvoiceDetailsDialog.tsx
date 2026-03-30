@@ -143,6 +143,7 @@ export function InvoiceDetailsDialog({
 
   // Fetch reservation extras for the charges table
   const reservationId = invoice?.reservations?.id;
+  const { data: settlementInspections = [] } = useReservationInspections(reservationId || "");
   const { data: reservationExtras = [] } = useQuery({
     queryKey: ["reservation-extras-for-invoice", reservationId],
     queryFn: async () => {
