@@ -97,6 +97,10 @@ export function InvoiceDetailsDialog({
   const { data: paymentRecords = [] } = usePaymentRecords(invoiceId);
   const createPaymentRecord = useCreatePaymentRecord();
 
+  // Invoice items & inspections for settlement PDFs
+  const { data: invoiceItems = [] } = useInvoiceItems(invoiceId);
+  const reservationIdForInspections = (open && invoiceId) ? undefined : undefined; // resolved below after invoice loads
+
   // Fetch fresh invoice data
   const { data: invoice, isLoading: isLoadingInvoice } = useQuery({
     queryKey: ["invoices", invoiceId],
