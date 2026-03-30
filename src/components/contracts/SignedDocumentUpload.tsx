@@ -68,6 +68,15 @@ export function SignedDocumentUpload({ contract, compact = false }: SignedDocume
 
       await updateContract.mutateAsync(updateData);
 
+      // Track signed contract upload event
+      if (contract.tenant_id && contract.reservation_id) {
+        insertDocEvent.mutate({
+          reservationId: contract.reservation_id,
+          tenantId: contract.tenant_id,
+          documentType: "signed_contract",
+        });
+      }
+
       toast.success("Signed contract uploaded");
     } catch (error) {
       console.error("Upload error:", error);
