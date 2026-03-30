@@ -48,6 +48,10 @@ export interface ContractData {
   totalAmount: number;
   depositAmount?: number;
   companySignatureUrl?: string;
+  fuelOut?: string;
+  fuelIn?: string;
+  odometerOut?: number | null;
+  odometerIn?: number | null;
 }
 
 export const TERMS_AND_CONDITIONS = [
