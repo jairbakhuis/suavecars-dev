@@ -201,6 +201,12 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
         ? `Rental-Package-${reservation.reservation_number}.pdf`
         : `Contract-${contract?.contract_number || reservation.reservation_number}.pdf`;
       await downloadDocument({ ...edgeParams, documentType: docType }, filename);
+      // Track download event
+      insertDocEvent.mutate({
+        reservationId: reservation.id,
+        tenantId: reservation.tenant_id || "",
+        documentType: isMergedMode ? "contract" : "contract",
+      });
       toast.success("Document downloaded");
     } catch (error) {
       console.error("Error generating PDF:", error);
