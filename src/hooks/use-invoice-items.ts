@@ -98,7 +98,7 @@ export function buildNotesFromItems(
 export async function insertInvoiceItems(
   invoiceId: string,
   tenantId: string,
-  items: Omit<InvoiceItem, "id" | "invoice_id" | "tenant_id" | "created_at">[]
+  items: Omit<InvoiceItem, "id" | "invoice_id" | "tenant_id" | "created_at" | "paid_at" | "paid_via_payment_id">[]
 ) {
   if (items.length === 0) return;
   const rows = items.map((item) => ({
