@@ -379,13 +379,17 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   }
 
   // ── CHARGES TABLE ──────────────────────────────────────────
-  sectionHeading("CHARGES");
+  sectionHeading("CHARGE & PAYMENT BREAKDOWN");
 
-  // Table columns
+  const isSettlement = invoice.invoice_type === "settlement";
+
+  // Table columns — settlement gets extra Paid On + Status columns
   const col1X = margin; // Description
-  const col2X = margin + contentWidth * 0.55; // QTY
-  const col3X = margin + contentWidth * 0.68; // Unit Price
-  const col4X = pageWidth - margin; // Amount (right-aligned)
+  const col2X = margin + contentWidth * (isSettlement ? 0.40 : 0.55); // QTY
+  const col3X = margin + contentWidth * (isSettlement ? 0.50 : 0.68); // Unit Price
+  const col4X = isSettlement ? margin + contentWidth * 0.62 : pageWidth - margin; // Amount
+  const col5X = isSettlement ? margin + contentWidth * 0.76 : 0; // Paid On
+  const col6X = isSettlement ? pageWidth - margin : 0; // Status
 
   // Table header
   doc.setFillColor(...TABLE_HEADER_BG);
@@ -396,7 +400,11 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   doc.text("Description", col1X + 3, y);
   doc.text("QTY", col2X, y, { align: "center" });
   doc.text("Unit Price", col3X, y, { align: "center" });
-  doc.text("Amount", col4X - 3, y, { align: "right" });
+  doc.text("Amount", isSettlement ? (col4X + 5) : (col4X - 3), y, { align: isSettlement ? "center" : "right" });
+  if (isSettlement) {
+    doc.text("Paid On", col5X, y, { align: "center" });
+    doc.text("Status", col6X - 3, y, { align: "right" });
+  }
   y += 7;
 
   // Build line items
