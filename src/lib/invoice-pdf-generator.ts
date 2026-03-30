@@ -422,6 +422,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
           quantity: item.quantity,
           unitPrice: r2(item.unit_amount),
           total: r2(item.total_amount),
+          paidAt: item.paid_at || null,
         });
       });
     } else {
