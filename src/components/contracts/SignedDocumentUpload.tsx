@@ -18,6 +18,7 @@ export function SignedDocumentUpload({ contract, compact = false }: SignedDocume
   const [deleting, setDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const updateContract = useUpdateContract();
+  const insertDocEvent = useInsertDocumentEvent();
 
   const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
