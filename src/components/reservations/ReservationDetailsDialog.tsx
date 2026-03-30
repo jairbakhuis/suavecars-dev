@@ -13,6 +13,7 @@ import { ReservationDetailsTab } from "./details/ReservationDetailsTab";
 import { ClientInfoTab } from "./details/ClientInfoTab";
 import { ContractTab } from "./details/ContractTab";
 import { CommunicationTab } from "./details/CommunicationTab";
+import { DocumentsPanel } from "./details/DocumentsPanel";
 
 interface ReservationDetailsDialogProps {
   reservation: Reservation | null;
