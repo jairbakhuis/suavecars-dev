@@ -17,6 +17,8 @@ export interface InvoiceLineItem {
   unitPrice: number;
   total: number;
   paidAt?: string | null;
+  isReference?: boolean;
+  referenceNote?: string;
 }
 
 export interface InvoicePDFData {
