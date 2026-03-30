@@ -15,7 +15,7 @@ interface SignedDocumentUploadProps {
   tenantId?: string;
 }
 
-export function SignedDocumentUpload({ contract, compact = false }: SignedDocumentUploadProps) {
+export function SignedDocumentUpload({ contract, compact = false, reservationId, tenantId }: SignedDocumentUploadProps) {
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
