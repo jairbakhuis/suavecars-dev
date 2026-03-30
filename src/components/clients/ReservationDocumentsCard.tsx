@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTenant } from "@/contexts/TenantContext";
 import { supabase } from "@/integrations/supabase/client";
+import { usePaymentRecords } from "@/hooks/use-payment-records";
+import { useInvoiceItems } from "@/hooks/use-invoice-items";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -163,6 +165,10 @@ export function ReservationDocumentsCard({
   const rentalInvoice = invoices.find((inv) => inv.invoice_type === "rental");
   const damageInvoice = invoices.find((inv) => inv.invoice_type === "damage");
   const settlementInvoice = invoices.find((inv) => inv.invoice_type === "settlement");
+
+  // Payment records & invoice items for settlement PDF
+  const { data: settlementPaymentRecords = [] } = usePaymentRecords(settlementInvoice?.id || null);
+  const { data: settlementInvoiceItems = [] } = useInvoiceItems(settlementInvoice?.id);
 
   // Use the same invoice dialog everywhere (Invoices page + here)
   const [invoiceDialogOpen, setInvoiceDialogOpen] = useState(false);
@@ -473,6 +479,9 @@ export function ReservationDocumentsCard({
       logoUrl: tenantLogoUrl || undefined,
       dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
       dualCurrencyRate: dualRate,
+      paymentRecords: settlementPaymentRecords,
+      inspections: [pickupInspection, returnInspection].filter(Boolean) as any[],
+      invoiceItems: settlementInvoiceItems,
       ...commonInvoicePdfFields,
     };
   };

@@ -97,6 +97,9 @@ export function InvoiceDetailsDialog({
   const { data: paymentRecords = [] } = usePaymentRecords(invoiceId);
   const createPaymentRecord = useCreatePaymentRecord();
 
+  // Invoice items & inspections for settlement PDFs
+  const { data: invoiceItems = [] } = useInvoiceItems(invoiceId);
+
   // Fetch fresh invoice data
   const { data: invoice, isLoading: isLoadingInvoice } = useQuery({
     queryKey: ["invoices", invoiceId],
@@ -139,6 +142,7 @@ export function InvoiceDetailsDialog({
 
   // Fetch reservation extras for the charges table
   const reservationId = invoice?.reservations?.id;
+  const { data: settlementInspections = [] } = useReservationInspections(reservationId || "");
   const { data: reservationExtras = [] } = useQuery({
     queryKey: ["reservation-extras-for-invoice", reservationId],
     queryFn: async () => {
@@ -349,6 +353,9 @@ export function InvoiceDetailsDialog({
     downpaymentBankHolder: dpBankHolder,
     downpaymentBicSwift: dpBicSwift,
     billingOrganisation: billingOrg || null,
+    paymentRecords,
+    inspections: settlementInspections,
+    invoiceItems,
   });
 
   const handleOpenChange = (open: boolean) => {
