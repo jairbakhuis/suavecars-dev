@@ -16,6 +16,7 @@ export interface InvoiceLineItem {
   quantity: number;
   unitPrice: number;
   total: number;
+  paidAt?: string | null;
 }
 
 export interface InvoicePDFData {
@@ -378,13 +379,17 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   }
 
   // ── CHARGES TABLE ──────────────────────────────────────────
-  sectionHeading("CHARGES");
+  sectionHeading("CHARGE & PAYMENT BREAKDOWN");
 
-  // Table columns
+  const isSettlement = invoice.invoice_type === "settlement";
+
+  // Table columns — settlement gets extra Paid On + Status columns
   const col1X = margin; // Description
-  const col2X = margin + contentWidth * 0.55; // QTY
-  const col3X = margin + contentWidth * 0.68; // Unit Price
-  const col4X = pageWidth - margin; // Amount (right-aligned)
+  const col2X = margin + contentWidth * (isSettlement ? 0.40 : 0.55); // QTY
+  const col3X = margin + contentWidth * (isSettlement ? 0.50 : 0.68); // Unit Price
+  const col4X = isSettlement ? margin + contentWidth * 0.62 : pageWidth - margin; // Amount
+  const col5X = isSettlement ? margin + contentWidth * 0.76 : 0; // Paid On
+  const col6X = isSettlement ? pageWidth - margin : 0; // Status
 
   // Table header
   doc.setFillColor(...TABLE_HEADER_BG);
@@ -395,7 +400,11 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   doc.text("Description", col1X + 3, y);
   doc.text("QTY", col2X, y, { align: "center" });
   doc.text("Unit Price", col3X, y, { align: "center" });
-  doc.text("Amount", col4X - 3, y, { align: "right" });
+  doc.text("Amount", isSettlement ? (col4X + 5) : (col4X - 3), y, { align: isSettlement ? "center" : "right" });
+  if (isSettlement) {
+    doc.text("Paid On", col5X, y, { align: "center" });
+    doc.text("Status", col6X - 3, y, { align: "right" });
+  }
   y += 7;
 
   // Build line items
@@ -413,6 +422,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
           quantity: item.quantity,
           unitPrice: r2(item.unit_amount),
           total: r2(item.total_amount),
+          paidAt: item.paid_at || null,
         });
       });
     } else {
@@ -559,7 +569,26 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     doc.text(item.description, col1X + 3, y);
     doc.text(String(item.quantity), col2X, y, { align: "center" });
     doc.text(fmt(item.unitPrice), col3X, y, { align: "center" });
-    doc.text(fmt(item.total), col4X - 3, y, { align: "right" });
+    doc.text(fmt(item.total), isSettlement ? (col4X + 5) : (col4X - 3), y, { align: isSettlement ? "center" : "right" });
+
+    // Settlement: show paid date and status per line item
+    if (isSettlement) {
+      if (item.paidAt) {
+        doc.setTextColor(34, 139, 34); // Green
+        doc.text(format(new Date(item.paidAt + "T00:00:00"), "MMM d"), col5X, y, { align: "center" });
+        doc.setFont("helvetica", "bold");
+        doc.text("PAID", col6X - 3, y, { align: "right" });
+        doc.setFont("helvetica", "normal");
+      } else {
+        doc.setTextColor(200, 130, 0); // Amber
+        doc.text("--", col5X, y, { align: "center" });
+        doc.setFont("helvetica", "bold");
+        doc.text("OUTSTANDING", col6X - 3, y, { align: "right" });
+        doc.setFont("helvetica", "normal");
+      }
+      doc.setTextColor(...BLACK);
+    }
+
     y += 6;
     rowIndex++;
   });

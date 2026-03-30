@@ -13,6 +13,8 @@ export interface InvoiceItem {
   unit_amount: number;
   total_amount: number;
   line_type: InvoiceItemLineType;
+  paid_at: string | null;
+  paid_via_payment_id: string | null;
   created_at: string;
 }
 
@@ -43,7 +45,7 @@ export function useSaveInvoiceItems() {
       items,
     }: {
       invoiceId: string;
-      items: Omit<InvoiceItem, "id" | "invoice_id" | "tenant_id" | "created_at">[];
+      items: Omit<InvoiceItem, "id" | "invoice_id" | "tenant_id" | "created_at" | "paid_at" | "paid_via_payment_id">[];
     }) => {
       if (!tenantId) throw new Error("No tenant");
 
@@ -96,7 +98,7 @@ export function buildNotesFromItems(
 export async function insertInvoiceItems(
   invoiceId: string,
   tenantId: string,
-  items: Omit<InvoiceItem, "id" | "invoice_id" | "tenant_id" | "created_at">[]
+  items: Omit<InvoiceItem, "id" | "invoice_id" | "tenant_id" | "created_at" | "paid_at" | "paid_via_payment_id">[]
 ) {
   if (items.length === 0) return;
   const rows = items.map((item) => ({
