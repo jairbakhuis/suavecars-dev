@@ -243,6 +243,10 @@ export function ReservationDocumentsCard({
       taxRate: settings.taxRate,
       taxAmount,
       companySignatureUrl,
+      fuelOut: contract.fuel_level_start || undefined,
+      fuelIn: contract.fuel_level_end || undefined,
+      odometerOut: contract.start_mileage ?? null,
+      odometerIn: contract.end_mileage ?? null,
     };
   };
 

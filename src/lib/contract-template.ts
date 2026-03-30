@@ -48,6 +48,10 @@ export interface ContractData {
   totalAmount: number;
   depositAmount?: number;
   companySignatureUrl?: string;
+  fuelOut?: string;
+  fuelIn?: string;
+  odometerOut?: number | null;
+  odometerIn?: number | null;
 }
 
 export const TERMS_AND_CONDITIONS = [
@@ -101,6 +105,10 @@ export function processContractTemplate(template: string, data: ContractData): s
     "{reservation_number}": data.reservationNumber || "N/A",
     "{current_date}": format(data.date, "MMMM d, yyyy"),
     "{company_signature}": data.companySignatureUrl ? `__COMPANY_SIG_IMG__${data.companySignatureUrl}__END_SIG__` : "",
+    "{fuel_out}": data.fuelOut || "—",
+    "{fuel_in}": data.fuelIn || "—",
+    "{odometer_out}": data.odometerOut != null ? String(data.odometerOut) : "—",
+    "{odometer_in}": data.odometerIn != null ? String(data.odometerIn) : "—",
   };
 
   let result = template;
