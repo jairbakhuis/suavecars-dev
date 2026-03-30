@@ -5,6 +5,8 @@ import { useTenant } from "@/contexts/TenantContext";
 import { useQuery } from "@tanstack/react-query";
 import { useZohoStatus, useSyncInvoiceToZoho, useSyncPaymentRecordToZoho } from "@/hooks/use-zoho-sync";
 import { usePaymentRecords, useCreatePaymentRecord } from "@/hooks/use-payment-records";
+import { useReservationInspections } from "@/hooks/use-vehicle-inspections";
+import { useInvoiceItems } from "@/hooks/use-invoice-items";
 import {
   Dialog,
   DialogContent,
