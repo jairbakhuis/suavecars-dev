@@ -698,7 +698,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     doc.setTextColor(...BLACK);
     doc.text("TOTAL (incl. tax)", totalsLabelX, y, { align: "right" });
     doc.text(fmt(invoice.total_amount), col4X - 3, y, { align: "right" });
-    if (fmtDual) {
+    if (fmtDual && !isSettlement) {
       y += 5;
       doc.setFontSize(8.5);
       doc.setFont("helvetica", "normal");
