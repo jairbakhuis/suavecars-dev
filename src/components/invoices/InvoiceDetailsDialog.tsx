@@ -99,7 +99,6 @@ export function InvoiceDetailsDialog({
 
   // Invoice items & inspections for settlement PDFs
   const { data: invoiceItems = [] } = useInvoiceItems(invoiceId);
-  const reservationIdForInspections = (open && invoiceId) ? undefined : undefined; // resolved below after invoice loads
 
   // Fetch fresh invoice data
   const { data: invoice, isLoading: isLoadingInvoice } = useQuery({
