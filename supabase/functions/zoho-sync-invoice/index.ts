@@ -304,11 +304,13 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { data: invoice, error: invErr } = await adminClient
-      .from("invoices")
-      .select("*, clients(*)")
-      .eq("id", invoiceId)
-      .single();
+    const [invoiceResult, itemsResult] = await Promise.all([
+      adminClient.from("invoices").select("*, clients(*)").eq("id", invoiceId).single(),
+      adminClient.from("invoice_items").select("*").eq("invoice_id", invoiceId).order("created_at", { ascending: true }),
+    ]);
+
+    const { data: invoice, error: invErr } = invoiceResult;
+    const invoiceItems = itemsResult.data || [];
 
     if (invErr || !invoice) {
       return new Response(
@@ -457,20 +459,36 @@ Deno.serve(async (req) => {
         }
       : invoice;
 
-    // Build line items — apply tax when invoice has tax_amount > 0
-    const lineItems = parseLineItems(effectiveInvoice).map((item) => {
+    // Build line items — prefer structured invoice_items, fall back to notes parsing
+    let rawItems: Array<{ name: string; description: string; rate: number; quantity: number }>;
+
+    if (invoiceItems.length > 0) {
+      // Use structured invoice_items (preferred)
+      rawItems = invoiceItems
+        .filter((item: any) => item.line_type !== 'tax' && item.line_type !== 'deposit')
+        .map((item: any) => ({
+          name: item.description,
+          description: item.description,
+          rate: Number(item.unit_amount || item.total_amount || 0),
+          quantity: Number(item.quantity || 1),
+        }));
+    } else {
+      // Fallback: parse from notes field (legacy invoices)
+      rawItems = parseLineItems(effectiveInvoice);
+    }
+
+    const lineItems = rawItems.map((item) => {
       const mapped: Record<string, unknown> = {
         ...item,
         rate: Math.round(item.rate * conversionRate * 100) / 100,
       };
-      // Apply tax to positive line items when invoice has tax
       if (zohoTaxId && item.rate > 0 && invoiceTaxAmount > 0) {
         mapped.tax_id = zohoTaxId;
       }
       return mapped;
     });
 
-    // Always send line items at their pre-tax rates (parseLineItems already derives pre-tax amounts).
+    // Always send line items at their pre-tax rates.
     // Set is_inclusive_tax: false so Zoho calculates tax on top, arriving at the correct inclusive total.
     // This approach works consistently for both tax-inclusive and tax-exclusive tenants.
 
