@@ -166,6 +166,10 @@ export function ReservationDocumentsCard({
   const damageInvoice = invoices.find((inv) => inv.invoice_type === "damage");
   const settlementInvoice = invoices.find((inv) => inv.invoice_type === "settlement");
 
+  // Payment records & invoice items for settlement PDF
+  const { data: settlementPaymentRecords = [] } = usePaymentRecords(settlementInvoice?.id || null);
+  const { data: settlementInvoiceItems = [] } = useInvoiceItems(settlementInvoice?.id);
+
   // Use the same invoice dialog everywhere (Invoices page + here)
   const [invoiceDialogOpen, setInvoiceDialogOpen] = useState(false);
   const [invoiceDialogId, setInvoiceDialogId] = useState<string | null>(null);
