@@ -85,6 +85,8 @@ export function ReservationDetailsDialog({
             <CommunicationTab reservationId={reservation.id} client={client} reservation={reservation} />
           </TabsContent>
         </Tabs>
+
+        <DocumentsPanel reservation={reservation} contract={contract} />
       </DialogContent>
     </Dialog>
   );
