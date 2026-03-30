@@ -569,7 +569,26 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     doc.text(item.description, col1X + 3, y);
     doc.text(String(item.quantity), col2X, y, { align: "center" });
     doc.text(fmt(item.unitPrice), col3X, y, { align: "center" });
-    doc.text(fmt(item.total), col4X - 3, y, { align: "right" });
+    doc.text(fmt(item.total), isSettlement ? (col4X + 5) : (col4X - 3), y, { align: isSettlement ? "center" : "right" });
+
+    // Settlement: show paid date and status per line item
+    if (isSettlement) {
+      if (item.paidAt) {
+        doc.setTextColor(34, 139, 34); // Green
+        doc.text(format(new Date(item.paidAt + "T00:00:00"), "MMM d"), col5X, y, { align: "center" });
+        doc.setFont("helvetica", "bold");
+        doc.text("PAID", col6X - 3, y, { align: "right" });
+        doc.setFont("helvetica", "normal");
+      } else {
+        doc.setTextColor(200, 130, 0); // Amber
+        doc.text("--", col5X, y, { align: "center" });
+        doc.setFont("helvetica", "bold");
+        doc.text("OUTSTANDING", col6X - 3, y, { align: "right" });
+        doc.setFont("helvetica", "normal");
+      }
+      doc.setTextColor(...BLACK);
+    }
+
     y += 6;
     rowIndex++;
   });
