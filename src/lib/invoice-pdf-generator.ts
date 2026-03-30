@@ -565,8 +565,44 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   // Tax-inclusive display mode
   const showInclusiveBreakdown = ratesIncludeTax && taxRate > 0;
 
+  // ── Settlement: Rental reference row (paid at pickup) ──────
+  const hasRentalRef = isSettlement && rentalInvoiceRef && !lineItems.some(i => i.description.toLowerCase().includes("vehicle rental"));
+  if (hasRentalRef && rentalInvoiceRef) {
+    checkPageBreak(14);
+    doc.setFontSize(7.5);
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(...MID_GRAY);
+    doc.text("For reference -- paid at pickup", col1X + 3, y);
+    y += 5;
+
+    doc.setFillColor(245, 245, 245);
+    doc.rect(margin, y - 3.5, contentWidth, 6, "F");
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...MID_GRAY);
+    const refDesc = `Vehicle Rental (${rentalInvoiceRef.days} day${rentalInvoiceRef.days !== 1 ? "s" : ""} x ${fmt(rentalInvoiceRef.dailyRate)}/day)`;
+    doc.text(refDesc, col1X + 3, y);
+    doc.text("--", col2X, y, { align: "center" });
+    doc.text(fmt(rentalInvoiceRef.total), isSettlement ? (col4X + 5) : (col4X - 3), y, { align: isSettlement ? "center" : "right" });
+    doc.text(`via ${rentalInvoiceRef.invoiceNumber}`, col5X, y, { align: "center" });
+    doc.setTextColor(34, 139, 34);
+    doc.setFont("helvetica", "bold");
+    doc.text("PAID", col6X - 3, y, { align: "right" });
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...BLACK);
+    y += 6;
+
+    drawLine(y, 0.2);
+    y += 4;
+
+    doc.setFontSize(7.5);
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(...MID_GRAY);
+    doc.text("Additional charges at return", col1X + 3, y);
+    y += 5;
+  }
+
   // Line items are always shown at their GROSS (tax-inclusive) amounts.
-  // Tax is extracted once from the final total, never per line item.
   let rowIndex = 0;
   lineItems.forEach((item) => {
     checkPageBreak(7);
@@ -585,13 +621,13 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     // Settlement: show paid date and status per line item
     if (isSettlement) {
       if (item.paidAt) {
-        doc.setTextColor(34, 139, 34); // Green
+        doc.setTextColor(34, 139, 34);
         doc.text(format(new Date(item.paidAt + "T00:00:00"), "MMM d"), col5X, y, { align: "center" });
         doc.setFont("helvetica", "bold");
         doc.text("PAID", col6X - 3, y, { align: "right" });
         doc.setFont("helvetica", "normal");
       } else {
-        doc.setTextColor(200, 130, 0); // Amber
+        doc.setTextColor(200, 130, 0);
         doc.text("--", col5X, y, { align: "center" });
         doc.setFont("helvetica", "bold");
         doc.text("OUTSTANDING", col6X - 3, y, { align: "right" });
