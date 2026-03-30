@@ -37,8 +37,9 @@ import {
 } from "@/components/ui/command";
 import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2, ChevronLeft, ChevronRight, AlertTriangle, Info } from "lucide-react";
 import { calculateAge, validateMinimumAge } from "@/lib/age-utils";
-import { useClientOrganisations, Organisation } from "@/hooks/use-organisations";
+import { useClientOrganisations, useOrganisations, useCreateOrganisation, useLinkClientToOrg, Organisation } from "@/hooks/use-organisations";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { countries } from "@/lib/countries";
 import { format, addDays, addMonths, isSameDay } from "date-fns";
 import { calculateRentalDays, calculateTieredPricing } from "@/lib/pricing-utils";
@@ -271,7 +272,14 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
 
   // Organisation billing
   const { data: clientOrgs = [] } = useClientOrganisations(state.client_id || undefined);
-  const linkedOrgs = clientOrgs.map((co: any) => co.organisation as Organisation).filter(Boolean);
+  const linkedOrgIds = new Set(clientOrgs.map((co: any) => co.organisation_id));
+  const { data: allOrganisations = [] } = useOrganisations();
+  const createOrganisation = useCreateOrganisation();
+  const linkClientToOrg = useLinkClientToOrg();
+  const [billerMode, setBillerMode] = useState<"org" | "manual">(state.billing_organisation_id ? "org" : "manual");
+  const [showCreateOrgDialog, setShowCreateOrgDialog] = useState(false);
+  const [newOrgName, setNewOrgName] = useState("");
+  const [newOrgEmail, setNewOrgEmail] = useState("");
 
   const handleCreateClient = async () => {
     if (!newClientForm.first_name || !newClientForm.last_name || !newClientForm.phone || !newClientForm.date_of_birth) {
@@ -868,106 +876,203 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
       </div>
 
 
-      {/* Organisation Billing */}
-      {linkedOrgs.length > 0 && (
-        <div className="space-y-3">
+      {/* Unified Biller Section */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-muted-foreground" />
-            <Label>Bill to Organisation?</Label>
+            <Label>Biller</Label>
           </div>
-          <Select
-            value={state.billing_organisation_id || "none"}
-            onValueChange={(value) => {
-              if (value === "none") {
-                setState((prev) => ({
-                  ...prev,
-                  billing_organisation_id: null,
-                  has_separate_biller: false,
-                  biller_name: "",
-                  biller_email: "",
-                  biller_address: "",
-                }));
-              } else {
-                const org = linkedOrgs.find((o) => o.id === value);
-                if (org) {
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">
+              {state.has_separate_biller ? "Separate biller" : "Same as driver"}
+            </span>
+            <Switch
+              checked={state.has_separate_biller}
+              onCheckedChange={(checked) => {
+                if (!checked) {
                   setState((prev) => ({
                     ...prev,
-                    billing_organisation_id: org.id,
-                    has_separate_biller: true,
-                    biller_name: org.name,
-                    biller_email: org.email,
-                    biller_address: org.address || "",
+                    has_separate_biller: false,
+                    billing_organisation_id: null,
+                    biller_name: "",
+                    biller_email: "",
+                    biller_address: "",
                   }));
+                  setBillerMode("manual");
+                } else {
+                  setState((prev) => ({ ...prev, has_separate_biller: true }));
                 }
-              }
-            }}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select organisation" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">No — bill to driver</SelectItem>
-              {linkedOrgs.map((org) => (
-                <SelectItem key={org.id} value={org.id}>
-                  {org.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {state.billing_organisation_id && (() => {
-            const selectedOrg = linkedOrgs.find((o) => o.id === state.billing_organisation_id);
-            return selectedOrg ? (
-              <div className="rounded-md bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 p-3 text-sm text-blue-700 dark:text-blue-300">
-                <p className="font-medium">Invoice will be sent to {selectedOrg.name} at {selectedOrg.email}</p>
-                {(!selectedOrg.address || !selectedOrg.tax_id) && (
-                  <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">⚠ Organisation is missing {!selectedOrg.address ? "address" : ""}{!selectedOrg.address && !selectedOrg.tax_id ? " and " : ""}{!selectedOrg.tax_id ? "tax ID" : ""}</p>
-                )}
-              </div>
-            ) : null;
-          })()}
-        </div>
-      )}
-
-      {/* Biller Toggle (manual, only when no org billing) */}
-      {!state.billing_organisation_id && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-muted-foreground" />
-              <Label>Biller</Label>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">
-                {state.has_separate_biller ? "Separate biller" : "Same as driver"}
-              </span>
-              <Switch
-                checked={state.has_separate_biller}
-                onCheckedChange={(checked) => setState((prev) => ({ ...prev, has_separate_biller: checked }))}
-              />
-            </div>
+              }}
+            />
           </div>
-          {state.has_separate_biller && (
-            <div className="space-y-3 rounded-lg border bg-muted/50 p-3">
-              <Input
-                placeholder="Biller / Company Name *"
-                value={state.biller_name}
-                onChange={(e) => setState((prev) => ({ ...prev, biller_name: e.target.value }))}
-              />
-              <Input
-                placeholder="Biller Email *"
-                type="email"
-                value={state.biller_email}
-                onChange={(e) => setState((prev) => ({ ...prev, biller_email: e.target.value }))}
-              />
-              <Input
-                placeholder="Biller Address"
-                value={state.biller_address}
-                onChange={(e) => setState((prev) => ({ ...prev, biller_address: e.target.value }))}
-              />
-            </div>
-          )}
         </div>
-      )}
+
+        {state.has_separate_biller && (
+          <div className="space-y-3 rounded-lg border bg-muted/50 p-3">
+            <div className="flex gap-1 rounded-lg bg-background p-1">
+              <button
+                type="button"
+                className={cn(
+                  "flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                  billerMode === "org"
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+                onClick={() => setBillerMode("org")}
+              >
+                Organisation
+              </button>
+              <button
+                type="button"
+                className={cn(
+                  "flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                  billerMode === "manual"
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+                onClick={() => {
+                  setBillerMode("manual");
+                  setState((prev) => ({ ...prev, billing_organisation_id: null }));
+                }}
+              >
+                Manual
+              </button>
+            </div>
+
+            {billerMode === "org" ? (
+              <div className="space-y-3">
+                <Select
+                  value={state.billing_organisation_id || ""}
+                  onValueChange={async (value) => {
+                    if (value === "__create__") {
+                      setShowCreateOrgDialog(true);
+                      return;
+                    }
+                    const org = allOrganisations.find((o) => o.id === value);
+                    if (org) {
+                      setState((prev) => ({
+                        ...prev,
+                        billing_organisation_id: org.id,
+                        biller_name: org.name,
+                        biller_email: org.email,
+                        biller_address: org.address || "",
+                      }));
+                      if (state.client_id && !linkedOrgIds.has(org.id)) {
+                        try {
+                          await linkClientToOrg.mutateAsync({ organisationId: org.id, clientId: state.client_id });
+                        } catch (e) {}
+                      }
+                    }
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select organisation" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {allOrganisations.map((org) => (
+                      <SelectItem key={org.id} value={org.id}>
+                        <span className="flex items-center gap-2">
+                          {org.name}
+                          {linkedOrgIds.has(org.id) && (
+                            <Badge variant="secondary" className="text-[10px] px-1 py-0">linked</Badge>
+                          )}
+                        </span>
+                      </SelectItem>
+                    ))}
+                    <SelectItem value="__create__">
+                      <span className="flex items-center gap-1 text-primary">
+                        <UserPlus className="h-3 w-3" /> Create new organisation
+                      </span>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+
+                {state.billing_organisation_id && (() => {
+                  const selectedOrg = allOrganisations.find((o) => o.id === state.billing_organisation_id);
+                  return selectedOrg ? (
+                    <div className="rounded-md bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 p-3 text-sm text-blue-700 dark:text-blue-300">
+                      <p className="font-medium">Invoice will be sent to {selectedOrg.name} at {selectedOrg.email}</p>
+                      {(!selectedOrg.address || !selectedOrg.tax_id) && (
+                        <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">⚠ Organisation is missing {!selectedOrg.address ? "address" : ""}{!selectedOrg.address && !selectedOrg.tax_id ? " and " : ""}{!selectedOrg.tax_id ? "tax ID" : ""}</p>
+                      )}
+                    </div>
+                  ) : null;
+                })()}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <Input
+                  placeholder="Biller / Company Name *"
+                  value={state.biller_name}
+                  onChange={(e) => setState((prev) => ({ ...prev, biller_name: e.target.value }))}
+                />
+                <Input
+                  placeholder="Biller Email *"
+                  type="email"
+                  value={state.biller_email}
+                  onChange={(e) => setState((prev) => ({ ...prev, biller_email: e.target.value }))}
+                />
+                <Input
+                  placeholder="Biller Address"
+                  value={state.biller_address}
+                  onChange={(e) => setState((prev) => ({ ...prev, biller_address: e.target.value }))}
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Create Organisation Dialog */}
+      <Dialog open={showCreateOrgDialog} onOpenChange={setShowCreateOrgDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Create Organisation</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1">
+              <Label>Organisation Name *</Label>
+              <Input value={newOrgName} onChange={(e) => setNewOrgName(e.target.value)} placeholder="Company name" />
+            </div>
+            <div className="space-y-1">
+              <Label>Email *</Label>
+              <Input type="email" value={newOrgEmail} onChange={(e) => setNewOrgEmail(e.target.value)} placeholder="billing@company.com" />
+            </div>
+            <Button
+              className="w-full"
+              disabled={!newOrgName.trim() || !newOrgEmail.trim() || createOrganisation.isPending}
+              onClick={async () => {
+                try {
+                  const created = await createOrganisation.mutateAsync({
+                    name: newOrgName.trim(),
+                    email: newOrgEmail.trim(),
+                    industry: null, phone: null, address: null, tax_id: null, notes: null,
+                  });
+                  if (state.client_id && created?.id) {
+                    try { await linkClientToOrg.mutateAsync({ organisationId: created.id, clientId: state.client_id }); } catch (e) {}
+                  }
+                  setState((prev) => ({
+                    ...prev,
+                    billing_organisation_id: created.id,
+                    biller_name: created.name,
+                    biller_email: created.email,
+                    biller_address: created.address || "",
+                  }));
+                  setShowCreateOrgDialog(false);
+                  setNewOrgName("");
+                  setNewOrgEmail("");
+                  toast.success("Organisation created and selected");
+                } catch (e: any) {
+                  toast.error(e.message || "Failed to create organisation");
+                }
+              }}
+            >
+              {createOrganisation.isPending ? "Creating..." : "Create & Select"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Notes */}
       <div className="space-y-2">
