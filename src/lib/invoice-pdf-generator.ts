@@ -584,13 +584,27 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     doc.text(refDesc, col1X + 3, y);
     doc.text("--", col2X, y, { align: "center" });
     doc.text(fmt(rentalInvoiceRef.total), isSettlement ? (col4X + 5) : (col4X - 3), y, { align: isSettlement ? "center" : "right" });
-    doc.text(`via ${rentalInvoiceRef.invoiceNumber}`, col5X, y, { align: "center" });
+    // Paid On column: show paid date or "At pickup" in grey italic
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(...MID_GRAY);
+    if (rentalInvoiceRef.paidAt) {
+      doc.text(format(new Date(rentalInvoiceRef.paidAt + "T00:00:00"), "MMM d, yyyy"), col5X, y, { align: "center" });
+    } else {
+      doc.text("At pickup", col5X, y, { align: "center" });
+    }
+    // Status column
     doc.setTextColor(34, 139, 34);
     doc.setFont("helvetica", "bold");
     doc.text("PAID", col6X - 3, y, { align: "right" });
+    // Reference note below the row
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(...MID_GRAY);
+    doc.setFontSize(7);
+    y += 4.5;
+    doc.text(`via ${rentalInvoiceRef.invoiceNumber}`, col5X, y, { align: "center" });
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
-    y += 6;
+    y += 5;
 
     drawLine(y, 0.2);
     y += 4;
