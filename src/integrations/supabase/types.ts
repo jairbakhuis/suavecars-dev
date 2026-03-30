@@ -1036,6 +1036,7 @@ export type Database = {
           invoice_number: string
           invoice_type: string
           last_exported_at: string | null
+          linked_rental_invoice_id: string | null
           notes: string | null
           paid_at: string | null
           paid_date: string | null
@@ -1067,6 +1068,7 @@ export type Database = {
           invoice_number: string
           invoice_type?: string
           last_exported_at?: string | null
+          linked_rental_invoice_id?: string | null
           notes?: string | null
           paid_at?: string | null
           paid_date?: string | null
@@ -1098,6 +1100,7 @@ export type Database = {
           invoice_number?: string
           invoice_type?: string
           last_exported_at?: string | null
+          linked_rental_invoice_id?: string | null
           notes?: string | null
           paid_at?: string | null
           paid_date?: string | null
@@ -1128,6 +1131,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_linked_rental_invoice_id_fkey"
+            columns: ["linked_rental_invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
             referencedColumns: ["id"]
           },
           {
