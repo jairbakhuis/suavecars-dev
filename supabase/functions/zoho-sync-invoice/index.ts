@@ -304,11 +304,13 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { data: invoice, error: invErr } = await adminClient
-      .from("invoices")
-      .select("*, clients(*)")
-      .eq("id", invoiceId)
-      .single();
+    const [invoiceResult, itemsResult] = await Promise.all([
+      adminClient.from("invoices").select("*, clients(*)").eq("id", invoiceId).single(),
+      adminClient.from("invoice_items").select("*").eq("invoice_id", invoiceId).order("created_at", { ascending: true }),
+    ]);
+
+    const { data: invoice, error: invErr } = invoiceResult;
+    const invoiceItems = itemsResult.data || [];
 
     if (invErr || !invoice) {
       return new Response(
