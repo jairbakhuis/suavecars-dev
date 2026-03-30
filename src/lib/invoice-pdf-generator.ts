@@ -416,7 +416,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     doc.text("Status", col6X - 3, y, { align: "right" });
   }
   y += 7;
-  /* --- rental ref + section labels injected below after lineItems built --- */
+  
 
   // Build line items
   const lineItems: InvoiceLineItem[] = [];
