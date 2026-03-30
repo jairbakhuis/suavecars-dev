@@ -133,6 +133,10 @@ function replaceContractPlaceholders(template: string, data: {
     "{reservation_number}": data.reservationNumber,
     "{current_date}": new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
     "{company_signature}": data.companySignatureUrl ? `__COMPANY_SIG_IMG__${data.companySignatureUrl}__END_SIG__` : "",
+    "{fuel_out}": data.fuelOut || "—",
+    "{fuel_in}": data.fuelIn || "—",
+    "{odometer_out}": data.odometerOut != null ? String(data.odometerOut) : "—",
+    "{odometer_in}": data.odometerIn != null ? String(data.odometerIn) : "—",
   };
 
   let result = template;
