@@ -45,7 +45,7 @@ export function useSaveInvoiceItems() {
       items,
     }: {
       invoiceId: string;
-      items: Omit<InvoiceItem, "id" | "invoice_id" | "tenant_id" | "created_at">[];
+      items: Omit<InvoiceItem, "id" | "invoice_id" | "tenant_id" | "created_at" | "paid_at" | "paid_via_payment_id">[];
     }) => {
       if (!tenantId) throw new Error("No tenant");
 
