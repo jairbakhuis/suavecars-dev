@@ -930,15 +930,11 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
         return fuelMap[level] || level;
       };
 
-      condRow("Date/Time:", format(new Date(pickupInsp.inspected_at), "MMM d, HH:mm"), format(new Date(returnInsp.inspected_at), "MMM d, HH:mm"));
+      condRow("Date/Time:", format(new Date(pickupInsp.inspected_at), "MMM d, yyyy HH:mm"), format(new Date(returnInsp.inspected_at), "MMM d, yyyy HH:mm"));
       condRow("Mileage:", `${pickupInsp.mileage.toLocaleString()} km`, `${returnInsp.mileage.toLocaleString()} km`);
       condRow("Fuel Level:", fuelLabel(pickupInsp.fuel_level), fuelLabel(returnInsp.fuel_level));
-      if (pickupInsp.exterior_condition || returnInsp.exterior_condition) {
-        condRow("Exterior:", pickupInsp.exterior_condition || "—", returnInsp.exterior_condition || "—");
-      }
-      if (pickupInsp.interior_condition || returnInsp.interior_condition) {
-        condRow("Interior:", pickupInsp.interior_condition || "—", returnInsp.interior_condition || "—");
-      }
+      condRow("Exterior:", pickupInsp.exterior_condition || "—", returnInsp.exterior_condition || "—");
+      condRow("Interior:", pickupInsp.interior_condition || "—", returnInsp.interior_condition || "—");
 
       // Summary stats
       y += 2;
