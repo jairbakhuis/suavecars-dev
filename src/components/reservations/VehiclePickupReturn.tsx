@@ -563,6 +563,50 @@ export function VehiclePickupReturn({
               // Insert structured line items
               if (tenantId && settlementInvoice?.id) {
                 await insertInvoiceItems(settlementInvoice.id, tenantId, settlementLineItems);
+
+                // Mark line items as paid when covered by deposit + payment
+                // Fetch the just-inserted items to get their IDs
+                try {
+                  const { data: insertedItems } = await supabase
+                    .from("invoice_items" as any)
+                    .select("id, total_amount, line_type")
+                    .eq("invoice_id", settlementInvoice.id)
+                    .order("created_at", { ascending: true });
+
+                  if (insertedItems && insertedItems.length > 0) {
+                    const returnDate = new Date().toISOString().split("T")[0];
+                    // Deposit covers charges in order; then direct payment covers the rest
+                    let depositRemaining = totalDepositApplied;
+                    let paymentRemaining = totalPaymentReceived;
+
+                    for (const item of insertedItems as any[]) {
+                      const itemAmount = item.total_amount || 0;
+                      let coveredByDeposit = 0;
+                      let coveredByPayment = 0;
+
+                      if (depositRemaining > 0) {
+                        coveredByDeposit = Math.min(depositRemaining, itemAmount);
+                        depositRemaining -= coveredByDeposit;
+                      }
+                      const remaining = itemAmount - coveredByDeposit;
+                      if (remaining > 0 && paymentRemaining > 0) {
+                        coveredByPayment = Math.min(paymentRemaining, remaining);
+                        paymentRemaining -= coveredByPayment;
+                      }
+
+                      const totalCovered = coveredByDeposit + coveredByPayment;
+                      if (totalCovered >= itemAmount - 0.005) {
+                        // Fully covered — mark as paid
+                        await supabase
+                          .from("invoice_items" as any)
+                          .update({ paid_at: returnDate } as any)
+                          .eq("id", item.id);
+                      }
+                    }
+                  }
+                } catch (markErr) {
+                  console.error("Failed to mark deposit-covered items as paid:", markErr);
+                }
               }
 
               // Void the original rental invoice when rental is consolidated into settlement

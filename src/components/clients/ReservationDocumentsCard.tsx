@@ -464,6 +464,22 @@ export function ReservationDocumentsCard({
       reservations: reservation,
       clients: client,
     };
+
+    // Build rental reference if rental was paid separately (not consolidated into settlement)
+    let rentalRef: InvoicePDFData["rentalInvoiceRef"] = null;
+    if (rentalInvoice && rentalInvoice.payment_status !== "refunded") {
+      const start = new Date(reservation.start_date);
+      const end = new Date(reservation.end_date);
+      const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
+      rentalRef = {
+        invoiceNumber: rentalInvoice.invoice_number,
+        dailyRate: reservation.daily_rate || 0,
+        days,
+        total: rentalInvoice.total_amount || 0,
+        paidAt: rentalInvoice.paid_date || rentalInvoice.paid_at || null,
+      };
+    }
+
     return {
       invoice: enrichedInvoice,
       companyInfo: {
@@ -482,6 +498,7 @@ export function ReservationDocumentsCard({
       paymentRecords: settlementPaymentRecords,
       inspections: [pickupInspection, returnInspection].filter(Boolean) as any[],
       invoiceItems: settlementInvoiceItems,
+      rentalInvoiceRef: rentalRef,
       ...commonInvoicePdfFields,
     };
   };

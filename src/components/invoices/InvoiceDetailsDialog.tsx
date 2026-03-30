@@ -43,7 +43,7 @@ import {
 import { useUpdateReservation } from "@/hooks/use-reservations";
 import { useSettings, useActiveSeasons } from "@/hooks/use-settings";
 import { useCurrency } from "@/hooks/use-currency";
-import { downloadInvoicePdf, viewInvoicePdf } from "@/lib/invoice-pdf-generator";
+import { downloadInvoicePdf, viewInvoicePdf, InvoicePDFData } from "@/lib/invoice-pdf-generator";
 import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { supabase } from "@/integrations/supabase/client";
 import { openWhatsAppWithDocument } from "@/lib/whatsapp-utils";
@@ -142,7 +142,27 @@ export function InvoiceDetailsDialog({
 
   // Fetch reservation extras for the charges table
   const reservationId = invoice?.reservations?.id;
+  const isSettlement = invoice?.invoice_type === "settlement";
   const { data: settlementInspections = [] } = useReservationInspections(reservationId || "");
+
+  // Fetch rental invoice for settlement reference line
+  const { data: rentalInvoiceForRef } = useQuery({
+    queryKey: ["rental-invoice-for-settlement", reservationId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("invoices")
+        .select("invoice_number, total_amount, paid_date, paid_at, payment_status")
+        .eq("reservation_id", reservationId!)
+        .eq("invoice_type", "rental")
+        .neq("payment_status", "refunded")
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!reservationId && isSettlement,
+  });
+
   const { data: reservationExtras = [] } = useQuery({
     queryKey: ["reservation-extras-for-invoice", reservationId],
     queryFn: async () => {
@@ -332,31 +352,50 @@ export function InvoiceDetailsDialog({
     : amountBreakdown?.total ?? roundCurrency(invoice.total_amount || 0);
   const remainingBalance = Math.max(0, roundCurrency(effectiveInvoiceTotal - amountPaid));
 
-  const buildPdfData = () => ({
-    invoice,
-    companyInfo,
-    taxRate,
-    ratesIncludeTax,
-    currencyCode,
-    logoUrl: tenantLogoUrl || undefined,
-    extras: extrasLineItems,
-    dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
-    dualCurrencyRate: dualRate,
-    pickupFee: invoicePickupFee,
-    dropoffFee: invoiceDropoffFee,
-    pickupLocationName: invoicePickupLocName,
-    dropoffLocationName: invoiceDropoffLocName,
-    downpaymentEnabled: dpEnabled,
-    downpaymentAmount: dpAmount,
-    downpaymentBankName: dpBankName,
-    downpaymentBankAccount: dpBankAccount,
-    downpaymentBankHolder: dpBankHolder,
-    downpaymentBicSwift: dpBicSwift,
-    billingOrganisation: billingOrg || null,
-    paymentRecords,
-    inspections: settlementInspections,
-    invoiceItems,
-  });
+  const buildPdfData = () => {
+    // Build rental reference for settlement PDFs
+    let rentalRef: InvoicePDFData["rentalInvoiceRef"] = null;
+    if (isSettlement && rentalInvoiceForRef && invoice.reservations) {
+      const res = invoice.reservations;
+      const start = new Date(res.start_date);
+      const end = new Date(res.end_date);
+      const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
+      rentalRef = {
+        invoiceNumber: rentalInvoiceForRef.invoice_number,
+        dailyRate: res.daily_rate || 0,
+        days,
+        total: rentalInvoiceForRef.total_amount || 0,
+        paidAt: rentalInvoiceForRef.paid_date || rentalInvoiceForRef.paid_at || null,
+      };
+    }
+
+    return {
+      invoice,
+      companyInfo,
+      taxRate,
+      ratesIncludeTax,
+      currencyCode,
+      logoUrl: tenantLogoUrl || undefined,
+      extras: extrasLineItems,
+      dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
+      dualCurrencyRate: dualRate,
+      pickupFee: invoicePickupFee,
+      dropoffFee: invoiceDropoffFee,
+      pickupLocationName: invoicePickupLocName,
+      dropoffLocationName: invoiceDropoffLocName,
+      downpaymentEnabled: dpEnabled,
+      downpaymentAmount: dpAmount,
+      downpaymentBankName: dpBankName,
+      downpaymentBankAccount: dpBankAccount,
+      downpaymentBankHolder: dpBankHolder,
+      downpaymentBicSwift: dpBicSwift,
+      billingOrganisation: billingOrg || null,
+      paymentRecords,
+      inspections: settlementInspections,
+      invoiceItems,
+      rentalInvoiceRef: rentalRef,
+    };
+  };
 
   const handleOpenChange = (open: boolean) => {
     if (!open) {
