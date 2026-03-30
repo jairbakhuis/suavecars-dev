@@ -37,8 +37,9 @@ import {
 } from "@/components/ui/command";
 import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2, ChevronLeft, ChevronRight, AlertTriangle, Info } from "lucide-react";
 import { calculateAge, validateMinimumAge } from "@/lib/age-utils";
-import { useClientOrganisations, Organisation } from "@/hooks/use-organisations";
+import { useClientOrganisations, useOrganisations, useCreateOrganisation, useLinkClientToOrg, Organisation } from "@/hooks/use-organisations";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { countries } from "@/lib/countries";
 import { format, addDays, addMonths, isSameDay } from "date-fns";
 import { calculateRentalDays, calculateTieredPricing } from "@/lib/pricing-utils";
