@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTenant } from "@/contexts/TenantContext";
+import { useInsertDocumentEvent } from "@/hooks/use-document-events";
 import { format } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
