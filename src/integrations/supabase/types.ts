@@ -823,6 +823,39 @@ export type Database = {
           },
         ]
       }
+      document_events: {
+        Row: {
+          created_at: string
+          document_type: string
+          generated_at: string
+          id: string
+          reservation_id: string
+          sent_at: string | null
+          sent_to_email: string | null
+          tenant_id: string
+        }
+        Insert: {
+          created_at?: string
+          document_type: string
+          generated_at?: string
+          id?: string
+          reservation_id: string
+          sent_at?: string | null
+          sent_to_email?: string | null
+          tenant_id: string
+        }
+        Update: {
+          created_at?: string
+          document_type?: string
+          generated_at?: string
+          id?: string
+          reservation_id?: string
+          sent_at?: string | null
+          sent_to_email?: string | null
+          tenant_id?: string
+        }
+        Relationships: []
+      }
       document_snapshots: {
         Row: {
           created_at: string

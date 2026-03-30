@@ -2646,6 +2646,29 @@ serve(async (req) => {
       console.error("Failed to log email send (non-fatal):", logErr.message);
     }
 
+    // Track document events for each document sent
+    try {
+      const docTypes: string[] = [];
+      if (isMergedMode) {
+        docTypes.push("contract", "invoice");
+      } else {
+        docTypes.push("contract", "invoice");
+      }
+      const primaryRecipient = billerEmail || targetEmail;
+      for (const dt of docTypes) {
+        await supabase.from("document_events").insert({
+          reservation_id: reservationId,
+          tenant_id: reservation.tenant_id,
+          document_type: dt,
+          sent_at: new Date().toISOString(),
+          sent_to_email: primaryRecipient,
+        });
+      }
+      console.log("Document events logged for:", docTypes.join(", "));
+    } catch (docEvtErr: any) {
+      console.error("Failed to log document events (non-fatal):", docEvtErr.message);
+    }
+
     // Send admin notification email to the reply-to address
     if (emailReplyTo && emailReplyTo !== targetEmail) {
       const clientName = `${client?.first_name || ""} ${client?.last_name || ""}`.trim() || "N/A";

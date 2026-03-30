@@ -4,19 +4,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useUpdateContract, Contract } from "@/hooks/use-contracts";
+import { useInsertDocumentEvent } from "@/hooks/use-document-events";
 import { toast } from "sonner";
 import { Upload, FileText, Eye, Trash2, Loader2 } from "lucide-react";
 
 interface SignedDocumentUploadProps {
   contract: Contract;
   compact?: boolean;
+  reservationId?: string;
+  tenantId?: string;
 }
 
-export function SignedDocumentUpload({ contract, compact = false }: SignedDocumentUploadProps) {
+export function SignedDocumentUpload({ contract, compact = false, reservationId, tenantId }: SignedDocumentUploadProps) {
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const updateContract = useUpdateContract();
+  const insertDocEvent = useInsertDocumentEvent();
 
   const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -65,6 +69,16 @@ export function SignedDocumentUpload({ contract, compact = false }: SignedDocume
       }
 
       await updateContract.mutateAsync(updateData);
+
+      // Track signed contract upload event
+      const resId = reservationId || contract.reservation_id;
+      if (resId && tenantId) {
+        insertDocEvent.mutate({
+          reservationId: resId,
+          tenantId,
+          documentType: "signed_contract",
+        });
+      }
 
       toast.success("Signed contract uploaded");
     } catch (error) {

@@ -13,6 +13,7 @@ import { ReservationDetailsTab } from "./details/ReservationDetailsTab";
 import { ClientInfoTab } from "./details/ClientInfoTab";
 import { ContractTab } from "./details/ContractTab";
 import { CommunicationTab } from "./details/CommunicationTab";
+import { DocumentsPanel } from "./details/DocumentsPanel";
 
 interface ReservationDetailsDialogProps {
   reservation: Reservation | null;
@@ -84,6 +85,8 @@ export function ReservationDetailsDialog({
             <CommunicationTab reservationId={reservation.id} client={client} reservation={reservation} />
           </TabsContent>
         </Tabs>
+
+        <DocumentsPanel reservation={reservation} contract={contract} />
       </DialogContent>
     </Dialog>
   );

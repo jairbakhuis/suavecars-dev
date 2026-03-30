@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTenant } from "@/contexts/TenantContext";
+import { useInsertDocumentEvent } from "@/hooks/use-document-events";
 import { format } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
   const { tenantLogoUrl, tenantName } = useTenant();
   const { showDual, dualCurrencyCode } = useDualCurrency();
   const { getSetting } = useSettings();
+  const insertDocEvent = useInsertDocumentEvent();
 
   const { data: reservationExtras = [] } = useReservationExtras(reservation.id);
   const { data: settings = [] } = useBusinessSettings();
@@ -199,6 +201,12 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
         ? `Rental-Package-${reservation.reservation_number}.pdf`
         : `Contract-${contract?.contract_number || reservation.reservation_number}.pdf`;
       await downloadDocument({ ...edgeParams, documentType: docType }, filename);
+      // Track download event
+      insertDocEvent.mutate({
+        reservationId: reservation.id,
+        tenantId: reservation.tenant_id || "",
+        documentType: isMergedMode ? "contract" : "contract",
+      });
       toast.success("Document downloaded");
     } catch (error) {
       console.error("Error generating PDF:", error);
@@ -221,6 +229,14 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
       });
 
       if (error) throw error;
+      // Track sent event
+      insertDocEvent.mutate({
+        reservationId: reservation.id,
+        tenantId: reservation.tenant_id || "",
+        documentType: "contract",
+        sentAt: new Date().toISOString(),
+        sentToEmail: client?.email || undefined,
+      });
       toast.success("Contract email sent to client");
     } catch (error) {
       console.error("Error sending contract:", error);
@@ -306,6 +322,12 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
     setGeneratingPdf(true);
     try {
       await downloadReturnDocument(returnData);
+      // Track download event
+      insertDocEvent.mutate({
+        reservationId: reservation.id,
+        tenantId: reservation.tenant_id || "",
+        documentType: "return",
+      });
       toast.success("Return report downloaded");
     } catch (error) {
       console.error("Error generating return PDF:", error);
@@ -334,6 +356,14 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
       });
 
       if (error) throw error;
+      // Track sent event
+      insertDocEvent.mutate({
+        reservationId: reservation.id,
+        tenantId: reservation.tenant_id || "",
+        documentType: "return",
+        sentAt: new Date().toISOString(),
+        sentToEmail: client?.email || undefined,
+      });
       toast.success("Return report sent to client");
     } catch (error) {
       console.error("Error sending return document:", error);
@@ -429,7 +459,7 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
             <Separator />
 
             {/* Signed Document Upload */}
-            <SignedDocumentUpload contract={contract} />
+            <SignedDocumentUpload contract={contract} reservationId={reservation.id} tenantId={reservation.tenant_id || undefined} />
 
             <Separator />
           </>
