@@ -216,6 +216,10 @@ export function ContractTemplateTab() {
       "{reservation_number}": "RES-2026-005678",
       "{current_date}": new Date().toLocaleDateString(),
       "{company_signature}": "[Company Signature]",
+      "{fuel_out}": "6/8",
+      "{fuel_in}": "5/8",
+      "{odometer_out}": "45,230",
+      "{odometer_in}": "45,890",
     };
 
     let preview = template;

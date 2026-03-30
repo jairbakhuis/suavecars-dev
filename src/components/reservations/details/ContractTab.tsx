@@ -174,6 +174,10 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
       taxRate,
       taxAmount,
       companySignatureUrl,
+      fuelOut: contract?.fuel_level_start || undefined,
+      fuelIn: contract?.fuel_level_end || undefined,
+      odometerOut: contract?.start_mileage ?? null,
+      odometerIn: contract?.end_mileage ?? null,
     };
   };
 
