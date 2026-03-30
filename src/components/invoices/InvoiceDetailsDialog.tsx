@@ -142,7 +142,27 @@ export function InvoiceDetailsDialog({
 
   // Fetch reservation extras for the charges table
   const reservationId = invoice?.reservations?.id;
+  const isSettlement = invoice?.invoice_type === "settlement";
   const { data: settlementInspections = [] } = useReservationInspections(reservationId || "");
+
+  // Fetch rental invoice for settlement reference line
+  const { data: rentalInvoiceForRef } = useQuery({
+    queryKey: ["rental-invoice-for-settlement", reservationId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("invoices")
+        .select("invoice_number, total_amount, paid_date, paid_at, payment_status")
+        .eq("reservation_id", reservationId!)
+        .eq("invoice_type", "rental")
+        .neq("payment_status", "refunded")
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!reservationId && isSettlement,
+  });
+
   const { data: reservationExtras = [] } = useQuery({
     queryKey: ["reservation-extras-for-invoice", reservationId],
     queryFn: async () => {
