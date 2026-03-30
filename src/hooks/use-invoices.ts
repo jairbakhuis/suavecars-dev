@@ -169,18 +169,11 @@ export function useUpdateInvoice() {
       queryClient.invalidateQueries({ queryKey: ["analytics-revenue"] });
       queryClient.invalidateQueries({ queryKey: ["analytics-comparison"] });
       queryClient.invalidateQueries({ queryKey: ["analytics-bookings"] });
-      // Auto-sync updated invoice to Zoho when invoice_date is set OR zoho_invoice_id already exists
+      // Auto-sync updated invoice to Zoho — single call only
+      // The zoho-sync-invoice edge function already handles payment recording internally,
+      // so we only need to call syncInvoice (never both syncInvoice + recordPayment).
       if (isConnected && data?.id && ((data as any).invoice_date || data.zoho_invoice_id)) {
-        // If invoice was just marked as paid, record the payment
-        if (data.payment_status === "paid" && data.paid_date) {
-          recordPayment(data.id);
-        } else if (data.zoho_invoice_id) {
-          // If already synced to Zoho, push the update
-          syncInvoice(data.id);
-        } else if (!data.zoho_invoice_id) {
-          // First time invoice_date is set → initial Zoho sync
-          syncInvoice(data.id);
-        }
+        syncInvoice(data.id);
       }
     },
   });
