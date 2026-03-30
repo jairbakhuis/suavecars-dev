@@ -479,6 +479,9 @@ export function ReservationDocumentsCard({
       logoUrl: tenantLogoUrl || undefined,
       dualCurrencyCode: showDual ? dualCurrencyCode : undefined,
       dualCurrencyRate: dualRate,
+      paymentRecords: settlementPaymentRecords,
+      inspections: [pickupInspection, returnInspection].filter(Boolean) as any[],
+      invoiceItems: settlementInvoiceItems,
       ...commonInvoicePdfFields,
     };
   };
