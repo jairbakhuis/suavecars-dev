@@ -16,6 +16,7 @@ export interface InvoiceLineItem {
   quantity: number;
   unitPrice: number;
   total: number;
+  paidAt?: string | null;
 }
 
 export interface InvoicePDFData {
