@@ -459,7 +459,7 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
             <Separator />
 
             {/* Signed Document Upload */}
-            <SignedDocumentUpload contract={contract} />
+            <SignedDocumentUpload contract={contract} reservationId={reservation.id} tenantId={reservation.tenant_id || undefined} />
 
             <Separator />
           </>
