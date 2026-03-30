@@ -272,7 +272,14 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
 
   // Organisation billing
   const { data: clientOrgs = [] } = useClientOrganisations(state.client_id || undefined);
-  const linkedOrgs = clientOrgs.map((co: any) => co.organisation as Organisation).filter(Boolean);
+  const linkedOrgIds = new Set(clientOrgs.map((co: any) => co.organisation_id));
+  const { data: allOrganisations = [] } = useOrganisations();
+  const createOrganisation = useCreateOrganisation();
+  const linkClientToOrg = useLinkClientToOrg();
+  const [billerMode, setBillerMode] = useState<"org" | "manual">(state.billing_organisation_id ? "org" : "manual");
+  const [showCreateOrgDialog, setShowCreateOrgDialog] = useState(false);
+  const [newOrgName, setNewOrgName] = useState("");
+  const [newOrgEmail, setNewOrgEmail] = useState("");
 
   const handleCreateClient = async () => {
     if (!newClientForm.first_name || !newClientForm.last_name || !newClientForm.phone || !newClientForm.date_of_birth) {
