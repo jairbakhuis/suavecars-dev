@@ -71,10 +71,11 @@ export function SignedDocumentUpload({ contract, compact = false, reservationId,
       await updateContract.mutateAsync(updateData);
 
       // Track signed contract upload event
-      if (contract.tenant_id && contract.reservation_id) {
+      const resId = reservationId || contract.reservation_id;
+      if (resId && tenantId) {
         insertDocEvent.mutate({
-          reservationId: contract.reservation_id,
-          tenantId: contract.tenant_id,
+          reservationId: resId,
+          tenantId,
           documentType: "signed_contract",
         });
       }
