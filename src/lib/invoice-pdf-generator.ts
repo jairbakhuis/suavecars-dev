@@ -62,6 +62,14 @@ export interface InvoicePDFData {
   paymentRecords?: PaymentRecord[];
   inspections?: VehicleInspection[];
   invoiceItems?: InvoiceItem[];
+  /** Rental invoice reference for settlement — shows as reference-only row */
+  rentalInvoiceRef?: {
+    invoiceNumber: string;
+    dailyRate: number;
+    days: number;
+    total: number;
+    paidAt?: string | null;
+  } | null;
 }
 
 // Color constants — neutral palette
