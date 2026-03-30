@@ -46,6 +46,10 @@ const AVAILABLE_PLACEHOLDERS = [
   { key: "{reservation_number}", description: "Reservation reference number" },
   { key: "{current_date}", description: "Today's date" },
   { key: "{company_signature}", description: "Company/owner signature image" },
+  { key: "{fuel_out}", description: "Fuel level at pickup" },
+  { key: "{fuel_in}", description: "Fuel level at return" },
+  { key: "{odometer_out}", description: "Odometer reading at pickup" },
+  { key: "{odometer_in}", description: "Odometer reading at return" },
 ];
 
 const DEFAULT_TEMPLATE = `<h1>Contract/Agreement</h1>
