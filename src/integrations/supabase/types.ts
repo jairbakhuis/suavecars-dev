@@ -971,6 +971,8 @@ export type Database = {
           id: string
           invoice_id: string
           line_type: string
+          paid_at: string | null
+          paid_via_payment_id: string | null
           quantity: number
           tenant_id: string
           total_amount: number
@@ -982,6 +984,8 @@ export type Database = {
           id?: string
           invoice_id: string
           line_type?: string
+          paid_at?: string | null
+          paid_via_payment_id?: string | null
           quantity?: number
           tenant_id: string
           total_amount: number
@@ -993,6 +997,8 @@ export type Database = {
           id?: string
           invoice_id?: string
           line_type?: string
+          paid_at?: string | null
+          paid_via_payment_id?: string | null
           quantity?: number
           tenant_id?: string
           total_amount?: number
@@ -1004,6 +1010,13 @@ export type Database = {
             columns: ["invoice_id"]
             isOneToOne: false
             referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_items_paid_via_payment_id_fkey"
+            columns: ["paid_via_payment_id"]
+            isOneToOne: false
+            referencedRelation: "payment_records"
             referencedColumns: ["id"]
           },
         ]
