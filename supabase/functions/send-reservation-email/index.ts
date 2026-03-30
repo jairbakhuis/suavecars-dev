@@ -89,6 +89,10 @@ function replaceContractPlaceholders(template: string, data: {
   currencySymbol: string;
   rentalDays: number;
   companySignatureUrl?: string;
+  fuelOut?: string;
+  fuelIn?: string;
+  odometerOut?: number | null;
+  odometerIn?: number | null;
 }): string {
   const cs = data.currencySymbol || "$";
   const fmt = (amount: number) => `${cs}${amount.toFixed(2)}`;
