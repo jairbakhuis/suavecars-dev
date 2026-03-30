@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useUpdateContract, Contract } from "@/hooks/use-contracts";
+import { useInsertDocumentEvent } from "@/hooks/use-document-events";
 import { toast } from "sonner";
 import { Upload, FileText, Eye, Trash2, Loader2 } from "lucide-react";
 
