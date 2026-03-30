@@ -45,6 +45,7 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
   const { tenantLogoUrl, tenantName } = useTenant();
   const { showDual, dualCurrencyCode } = useDualCurrency();
   const { getSetting } = useSettings();
+  const insertDocEvent = useInsertDocumentEvent();
 
   const { data: reservationExtras = [] } = useReservationExtras(reservation.id);
   const { data: settings = [] } = useBusinessSettings();
