@@ -636,7 +636,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     if (isSettlement) {
       if (item.paidAt) {
         doc.setTextColor(34, 139, 34);
-        doc.text(format(new Date(item.paidAt + "T00:00:00"), "MMM d"), col5X, y, { align: "center" });
+        doc.text(format(new Date(item.paidAt + "T00:00:00"), "MMM d, yyyy"), col5X, y, { align: "center" });
         doc.setFont("helvetica", "bold");
         doc.text("PAID", col6X - 3, y, { align: "right" });
         doc.setFont("helvetica", "normal");
