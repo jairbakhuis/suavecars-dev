@@ -322,6 +322,12 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
     setGeneratingPdf(true);
     try {
       await downloadReturnDocument(returnData);
+      // Track download event
+      insertDocEvent.mutate({
+        reservationId: reservation.id,
+        tenantId: reservation.tenant_id || "",
+        documentType: "return",
+      });
       toast.success("Return report downloaded");
     } catch (error) {
       console.error("Error generating return PDF:", error);
