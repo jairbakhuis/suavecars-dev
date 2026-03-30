@@ -402,50 +402,93 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   const lineItems: InvoiceLineItem[] = [];
 
   if (invoice.invoice_type === "settlement") {
-    // Parse settlement notes to build line items
-    const notes = invoice.notes || "";
-    const noteLines = notes.split("\n");
-    
-    // Extract fuel and damage from notes
-    const fuelLine = noteLines.find(l => l.startsWith("Fuel surcharge:"));
-    const damageLine = noteLines.find(l => l.startsWith("Damage costs:"));
-    
-     if (fuelLine) {
-      const fuelMatch = fuelLine.match(/Fuel surcharge:\s*([\d.]+)/);
-      const fuelAmount = fuelMatch ? parseFloat(fuelMatch[1]) : 0;
-      if (fuelAmount > 0) {
-        let fuelDesc = fuelLine.replace(/Fuel surcharge:\s*[\d.]+\s*/, "").replace(/^\(/, "").replace(/\)$/, "");
-        // Normalize Unicode characters that jsPDF can't render properly
-        fuelDesc = fuelDesc.replace(/→/g, "to").replace(/×/g, "x");
+    // Settlement: use invoice_items first, fallback to notes parsing
+    const settlementItems = invoiceItems.filter(i => i.line_type !== "tax" && i.line_type !== "deposit");
+    if (settlementItems.length > 0) {
+      settlementItems.forEach(item => {
+        // Normalize Unicode in description
+        const desc = (item.description || "Charge").replace(/→/g, "to").replace(/×/g, "x");
         lineItems.push({
-          description: `Fuel Surcharge${fuelDesc ? ` (${fuelDesc})` : ""}`,
-          quantity: 1,
-          unitPrice: fuelAmount,
-          total: fuelAmount,
+          description: desc,
+          quantity: item.quantity,
+          unitPrice: r2(item.unit_amount),
+          total: r2(item.total_amount),
         });
-      }
-    }
-    if (damageLine) {
-      const damageMatch = damageLine.match(/Damage costs:\s*([\d.]+)/);
-      const damageAmount = damageMatch ? parseFloat(damageMatch[1]) : 0;
-      if (damageAmount > 0) {
-        const damageDesc = damageLine.replace(/Damage costs:\s*[\d.]+\s*/, "").replace(/^\(/, "").replace(/\)$/, "");
-        lineItems.push({
-          description: `Damage Costs${damageDesc ? ` (${damageDesc})` : ""}`,
-          quantity: 1,
-          unitPrice: damageAmount,
-          total: damageAmount,
-        });
-      }
-    }
-    // If no line items parsed, use subtotal as generic charge
-    if (lineItems.length === 0 && invoice.subtotal > 0) {
-      lineItems.push({
-        description: "Return Charges",
-        quantity: 1,
-        unitPrice: invoice.subtotal,
-        total: invoice.subtotal,
       });
+    } else {
+      // Fallback: parse notes for legacy settlements
+      const notes = invoice.notes || "";
+      const noteLines = notes.split("\n");
+
+      // Extract vehicle rental from notes
+      const rentalLine = noteLines.find(l => l.startsWith("Vehicle rental"));
+      if (rentalLine) {
+        const rentalMatch = rentalLine.match(/:\s*([\d.]+)/);
+        const rentalAmount = rentalMatch ? parseFloat(rentalMatch[1]) : 0;
+        if (rentalAmount > 0) {
+          // Try to get rental details from reservation
+          let rentalDesc = "Vehicle Rental";
+          if (reservation) {
+            const start = new Date(reservation.start_date);
+            const end = new Date(reservation.end_date);
+            const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
+            const dailyRate = reservation.daily_rate || 0;
+            const startStr = format(start, "MMM d");
+            const endStr = format(end, "MMM d");
+            rentalDesc = `Vehicle Rental (${startStr} - ${endStr}, ${days} days x ${fmt(dailyRate)}/day)`;
+          }
+          lineItems.push({ description: rentalDesc, quantity: 1, unitPrice: r2(rentalAmount), total: r2(rentalAmount) });
+        }
+      }
+
+      // Extract fuel
+      const fuelLine = noteLines.find(l => l.startsWith("Fuel surcharge:"));
+      if (fuelLine) {
+        const fuelMatch = fuelLine.match(/Fuel surcharge:\s*([\d.]+)/);
+        const fuelAmount = fuelMatch ? parseFloat(fuelMatch[1]) : 0;
+        if (fuelAmount > 0) {
+          let fuelDesc = fuelLine.replace(/Fuel surcharge:\s*[\d.]+\s*/, "").replace(/^\(/, "").replace(/\)$/, "");
+          fuelDesc = fuelDesc.replace(/→/g, "to").replace(/×/g, "x");
+          lineItems.push({ description: `Fuel Surcharge${fuelDesc ? ` (${fuelDesc})` : ""}`, quantity: 1, unitPrice: r2(fuelAmount), total: r2(fuelAmount) });
+        }
+      }
+
+      // Extract damage
+      const damageLine = noteLines.find(l => l.startsWith("Damage costs:"));
+      if (damageLine) {
+        const damageMatch = damageLine.match(/Damage costs:\s*([\d.]+)/);
+        const damageAmount = damageMatch ? parseFloat(damageMatch[1]) : 0;
+        if (damageAmount > 0) {
+          lineItems.push({ description: "Damage Costs", quantity: 1, unitPrice: r2(damageAmount), total: r2(damageAmount) });
+        }
+      }
+
+      // Extract extra charges
+      const extraChargeLine = noteLines.find(l => l.startsWith("Extra charges total:"));
+      if (extraChargeLine) {
+        const extraMatch = extraChargeLine.match(/Extra charges total:\s*([\d.]+)/);
+        const extraAmount = extraMatch ? parseFloat(extraMatch[1]) : 0;
+        if (extraAmount > 0) {
+          lineItems.push({ description: "Extra Charges", quantity: 1, unitPrice: r2(extraAmount), total: r2(extraAmount) });
+        }
+      }
+
+      // Extract surcharge
+      const surchargeLine = noteLines.find(l => l.match(/surcharge.*:\s*[\d.]+/) && !l.startsWith("Fuel"));
+      if (surchargeLine) {
+        const surchargeMatch = surchargeLine.match(/(.*?):\s*([\d.]+)/);
+        if (surchargeMatch) {
+          const surchargeAmount = parseFloat(surchargeMatch[2]);
+          if (surchargeAmount > 0) {
+            lineItems.push({ description: surchargeMatch[1].trim(), quantity: 1, unitPrice: r2(surchargeAmount), total: r2(surchargeAmount) });
+          }
+        }
+      }
+
+      // If still no items, use subtotal as generic charge
+      if (lineItems.length === 0 && invoice.subtotal > 0) {
+        lineItems.push({ description: "Return Charges", quantity: 1, unitPrice: r2(invoice.subtotal), total: r2(invoice.subtotal) });
+      }
     }
   } else if (invoice.invoice_type === "rental" && reservation) {
     const start = new Date(reservation.start_date);
