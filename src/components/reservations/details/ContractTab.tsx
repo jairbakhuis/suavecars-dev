@@ -229,6 +229,14 @@ export function ContractTab({ contract, reservation }: ContractTabProps) {
       });
 
       if (error) throw error;
+      // Track sent event
+      insertDocEvent.mutate({
+        reservationId: reservation.id,
+        tenantId: reservation.tenant_id || "",
+        documentType: "contract",
+        sentAt: new Date().toISOString(),
+        sentToEmail: client?.email || undefined,
+      });
       toast.success("Contract email sent to client");
     } catch (error) {
       console.error("Error sending contract:", error);
