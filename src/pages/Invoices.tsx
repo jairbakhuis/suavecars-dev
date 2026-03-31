@@ -56,6 +56,7 @@ import { InvoiceLineItems, InvoiceLineItem } from "@/components/invoices/Invoice
 import { insertInvoiceItems, buildNotesFromItems } from "@/hooks/use-invoice-items";
 import { InvoiceDetailsDialog } from "@/components/invoices/InvoiceDetailsDialog";
 import { Plus, Trash2, Edit, Receipt, DollarSign, AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Clock, Car, Flame, Fuel, CalendarClock, EyeOff, Download, CalendarIcon, RotateCcw, Percent, Check, Calculator, RefreshCw } from "lucide-react";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Switch } from "@/components/ui/switch";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -1486,25 +1487,41 @@ const Invoices = () => {
         <div className="grid gap-4 py-4">
           <div className="space-y-2">
             <Label>Reservation *</Label>
-            <Select
-              value={form.reservation_id}
-              onValueChange={handleReservationSelect}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select reservation" />
-              </SelectTrigger>
-              <SelectContent>
-                {reservationOptions.map((res) => (
-                  <SelectItem key={res.id} value={res.id}>
-                    {res.reservation_number} -{" "}
-                    {res.clients
+            <Command className="border rounded-md">
+              <CommandInput placeholder="Search by name, number, plate..." />
+              <CommandList className="max-h-60">
+                <CommandEmpty>No reservations found.</CommandEmpty>
+                <CommandGroup>
+                  {reservationOptions.map((res) => {
+                    const clientName = res.clients
                       ? `${res.clients.first_name} ${res.clients.last_name}`
-                      : "Unknown"}{" "}
-                    ({formatCurrency(res.total_amount)}) - {res.status}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                      : "Unknown";
+                    const plate = res.vehicles?.license_plate || "";
+                    return (
+                      <CommandItem
+                        key={res.id}
+                        value={`${res.reservation_number} ${clientName} ${plate}`}
+                        onSelect={() => handleReservationSelect(res.id)}
+                        className={cn(
+                          "cursor-pointer",
+                          form.reservation_id === res.id && "bg-primary/10 font-medium"
+                        )}
+                      >
+                        <div className="flex flex-col gap-0.5">
+                          <span className="font-medium">{res.reservation_number} — {clientName}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {plate && `${plate} · `}{formatCurrency(res.total_amount)} · {res.status}
+                          </span>
+                        </div>
+                        {form.reservation_id === res.id && (
+                          <Check className="ml-auto h-4 w-4 text-primary" />
+                        )}
+                      </CommandItem>
+                    );
+                  })}
+                </CommandGroup>
+              </CommandList>
+            </Command>
           </div>
 
           {form.reservation_id && (
