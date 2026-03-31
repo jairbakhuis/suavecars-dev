@@ -319,7 +319,8 @@ const Invoices = () => {
     return Math.max(0, subtotal + form.tax_amount - form.discount_amount);
   };
 
-  // Get reservations that don't have an invoice of the same type yet
+  // Keep the existing type-based filtering for downstream invoice flows,
+  // but don't block the initial reservation picker from showing reservations.
   const availableReservations = reservations.filter((r) => {
     if (editingId) {
       const currentInvoice = invoices.find(i => i.id === editingId);
@@ -342,6 +343,10 @@ const Invoices = () => {
     );
     return !hasRentalInvoice;
   });
+
+  const reservationOptions = !editingId && wizardStep === 1
+    ? reservations
+    : availableReservations;
 
   const handleReservationSelect = (resId: string) => {
     const reservation = reservations.find((r) => r.id === resId);
@@ -1489,7 +1494,7 @@ const Invoices = () => {
                 <SelectValue placeholder="Select reservation" />
               </SelectTrigger>
               <SelectContent>
-                {availableReservations.map((res) => (
+                {reservationOptions.map((res) => (
                   <SelectItem key={res.id} value={res.id}>
                     {res.reservation_number} -{" "}
                     {res.clients
