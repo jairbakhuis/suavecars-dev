@@ -1007,7 +1007,16 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
       // Summary stats
       y += 2;
       const kmDriven = returnInsp.mileage - pickupInsp.mileage;
-      if (kmDriven > 0) {
+      if (kmDriven < 0) {
+        // Warning: return mileage lower than pickup
+        doc.setFontSize(8);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(200, 130, 0);
+        doc.text("⚠ Return mileage appears lower than pickup mileage. Please verify inspection data.", margin, y);
+        doc.setTextColor(...BLACK);
+        doc.setFont("helvetica", "normal");
+        y += 5.5;
+      } else if (kmDriven > 0) {
         doc.setFontSize(8.5);
         doc.setFont("helvetica", "bold");
         doc.setTextColor(...MID_GRAY);
