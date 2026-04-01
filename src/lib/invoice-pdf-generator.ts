@@ -671,8 +671,9 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   // ── TOTALS ─────────────────────────────────────────────────
   const totalsLabelX = col3X - 10;
 
-  // Settlement line items already contain tax-inclusive amounts (rental ref is the full invoice total),
-  // so settlements always use inclusive extraction regardless of the tenant's ratesIncludeTax setting.
+  // Settlement line items always contain tax-inclusive amounts because the rental balance
+  // is carried forward from rentalInvoice.total_amount (which includes tax in both modes).
+  // So settlements always use inclusive extraction for the tax breakdown display.
   const useInclusiveExtraction = isSettlement ? (taxRate > 0) : showInclusiveBreakdown;
 
   if (isSettlement && taxRate > 0 && lineItems.length > 0) {
