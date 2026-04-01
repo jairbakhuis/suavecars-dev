@@ -194,13 +194,8 @@ export function VehiclePickupReturn({
   const pickupFuelLabel = FUEL_LEVELS.find((l) => l.value === pickupFuelLevel)?.label || pickupFuelLevel;
   const returnFuelLabel = FUEL_LEVELS.find((l) => l.value === form.fuel_level)?.label || form.fuel_level;
   
-  // Return needs payment step if: partial payment at pickup OR damages reported OR deposit to handle OR fuel charge
-  const needsReturnPaymentStep = isReturn && (
-    remainingRentalBalance > 0 || 
-    damageMarkers.length > 0 || 
-    depositReceived > 0 ||
-    fuelCharge > 0
-  );
+  // Return always shows payment step so a Final Settlement is always generated (serves as receipt)
+  const needsReturnPaymentStep = isReturn;
 
   // Pickup has 5 steps, Return has 4 or 5 steps (5 if payment needed)
   const PICKUP_STEPS = 5;
