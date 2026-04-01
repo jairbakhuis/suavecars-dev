@@ -325,9 +325,14 @@ export default function Checkout() {
     const pickupFee = selectedLocation?.pickup_fee || 0;
     const subtotalAmount = rentalTotal + extrasTotal + pickupFee;
     const couponDiscountAmount = appliedCoupon?.valid ? (appliedCoupon.discount_amount || 0) : 0;
-    const taxResult = calculateTax(subtotalAmount - couponDiscountAmount, taxRate, ratesIncludeTax);
+    // Tax only applies to taxable items (rental + extras), NOT fees
+    const taxableAmount = Math.max(0, rentalTotal + extrasTotal - couponDiscountAmount);
+    const nonTaxableAmount = pickupFee;
+    const taxResult = calculateTax(taxableAmount, taxRate, ratesIncludeTax);
     const taxAmount = taxResult.taxAmount;
-    const totalAmount = taxResult.total;
+    const totalAmount = ratesIncludeTax
+      ? taxableAmount + nonTaxableAmount
+      : taxResult.total + nonTaxableAmount;
 
     const reservationId = createId();
     const reservationNumber = generateReservationNumber();
