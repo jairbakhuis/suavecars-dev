@@ -452,21 +452,23 @@ export function VehiclePickupReturn({
                 : 0;
               const returnSurchargeLabel = returnSurchargeConfig?.label || `${returnPaymentForm.paymentMethod} surcharge`;
 
-            try {
+        try {
               // Always create a Final Settlement (serves as receipt even when no extra charges)
-              // Calculate tax on settlement charges (damage, fuel, extras, surcharge)
+              // Tax only applies to rental charges, NOT fuel/damage/fees/extras at return
               const totalChargesWithSurcharge = totalCharges + returnSurchargeAmount;
-              const taxCalcCharges = calculateTax(totalChargesWithSurcharge, returnTaxRate, returnRatesIncludeTax);
+              
+              // Only rental amount is taxable; fuel, damage, fees are non-taxable
+              const taxableCharges = rentalAmountForSettlement;
+              const nonTaxableCharges = totalChargesWithSurcharge; // fuel + damage + extra charges + surcharge
 
-              // Compute grossTotal first, then derive subtotal/tax consistently from it
-              // This avoids mixing ex-tax rental subtotals with inclusive charge subtotals
-              const grossTotal = taxCalcCharges.total + rentalAmountForSettlement;
-              // Extract subtotal and tax backwards from the gross total for consistency
-              const settlementTaxExtracted = returnRatesIncludeTax && returnTaxRate > 0
-                ? extractTaxFromInclusive(grossTotal, returnTaxRate)
-                : { exTax: grossTotal, tax: 0, total: grossTotal };
-              const settlementSubtotal = settlementTaxExtracted.exTax;
-              const settlementTaxAmount = settlementTaxExtracted.tax;
+              const taxCalcResult = calculateTax(taxableCharges, returnTaxRate, returnRatesIncludeTax);
+
+              // Compute grossTotal: taxed rental + non-taxable charges
+              const grossTotal = taxCalcResult.total + nonTaxableCharges;
+              
+              // Extract subtotal and tax for storage
+              const settlementSubtotal = taxCalcResult.subtotal + nonTaxableCharges;
+              const settlementTaxAmount = taxCalcResult.taxAmount;
               const netAmount = grossTotal - totalDepositApplied;
               const totalAmount = Math.max(0, netAmount);
 
