@@ -1556,8 +1556,8 @@ export function InvoiceDetailsDialog({
                           <p className="font-semibold mb-1">Charges:</p>
                           {(() => {
                             const showInclBreakdown = ratesIncludeTax && taxRate > 0;
-                            // Show charge items at gross amounts; extract tax from the total once
-                            const grossTotal = invoice.total_amount || 0;
+                            // Use line-item-derived total, not stored invoice.total_amount
+                            const grossTotal = totalCharges;
                             const inclusiveInfo = showInclBreakdown ? extractTaxFromInclusive(grossTotal, taxRate) : null;
 
                             return (
