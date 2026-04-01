@@ -556,8 +556,15 @@ export function VehiclePickupReturn({
                 invoice_type: "settlement",
                 deposit_received: depositHeld,
                 deposit_applied: totalDepositApplied,
-                linked_rental_invoice_id: rentalInvoice.id,
-              });
+              } as any);
+
+              // Link settlement to original rental invoice
+              if (settlementInvoice?.id) {
+                await supabase
+                  .from("invoices")
+                  .update({ linked_rental_invoice_id: rentalInvoice.id } as any)
+                  .eq("id", settlementInvoice.id);
+              }
 
               // Insert structured line items
               if (tenantId && settlementInvoice?.id) {
