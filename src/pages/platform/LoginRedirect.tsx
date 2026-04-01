@@ -14,6 +14,7 @@ import suavecarLogo from "@/assets/suavecars-logo.png";
 import { useMemo } from "react";
 import { TenantAgreementDialog } from "@/components/platform/TenantAgreementDialog";
 import { useMyAgreement } from "@/hooks/use-tenant-agreement";
+import { SetupWizard } from "@/components/onboarding/SetupWizard";
 
 
 function generateSlug(name: string): string {
