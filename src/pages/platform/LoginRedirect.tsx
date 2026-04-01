@@ -118,7 +118,7 @@ export default function LoginRedirect() {
     }
   }, [user, isSuperAdmin, isAdmin, tenantMemberships, isLoading, navigate]);
 
-  // Once agreement status is known, either show dialog or navigate
+  // Once agreement status is known, either show dialog, wizard, or navigate
   useEffect(() => {
     if (!resolvedTenantId || !resolvedSlug || agreementLoading) return;
     if (myAgreement === undefined) return; // still loading
@@ -126,11 +126,14 @@ export default function LoginRedirect() {
     if (myAgreement === null) {
       // No agreement signed yet — show the dialog
       setShowAgreement(true);
+    } else if (setupWizardCompleted === false) {
+      // Agreement signed but wizard not done — show wizard
+      setShowSetupWizard(true);
     } else {
-      // Already signed — proceed to dashboard
+      // All done — proceed to dashboard
       navigate(`/${resolvedSlug}/admin`, { replace: true });
     }
-  }, [resolvedTenantId, resolvedSlug, myAgreement, agreementLoading, navigate]);
+  }, [resolvedTenantId, resolvedSlug, myAgreement, agreementLoading, setupWizardCompleted, navigate]);
 
   const handleSlugChange = (value: string) => {
     setSlugEdited(true);
