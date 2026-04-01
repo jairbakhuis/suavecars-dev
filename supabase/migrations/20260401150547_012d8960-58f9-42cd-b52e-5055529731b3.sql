@@ -1,0 +1,1 @@
+UPDATE invoices SET paid_date = '2026-03-30', payment_status = 'paid' WHERE invoice_number = 'SET-2026-WSVJUW1' AND paid_date IS NULL;
