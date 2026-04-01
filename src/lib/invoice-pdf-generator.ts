@@ -907,36 +907,59 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
       doc.text("Amount", col4X - 3, y, { align: "right" });
       y += 7;
 
+      // Build combined payment rows: actual payment records (or fallback) + deposit applied
+      const paymentRows: { date: string; method: string; amount: number }[] = [];
+
       if (paymentRecords.length > 0) {
-        // Individual payment record rows
-        paymentRecords.forEach((pr, idx) => {
-          checkPageBreak(7);
-          if (idx % 2 === 1) {
-            doc.setFillColor(...ROW_ALT_BG);
-            doc.rect(margin, y - 3.5, contentWidth, 6, "F");
-          }
-          doc.setFontSize(8.5);
-          doc.setFont("helvetica", "normal");
-          doc.setTextColor(...BLACK);
-          const dateStr = format(new Date(pr.payment_date + "T00:00:00"), "MMM d, yyyy");
-          doc.text(dateStr, col1X + 3, y);
-          doc.text(pr.payment_method || "—", col2X - 20, y);
-          doc.text(fmt(pr.amount), col4X - 3, y, { align: "right" });
-          y += 6;
+        paymentRecords.forEach((pr) => {
+          paymentRows.push({
+            date: pr.payment_date ? format(new Date(pr.payment_date + "T00:00:00"), "MMM d, yyyy") : "—",
+            method: pr.payment_method || "—",
+            amount: Number(pr.amount) || 0,
+          });
         });
-      } else {
-        // Fallback: show amount_paid as single row
+      } else if (invoice.amount_paid && invoice.amount_paid > 0) {
+        // Fallback: show amount_paid as single row (exclude deposit portion)
+        const depositApplied = Number(invoice.deposit_applied || 0);
+        const cashPortion = Math.max(0, Number(invoice.amount_paid) - depositApplied);
+        if (cashPortion > 0.005) {
+          paymentRows.push({
+            date: invoice.paid_date
+              ? format(new Date(invoice.paid_date + "T00:00:00"), "MMM d, yyyy")
+              : "—",
+            method: invoice.payment_method || "—",
+            amount: cashPortion,
+          });
+        }
+      }
+
+      // Add deposit applied as a separate payment line
+      const depositAppliedAmount = Number(invoice.deposit_applied || 0);
+      if (depositAppliedAmount > 0.005) {
+        paymentRows.push({
+          date: invoice.paid_date
+            ? format(new Date(invoice.paid_date + "T00:00:00"), "MMM d, yyyy")
+            : "—",
+          method: "Security Deposit",
+          amount: depositAppliedAmount,
+        });
+      }
+
+      // Render payment rows
+      paymentRows.forEach((row, idx) => {
+        checkPageBreak(7);
+        if (idx % 2 === 1) {
+          doc.setFillColor(...ROW_ALT_BG);
+          doc.rect(margin, y - 3.5, contentWidth, 6, "F");
+        }
         doc.setFontSize(8.5);
         doc.setFont("helvetica", "normal");
         doc.setTextColor(...BLACK);
-        const paidDateStr = invoice.paid_date
-          ? format(new Date(invoice.paid_date + "T00:00:00"), "MMM d, yyyy")
-          : "—";
-        doc.text(paidDateStr, col1X + 3, y);
-        doc.text(invoice.payment_method || "—", col2X - 20, y);
-        doc.text(fmt(invoice.amount_paid || 0), col4X - 3, y, { align: "right" });
+        doc.text(row.date, col1X + 3, y);
+        doc.text(row.method, col2X - 20, y);
+        doc.text(fmt(row.amount), col4X - 3, y, { align: "right" });
         y += 6;
-      }
+      });
 
       y += 2;
       drawLine(y, 0.3);
