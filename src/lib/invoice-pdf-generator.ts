@@ -932,8 +932,18 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
       drawLine(y, 0.3);
       y += 6;
 
-      // Total paid
-      const totalPaid = r2(invoice.amount_paid || 0);
+      // Use cents-based arithmetic to avoid floating point issues
+      const toCents = (n: number | string | null | undefined) => Math.round(Number(n || 0) * 100);
+      const totalPaidCents = paymentRecords.length > 0
+        ? paymentRecords.reduce((s, pr) => s + toCents(pr.amount), 0)
+        : toCents(invoice.amount_paid);
+      const totalPaid = totalPaidCents / 100;
+
+      // Use line-item-derived total (same as totals section) instead of stored total_amount
+      const settlementTotalCents = lineItems.length > 0
+        ? Math.round(lineItems.reduce((sum, item) => sum + item.total, 0) * 100)
+        : toCents(invoice.total_amount);
+
       doc.setFontSize(9);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(...BLACK);
@@ -941,8 +951,9 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
       doc.text(fmt(totalPaid), col4X - 3, y, { align: "right" });
       y += 6;
 
-      // Outstanding balance
-      const outstanding = r2(Math.max(0, invoice.total_amount - totalPaid));
+      // Outstanding balance — derived from line-item total, not stored total_amount
+      const outstandingCents = Math.max(0, settlementTotalCents - totalPaidCents);
+      const outstanding = outstandingCents / 100;
       if (outstanding < 0.01) {
         doc.setTextColor(34, 139, 34);
         doc.text("Outstanding Balance", totalsLabelX, y, { align: "right" });
