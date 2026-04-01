@@ -458,9 +458,15 @@ export function VehiclePickupReturn({
               const totalChargesWithSurcharge = totalCharges + returnSurchargeAmount;
               const taxCalcCharges = calculateTax(totalChargesWithSurcharge, returnTaxRate, returnRatesIncludeTax);
 
-              // Compute grossTotal first, then derive subtotal/tax consistently
+              // Compute grossTotal first, then derive subtotal/tax consistently from it
               // This avoids mixing ex-tax rental subtotals with inclusive charge subtotals
               const grossTotal = taxCalcCharges.total + rentalAmountForSettlement;
+              // Extract subtotal and tax backwards from the gross total for consistency
+              const settlementTaxCalc = returnRatesIncludeTax && returnTaxRate > 0
+                ? extractTaxFromInclusive(grossTotal, returnTaxRate)
+                : calculateTax(grossTotal, returnTaxRate, false);
+              const settlementSubtotal = Math.round(settlementTaxCalc.subtotal * 100) / 100;
+              const settlementTaxAmount = Math.round(settlementTaxCalc.taxAmount * 100) / 100;
               const netAmount = grossTotal - totalDepositApplied;
               const totalAmount = Math.max(0, netAmount);
 
