@@ -228,8 +228,12 @@ const Invoices = () => {
   }, [invoices, getEffectiveInvoiceTotal]);
 
   const getEffectiveInvoiceBalance = useCallback((invoice: Invoice) => {
-    const effectivePaid = Math.max(invoice.amount_paid || 0, invoice.deposit_applied || 0);
-    return Math.max(0, getEffectiveInvoiceTotal(invoice) - effectivePaid);
+    // For settlements: total_amount is net (after deposit), so balance = total_amount - amount_paid
+    // For other types: balance = effective total - amount_paid
+    if (invoice.invoice_type === "settlement") {
+      return Math.max(0, invoice.total_amount - (invoice.amount_paid || 0));
+    }
+    return Math.max(0, getEffectiveInvoiceTotal(invoice) - (invoice.amount_paid || 0));
   }, [getEffectiveInvoiceTotal]);
 
   const [editPaidDate, setEditPaidDate] = useState<string | null>(null);
