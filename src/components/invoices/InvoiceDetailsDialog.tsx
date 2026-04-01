@@ -347,8 +347,12 @@ export function InvoiceDetailsDialog({
           ratesIncludeTax,
         });
 
+  // For settlements, derive total from line items to avoid stored header mismatch
+  const settlementLineItemTotal = invoice.invoice_type === "settlement" && invoiceItems.length > 0
+    ? roundCurrency(invoiceItems.filter(i => i.line_type !== "tax" && i.line_type !== "deposit").reduce((s, i) => s + Number(i.total_amount || 0), 0))
+    : null;
   const effectiveInvoiceTotal = invoice.invoice_type === "settlement"
-    ? roundCurrency(invoice.total_amount || 0)
+    ? (settlementLineItemTotal ?? roundCurrency(invoice.total_amount || 0))
     : amountBreakdown?.total ?? roundCurrency(invoice.total_amount || 0);
   const remainingBalance = Math.max(0, roundCurrency(effectiveInvoiceTotal - amountPaid));
 
@@ -1487,20 +1491,28 @@ export function InvoiceDetailsDialog({
                     
                     // Parse structured data from notes
                     const depositHeld = invoice.deposit_received || 0;
-                    const totalCharges = invoice.subtotal || 0;
                     const depositApplied = invoice.deposit_applied || 0;
                     
-                    // Extract individual charges from the first line (semicolon-separated)
-                    const chargeItems: { label: string; amount: number }[] = [];
-                    if (lines.length > 0 && lines[0].includes(";")) {
-                      const parts = lines[0].split(";").map(p => p.trim());
-                      for (const part of parts) {
-                        const match = part.match(/^(.+?):\s*([\d.]+)$/);
-                        if (match) {
-                          chargeItems.push({ label: match[1].trim(), amount: parseFloat(match[2]) });
-                        }
-                      }
-                    }
+                    // Derive charges from invoice_items when available (avoids stored header mismatch)
+                    const settlementItems = invoiceItems.filter(i => i.line_type !== "tax" && i.line_type !== "deposit");
+                    const chargeItems: { label: string; amount: number }[] = settlementItems.length > 0
+                      ? settlementItems.map(i => ({ label: i.description, amount: Number(i.total_amount || 0) }))
+                      : (() => {
+                          // Fallback: parse from notes
+                          const items: { label: string; amount: number }[] = [];
+                          if (lines.length > 0 && lines[0].includes(";")) {
+                            const parts = lines[0].split(";").map(p => p.trim());
+                            for (const part of parts) {
+                              const match = part.match(/^(.+?):\s*([\d.]+)$/);
+                              if (match) items.push({ label: match[1].trim(), amount: parseFloat(match[2]) });
+                            }
+                          }
+                          return items;
+                        })();
+                    
+                    const totalCharges = chargeItems.length > 0
+                      ? roundCurrency(chargeItems.reduce((s, i) => s + i.amount, 0))
+                      : (invoice.subtotal || 0);
                     
                     // Extract deposit refund and amount collected from human-readable notes
                     let depositRefunded = 0;
@@ -1544,8 +1556,8 @@ export function InvoiceDetailsDialog({
                           <p className="font-semibold mb-1">Charges:</p>
                           {(() => {
                             const showInclBreakdown = ratesIncludeTax && taxRate > 0;
-                            // Show charge items at gross amounts; extract tax from the total once
-                            const grossTotal = invoice.total_amount || 0;
+                            // Use line-item-derived total, not stored invoice.total_amount
+                            const grossTotal = totalCharges;
                             const inclusiveInfo = showInclBreakdown ? extractTaxFromInclusive(grossTotal, taxRate) : null;
 
                             return (
@@ -1638,14 +1650,14 @@ export function InvoiceDetailsDialog({
                           </div>
                         )}
                         
-                        {invoice.total_amount > 0 && (
+                        {effectiveInvoiceTotal > 0 && (
                           <>
                             <Separator />
                             <div className="flex justify-between font-semibold text-lg text-destructive">
                               <span>Amount due from customer:</span>
-                              <span>{formatCurrency(invoice.total_amount)}
-                                {showDual && formatDual(invoice.total_amount) && (
-                                  <span className="ml-1 text-sm font-normal">({formatDual(invoice.total_amount)})</span>
+                              <span>{formatCurrency(effectiveInvoiceTotal)}
+                                {showDual && formatDual(effectiveInvoiceTotal) && (
+                                  <span className="ml-1 text-sm font-normal">({formatDual(effectiveInvoiceTotal)})</span>
                                 )}
                               </span>
                             </div>
@@ -1665,14 +1677,14 @@ export function InvoiceDetailsDialog({
                           </>
                         )}
                         
-                        {invoice.total_amount === 0 && totalCharges > 0 && (
+                        {effectiveInvoiceTotal === 0 && totalCharges > 0 && (
                           <div className="flex items-center gap-2 text-green-600 font-medium mt-1">
                             <Check className="h-4 w-4" />
                             Fully covered by deposit
                           </div>
                         )}
                         
-                        {invoice.total_amount === 0 && totalCharges === 0 && depositRefunded > 0 && (
+                        {effectiveInvoiceTotal === 0 && totalCharges === 0 && depositRefunded > 0 && (
                           <div className="flex items-center gap-2 text-green-600 font-medium mt-1">
                             <Check className="h-4 w-4" />
                             No charges — full deposit refunded
