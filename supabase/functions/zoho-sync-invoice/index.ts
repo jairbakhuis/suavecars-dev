@@ -460,7 +460,7 @@ Deno.serve(async (req) => {
       : invoice;
 
     // Build line items — prefer structured invoice_items, fall back to notes parsing
-    let rawItems: Array<{ name: string; description: string; rate: number; quantity: number }>;
+    let rawItems: Array<{ name: string; description: string; rate: number; quantity: number; is_taxable: boolean }>;
 
     if (invoiceItems.length > 0) {
       // Use structured invoice_items (preferred)
@@ -471,18 +471,25 @@ Deno.serve(async (req) => {
           description: item.description,
           rate: Number(item.unit_amount || item.total_amount || 0),
           quantity: Number(item.quantity || 1),
+          is_taxable: item.is_taxable !== false && (item.line_type === 'rental' || item.line_type === 'extra'),
         }));
     } else {
       // Fallback: parse from notes field (legacy invoices)
-      rawItems = parseLineItems(effectiveInvoice);
+      rawItems = parseLineItems(effectiveInvoice).map(item => ({
+        ...item,
+        is_taxable: true, // legacy items default to taxable
+      }));
     }
 
     const lineItems = rawItems.map((item) => {
       const mapped: Record<string, unknown> = {
-        ...item,
+        name: item.name,
+        description: item.description,
         rate: Math.round(item.rate * conversionRate * 100) / 100,
+        quantity: item.quantity,
       };
-      if (zohoTaxId && item.rate > 0 && invoiceTaxAmount > 0) {
+      // Only apply tax to taxable items (rental + extras)
+      if (zohoTaxId && item.rate > 0 && invoiceTaxAmount > 0 && item.is_taxable) {
         mapped.tax_id = zohoTaxId;
       }
       return mapped;
