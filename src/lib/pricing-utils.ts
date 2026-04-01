@@ -275,19 +275,22 @@ export function calculateReservationPricing({
   const totalDiscountAmount = roundCurrency(tieredDiscountAmt + safeDiscountAmount);
   const subtotalAfterDiscount = roundCurrency(Math.max(0, subtotalBeforeDiscount - totalDiscountAmount));
 
-  // When rates include tax, subtotalAfterDiscount IS the final inclusive total.
-  // Extract tax from it for display; never divide the day rate by the tax rate.
+  // Tax only applies to taxable items (rental + extras), NOT fees (pickup/dropoff)
+  const taxableAmount = roundCurrency(Math.max(0, rentalSubtotal + roundCurrency(extrasTotal) - totalDiscountAmount));
+  const nonTaxableAmount = roundCurrency(pickupFee + dropoffFee);
+
   let finalTotal: number;
   let finalTaxAmount: number;
 
   if (ratesIncludeTax && taxRate > 0) {
-    finalTotal = subtotalAfterDiscount;
-    const extracted = extractTaxFromInclusive(finalTotal, taxRate);
+    // Tax-inclusive: taxable amount already includes tax, non-taxable is added on top
+    finalTotal = roundCurrency(taxableAmount + nonTaxableAmount);
+    const extracted = extractTaxFromInclusive(taxableAmount, taxRate);
     finalTaxAmount = extracted.tax;
   } else {
-    const taxResult = calculateTax(subtotalAfterDiscount, taxRate, false);
+    const taxResult = calculateTax(taxableAmount, taxRate, false);
     finalTaxAmount = taxResult.taxAmount;
-    finalTotal = taxResult.total;
+    finalTotal = roundCurrency(taxResult.total + nonTaxableAmount);
   }
 
   return {
