@@ -13,6 +13,7 @@ export interface InvoiceItem {
   unit_amount: number;
   total_amount: number;
   line_type: InvoiceItemLineType;
+  is_taxable: boolean;
   paid_at: string | null;
   paid_via_payment_id: string | null;
   created_at: string;
