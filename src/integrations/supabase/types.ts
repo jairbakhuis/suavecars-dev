@@ -2368,6 +2368,7 @@ export type Database = {
           owner_user_id: string
           primary_color: string | null
           secondary_color: string | null
+          setup_wizard_completed: boolean
           slug: string
           stripe_account_id: string | null
           stripe_onboarding_complete: boolean | null
@@ -2398,6 +2399,7 @@ export type Database = {
           owner_user_id: string
           primary_color?: string | null
           secondary_color?: string | null
+          setup_wizard_completed?: boolean
           slug: string
           stripe_account_id?: string | null
           stripe_onboarding_complete?: boolean | null
@@ -2428,6 +2430,7 @@ export type Database = {
           owner_user_id?: string
           primary_color?: string | null
           secondary_color?: string | null
+          setup_wizard_completed?: boolean
           slug?: string
           stripe_account_id?: string | null
           stripe_onboarding_complete?: boolean | null
