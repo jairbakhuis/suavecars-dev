@@ -739,10 +739,12 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     }
     y += 10;
   } else if (showInclusiveBreakdown) {
-    // Non-settlement inclusive mode
+    // Non-settlement inclusive mode — use stored tax_amount when available (already correctly
+    // computed at invoice creation, excluding non-taxable fees from the tax basis)
+    const storedTax = invoice.tax_amount && invoice.tax_amount > 0 ? r2(invoice.tax_amount) : null;
     const fallbackInclusive = extractTaxFromInclusive(invoice.total_amount, taxRate);
-    const subtotalExTax = fallbackInclusive.exTax;
-    const taxDisplay = fallbackInclusive.tax;
+    const taxDisplay = storedTax !== null ? storedTax : fallbackInclusive.tax;
+    const subtotalExTax = r2(invoice.total_amount - taxDisplay);
 
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
