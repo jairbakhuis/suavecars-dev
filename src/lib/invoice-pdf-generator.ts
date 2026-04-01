@@ -715,13 +715,13 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...BLACK);
     doc.text("TOTAL (incl. tax)", totalsLabelX, y, { align: "right" });
-    doc.text(fmt(invoice.total_amount), col4X - 3, y, { align: "right" });
+    doc.text(fmt(inclTotal), col4X - 3, y, { align: "right" });
     if (fmtDual) {
       y += 5;
       doc.setFontSize(8.5);
       doc.setFont("helvetica", "normal");
       doc.setTextColor(...MID_GRAY);
-      doc.text(`(${fmtDual(invoice.total_amount)})`, col4X - 3, y, { align: "right" });
+      doc.text(`(${fmtDual(inclTotal)})`, col4X - 3, y, { align: "right" });
     }
     y += 10;
   } else {
