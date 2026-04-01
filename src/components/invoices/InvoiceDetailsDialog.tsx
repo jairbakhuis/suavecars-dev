@@ -1491,20 +1491,28 @@ export function InvoiceDetailsDialog({
                     
                     // Parse structured data from notes
                     const depositHeld = invoice.deposit_received || 0;
-                    const totalCharges = invoice.subtotal || 0;
                     const depositApplied = invoice.deposit_applied || 0;
                     
-                    // Extract individual charges from the first line (semicolon-separated)
-                    const chargeItems: { label: string; amount: number }[] = [];
-                    if (lines.length > 0 && lines[0].includes(";")) {
-                      const parts = lines[0].split(";").map(p => p.trim());
-                      for (const part of parts) {
-                        const match = part.match(/^(.+?):\s*([\d.]+)$/);
-                        if (match) {
-                          chargeItems.push({ label: match[1].trim(), amount: parseFloat(match[2]) });
-                        }
-                      }
-                    }
+                    // Derive charges from invoice_items when available (avoids stored header mismatch)
+                    const settlementItems = invoiceItems.filter(i => i.line_type !== "tax" && i.line_type !== "deposit");
+                    const chargeItems: { label: string; amount: number }[] = settlementItems.length > 0
+                      ? settlementItems.map(i => ({ label: i.description, amount: Number(i.total_amount || 0) }))
+                      : (() => {
+                          // Fallback: parse from notes
+                          const items: { label: string; amount: number }[] = [];
+                          if (lines.length > 0 && lines[0].includes(";")) {
+                            const parts = lines[0].split(";").map(p => p.trim());
+                            for (const part of parts) {
+                              const match = part.match(/^(.+?):\s*([\d.]+)$/);
+                              if (match) items.push({ label: match[1].trim(), amount: parseFloat(match[2]) });
+                            }
+                          }
+                          return items;
+                        })();
+                    
+                    const totalCharges = chargeItems.length > 0
+                      ? roundCurrency(chargeItems.reduce((s, i) => s + i.amount, 0))
+                      : (invoice.subtotal || 0);
                     
                     // Extract deposit refund and amount collected from human-readable notes
                     let depositRefunded = 0;
