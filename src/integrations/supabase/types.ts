@@ -2368,6 +2368,7 @@ export type Database = {
           owner_user_id: string
           primary_color: string | null
           secondary_color: string | null
+          setup_wizard_completed: boolean
           slug: string
           stripe_account_id: string | null
           stripe_onboarding_complete: boolean | null
@@ -2398,6 +2399,7 @@ export type Database = {
           owner_user_id: string
           primary_color?: string | null
           secondary_color?: string | null
+          setup_wizard_completed?: boolean
           slug: string
           stripe_account_id?: string | null
           stripe_onboarding_complete?: boolean | null
@@ -2428,6 +2430,7 @@ export type Database = {
           owner_user_id?: string
           primary_color?: string | null
           secondary_color?: string | null
+          setup_wizard_completed?: boolean
           slug?: string
           stripe_account_id?: string | null
           stripe_onboarding_complete?: boolean | null
@@ -3213,6 +3216,7 @@ export type Database = {
           name: string | null
           primary_color: string | null
           secondary_color: string | null
+          setup_wizard_completed: boolean | null
           slug: string | null
           subscription_status:
             | Database["public"]["Enums"]["subscription_status"]
@@ -3228,6 +3232,7 @@ export type Database = {
           name?: string | null
           primary_color?: string | null
           secondary_color?: string | null
+          setup_wizard_completed?: boolean | null
           slug?: string | null
           subscription_status?:
             | Database["public"]["Enums"]["subscription_status"]
@@ -3243,6 +3248,7 @@ export type Database = {
           name?: string | null
           primary_color?: string | null
           secondary_color?: string | null
+          setup_wizard_completed?: boolean | null
           slug?: string | null
           subscription_status?:
             | Database["public"]["Enums"]["subscription_status"]

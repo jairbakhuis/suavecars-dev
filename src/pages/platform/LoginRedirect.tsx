@@ -14,6 +14,7 @@ import suavecarLogo from "@/assets/suavecars-logo.png";
 import { useMemo } from "react";
 import { TenantAgreementDialog } from "@/components/platform/TenantAgreementDialog";
 import { useMyAgreement } from "@/hooks/use-tenant-agreement";
+import { SetupWizard } from "@/components/onboarding/SetupWizard";
 
 
 function generateSlug(name: string): string {
@@ -38,6 +39,8 @@ export default function LoginRedirect() {
   const [tenantOptions, setTenantOptions] = useState<{ id: string; slug: string; name: string }[]>([]);
   const [showTenantPicker, setShowTenantPicker] = useState(false);
   const [showAgreement, setShowAgreement] = useState(false);
+  const [showSetupWizard, setShowSetupWizard] = useState(false);
+  const [setupWizardCompleted, setSetupWizardCompleted] = useState<boolean | null>(null);
 
   const [showCompanySetup, setShowCompanySetup] = useState(false);
   const [companyName, setCompanyName] = useState("");
@@ -73,7 +76,7 @@ export default function LoginRedirect() {
       const tenantId = tenantMemberships[0].tenant_id;
       supabase
         .from("tenants")
-        .select("slug, name")
+        .select("slug, name, setup_wizard_completed")
         .eq("id", tenantId)
         .single()
         .then(({ data }) => {
@@ -81,6 +84,7 @@ export default function LoginRedirect() {
             setResolvedTenantId(tenantId);
             setResolvedSlug(data.slug);
             setResolvedTenantName(data.name || "");
+            setSetupWizardCompleted((data as any).setup_wizard_completed ?? true);
           } else if (isSuperAdmin) {
             navigate("/admin", { replace: true });
           }
@@ -114,7 +118,7 @@ export default function LoginRedirect() {
     }
   }, [user, isSuperAdmin, isAdmin, tenantMemberships, isLoading, navigate]);
 
-  // Once agreement status is known, either show dialog or navigate
+  // Once agreement status is known, either show dialog, wizard, or navigate
   useEffect(() => {
     if (!resolvedTenantId || !resolvedSlug || agreementLoading) return;
     if (myAgreement === undefined) return; // still loading
@@ -122,11 +126,14 @@ export default function LoginRedirect() {
     if (myAgreement === null) {
       // No agreement signed yet — show the dialog
       setShowAgreement(true);
+    } else if (setupWizardCompleted === false) {
+      // Agreement signed but wizard not done — show wizard
+      setShowSetupWizard(true);
     } else {
-      // Already signed — proceed to dashboard
+      // All done — proceed to dashboard
       navigate(`/${resolvedSlug}/admin`, { replace: true });
     }
-  }, [resolvedTenantId, resolvedSlug, myAgreement, agreementLoading, navigate]);
+  }, [resolvedTenantId, resolvedSlug, myAgreement, agreementLoading, setupWizardCompleted, navigate]);
 
   const handleSlugChange = (value: string) => {
     setSlugEdited(true);
@@ -192,7 +199,25 @@ export default function LoginRedirect() {
       <TenantAgreementDialog
         tenantId={resolvedTenantId}
         businessName={resolvedTenantName}
-        onSigned={() => navigate(`/${resolvedSlug}/admin`, { replace: true })}
+        onSigned={() => {
+          setShowAgreement(false);
+          if (setupWizardCompleted === false) {
+            setShowSetupWizard(true);
+          } else {
+            navigate(`/${resolvedSlug}/admin`, { replace: true });
+          }
+        }}
+      />
+    );
+  }
+
+  // Setup wizard for new tenants (after agreement)
+  if (showSetupWizard && resolvedTenantId && resolvedSlug) {
+    return (
+      <SetupWizard
+        tenantId={resolvedTenantId}
+        tenantName={resolvedTenantName}
+        onComplete={() => navigate(`/${resolvedSlug}/admin`, { replace: true })}
       />
     );
   }
