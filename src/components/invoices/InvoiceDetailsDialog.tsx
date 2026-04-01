@@ -347,8 +347,12 @@ export function InvoiceDetailsDialog({
           ratesIncludeTax,
         });
 
+  // For settlements, derive total from line items to avoid stored header mismatch
+  const settlementLineItemTotal = invoice.invoice_type === "settlement" && invoiceItems.length > 0
+    ? roundCurrency(invoiceItems.filter(i => i.line_type !== "tax" && i.line_type !== "deposit").reduce((s, i) => s + Number(i.total_amount || 0), 0))
+    : null;
   const effectiveInvoiceTotal = invoice.invoice_type === "settlement"
-    ? roundCurrency(invoice.total_amount || 0)
+    ? (settlementLineItemTotal ?? roundCurrency(invoice.total_amount || 0))
     : amountBreakdown?.total ?? roundCurrency(invoice.total_amount || 0);
   const remainingBalance = Math.max(0, roundCurrency(effectiveInvoiceTotal - amountPaid));
 
