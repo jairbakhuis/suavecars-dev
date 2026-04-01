@@ -461,10 +461,15 @@ export function VehiclePickupReturn({
               const taxableCharges = rentalAmountForSettlement;
               const nonTaxableCharges = totalChargesWithSurcharge; // fuel + damage + extra charges + surcharge
 
-              const taxCalcResult = calculateTax(taxableCharges, returnTaxRate, returnRatesIncludeTax);
+              // IMPORTANT: rentalAmountForSettlement comes from rentalInvoice.total_amount (which
+              // already includes tax in BOTH exclusive and inclusive modes). So we must always use
+              // inclusive extraction to avoid double-taxation.
+              const taxCalcResult = returnTaxRate > 0 && taxableCharges > 0
+                ? calculateTax(taxableCharges, returnTaxRate, true) // always inclusive — amount already has tax
+                : calculateTax(taxableCharges, returnTaxRate, false); // no tax → doesn't matter
 
-              // Compute grossTotal: taxed rental + non-taxable charges
-              const grossTotal = taxCalcResult.total + nonTaxableCharges;
+              // Compute grossTotal: rental (already incl tax) + non-taxable charges
+              const grossTotal = taxableCharges + nonTaxableCharges;
               
               // Extract subtotal and tax for storage
               const settlementSubtotal = taxCalcResult.subtotal + nonTaxableCharges;
