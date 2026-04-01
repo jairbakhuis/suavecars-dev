@@ -71,8 +71,8 @@ export function PriceSummary({
   // Tax-inclusive display mode
   const showInclusiveBreakdown = ratesIncludeTax && taxRate > 0;
 
-  // Extract tax from the final discounted total only — never per line item
-  const inclusiveTaxInfo = showInclusiveBreakdown ? extractTaxFromInclusive(total, taxRate) : null;
+  // Extract tax from taxable items only
+  const inclusiveTaxInfo = showInclusiveBreakdown ? extractTaxFromInclusive(taxableAmount, taxRate) : null;
 
   return (
     <div className="rounded-lg border bg-card p-6 space-y-4">
