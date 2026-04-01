@@ -452,10 +452,8 @@ export function VehiclePickupReturn({
                 : 0;
               const returnSurchargeLabel = returnSurchargeConfig?.label || `${returnPaymentForm.paymentMethod} surcharge`;
 
-              const hasSomethingToSettle = totalCharges > 0 || depositHeld > 0 || hasRemainingRental || returnSurchargeAmount > 0;
-
-              if (hasSomethingToSettle) {
             try {
+              // Always create a Final Settlement (serves as receipt even when no extra charges)
               // Calculate tax on settlement charges (damage, fuel, extras, surcharge)
               const totalChargesWithSurcharge = totalCharges + returnSurchargeAmount;
               const taxCalcCharges = calculateTax(totalChargesWithSurcharge, returnTaxRate, returnRatesIncludeTax);
@@ -464,13 +462,10 @@ export function VehiclePickupReturn({
               let rentalSubtotalForSettlement = 0;
               let rentalTaxForSettlement = 0;
               if (hasRemainingRental) {
-                // The original rental invoice stores pre-tax subtotal and tax
-                // We need the proportion of unpaid rental
                 const originalTotal = rentalInvoice.total_amount || 0;
                 const originalSubtotal = rentalInvoice.subtotal || 0;
                 const originalTax = rentalInvoice.tax_amount || 0;
                 const paidRatio = originalTotal > 0 ? (rentalInvoice.amount_paid || 0) / originalTotal : 0;
-                // Remaining proportion of subtotal and tax
                 rentalSubtotalForSettlement = Math.round(originalSubtotal * (1 - paidRatio) * 100) / 100;
                 rentalTaxForSettlement = Math.round(originalTax * (1 - paidRatio) * 100) / 100;
               }
@@ -479,7 +474,6 @@ export function VehiclePickupReturn({
               const settlementTaxAmount = taxCalcCharges.taxAmount + rentalTaxForSettlement;
               const grossTotal = taxCalcCharges.total + rentalAmountForSettlement;
               const netAmount = grossTotal - totalDepositApplied;
-              // Positive = customer owes, Negative = refund due
               const totalAmount = Math.max(0, netAmount);
 
               const totalPaymentReceived =
@@ -493,7 +487,6 @@ export function VehiclePickupReturn({
                 (totalAmount === 0);
 
               // Build detailed notes
-              // First line: semicolon-separated charge items for Zoho parsing
               const zohoLineItems: string[] = [];
               if (hasRemainingRental) zohoLineItems.push(`Vehicle rental: ${rentalAmountForSettlement}`);
               if (totalDamageCost > 0) zohoLineItems.push(`Damage charges: ${totalDamageCost}`);
@@ -505,12 +498,16 @@ export function VehiclePickupReturn({
               }
               if (returnSurchargeAmount > 0) zohoLineItems.push(`${returnSurchargeLabel}: ${returnSurchargeAmount}`);
 
-              // Human-readable notes after the parseable line
               const noteLines: string[] = [];
               if (zohoLineItems.length > 0) noteLines.push(zohoLineItems.join("; "));
               noteLines.push("---");
               noteLines.push(`Final Settlement`);
-              if (hasRemainingRental) noteLines.push(`Vehicle rental (unpaid from original invoice ${rentalInvoice.invoice_number}): ${rentalAmountForSettlement}`);
+              if (hasRemainingRental) {
+                noteLines.push(`Vehicle rental (unpaid from original invoice ${rentalInvoice.invoice_number}): ${rentalAmountForSettlement}`);
+              } else {
+                // Rental was fully paid — reference it
+                noteLines.push(`Vehicle rental (paid via ${rentalInvoice.invoice_number}): ${rentalInvoice.total_amount}`);
+              }
               noteLines.push(`Deposit held: ${depositHeld}`);
               if (fuelCharge > 0) noteLines.push(`Fuel surcharge: ${fuelCharge} (${pickupFuelLabel} to ${returnFuelLabel}, ${fuelDifferenceEighths} x 1/8 tank)`);
               if (totalDamageCost > 0) noteLines.push(`Damage costs: ${totalDamageCost} (${damageMarkers.length} item(s))`);
@@ -521,10 +518,16 @@ export function VehiclePickupReturn({
               if (depositRefunded > 0) noteLines.push(`Deposit refunded: ${depositRefunded} via ${returnPaymentForm.paymentMethod || "n/a"}`);
               if (totalAmount > 0 && totalPaymentReceived > 0) noteLines.push(`Amount collected from customer: ${totalPaymentReceived} via ${returnPaymentForm.paymentMethod || "n/a"}`);
               if (totalAmount > 0 && totalPaymentReceived < totalAmount) noteLines.push(`Amount still due from customer: ${totalAmount - totalPaymentReceived}`);
+              if (totalAmount === 0 && !hasRemainingRental) noteLines.push(`No additional charges — rental fully settled.`);
 
               // Build structured invoice line items for the settlement
               const settlementLineItems: { description: string; quantity: number; unit_amount: number; total_amount: number; line_type: InvoiceItemLineType }[] = [];
-              if (hasRemainingRental) settlementLineItems.push({ description: `Vehicle rental (from ${rentalInvoice.invoice_number})`, quantity: 1, unit_amount: rentalAmountForSettlement, total_amount: rentalAmountForSettlement, line_type: "rental" });
+              if (hasRemainingRental) {
+                settlementLineItems.push({ description: `Vehicle rental (from ${rentalInvoice.invoice_number})`, quantity: 1, unit_amount: rentalAmountForSettlement, total_amount: rentalAmountForSettlement, line_type: "rental" });
+              } else {
+                // Always include rental reference line (amount = 0 since already paid via original invoice)
+                settlementLineItems.push({ description: `Vehicle rental (paid via ${rentalInvoice.invoice_number})`, quantity: 1, unit_amount: 0, total_amount: 0, line_type: "rental" });
+              }
               if (totalDamageCost > 0) settlementLineItems.push({ description: `Damage charges (${damageMarkers.length} item(s))`, quantity: 1, unit_amount: totalDamageCost, total_amount: totalDamageCost, line_type: "other" });
               if (fuelCharge > 0) settlementLineItems.push({ description: `Fuel surcharge`, quantity: 1, unit_amount: fuelCharge, total_amount: fuelCharge, line_type: "fee" });
               for (const ec of returnPaymentForm.extraCharges) {
@@ -532,7 +535,6 @@ export function VehiclePickupReturn({
                   settlementLineItems.push({ description: ec.description, quantity: 1, unit_amount: ec.amount, total_amount: ec.amount, line_type: "other" });
                 }
               }
-              // Add surcharge line item
               if (returnSurchargeAmount > 0) {
                 settlementLineItems.push({ description: returnSurchargeLabel, quantity: 1, unit_amount: returnSurchargeAmount, total_amount: returnSurchargeAmount, line_type: "fee" });
               }
@@ -548,11 +550,13 @@ export function VehiclePickupReturn({
                 payment_status: isFullySettled ? "paid" : totalPaymentReceived > 0 ? "partial" : "pending",
                 due_date: undefined,
                 paid_at: isFullySettled ? new Date().toISOString() : null,
+                paid_date: isFullySettled ? new Date().toISOString().split("T")[0] : null,
                 payment_method: returnPaymentForm.paymentMethod || null,
                 notes: noteLines.join("\n"),
                 invoice_type: "settlement",
                 deposit_received: depositHeld,
                 deposit_applied: totalDepositApplied,
+                linked_rental_invoice_id: rentalInvoice.id,
               });
 
               // Insert structured line items
@@ -560,7 +564,6 @@ export function VehiclePickupReturn({
                 await insertInvoiceItems(settlementInvoice.id, tenantId, settlementLineItems);
 
                 // Mark line items as paid when covered by deposit + payment
-                // Fetch the just-inserted items to get their IDs
                 try {
                   const { data: insertedItems } = await supabase
                     .from("invoice_items" as any)
@@ -570,12 +573,12 @@ export function VehiclePickupReturn({
 
                   if (insertedItems && insertedItems.length > 0) {
                     const returnDate = new Date().toISOString().split("T")[0];
-                    // Deposit covers charges in order; then direct payment covers the rest
                     let depositRemaining = totalDepositApplied;
                     let paymentRemaining = totalPaymentReceived;
 
                     for (const item of insertedItems as any[]) {
                       const itemAmount = item.total_amount || 0;
+                      if (itemAmount <= 0) continue; // Skip zero-amount reference lines
                       let coveredByDeposit = 0;
                       let coveredByPayment = 0;
 
@@ -591,7 +594,6 @@ export function VehiclePickupReturn({
 
                       const totalCovered = coveredByDeposit + coveredByPayment;
                       if (totalCovered >= itemAmount - 0.005) {
-                        // Fully covered — mark as paid
                         await supabase
                           .from("invoice_items" as any)
                           .update({ paid_at: returnDate } as any)
@@ -617,9 +619,6 @@ export function VehiclePickupReturn({
               console.error("Failed to create settlement invoice:", settlementErr);
               toast.error("Failed to create settlement invoice");
             }
-          } else if (!hasRemainingRental && returnPaymentForm.collectRemainingRental && returnPaymentForm.remainingRentalAmount > 0) {
-            // Edge case: no charges/deposit but rental was updated separately (shouldn't happen with new logic)
-          }
         }
       } else {
         // Pickup: reservation -> active, vehicle -> rented
