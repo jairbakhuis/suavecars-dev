@@ -107,6 +107,7 @@ export function TenantProvider({ children, slugOverride }: { children: ReactNode
         analyticsEnabled: tenant.analytics_enabled ?? false,
         integrationsEnabled: tenant.integrations_enabled ?? false,
         zohoConnected: tenant.zoho_connected ?? false,
+        setupWizardCompleted: tenant.setup_wizard_completed ?? true,
         isLoading: false,
         error: null,
       });
