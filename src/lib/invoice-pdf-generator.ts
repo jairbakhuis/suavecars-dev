@@ -954,7 +954,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
       // Outstanding balance — derived from line-item total, not stored total_amount
       const outstandingCents = Math.max(0, settlementTotalCents - totalPaidCents);
       const outstanding = outstandingCents / 100;
-      if (outstanding < 0.01) {
+      if (outstandingCents <= 1) { // ≤ 1 cent tolerance
         doc.setTextColor(34, 139, 34);
         doc.text("Outstanding Balance", totalsLabelX, y, { align: "right" });
         doc.text(fmt(0), col4X - 3, y, { align: "right" });
