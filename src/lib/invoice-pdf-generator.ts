@@ -163,16 +163,23 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     ? format(new Date((invoice as any).invoice_date + "T00:00:00"), "MMMM d, yyyy")
     : format(new Date(invoice.created_at), "MMMM d, yyyy 'at' HH:mm");
   doc.text(`Date: ${invoiceDateStr}`, pageWidth - margin, y, { align: "right" });
-  // Due date — hide for fully paid invoices (especially settlements)
-  const showDueDate = invoice.due_date && invoice.payment_status !== "paid";
-  if (showDueDate) {
-    doc.text(`Due: ${formatReservationDateTime(invoice.due_date!, "MMMM d, yyyy")}`, pageWidth - margin, y + 5, { align: "right" });
-  } else if (invoice.payment_status === "paid") {
+  // Due date logic: paid/partial → no due date; only pending/unpaid shows due date
+  const isPaid = invoice.payment_status === "paid";
+  const isPartial = invoice.payment_status === "partial";
+  if (isPaid) {
     doc.setTextColor(34, 139, 34);
     doc.setFont("helvetica", "bold");
-    doc.text("PAID", pageWidth - margin, y + 5, { align: "right" });
+    doc.text("PAID ✓", pageWidth - margin, y + 5, { align: "right" });
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...DARK_GRAY);
+  } else if (isPartial) {
+    doc.setTextColor(200, 130, 0);
+    doc.setFont("helvetica", "bold");
+    doc.text("PARTIALLY PAID", pageWidth - margin, y + 5, { align: "right" });
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...DARK_GRAY);
+  } else if (invoice.due_date) {
+    doc.text(`Due: ${formatReservationDateTime(invoice.due_date!, "MMMM d, yyyy")}`, pageWidth - margin, y + 5, { align: "right" });
   }
   y += 10;
 
