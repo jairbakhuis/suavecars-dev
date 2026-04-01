@@ -19,6 +19,7 @@ export interface InvoiceLineItem {
   paidAt?: string | null;
   isReference?: boolean;
   referenceNote?: string;
+  isTaxable?: boolean;
 }
 
 export interface InvoicePDFData {
