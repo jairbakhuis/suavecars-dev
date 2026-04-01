@@ -1,39 +1,76 @@
 
 
-## Add Fuel & Odometer Placeholders to Contract Template
+## Smart Setup Wizard for New Tenants
 
 ### Summary
 
-Add four new placeholders to the contract template system so tenants can include vehicle condition data at pickup/return time in their contracts.
+Build a multi-step setup wizard that appears only for newly registered tenants. It asks business-type questions and auto-configures settings based on answers, replacing the current checklist-style onboarding for new tenants while leaving existing tenants completely unaffected.
 
-### New Placeholders
+### How New vs Existing Tenants Are Separated
 
-| Placeholder | Description | Source |
-|---|---|---|
-| `{fuel_out}` | Fuel level at pickup | `contract.fuel_level_start` |
-| `{fuel_in}` | Fuel level at return | `contract.fuel_level_end` |
-| `{odometer_out}` | Odometer reading at pickup | `contract.start_mileage` |
-| `{odometer_in}` | Odometer reading at return | `contract.end_mileage` |
+Add a `setup_wizard_completed` boolean column (default `false`) to the `tenants` table, then immediately set it to `true` for all existing tenants via a migration. New tenants created after the migration will default to `false` and see the wizard. Once the wizard is completed or skipped, it flips to `true` and never shows again.
 
-### Files to Change
+### Wizard Flow
 
-**1. `src/components/settings/ContractTemplateTab.tsx`**
-- Add the 4 new entries to `AVAILABLE_PLACEHOLDERS` array (with descriptions)
-- Add sample values to `sampleData` in `getPreviewText()` for live preview
+The wizard appears as a full-screen overlay (similar to the agreement dialog) immediately after login redirect, before the admin dashboard loads. It consists of 5-6 concise steps:
 
-**2. `src/lib/contract-template.ts`**
-- Add `fuelOut`, `fuelIn`, `odometerOut`, `odometerIn` optional fields to `ContractData` interface
-- Add the 4 placeholder mappings in `processContractTemplate()` — show "—" when data is not yet available (e.g. contract generated before pickup)
-- No changes to fallback HTML or text generators (these placeholders only work in custom templates)
+```text
+Step 1: Business Basics
+  - Business location/country (pre-selects currency, tax defaults)
+  - "Do your rates include tax?" (yes/no)
+  - Tax percentage (pre-filled based on country)
 
-**3. Callers that build `ContractData`** — pass the new fields from the contract record:
-- `src/components/reservations/wizard/ContractPreviewStep.tsx` — values will be null at booking time, which is fine
-- `src/components/clients/ReservationDocumentsCard.tsx` — pass from contract object
-- `src/lib/document-package-generator.ts` — pass through from contract data
-- `supabase/functions/send-reservation-email/index.ts` — pass from contract record
+Step 2: Fleet & Pricing
+  - "Do you offer weekly/monthly discounts?" (yes/no)
+  - "Do you charge a security deposit?" (yes/no → amount)
+  - "Do you require a minimum rental period?" (yes/no → days)
+
+Step 3: Locations & Delivery
+  - "How many pickup locations do you have?" (1 / multiple)
+  - Quick-add first location name + address
+  - "Do you offer delivery to customer address?" (yes/no)
+
+Step 4: Extras & Add-ons
+  - "Do you offer rental extras like GPS, child seats?" (yes/no)
+  - If yes: checkboxes for common extras (GPS, Child Seat, WiFi, Additional Driver)
+  - Auto-creates selected extras with sensible default prices
+
+Step 5: Communication
+  - "How do you prefer to communicate with customers?" (Email / WhatsApp / Both)
+  - "Do you want automated pickup reminders?" (yes/no)
+
+Step 6: Review & Finish
+  - Summary of what was configured
+  - "You can always change these in Settings"
+  - Complete button
+```
+
+### Technical Approach
+
+**Database migration:**
+- Add `setup_wizard_completed boolean NOT NULL DEFAULT false` to `tenants`
+- Run `UPDATE tenants SET setup_wizard_completed = true` for all existing rows
+
+**New files:**
+- `src/components/onboarding/SetupWizard.tsx` — full-screen multi-step wizard component
+- `src/hooks/use-setup-wizard.ts` — manages wizard state, reads tenant flag, writes settings on completion
+
+**Modified files:**
+- `src/pages/platform/LoginRedirect.tsx` — after agreement check, if `setup_wizard_completed = false`, show wizard instead of navigating to dashboard
+- `src/contexts/TenantContext.tsx` — expose `setup_wizard_completed` from tenant data
+
+**Auto-configuration logic** (runs on wizard completion):
+- Upserts `business_settings` rows for: `tax_rate`, `rates_include_tax`, `currency`, `deposit_enabled`, `deposit_amount`, `min_rental_days`, `communication_preference`
+- Creates `pickup_locations` rows if location data was provided
+- Creates `rental_extras` rows for selected common extras with default pricing
+- Creates a `communication_reminders` row if reminders were enabled
+- Sets `tenants.setup_wizard_completed = true`
+
+**Existing onboarding guide** remains as-is for any remaining manual steps (contract template, car models, vehicles, first reservation) — the wizard handles the settings-heavy configuration, and the checklist guides the operational steps after.
 
 ### What Does Not Change
-- No database changes (data already exists on the contracts table)
-- No changes to any PDF generation logic
-- No changes to any other document types
+- Existing tenants see no difference (flag set to `true` on migration)
+- Current onboarding checklist continues to work alongside the wizard
+- No changes to the public booking flow, invoices, or any other features
+- No changes to the register-tenant edge function
 
