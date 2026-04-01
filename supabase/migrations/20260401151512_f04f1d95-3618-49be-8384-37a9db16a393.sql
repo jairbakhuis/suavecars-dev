@@ -1,0 +1,1 @@
+UPDATE tenants SET vehicle_discount_migration_acknowledged = true WHERE vehicle_discount_migration_acknowledged = false OR vehicle_discount_migration_acknowledged IS NULL;
