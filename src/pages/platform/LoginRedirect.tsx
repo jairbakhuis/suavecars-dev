@@ -199,7 +199,25 @@ export default function LoginRedirect() {
       <TenantAgreementDialog
         tenantId={resolvedTenantId}
         businessName={resolvedTenantName}
-        onSigned={() => navigate(`/${resolvedSlug}/admin`, { replace: true })}
+        onSigned={() => {
+          setShowAgreement(false);
+          if (setupWizardCompleted === false) {
+            setShowSetupWizard(true);
+          } else {
+            navigate(`/${resolvedSlug}/admin`, { replace: true });
+          }
+        }}
+      />
+    );
+  }
+
+  // Setup wizard for new tenants (after agreement)
+  if (showSetupWizard && resolvedTenantId && resolvedSlug) {
+    return (
+      <SetupWizard
+        tenantId={resolvedTenantId}
+        tenantName={resolvedTenantName}
+        onComplete={() => navigate(`/${resolvedSlug}/admin`, { replace: true })}
       />
     );
   }
