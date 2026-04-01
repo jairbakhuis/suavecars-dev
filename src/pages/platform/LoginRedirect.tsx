@@ -76,7 +76,7 @@ export default function LoginRedirect() {
       const tenantId = tenantMemberships[0].tenant_id;
       supabase
         .from("tenants")
-        .select("slug, name")
+        .select("slug, name, setup_wizard_completed")
         .eq("id", tenantId)
         .single()
         .then(({ data }) => {
@@ -84,6 +84,7 @@ export default function LoginRedirect() {
             setResolvedTenantId(tenantId);
             setResolvedSlug(data.slug);
             setResolvedTenantName(data.name || "");
+            setSetupWizardCompleted((data as any).setup_wizard_completed ?? true);
           } else if (isSuperAdmin) {
             navigate("/admin", { replace: true });
           }
