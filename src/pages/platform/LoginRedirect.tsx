@@ -39,6 +39,8 @@ export default function LoginRedirect() {
   const [tenantOptions, setTenantOptions] = useState<{ id: string; slug: string; name: string }[]>([]);
   const [showTenantPicker, setShowTenantPicker] = useState(false);
   const [showAgreement, setShowAgreement] = useState(false);
+  const [showSetupWizard, setShowSetupWizard] = useState(false);
+  const [setupWizardCompleted, setSetupWizardCompleted] = useState<boolean | null>(null);
 
   const [showCompanySetup, setShowCompanySetup] = useState(false);
   const [companyName, setCompanyName] = useState("");
