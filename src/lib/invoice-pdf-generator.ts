@@ -676,9 +676,10 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   const useInclusiveExtraction = isSettlement ? (taxRate > 0) : showInclusiveBreakdown;
 
   if (isSettlement && taxRate > 0 && lineItems.length > 0) {
-    // Settlement-specific: derive everything from displayed line item totals
+    // Settlement-specific: compute tax only on taxable line items (rental/extras)
     const inclTotal = r2(lineItems.reduce((sum, item) => sum + item.total, 0));
-    const extracted = extractTaxFromInclusive(inclTotal, taxRate);
+    const taxableTotal = r2(lineItems.filter(item => item.isTaxable !== false).reduce((sum, item) => sum + item.total, 0));
+    const extracted = extractTaxFromInclusive(taxableTotal, taxRate);
 
     doc.setFontSize(8.5);
 
@@ -708,10 +709,10 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
       y += 6;
     }
 
-    // Tax breakdown (informational, extracted from inclusive total)
+    // Tax breakdown (informational, extracted from taxable items only)
     doc.setTextColor(...MID_GRAY);
     doc.setFont("helvetica", "italic");
-    doc.text(`Incl. ${fmt(extracted.tax)} tax (${taxRate}%)`, totalsLabelX, y, { align: "right" });
+    doc.text(`Incl. ${fmt(extracted.tax)} tax (${taxRate}% on rental)`, totalsLabelX, y, { align: "right" });
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
     y += 6;
