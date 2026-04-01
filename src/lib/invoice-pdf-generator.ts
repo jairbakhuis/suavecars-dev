@@ -662,13 +662,70 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   // ── TOTALS ─────────────────────────────────────────────────
   const totalsLabelX = col3X - 10;
 
-  if (showInclusiveBreakdown) {
-    // Settlement: derive total from displayed line items to avoid mixing ex-tax and inclusive amounts
-    const lineItemTotal = isSettlement && lineItems.length > 0
-      ? r2(lineItems.reduce((sum, item) => sum + item.total, 0))
-      : invoice.total_amount;
-    const inclTotal = r2(lineItemTotal);
-    const fallbackInclusive = extractTaxFromInclusive(inclTotal, taxRate);
+  // Settlement line items already contain tax-inclusive amounts (rental ref is the full invoice total),
+  // so settlements always use inclusive extraction regardless of the tenant's ratesIncludeTax setting.
+  const useInclusiveExtraction = isSettlement ? (taxRate > 0) : showInclusiveBreakdown;
+
+  if (isSettlement && taxRate > 0 && lineItems.length > 0) {
+    // Settlement-specific: derive everything from displayed line item totals
+    const inclTotal = r2(lineItems.reduce((sum, item) => sum + item.total, 0));
+    const extracted = extractTaxFromInclusive(inclTotal, taxRate);
+
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...DARK_GRAY);
+    doc.text("Subtotal (excl. tax)", totalsLabelX, y, { align: "right" });
+    doc.setTextColor(...BLACK);
+    doc.text(fmt(extracted.exTax), col4X - 3, y, { align: "right" });
+    y += 6;
+
+    doc.setTextColor(...DARK_GRAY);
+    doc.text(`Tax (${taxRate}%)`, totalsLabelX, y, { align: "right" });
+    doc.setTextColor(...BLACK);
+    doc.text(fmt(extracted.tax), col4X - 3, y, { align: "right" });
+    y += 6;
+
+    // Discount
+    if (invoice.discount_amount && invoice.discount_amount > 0) {
+      doc.setTextColor(34, 139, 34);
+      doc.text("Discount", totalsLabelX, y, { align: "right" });
+      doc.text(`-${fmt(invoice.discount_amount)}`, col4X - 3, y, { align: "right" });
+      doc.setTextColor(...BLACK);
+      y += 6;
+    }
+
+    // Deposit applied
+    if (invoice.deposit_applied && invoice.deposit_applied > 0) {
+      doc.setTextColor(34, 139, 34);
+      doc.text("Deposit Applied", totalsLabelX, y, { align: "right" });
+      doc.text(`-${fmt(invoice.deposit_applied)}`, col4X - 3, y, { align: "right" });
+      doc.setTextColor(...BLACK);
+      y += 6;
+    }
+
+    // TOTAL line
+    y += 1;
+    doc.setDrawColor(...BLACK);
+    doc.setLineWidth(0.6);
+    doc.line(totalsLabelX - 30, y, pageWidth - margin, y);
+    y += 7;
+
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...BLACK);
+    doc.text("TOTAL (incl. tax)", totalsLabelX, y, { align: "right" });
+    doc.text(fmt(inclTotal), col4X - 3, y, { align: "right" });
+    if (fmtDual) {
+      y += 5;
+      doc.setFontSize(8.5);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...MID_GRAY);
+      doc.text(`(${fmtDual(inclTotal)})`, col4X - 3, y, { align: "right" });
+    }
+    y += 10;
+  } else if (showInclusiveBreakdown) {
+    // Non-settlement inclusive mode
+    const fallbackInclusive = extractTaxFromInclusive(invoice.total_amount, taxRate);
     const subtotalExTax = fallbackInclusive.exTax;
     const taxDisplay = fallbackInclusive.tax;
 
@@ -695,7 +752,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
       y += 6;
     }
 
-    // Deposit applied (damage/settlement invoices)
+    // Deposit applied
     if ((invoice.invoice_type === "damage" || invoice.invoice_type === "settlement") && invoice.deposit_applied && invoice.deposit_applied > 0) {
       doc.setTextColor(34, 139, 34);
       doc.text("Deposit Applied", totalsLabelX, y, { align: "right" });
@@ -715,13 +772,13 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...BLACK);
     doc.text("TOTAL (incl. tax)", totalsLabelX, y, { align: "right" });
-    doc.text(fmt(inclTotal), col4X - 3, y, { align: "right" });
+    doc.text(fmt(invoice.total_amount), col4X - 3, y, { align: "right" });
     if (fmtDual) {
       y += 5;
       doc.setFontSize(8.5);
       doc.setFont("helvetica", "normal");
       doc.setTextColor(...MID_GRAY);
-      doc.text(`(${fmtDual(inclTotal)})`, col4X - 3, y, { align: "right" });
+      doc.text(`(${fmtDual(invoice.total_amount)})`, col4X - 3, y, { align: "right" });
     }
     y += 10;
   } else {
