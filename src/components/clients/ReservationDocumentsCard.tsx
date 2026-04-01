@@ -929,20 +929,30 @@ export function ReservationDocumentsCard({
             <CardContent className="space-y-3">
               <div className="text-xs space-y-1 text-muted-foreground">
                 <p>Invoice #: <span className="font-mono text-foreground">{settlementInvoice.invoice_number}</span></p>
-                {settlementInvoice.deposit_received && settlementInvoice.deposit_received > 0 && (
-                  <p>Deposit held: <span className="font-medium text-foreground">{formatCurrency(settlementInvoice.deposit_received)}</span></p>
-                )}
-                {settlementInvoice.subtotal > 0 && (
-                  <p>Total charges: <span className="font-medium text-foreground">{formatCurrency(settlementInvoice.subtotal)}</span></p>
-                )}
-                {settlementInvoice.deposit_applied && settlementInvoice.deposit_applied > 0 && (
-                  <p>Deposit applied: <span className="text-green-600">-{formatCurrency(settlementInvoice.deposit_applied)}</span></p>
-                )}
-                {settlementInvoice.total_amount > 0 ? (
-                  <p>Amount due: <span className="font-medium text-destructive">{formatCurrency(settlementInvoice.total_amount)}</span></p>
-                ) : (
-                  <p className="text-green-600 font-medium">Fully settled via deposit</p>
-                )}
+                {(() => {
+                  const grossTotal = settlementInvoice.total_amount + (settlementInvoice.deposit_applied || 0);
+                  const totalPaid = (settlementInvoice.amount_paid || 0);
+                  const outstanding = Math.max(0, settlementInvoice.total_amount - totalPaid);
+                  return (
+                    <>
+                      {grossTotal > 0 && (
+                        <p>Total charges: <span className="font-medium text-foreground">{formatCurrency(grossTotal)}</span></p>
+                      )}
+                      {settlementInvoice.deposit_applied && settlementInvoice.deposit_applied > 0 && (
+                        <p>Deposit applied: <span className="text-green-600">-{formatCurrency(settlementInvoice.deposit_applied)}</span></p>
+                      )}
+                      {outstanding > 0.01 ? (
+                        <p>Amount due: <span className="font-medium text-destructive">{formatCurrency(outstanding)}</span></p>
+                      ) : settlementInvoice.payment_status === "paid" ? (
+                        <p className="text-green-600 font-medium">Fully settled</p>
+                      ) : grossTotal === 0 ? (
+                        <p className="text-green-600 font-medium">No charges</p>
+                      ) : (
+                        <p className="text-green-600 font-medium">Fully settled via deposit</p>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={handleViewSettlementInvoice}>

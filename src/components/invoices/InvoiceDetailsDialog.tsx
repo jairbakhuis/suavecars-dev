@@ -354,7 +354,11 @@ export function InvoiceDetailsDialog({
   const effectiveInvoiceTotal = invoice.invoice_type === "settlement"
     ? (settlementLineItemTotal ?? roundCurrency(invoice.total_amount || 0))
     : amountBreakdown?.total ?? roundCurrency(invoice.total_amount || 0);
-  const remainingBalance = Math.max(0, roundCurrency(effectiveInvoiceTotal - amountPaid));
+  // For settlements: the net amount due is total charges minus deposit applied
+  const settlementNetTotal = invoice.invoice_type === "settlement"
+    ? Math.max(0, effectiveInvoiceTotal - (invoice.deposit_applied || 0))
+    : effectiveInvoiceTotal;
+  const remainingBalance = Math.max(0, roundCurrency(settlementNetTotal - amountPaid));
 
   const buildPdfData = () => {
     // Build rental reference for settlement PDFs
