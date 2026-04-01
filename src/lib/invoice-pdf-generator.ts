@@ -663,8 +663,12 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   const totalsLabelX = col3X - 10;
 
   if (showInclusiveBreakdown) {
-    // Inclusive mode: extract tax from the final total, not per line item
-    const fallbackInclusive = extractTaxFromInclusive(invoice.total_amount, taxRate);
+    // Settlement: derive total from displayed line items to avoid mixing ex-tax and inclusive amounts
+    const lineItemTotal = isSettlement && lineItems.length > 0
+      ? r2(lineItems.reduce((sum, item) => sum + item.total, 0))
+      : invoice.total_amount;
+    const inclTotal = r2(lineItemTotal);
+    const fallbackInclusive = extractTaxFromInclusive(inclTotal, taxRate);
     const subtotalExTax = fallbackInclusive.exTax;
     const taxDisplay = fallbackInclusive.tax;
 
