@@ -679,17 +679,13 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     const extracted = extractTaxFromInclusive(inclTotal, taxRate);
 
     doc.setFontSize(8.5);
+
+    // Show line items subtotal (the sum the customer sees) first
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...DARK_GRAY);
-    doc.text("Subtotal (excl. tax)", totalsLabelX, y, { align: "right" });
+    doc.text("Subtotal", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(extracted.exTax), col4X - 3, y, { align: "right" });
-    y += 6;
-
-    doc.setTextColor(...DARK_GRAY);
-    doc.text(`Tax (${taxRate}%)`, totalsLabelX, y, { align: "right" });
-    doc.setTextColor(...BLACK);
-    doc.text(fmt(extracted.tax), col4X - 3, y, { align: "right" });
+    doc.text(fmt(inclTotal), col4X - 3, y, { align: "right" });
     y += 6;
 
     // Discount
@@ -710,6 +706,14 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
       y += 6;
     }
 
+    // Tax breakdown (informational, extracted from inclusive total)
+    doc.setTextColor(...MID_GRAY);
+    doc.setFont("helvetica", "italic");
+    doc.text(`Incl. ${fmt(extracted.tax)} tax (${taxRate}%)`, totalsLabelX, y, { align: "right" });
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...BLACK);
+    y += 6;
+
     // TOTAL line
     y += 1;
     doc.setDrawColor(...BLACK);
@@ -720,7 +724,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     doc.setFontSize(11);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...BLACK);
-    doc.text("TOTAL (incl. tax)", totalsLabelX, y, { align: "right" });
+    doc.text("TOTAL", totalsLabelX, y, { align: "right" });
     doc.text(fmt(inclTotal), col4X - 3, y, { align: "right" });
     if (fmtDual) {
       y += 5;
