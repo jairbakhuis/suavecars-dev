@@ -1650,14 +1650,14 @@ export function InvoiceDetailsDialog({
                           </div>
                         )}
                         
-                        {invoice.total_amount > 0 && (
+                        {effectiveInvoiceTotal > 0 && (
                           <>
                             <Separator />
                             <div className="flex justify-between font-semibold text-lg text-destructive">
                               <span>Amount due from customer:</span>
-                              <span>{formatCurrency(invoice.total_amount)}
-                                {showDual && formatDual(invoice.total_amount) && (
-                                  <span className="ml-1 text-sm font-normal">({formatDual(invoice.total_amount)})</span>
+                              <span>{formatCurrency(effectiveInvoiceTotal)}
+                                {showDual && formatDual(effectiveInvoiceTotal) && (
+                                  <span className="ml-1 text-sm font-normal">({formatDual(effectiveInvoiceTotal)})</span>
                                 )}
                               </span>
                             </div>
@@ -1677,14 +1677,14 @@ export function InvoiceDetailsDialog({
                           </>
                         )}
                         
-                        {invoice.total_amount === 0 && totalCharges > 0 && (
+                        {effectiveInvoiceTotal === 0 && totalCharges > 0 && (
                           <div className="flex items-center gap-2 text-green-600 font-medium mt-1">
                             <Check className="h-4 w-4" />
                             Fully covered by deposit
                           </div>
                         )}
                         
-                        {invoice.total_amount === 0 && totalCharges === 0 && depositRefunded > 0 && (
+                        {effectiveInvoiceTotal === 0 && totalCharges === 0 && depositRefunded > 0 && (
                           <div className="flex items-center gap-2 text-green-600 font-medium mt-1">
                             <Check className="h-4 w-4" />
                             No charges — full deposit refunded
