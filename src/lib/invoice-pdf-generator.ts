@@ -967,15 +967,18 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
 
       // Use cents-based arithmetic to avoid floating point issues
       const toCents = (n: number | string | null | undefined) => Math.round(Number(n || 0) * 100);
-      const totalPaidCents = paymentRecords.length > 0
+      const depositAppliedCents = toCents(invoice.deposit_applied);
+      const cashPaidCents = paymentRecords.length > 0
         ? paymentRecords.reduce((s, pr) => s + toCents(pr.amount), 0)
-        : toCents(invoice.amount_paid);
+        : Math.max(0, toCents(invoice.amount_paid) - depositAppliedCents);
+      const totalPaidCents = cashPaidCents + depositAppliedCents;
       const totalPaid = totalPaidCents / 100;
 
       // Use line-item-derived total (same as totals section) instead of stored total_amount
+      // For settlements with deposit, the gross total includes deposit-covered charges
       const settlementTotalCents = lineItems.length > 0
         ? Math.round(lineItems.reduce((sum, item) => sum + item.total, 0) * 100)
-        : toCents(invoice.total_amount);
+        : toCents(invoice.total_amount) + depositAppliedCents;
 
       doc.setFontSize(9);
       doc.setFont("helvetica", "bold");
