@@ -696,9 +696,11 @@ export function VehiclePickupReturn({
           const pickupTaxRate = parseFloat(businessSettings.find((s) => s.key === "tax_rate")?.value || "0");
           const pickupRatesIncludeTax = businessSettings.find((s) => s.key === "rates_include_tax")?.value === "true";
           const pickupTotal = pickupTotalWithSurcharge;
-          // Use calculateTax to properly split subtotal/tax
-          const pickupTaxResult = calculateTax(pickupTotal, pickupTaxRate, pickupRatesIncludeTax);
-          const pickupSubtotal = pickupTaxResult.subtotal;
+          // Surcharges (fees) are non-taxable — only the base rental amount is taxable
+          // The rental total is already computed above; surcharge is a fee
+          const pickupTaxableAmount = pickupTotal - pickupSurchargeAmount;
+          const pickupTaxResult = calculateTax(pickupTaxableAmount, pickupTaxRate, pickupRatesIncludeTax);
+          const pickupSubtotal = pickupTaxResult.subtotal + pickupSurchargeAmount;
           const pickupTaxAmount = pickupTaxResult.taxAmount;
 
           const newInvoice = await createInvoice.mutateAsync({
