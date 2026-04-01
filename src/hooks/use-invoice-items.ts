@@ -13,9 +13,33 @@ export interface InvoiceItem {
   unit_amount: number;
   total_amount: number;
   line_type: InvoiceItemLineType;
+  is_taxable: boolean;
   paid_at: string | null;
   paid_via_payment_id: string | null;
   created_at: string;
+}
+
+/**
+ * Determine if a line type is taxable by default.
+ * Only rental charges and rental extras are taxable.
+ * Fuel charges, damage charges, late fees, admin fees, etc. are NOT taxable.
+ */
+export function isLineTypeTaxable(lineType: InvoiceItemLineType): boolean {
+  return lineType === "rental" || lineType === "extra";
+}
+
+/** Input type for creating invoice items — is_taxable is optional and defaults based on line_type */
+export type InvoiceItemInput = {
+  description: string;
+  quantity: number;
+  unit_amount: number;
+  total_amount: number;
+  line_type: InvoiceItemLineType;
+  is_taxable?: boolean;
+};
+
+function resolveIsTaxable(item: InvoiceItemInput): boolean {
+  return item.is_taxable !== undefined ? item.is_taxable : isLineTypeTaxable(item.line_type);
 }
 
 export function useInvoiceItems(invoiceId: string | null | undefined) {
@@ -45,7 +69,7 @@ export function useSaveInvoiceItems() {
       items,
     }: {
       invoiceId: string;
-      items: Omit<InvoiceItem, "id" | "invoice_id" | "tenant_id" | "created_at" | "paid_at" | "paid_via_payment_id">[];
+      items: InvoiceItemInput[];
     }) => {
       if (!tenantId) throw new Error("No tenant");
 
@@ -65,6 +89,7 @@ export function useSaveInvoiceItems() {
           unit_amount: item.unit_amount,
           total_amount: item.total_amount,
           line_type: item.line_type,
+          is_taxable: resolveIsTaxable(item),
         }));
         const { error } = await supabase
           .from("invoice_items" as any)
@@ -98,7 +123,7 @@ export function buildNotesFromItems(
 export async function insertInvoiceItems(
   invoiceId: string,
   tenantId: string,
-  items: Omit<InvoiceItem, "id" | "invoice_id" | "tenant_id" | "created_at" | "paid_at" | "paid_via_payment_id">[]
+  items: InvoiceItemInput[]
 ) {
   if (items.length === 0) return;
   const rows = items.map((item) => ({
@@ -109,6 +134,7 @@ export async function insertInvoiceItems(
     unit_amount: item.unit_amount,
     total_amount: item.total_amount,
     line_type: item.line_type,
+    is_taxable: resolveIsTaxable(item),
   }));
   const { error } = await supabase
     .from("invoice_items" as any)

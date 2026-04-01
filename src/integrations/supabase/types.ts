@@ -970,6 +970,7 @@ export type Database = {
           description: string
           id: string
           invoice_id: string
+          is_taxable: boolean
           line_type: string
           paid_at: string | null
           paid_via_payment_id: string | null
@@ -983,6 +984,7 @@ export type Database = {
           description: string
           id?: string
           invoice_id: string
+          is_taxable?: boolean
           line_type?: string
           paid_at?: string | null
           paid_via_payment_id?: string | null
@@ -996,6 +998,7 @@ export type Database = {
           description?: string
           id?: string
           invoice_id?: string
+          is_taxable?: boolean
           line_type?: string
           paid_at?: string | null
           paid_via_payment_id?: string | null

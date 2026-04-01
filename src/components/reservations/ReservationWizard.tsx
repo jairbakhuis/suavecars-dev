@@ -152,9 +152,15 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
     const subtotalBeforeDiscount = rentalSubtotal + pickupFee + dropoffFee + extrasTotal;
     const totalDiscount = discountAmount + couponDiscountAmount;
     const subtotal = subtotalBeforeDiscount - totalDiscount;
-    const taxResult = calculateTax(subtotal, taxRate, ratesIncludeTax);
+    
+    // Tax only applies to taxable items (rental + extras), NOT fees
+    const taxableAmount = Math.max(0, rentalSubtotal + extrasTotal - totalDiscount);
+    const nonTaxableAmount = pickupFee + dropoffFee;
+    const taxResult = calculateTax(taxableAmount, taxRate, ratesIncludeTax);
     const taxAmount = taxResult.taxAmount;
-    const grandTotal = taxResult.total;
+    const grandTotal = ratesIncludeTax
+      ? taxableAmount + nonTaxableAmount
+      : taxResult.total + nonTaxableAmount;
 
     return { 
       dailyRate: baseRate, 
