@@ -12,6 +12,7 @@ interface TenantContextType {
   analyticsEnabled: boolean;
   integrationsEnabled: boolean;
   zohoConnected: boolean;
+  setupWizardCompleted: boolean;
   isLoading: boolean;
   error: string | null;
 }
