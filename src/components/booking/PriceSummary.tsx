@@ -50,19 +50,22 @@ export function PriceSummary({
   const totalDiscounts = tieredDiscountAmount + couponDiscount;
   const subtotalAfterDiscount = subtotal - totalDiscounts;
 
-  // When rates include tax, subtotalAfterDiscount IS the final inclusive total.
-  // Never divide the day rate by the tax rate — just extract tax from the final total for display.
+  // Tax only applies to taxable items (rental + extras), NOT location fees
+  const taxableAmount = Math.max(0, fullRateTotal + extrasTotal - totalDiscounts);
+  const nonTaxableAmount = locationFees;
+
   let total: number;
   let taxAmount: number;
 
   if (ratesIncludeTax && taxRate > 0) {
-    total = subtotalAfterDiscount;
-    const extracted = extractTaxFromInclusive(total, taxRate);
+    // Tax-inclusive: taxable amount already includes tax
+    total = taxableAmount + nonTaxableAmount;
+    const extracted = extractTaxFromInclusive(taxableAmount, taxRate);
     taxAmount = extracted.tax;
   } else {
-    const taxResult = calculateTax(subtotalAfterDiscount, taxRate, false);
+    const taxResult = calculateTax(taxableAmount, taxRate, false);
     taxAmount = taxResult.taxAmount;
-    total = taxResult.total;
+    total = taxResult.total + nonTaxableAmount;
   }
 
   // Tax-inclusive display mode
