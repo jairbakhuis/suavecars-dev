@@ -481,11 +481,27 @@ Deno.serve(async (req) => {
       }));
     }
 
+    // For settlements: rental items are stored at tax-inclusive amounts (carried forward from
+    // rentalInvoice.total_amount). We need to send pre-tax rates to Zoho with is_inclusive_tax: false.
+    // Derive the tax rate from invoice data to back-calculate.
+    const settlementTaxRate = isSettlement && invoiceTaxAmount > 0 && Number(invoice.subtotal || 0) > 0
+      ? (invoiceTaxAmount / (Number(invoice.subtotal || 0) - invoiceTaxAmount)) * 100
+      : 0;
+
     const lineItems = rawItems.map((item) => {
+      let rate = item.rate;
+      
+      // For settlement taxable items, convert from tax-inclusive to pre-tax rate
+      // since settlement rental amounts already include tax
+      if (isSettlement && item.is_taxable && zohoTaxId && settlementTaxRate > 0 && rate > 0) {
+        rate = rate / (1 + settlementTaxRate / 100);
+        rate = Math.round(rate * 100) / 100;
+      }
+
       const mapped: Record<string, unknown> = {
         name: item.name,
         description: item.description,
-        rate: Math.round(item.rate * conversionRate * 100) / 100,
+        rate: Math.round(rate * conversionRate * 100) / 100,
         quantity: item.quantity,
       };
       // Only apply tax to taxable items (rental + extras)
@@ -495,10 +511,7 @@ Deno.serve(async (req) => {
       return mapped;
     });
 
-    // Always send line items at their pre-tax rates.
-    // Set is_inclusive_tax: false so Zoho calculates tax on top, arriving at the correct inclusive total.
-    // This approach works consistently for both tax-inclusive and tax-exclusive tenants.
-
+    // Send as tax-exclusive rates with tax calculated on top
     const invoicePayload: Record<string, unknown> = {
       customer_id: zohoContactId,
       invoice_number: invoice.invoice_number,
