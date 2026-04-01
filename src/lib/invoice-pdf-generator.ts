@@ -663,8 +663,12 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   const totalsLabelX = col3X - 10;
 
   if (showInclusiveBreakdown) {
-    // Inclusive mode: extract tax from the final total, not per line item
-    const fallbackInclusive = extractTaxFromInclusive(invoice.total_amount, taxRate);
+    // Settlement: derive total from displayed line items to avoid mixing ex-tax and inclusive amounts
+    const lineItemTotal = isSettlement && lineItems.length > 0
+      ? r2(lineItems.reduce((sum, item) => sum + item.total, 0))
+      : invoice.total_amount;
+    const inclTotal = r2(lineItemTotal);
+    const fallbackInclusive = extractTaxFromInclusive(inclTotal, taxRate);
     const subtotalExTax = fallbackInclusive.exTax;
     const taxDisplay = fallbackInclusive.tax;
 
@@ -711,13 +715,13 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...BLACK);
     doc.text("TOTAL (incl. tax)", totalsLabelX, y, { align: "right" });
-    doc.text(fmt(invoice.total_amount), col4X - 3, y, { align: "right" });
+    doc.text(fmt(inclTotal), col4X - 3, y, { align: "right" });
     if (fmtDual) {
       y += 5;
       doc.setFontSize(8.5);
       doc.setFont("helvetica", "normal");
       doc.setTextColor(...MID_GRAY);
-      doc.text(`(${fmtDual(invoice.total_amount)})`, col4X - 3, y, { align: "right" });
+      doc.text(`(${fmtDual(inclTotal)})`, col4X - 3, y, { align: "right" });
     }
     y += 10;
   } else {
