@@ -442,6 +442,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
           unitPrice: r2(item.unit_amount),
           total: r2(item.total_amount),
           paidAt: item.paid_at || null,
+          isTaxable: item.is_taxable ?? (item.line_type === "rental" || item.line_type === "extra"),
         });
       });
     } else {
