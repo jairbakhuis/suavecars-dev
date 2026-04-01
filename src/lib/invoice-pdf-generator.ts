@@ -886,19 +886,19 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
       y += 4;
       sectionHeading("PAYMENT SUMMARY");
 
-      // Draw payment records table
-      if (paymentRecords.length > 0) {
-        // Header
-        doc.setFillColor(...TABLE_HEADER_BG);
-        doc.rect(margin, y - 4, contentWidth, 8, "F");
-        doc.setFontSize(8);
-        doc.setFont("helvetica", "bold");
-        doc.setTextColor(...DARK_GRAY);
-        doc.text("Date", col1X + 3, y);
-        doc.text("Method", col2X - 20, y);
-        doc.text("Amount", col4X - 3, y, { align: "right" });
-        y += 7;
+      // Header
+      doc.setFillColor(...TABLE_HEADER_BG);
+      doc.rect(margin, y - 4, contentWidth, 8, "F");
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(...DARK_GRAY);
+      doc.text("Date", col1X + 3, y);
+      doc.text("Method", col2X - 20, y);
+      doc.text("Amount", col4X - 3, y, { align: "right" });
+      y += 7;
 
+      if (paymentRecords.length > 0) {
+        // Individual payment record rows
         paymentRecords.forEach((pr, idx) => {
           checkPageBreak(7);
           if (idx % 2 === 1) {
@@ -914,11 +914,23 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
           doc.text(fmt(pr.amount), col4X - 3, y, { align: "right" });
           y += 6;
         });
-
-        y += 2;
-        drawLine(y, 0.3);
+      } else {
+        // Fallback: show amount_paid as single row
+        doc.setFontSize(8.5);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(...BLACK);
+        const paidDateStr = invoice.paid_date
+          ? format(new Date(invoice.paid_date + "T00:00:00"), "MMM d, yyyy")
+          : "—";
+        doc.text(paidDateStr, col1X + 3, y);
+        doc.text(invoice.payment_method || "—", col2X - 20, y);
+        doc.text(fmt(invoice.amount_paid || 0), col4X - 3, y, { align: "right" });
         y += 6;
       }
+
+      y += 2;
+      drawLine(y, 0.3);
+      y += 6;
 
       // Total paid
       const totalPaid = r2(invoice.amount_paid || 0);
