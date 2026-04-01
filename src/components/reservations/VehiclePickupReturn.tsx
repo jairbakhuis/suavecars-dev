@@ -70,7 +70,7 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import { useCustomerExceptions } from "@/hooks/use-customer-exceptions";
 import { resolveCustomerFuelCharge } from "@/lib/customer-exception-utils";
-import { calculateTax } from "@/lib/pricing-utils";
+import { calculateTax, extractTaxFromInclusive } from "@/lib/pricing-utils";
 
 export type InspectionType = "pickup" | "return";
 
@@ -458,21 +458,15 @@ export function VehiclePickupReturn({
               const totalChargesWithSurcharge = totalCharges + returnSurchargeAmount;
               const taxCalcCharges = calculateTax(totalChargesWithSurcharge, returnTaxRate, returnRatesIncludeTax);
 
-              // For remaining rental, use the original invoice's tax breakdown (already calculated correctly)
-              let rentalSubtotalForSettlement = 0;
-              let rentalTaxForSettlement = 0;
-              if (hasRemainingRental) {
-                const originalTotal = rentalInvoice.total_amount || 0;
-                const originalSubtotal = rentalInvoice.subtotal || 0;
-                const originalTax = rentalInvoice.tax_amount || 0;
-                const paidRatio = originalTotal > 0 ? (rentalInvoice.amount_paid || 0) / originalTotal : 0;
-                rentalSubtotalForSettlement = Math.round(originalSubtotal * (1 - paidRatio) * 100) / 100;
-                rentalTaxForSettlement = Math.round(originalTax * (1 - paidRatio) * 100) / 100;
-              }
-
-              const settlementSubtotal = taxCalcCharges.subtotal + rentalSubtotalForSettlement;
-              const settlementTaxAmount = taxCalcCharges.taxAmount + rentalTaxForSettlement;
+              // Compute grossTotal first, then derive subtotal/tax consistently from it
+              // This avoids mixing ex-tax rental subtotals with inclusive charge subtotals
               const grossTotal = taxCalcCharges.total + rentalAmountForSettlement;
+              // Extract subtotal and tax backwards from the gross total for consistency
+              const settlementTaxExtracted = returnRatesIncludeTax && returnTaxRate > 0
+                ? extractTaxFromInclusive(grossTotal, returnTaxRate)
+                : { exTax: grossTotal, tax: 0, total: grossTotal };
+              const settlementSubtotal = settlementTaxExtracted.exTax;
+              const settlementTaxAmount = settlementTaxExtracted.tax;
               const netAmount = grossTotal - totalDepositApplied;
               const totalAmount = Math.max(0, netAmount);
 
