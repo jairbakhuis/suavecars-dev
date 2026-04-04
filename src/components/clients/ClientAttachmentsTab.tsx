@@ -79,9 +79,15 @@ export function ClientAttachmentsTab({ clientId }: Props) {
 
         const { error: uploadError } = await supabase.storage
           .from("client-attachments")
-          .upload(storagePath, file, { upsert: false });
+          .upload(storagePath, file, { 
+            upsert: false,
+            contentType: file.type || "application/octet-stream",
+          });
 
-        if (uploadError) throw uploadError;
+        if (uploadError) {
+          console.error("Storage upload error:", uploadError.message, uploadError);
+          throw uploadError;
+        }
 
         await createAttachment.mutateAsync({
           client_id: clientId,
