@@ -357,7 +357,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         const handleSaveInvoiceUpdate: any = {
           id: rentalInvoice.id,
           subtotal: newSubtotalBeforeDiscount,
-          discount_amount: currentDiscountAmount > 0 ? currentDiscountAmount : null,
+          discount_amount: recalculatedDiscount > 0 ? recalculatedDiscount : null,
           tax_amount: newTaxResult.taxAmount,
           total_amount: newGrandTotal,
         };
