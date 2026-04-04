@@ -750,6 +750,10 @@ export function ClientDetailsDialog({
             )}
           </TabsContent>
 
+          <TabsContent value="attachments" className="flex-1 overflow-y-auto mt-4">
+            <ClientAttachmentsTab clientId={client.id} />
+          </TabsContent>
+
           <TabsContent value="exceptions" className="flex-1 overflow-y-auto mt-4">
             <CustomerExceptionsTab
               clientId={client.id}
