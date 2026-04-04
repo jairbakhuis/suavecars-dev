@@ -331,6 +331,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
         daily_rate: dailyRate,
         total_amount: totalAmount,
         subtotal_before_discount: newSubtotalBeforeDiscount,
+        coupon_discount_amount: recalculatedDiscount > 0 ? recalculatedDiscount : (reservation as any).coupon_discount_amount,
         modification_count: ((reservation as any).modification_count || 0) + 1,
       });
       
