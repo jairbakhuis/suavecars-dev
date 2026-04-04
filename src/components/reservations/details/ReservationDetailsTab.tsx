@@ -278,8 +278,38 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     });
     const newSubtotalBeforeDiscount = tiered.rentalTotal + newPickupFee + newDropoffFee + newExtrasTotal;
     
+    // Recalculate discount if it was percentage-based (so it scales with new dates/amounts)
+    let recalculatedDiscount = currentDiscountAmount;
+    if (currentDiscountAmount > 0 && currentDiscountLabel && (datesChanged || vehicleChanged)) {
+      const entries = currentDiscountLabel.split(";").map(s => s.trim()).filter(Boolean);
+      recalculatedDiscount = entries.reduce((total, entry) => {
+        const percentMatch = entry.match(/^(\d+(?:\.\d+)?)% off (\S+)/);
+        const fixedMatch = entry.match(/^\$(\d+(?:\.\d+)?) off (\S+)/);
+        if (percentMatch) {
+          const pct = parseFloat(percentMatch[1]);
+          const target = percentMatch[2];
+          let applicableAmount = 0;
+          if (target === "rental") applicableAmount = tiered.rentalTotal;
+          else if (target === "delivery") applicableAmount = newPickupFee + newDropoffFee;
+          else if (target === "both") applicableAmount = tiered.rentalTotal + newPickupFee + newDropoffFee;
+          else {
+            const extra = reservationExtras.find((e) => e.rental_extra_id === target);
+            if (extra) {
+              const extraDef = rentalExtras.find(re => re.id === target);
+              applicableAmount = extraDef ? calculateExtraPriceForDays(extraDef, extra.quantity, editRentalDays) : extra.total_price;
+            }
+          }
+          return total + Math.min(applicableAmount, applicableAmount * (pct / 100));
+        } else if (fixedMatch) {
+          return total + parseFloat(fixedMatch[1]);
+        }
+        return total;
+      }, 0);
+      recalculatedDiscount = Math.round(recalculatedDiscount * 100) / 100;
+    }
+
     // Calculate tax-inclusive total (consistent with Checkout and Wizard creation flows)
-    const newTaxResult = calculateTax(newSubtotalBeforeDiscount - currentDiscountAmount, taxRate, ratesIncludeTax);
+    const newTaxResult = calculateTax(newSubtotalBeforeDiscount - recalculatedDiscount, taxRate, ratesIncludeTax);
     const newGrandTotal = newTaxResult.total;
     
     const totalAmount = (vehicleChanged && keepPricing && !datesChanged)
