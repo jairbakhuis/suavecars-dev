@@ -99,9 +99,9 @@ export function ClientAttachmentsTab({ clientId }: Props) {
         });
       }
       toast.success(`${files.length} file(s) uploaded`);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Upload error:", error);
-      toast.error("Failed to upload file");
+      toast.error(error?.message || "Failed to upload file");
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
