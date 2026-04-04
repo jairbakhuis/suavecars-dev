@@ -262,8 +262,9 @@ export function InvoiceDetailsDialog({
     }
   }, [invoice, rentalPricing, updateInvoice]);
 
-  // Track recorded payments from DB; displayed totals are recalculated below.
-  const amountPaid = invoice?.amount_paid || 0;
+  // Derive paid amount from actual payment records to stay consistent with payment history
+  const paymentRecordsTotal = paymentRecords.reduce((sum, pr) => sum + pr.amount, 0);
+  const amountPaid = paymentRecordsTotal > 0 ? paymentRecordsTotal : (invoice?.amount_paid || 0);
 
   if (!invoiceId) return null;
 
