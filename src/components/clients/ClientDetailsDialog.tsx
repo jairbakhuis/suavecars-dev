@@ -51,6 +51,7 @@ import {
   ExternalLink,
   Send,
   Building2,
+  Paperclip,
 } from "lucide-react";
 
 interface ClientDetailsDialogProps {
