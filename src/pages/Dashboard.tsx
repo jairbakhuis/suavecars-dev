@@ -86,10 +86,8 @@ const Dashboard = () => {
       .filter((i) => i.payment_status === "paid" && i.invoice_type !== "settlement")
       .reduce((sum, i) => sum + i.total_amount, 0);
 
-    // Subtract refunded invoices from income
-    const refundedTotal = invoices
-      .filter((i) => (i.payment_status as string) === "refunded" && i.invoice_type !== "settlement")
-      .reduce((sum, i) => sum + i.total_amount, 0);
+    // Note: "refunded" status is no longer used; kept for backwards compatibility
+    const refundedTotal = 0;
 
     // Total booked revenue from all non-cancelled reservations (includes pending/confirmed/active/completed)
     const totalBookedRevenue = reservations
