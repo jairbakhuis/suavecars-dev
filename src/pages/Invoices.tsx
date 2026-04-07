@@ -1785,12 +1785,12 @@ const Invoices = () => {
           icon={Percent}
           className="[&_.text-accent]:text-blue-600 [&_.bg-accent\\/10]:bg-blue-500/10 [&_.bg-accent\\/20]:bg-blue-500/20"
         />
-        {refundedCount > 0 && (
+        {outstandingCount > 0 && (
           <StatCard
-            title="Refunded"
-            value={formatCurrency(totalRefunded)}
-            secondaryValue={showDual ? formatDual(totalRefunded) : undefined}
-            subtitle={`${refundedCount} refunded`}
+            title="Outstanding"
+            value={formatCurrency(totalOutstanding)}
+            secondaryValue={showDual ? formatDual(totalOutstanding) : undefined}
+            subtitle={`${outstandingCount} unpaid`}
             icon={RotateCcw}
             className="[&_.text-accent]:text-purple-600 [&_.bg-accent\\/10]:bg-purple-500/10 [&_.bg-accent\\/20]:bg-purple-500/20"
           />
