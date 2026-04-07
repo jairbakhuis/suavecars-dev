@@ -614,13 +614,22 @@ export function VehiclePickupReturn({
                 }
               }
 
-              // Void the original rental invoice when rental is consolidated into settlement
+              // Keep original rental invoice with its real payment status (not voided)
+              // The settlement references this invoice via linked_rental_invoice_id
               if (hasRemainingRental) {
+                // Determine actual payment status from payment_records
+                const { data: rentalPayments } = await supabase
+                  .from("payment_records")
+                  .select("amount")
+                  .eq("invoice_id", rentalInvoice.id);
+                const totalPaidOnRental = rentalPayments?.reduce((s: number, p: any) => s + (p.amount || 0), 0) || rentalInvoice.amount_paid || 0;
+                const rentalTotal = rentalInvoice.total_amount || 0;
+                const rentalStatus = totalPaidOnRental >= rentalTotal - 0.005 ? "paid" : totalPaidOnRental > 0 ? "partial" : "pending";
                 await updateInvoice.mutateAsync({
                   id: rentalInvoice.id,
-                  payment_status: "refunded",
-                  notes: `Voided — consolidated into Final Settlement. Original total: ${rentalInvoice.total_amount}, Paid: ${rentalInvoice.amount_paid || 0}`,
-                  amount_paid: 0,
+                  payment_status: rentalStatus,
+                  amount_paid: totalPaidOnRental,
+                  ...(rentalStatus === "paid" ? { paid_date: new Date().toISOString().split("T")[0] } : {}),
                 });
               }
             } catch (settlementErr) {
