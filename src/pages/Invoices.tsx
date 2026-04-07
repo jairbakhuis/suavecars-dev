@@ -249,25 +249,26 @@ const Invoices = () => {
       .filter((i) => i.invoice_type !== "settlement")
       .forEach((inv) => {
         const effectiveTotal = getEffectiveInvoiceTotal(inv);
+        const paid = getRealPaid(inv);
         const existing = map.get(inv.reservation_id) || { paid: 0, balance: 0 };
-        existing.paid += inv.amount_paid || 0;
-        existing.balance += effectiveTotal - (inv.amount_paid || 0);
+        existing.paid += paid;
+        existing.balance += effectiveTotal - paid;
         map.set(inv.reservation_id, existing);
       });
     return map;
-  }, [invoices, getEffectiveInvoiceTotal]);
+  }, [invoices, getEffectiveInvoiceTotal, getRealPaid]);
 
   const getEffectiveInvoiceBalance = useCallback((invoice: Invoice) => {
     // Refunded invoices have no outstanding balance
     if (invoice.payment_status === "refunded") return 0;
-    const totalPaid = (invoice.amount_paid || 0) + (invoice.deposit_applied || 0);
-    // For settlements: total_amount is net (after deposit), so balance = total_amount - amount_paid
+    const totalPaid = getRealPaid(invoice);
+    // For settlements: total_amount is net (after deposit), so balance = total_amount - paid
     // For other types: balance = effective total - total paid (including deposit)
     if (invoice.invoice_type === "settlement") {
       return Math.max(0, invoice.total_amount - totalPaid);
     }
     return Math.max(0, getEffectiveInvoiceTotal(invoice) - totalPaid);
-  }, [getEffectiveInvoiceTotal]);
+  }, [getEffectiveInvoiceTotal, getRealPaid]);
 
   const [editPaidDate, setEditPaidDate] = useState<string | null>(null);
   const [showEditPaidDatePicker, setShowEditPaidDatePicker] = useState(false);
