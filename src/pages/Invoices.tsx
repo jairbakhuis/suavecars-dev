@@ -89,6 +89,36 @@ const Invoices = () => {
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const { showDual, formatDual } = useDualCurrency();
   const [isRecalculatingTax, setIsRecalculatingTax] = useState(false);
+
+  // Fetch actual payment records to derive real "Paid" amounts
+  const { data: paymentRecords = [] } = useQuery({
+    queryKey: ["payment-records-by-invoice", tenantId],
+    queryFn: async () => {
+      let query = supabase
+        .from("payment_records")
+        .select("invoice_id, amount");
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
+      if (error) throw error;
+      return data as { invoice_id: string; amount: number }[];
+    },
+  });
+
+  // Build a map of invoice_id -> total paid from payment_records
+  const paymentsByInvoice = useMemo(() => {
+    const map = new Map<string, number>();
+    paymentRecords.forEach((pr) => {
+      map.set(pr.invoice_id, (map.get(pr.invoice_id) || 0) + pr.amount);
+    });
+    return map;
+  }, [paymentRecords]);
+
+  // Helper: get real paid amount for an invoice (payment_records + deposit_applied)
+  const getRealPaid = useCallback((invoice: Invoice) => {
+    const fromPayments = paymentsByInvoice.get(invoice.id) || 0;
+    const fromDeposit = invoice.deposit_applied || 0;
+    return fromPayments + fromDeposit;
+  }, [paymentsByInvoice]);
   // Build dynamic filter config with client options
   const invoiceFilters: FilterConfig[] = useMemo(() => {
     // Get unique clients from invoices
@@ -219,25 +249,26 @@ const Invoices = () => {
       .filter((i) => i.invoice_type !== "settlement")
       .forEach((inv) => {
         const effectiveTotal = getEffectiveInvoiceTotal(inv);
+        const paid = getRealPaid(inv);
         const existing = map.get(inv.reservation_id) || { paid: 0, balance: 0 };
-        existing.paid += inv.amount_paid || 0;
-        existing.balance += effectiveTotal - (inv.amount_paid || 0);
+        existing.paid += paid;
+        existing.balance += effectiveTotal - paid;
         map.set(inv.reservation_id, existing);
       });
     return map;
-  }, [invoices, getEffectiveInvoiceTotal]);
+  }, [invoices, getEffectiveInvoiceTotal, getRealPaid]);
 
   const getEffectiveInvoiceBalance = useCallback((invoice: Invoice) => {
     // Refunded invoices have no outstanding balance
     if (invoice.payment_status === "refunded") return 0;
-    const totalPaid = (invoice.amount_paid || 0) + (invoice.deposit_applied || 0);
-    // For settlements: total_amount is net (after deposit), so balance = total_amount - amount_paid
+    const totalPaid = getRealPaid(invoice);
+    // For settlements: total_amount is net (after deposit), so balance = total_amount - paid
     // For other types: balance = effective total - total paid (including deposit)
     if (invoice.invoice_type === "settlement") {
       return Math.max(0, invoice.total_amount - totalPaid);
     }
     return Math.max(0, getEffectiveInvoiceTotal(invoice) - totalPaid);
-  }, [getEffectiveInvoiceTotal]);
+  }, [getEffectiveInvoiceTotal, getRealPaid]);
 
   const [editPaidDate, setEditPaidDate] = useState<string | null>(null);
   const [showEditPaidDatePicker, setShowEditPaidDatePicker] = useState(false);
@@ -698,8 +729,8 @@ const Invoices = () => {
     .filter((i) => i.payment_status !== "refunded")
     .reduce((sum, i) => sum + i.total_amount, 0);
   const totalPaid = nonSettlementInvoices
-    .filter((i) => i.payment_status === "paid")
-    .reduce((sum, i) => sum + i.total_amount, 0);
+    .filter((i) => i.payment_status !== "refunded")
+    .reduce((sum, i) => sum + getRealPaid(i), 0);
   const paidCount = nonSettlementInvoices.filter((i) => i.payment_status === "paid").length;
 
   const totalPending = nonSettlementInvoices
@@ -839,7 +870,7 @@ const Invoices = () => {
       header: "Paid",
       accessorKey: "amount_paid" as const,
       cell: (row: Invoice) => {
-        const paid = (row.amount_paid || 0) + (row.deposit_applied || 0);
+        const paid = getRealPaid(row);
         return (
           <div>
             <span className="text-emerald-600">{formatCurrency(paid)}</span>
@@ -849,9 +880,7 @@ const Invoices = () => {
       },
       sortable: true,
       sortFn: (a: Invoice, b: Invoice) => {
-        const aPaid = (a.amount_paid || 0) + (a.deposit_applied || 0);
-        const bPaid = (b.amount_paid || 0) + (b.deposit_applied || 0);
-        return aPaid - bPaid;
+        return getRealPaid(a) - getRealPaid(b);
       },
     },
     {
