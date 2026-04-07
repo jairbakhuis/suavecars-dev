@@ -729,8 +729,8 @@ const Invoices = () => {
     .filter((i) => i.payment_status !== "refunded")
     .reduce((sum, i) => sum + i.total_amount, 0);
   const totalPaid = nonSettlementInvoices
-    .filter((i) => i.payment_status === "paid")
-    .reduce((sum, i) => sum + i.total_amount, 0);
+    .filter((i) => i.payment_status !== "refunded")
+    .reduce((sum, i) => sum + getRealPaid(i), 0);
   const paidCount = nonSettlementInvoices.filter((i) => i.payment_status === "paid").length;
 
   const totalPending = nonSettlementInvoices
