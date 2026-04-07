@@ -114,9 +114,14 @@ const Invoices = () => {
   }, [paymentRecords]);
 
   // Helper: get real paid amount for an invoice (payment_records + deposit_applied)
+  // Falls back to amount_paid for historical invoices without payment_records
   const getRealPaid = useCallback((invoice: Invoice) => {
-    const fromPayments = paymentsByInvoice.get(invoice.id) || 0;
+    const fromPayments = paymentsByInvoice.get(invoice.id);
     const fromDeposit = invoice.deposit_applied || 0;
+    // If no payment_records exist for this invoice, fall back to the static amount_paid field
+    if (fromPayments === undefined) {
+      return (invoice.amount_paid || 0) + fromDeposit;
+    }
     return fromPayments + fromDeposit;
   }, [paymentsByInvoice]);
   // Build dynamic filter config with client options
