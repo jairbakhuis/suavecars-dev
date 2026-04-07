@@ -228,12 +228,15 @@ const Invoices = () => {
   }, [invoices, getEffectiveInvoiceTotal]);
 
   const getEffectiveInvoiceBalance = useCallback((invoice: Invoice) => {
+    // Refunded invoices have no outstanding balance
+    if (invoice.payment_status === "refunded") return 0;
+    const totalPaid = (invoice.amount_paid || 0) + (invoice.deposit_applied || 0);
     // For settlements: total_amount is net (after deposit), so balance = total_amount - amount_paid
-    // For other types: balance = effective total - amount_paid
+    // For other types: balance = effective total - total paid (including deposit)
     if (invoice.invoice_type === "settlement") {
-      return Math.max(0, invoice.total_amount - (invoice.amount_paid || 0));
+      return Math.max(0, invoice.total_amount - totalPaid);
     }
-    return Math.max(0, getEffectiveInvoiceTotal(invoice) - (invoice.amount_paid || 0));
+    return Math.max(0, getEffectiveInvoiceTotal(invoice) - totalPaid);
   }, [getEffectiveInvoiceTotal]);
 
   const [editPaidDate, setEditPaidDate] = useState<string | null>(null);
@@ -836,7 +839,7 @@ const Invoices = () => {
       header: "Paid",
       accessorKey: "amount_paid" as const,
       cell: (row: Invoice) => {
-        const paid = Math.max(row.amount_paid || 0, row.deposit_applied || 0);
+        const paid = (row.amount_paid || 0) + (row.deposit_applied || 0);
         return (
           <div>
             <span className="text-emerald-600">{formatCurrency(paid)}</span>
@@ -846,8 +849,8 @@ const Invoices = () => {
       },
       sortable: true,
       sortFn: (a: Invoice, b: Invoice) => {
-        const aPaid = Math.max(a.amount_paid || 0, a.deposit_applied || 0);
-        const bPaid = Math.max(b.amount_paid || 0, b.deposit_applied || 0);
+        const aPaid = (a.amount_paid || 0) + (a.deposit_applied || 0);
+        const bPaid = (b.amount_paid || 0) + (b.deposit_applied || 0);
         return aPaid - bPaid;
       },
     },
