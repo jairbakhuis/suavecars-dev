@@ -264,8 +264,7 @@ const Invoices = () => {
   }, [invoices, getEffectiveInvoiceTotal, getRealPaid]);
 
   const getEffectiveInvoiceBalance = useCallback((invoice: Invoice) => {
-    // Refunded invoices have no outstanding balance
-    if (invoice.payment_status === "refunded") return 0;
+    // No special "refunded" handling — use actual payment data
     const totalPaid = getRealPaid(invoice);
     // For settlements: total_amount is net (after deposit), so balance = total_amount - paid
     // For other types: balance = effective total - total paid (including deposit)
@@ -731,10 +730,8 @@ const Invoices = () => {
 
   const nonSettlementInvoices = invoices.filter((i) => i.invoice_type !== "settlement");
   const totalRevenue = nonSettlementInvoices
-    .filter((i) => i.payment_status !== "refunded")
     .reduce((sum, i) => sum + i.total_amount, 0);
   const totalPaid = nonSettlementInvoices
-    .filter((i) => i.payment_status !== "refunded")
     .reduce((sum, i) => sum + getRealPaid(i), 0);
   const paidCount = nonSettlementInvoices.filter((i) => i.payment_status === "paid").length;
 
@@ -748,10 +745,10 @@ const Invoices = () => {
     .reduce((sum, i) => sum + i.total_amount, 0);
   const overdueCount = nonSettlementInvoices.filter((i) => i.payment_status === "overdue").length;
 
-  const totalRefunded = nonSettlementInvoices
-    .filter((i) => i.payment_status === "refunded")
-    .reduce((sum, i) => sum + i.total_amount, 0);
-  const refundedCount = nonSettlementInvoices.filter((i) => i.payment_status === "refunded").length;
+  const totalOutstanding = nonSettlementInvoices
+    .filter((i) => i.payment_status !== "paid")
+    .reduce((sum, i) => sum + getEffectiveInvoiceBalance(i), 0);
+  const outstandingCount = nonSettlementInvoices.filter((i) => i.payment_status !== "paid").length;
 
   const totalTax = nonSettlementInvoices.reduce((sum, i) => sum + (i.tax_amount || 0), 0);
   const totalDiscount = nonSettlementInvoices.reduce((sum, i) => sum + (i.discount_amount || 0), 0);
@@ -1788,12 +1785,12 @@ const Invoices = () => {
           icon={Percent}
           className="[&_.text-accent]:text-blue-600 [&_.bg-accent\\/10]:bg-blue-500/10 [&_.bg-accent\\/20]:bg-blue-500/20"
         />
-        {refundedCount > 0 && (
+        {outstandingCount > 0 && (
           <StatCard
-            title="Refunded"
-            value={formatCurrency(totalRefunded)}
-            secondaryValue={showDual ? formatDual(totalRefunded) : undefined}
-            subtitle={`${refundedCount} refunded`}
+            title="Outstanding"
+            value={formatCurrency(totalOutstanding)}
+            secondaryValue={showDual ? formatDual(totalOutstanding) : undefined}
+            subtitle={`${outstandingCount} unpaid`}
             icon={RotateCcw}
             className="[&_.text-accent]:text-purple-600 [&_.bg-accent\\/10]:bg-purple-500/10 [&_.bg-accent\\/20]:bg-purple-500/20"
           />
