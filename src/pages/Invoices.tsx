@@ -89,6 +89,36 @@ const Invoices = () => {
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const { showDual, formatDual } = useDualCurrency();
   const [isRecalculatingTax, setIsRecalculatingTax] = useState(false);
+
+  // Fetch actual payment records to derive real "Paid" amounts
+  const { data: paymentRecords = [] } = useQuery({
+    queryKey: ["payment-records-by-invoice", tenantId],
+    queryFn: async () => {
+      let query = supabase
+        .from("payment_records")
+        .select("invoice_id, amount");
+      if (tenantId) query = query.eq("tenant_id", tenantId);
+      const { data, error } = await query;
+      if (error) throw error;
+      return data as { invoice_id: string; amount: number }[];
+    },
+  });
+
+  // Build a map of invoice_id -> total paid from payment_records
+  const paymentsByInvoice = useMemo(() => {
+    const map = new Map<string, number>();
+    paymentRecords.forEach((pr) => {
+      map.set(pr.invoice_id, (map.get(pr.invoice_id) || 0) + pr.amount);
+    });
+    return map;
+  }, [paymentRecords]);
+
+  // Helper: get real paid amount for an invoice (payment_records + deposit_applied)
+  const getRealPaid = useCallback((invoice: Invoice) => {
+    const fromPayments = paymentsByInvoice.get(invoice.id) || 0;
+    const fromDeposit = invoice.deposit_applied || 0;
+    return fromPayments + fromDeposit;
+  }, [paymentsByInvoice]);
   // Build dynamic filter config with client options
   const invoiceFilters: FilterConfig[] = useMemo(() => {
     // Get unique clients from invoices
