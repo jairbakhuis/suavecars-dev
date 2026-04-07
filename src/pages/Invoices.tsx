@@ -870,7 +870,7 @@ const Invoices = () => {
       header: "Paid",
       accessorKey: "amount_paid" as const,
       cell: (row: Invoice) => {
-        const paid = (row.amount_paid || 0) + (row.deposit_applied || 0);
+        const paid = getRealPaid(row);
         return (
           <div>
             <span className="text-emerald-600">{formatCurrency(paid)}</span>
@@ -880,9 +880,7 @@ const Invoices = () => {
       },
       sortable: true,
       sortFn: (a: Invoice, b: Invoice) => {
-        const aPaid = (a.amount_paid || 0) + (a.deposit_applied || 0);
-        const bPaid = (b.amount_paid || 0) + (b.deposit_applied || 0);
-        return aPaid - bPaid;
+        return getRealPaid(a) - getRealPaid(b);
       },
     },
     {
