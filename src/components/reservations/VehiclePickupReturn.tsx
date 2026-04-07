@@ -686,6 +686,18 @@ export function VehiclePickupReturn({
           }
           await updateInvoice.mutateAsync(updatePayload);
 
+          // Create a payment_record for the pickup payment
+          if (amountPaidValue > 0 && tenantId) {
+            await supabase.from("payment_records" as any).insert({
+              invoice_id: rentalInvoice.id,
+              tenant_id: tenantId,
+              amount: amountPaidValue,
+              payment_date: new Date().toISOString().split("T")[0],
+              payment_method: paymentForm.paymentMethod || null,
+              notes: "Payment received at pickup",
+            } as any);
+          }
+
           // Insert surcharge line item
           if (pickupSurchargeAmount > 0 && tenantId) {
             await insertInvoiceItems(rentalInvoice.id, tenantId, [{
@@ -729,6 +741,18 @@ export function VehiclePickupReturn({
             deposit_applied: 0,
             invoice_date: new Date().toISOString().split("T")[0],
           });
+
+          // Create a payment_record for the pickup payment (new invoice)
+          if (amountPaidValue > 0 && tenantId && newInvoice?.id) {
+            await supabase.from("payment_records" as any).insert({
+              invoice_id: newInvoice.id,
+              tenant_id: tenantId,
+              amount: amountPaidValue,
+              payment_date: new Date().toISOString().split("T")[0],
+              payment_method: paymentForm.paymentMethod || null,
+              notes: "Payment received at pickup",
+            } as any);
+          }
 
           // Insert surcharge line item into the newly created invoice
           if (pickupSurchargeAmount > 0 && tenantId && newInvoice?.id) {
