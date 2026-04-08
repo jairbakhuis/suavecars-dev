@@ -316,24 +316,34 @@ export function InvoiceDetailsDialog({
 
   // rentalPricing already computed via useMemo above
 
+  const hasStoredAmountBreakdown = invoice.subtotal !== null && invoice.total_amount !== null;
   const amountBreakdown = invoice.invoice_type === "settlement"
     ? null
-    : rentalPricing
-      ? {
-          subtotalBeforeDiscount: rentalPricing.subtotalBeforeDiscount,
-          discountAmount: roundCurrency(invoice.discount_amount || 0),
-          subtotalAfterDiscount: rentalPricing.subtotalAfterDiscount,
-          taxAmount: rentalPricing.taxAmount,
-          total: rentalPricing.total,
-        }
-      : buildInvoicePricingBreakdown({
-          subtotalBeforeDiscount: reservation?.subtotal_before_discount ?? invoice.subtotal,
+    : hasStoredAmountBreakdown
+      ? buildInvoicePricingBreakdown({
+          subtotalBeforeDiscount: invoice.subtotal,
           discountAmount: invoice.discount_amount,
           taxAmount: invoice.tax_amount,
           totalAmount: invoice.total_amount,
           taxRate,
           ratesIncludeTax,
-        });
+        })
+      : rentalPricing
+        ? {
+            subtotalBeforeDiscount: rentalPricing.subtotalBeforeDiscount,
+            discountAmount: roundCurrency(invoice.discount_amount || 0),
+            subtotalAfterDiscount: rentalPricing.subtotalAfterDiscount,
+            taxAmount: rentalPricing.taxAmount,
+            total: rentalPricing.total,
+          }
+        : buildInvoicePricingBreakdown({
+            subtotalBeforeDiscount: reservation?.subtotal_before_discount ?? invoice.subtotal,
+            discountAmount: invoice.discount_amount,
+            taxAmount: invoice.tax_amount,
+            totalAmount: invoice.total_amount,
+            taxRate,
+            ratesIncludeTax,
+          });
 
   // For settlements, derive total from line items to avoid stored header mismatch
   const settlementLineItemTotal = invoice.invoice_type === "settlement" && invoiceItems.length > 0
@@ -1745,6 +1755,121 @@ export function InvoiceDetailsDialog({
                 <CardContent>
                 {(() => {
                     const showInclBreakdown = ratesIncludeTax && taxRate > 0;
+                    const storedRentalItems = invoice.invoice_type === "rental"
+                      ? invoiceItems.filter((item) => item.line_type !== "tax" && item.line_type !== "deposit")
+                      : [];
+
+                    if (storedRentalItems.length > 0) {
+                      const grossSubtotal = roundCurrency(
+                        storedRentalItems.reduce((sum, item) => sum + Number(item.total_amount || 0), 0)
+                      );
+                      const hasStoredDiscountLine = storedRentalItems.some(
+                        (item) => item.line_type === "discount" || Number(item.total_amount || 0) < 0
+                      );
+                      const displayTotal = amountBreakdown?.total ?? roundCurrency(invoice.total_amount ?? 0);
+                      const inclusiveTaxInfo = showInclBreakdown ? extractTaxFromInclusive(displayTotal, taxRate) : null;
+                      const displayTax = showInclBreakdown
+                        ? (inclusiveTaxInfo?.tax ?? 0)
+                        : (amountBreakdown?.taxAmount ?? 0);
+
+                      return (
+                        <div className="space-y-2 text-sm">
+                          {storedRentalItems.map((item) => {
+                            const quantity = Number(item.quantity || 0);
+                            const unitAmount = Number(item.unit_amount || 0);
+                            const itemAmount = roundCurrency(Number(item.total_amount || 0));
+                            const isNegative = itemAmount < 0;
+                            const itemLabel = quantity > 1
+                              ? `${item.description} (${quantity} × ${formatCurrency(unitAmount)})`
+                              : item.description;
+
+                            return (
+                              <div key={item.id} className={cn("flex justify-between", isNegative && "text-green-600")}>
+                                <span className={cn("text-muted-foreground", isNegative && "text-green-600")}>{itemLabel}</span>
+                                <span>
+                                  {isNegative ? "-" : ""}
+                                  {formatCurrency(Math.abs(itemAmount))}
+                                </span>
+                              </div>
+                            );
+                          })}
+                          <Separator />
+
+                          {showInclBreakdown ? (
+                            <>
+                              <div className="flex justify-between">
+                                <span className="text-muted-foreground">Subtotal (excl. tax)</span>
+                                <span>{formatCurrency(inclusiveTaxInfo?.exTax ?? 0)}</span>
+                              </div>
+                              {!hasStoredDiscountLine && (amountBreakdown?.discountAmount ?? 0) > 0 && (
+                                <div className="flex justify-between text-green-600">
+                                  <span>Discount</span>
+                                  <span>-{formatCurrency(amountBreakdown?.discountAmount ?? 0)}</span>
+                                </div>
+                              )}
+                              <div className="flex justify-between">
+                                <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                                <span>{formatCurrency(displayTax)}</span>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div className="flex justify-between">
+                                <span className="text-muted-foreground">Subtotal</span>
+                                <span>{formatCurrency(grossSubtotal)}</span>
+                              </div>
+                              {!hasStoredDiscountLine && (amountBreakdown?.discountAmount ?? 0) > 0 && (
+                                <div className="flex justify-between text-green-600">
+                                  <span>Discount</span>
+                                  <span>-{formatCurrency(amountBreakdown?.discountAmount ?? 0)}</span>
+                                </div>
+                              )}
+                              {displayTax > 0 && (
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                                  <span>{formatCurrency(displayTax)}</span>
+                                </div>
+                              )}
+                            </>
+                          )}
+
+                          {taxRate > 0 && invoice.subtotal > 0 && !showInclBreakdown && canRecordPayments && !readOnly && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="w-full"
+                              onClick={handleRecalculateTax}
+                              disabled={updateInvoice.isPending}
+                            >
+                              <RefreshCw className="h-3 w-3 mr-1" />
+                              Recalculate Tax ({taxRate}%)
+                            </Button>
+                          )}
+                          {invoice.invoice_type === "damage" && invoice.deposit_applied != null && invoice.deposit_applied > 0 && (
+                            <div className="flex justify-between text-green-600">
+                              <span>Deposit Applied</span>
+                              <span>-{formatCurrency(invoice.deposit_applied)}</span>
+                            </div>
+                          )}
+                          <Separator />
+                          <div className="flex justify-between font-semibold text-lg">
+                            <span>{showInclBreakdown ? "Total (incl. tax)" : "Total"}</span>
+                            <span>{formatCurrency(displayTotal)}</span>
+                          </div>
+
+                          <Separator />
+
+                          <div className="flex justify-between text-muted-foreground">
+                            <span>Paid</span>
+                            <span>{formatCurrency(amountPaid)}</span>
+                          </div>
+                          <div className="flex justify-between font-medium text-amber-600">
+                            <span>Remaining balance</span>
+                            <span>{formatCurrency(remainingBalance)}</span>
+                          </div>
+                        </div>
+                      );
+                    }
 
                     // Build line items at GROSS (tax-inclusive) amounts — never divide by tax rate
                     const lineItems: { label: string; amount: number }[] = [];
