@@ -361,13 +361,9 @@ const Fleet = () => {
     if (editingVehicle && vehicleForm.status === "sold") {
       const vehicleObj = vehicles.find(v => v.id === editingVehicle);
       if (vehicleObj && vehicleObj.status !== "sold") {
-        // Only open wizard if transitioning TO sold
-        if (vehicleForm.sold_amount === null || vehicleForm.sold_amount <= 0) {
-          toast.error(t("fleet.soldAmountRequired", "Please enter the sold amount"));
-          return;
-        }
+        // Only open wizard if transitioning TO sold — wizard handles sale price
         setSaleWizardVehicle(vehicleObj);
-        setSaleWizardAmount(vehicleForm.sold_amount);
+        setSaleWizardAmount(null);
         setVehicleDialogOpen(false);
         return;
       }
@@ -1140,21 +1136,8 @@ const Fleet = () => {
                   <p className="text-sm text-destructive">{rentedBlockMessage}</p>
                 </div>
               )}
-              {vehicleForm.status === "sold" && (
-                <div className="space-y-2">
-                  <Label>{t("fleet.soldAmount")} *</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={vehicleForm.sold_amount ?? ""}
-                    onChange={(e) =>
-                      setVehicleForm({ ...vehicleForm, sold_amount: e.target.value ? parseFloat(e.target.value) : null })
-                    }
-                    placeholder={t("fleet.enterSoldAmount")}
-                  />
-                  <p className="text-xs text-muted-foreground">{t("fleet.soldAmountHint")}</p>
-                </div>
+              {vehicleForm.status === "sold" && !editingVehicle && (
+                <p className="text-sm text-muted-foreground">{t("fleet.soldAmountHint", "Sale price will be set in the sale wizard after saving.")}</p>
               )}
               <div className="space-y-2">
                 <Label>{t("common.notes")}</Label>
