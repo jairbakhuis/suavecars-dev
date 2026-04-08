@@ -169,6 +169,7 @@ const Invoices = () => {
           { label: "Rental", value: "rental" },
           { label: "Damage", value: "damage" },
           { label: "Fuel", value: "fuel" },
+          { label: "Sale", value: "sale" },
         ],
       },
       {
@@ -209,9 +210,11 @@ const Invoices = () => {
     let filtered = invoices;
     if (activeTab === "settlements") {
       filtered = filtered.filter((i) => i.invoice_type === "settlement");
+    } else if (activeTab === "sales") {
+      filtered = filtered.filter((i) => i.invoice_type === "sale");
     } else {
-      // Always exclude settlements from main tabs
-      filtered = filtered.filter((i) => i.invoice_type !== "settlement");
+      // Always exclude settlements and sales from main tabs
+      filtered = filtered.filter((i) => i.invoice_type !== "settlement" && i.invoice_type !== "sale");
       if (activeTab !== "all") filtered = filtered.filter((i) => i.invoice_type === activeTab);
     }
     if (hidePaid) filtered = filtered.filter((i) => i.payment_status !== "paid");
@@ -728,7 +731,7 @@ const Invoices = () => {
     }
   };
 
-  const nonSettlementInvoices = invoices.filter((i) => i.invoice_type !== "settlement");
+  const nonSettlementInvoices = invoices.filter((i) => i.invoice_type !== "settlement" && i.invoice_type !== "sale");
   const totalRevenue = nonSettlementInvoices
     .reduce((sum, i) => sum + i.total_amount, 0);
   const totalPaid = nonSettlementInvoices
@@ -1807,6 +1810,10 @@ const Invoices = () => {
               <TabsTrigger value="rental">{t("invoices.rental")}</TabsTrigger>
               <TabsTrigger value="damage">{t("invoices.damage")}</TabsTrigger>
               <TabsTrigger value="fuel">{t("invoices.fuel")}</TabsTrigger>
+              <TabsTrigger value="sales">
+                <Car className="mr-1 h-3.5 w-3.5" />
+                Sales
+              </TabsTrigger>
               <TabsTrigger value="settlements">Settlements</TabsTrigger>
             </TabsList>
           </Tabs>

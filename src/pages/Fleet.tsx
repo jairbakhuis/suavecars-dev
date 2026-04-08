@@ -1330,6 +1330,37 @@ const Fleet = () => {
         onOpenChange={setExportDialogOpen}
         currencyCode={currencyCode}
       />
+
+      {/* Vehicle Sale Wizard */}
+      <VehicleSaleWizardDialog
+        vehicle={saleWizardVehicle}
+        open={!!saleWizardVehicle}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSaleWizardVehicle(null);
+            setSaleWizardAmount(null);
+          }
+        }}
+        prefillAmount={saleWizardAmount}
+        onComplete={() => {
+          setSaleWizardVehicle(null);
+          setSaleWizardAmount(null);
+          setEditingVehicle(null);
+          setVehicleForm({
+            car_model_id: "",
+            license_plate: "",
+            color: "",
+            vin: "",
+            mileage: 0,
+            status: "available",
+            notes: "",
+            sold_amount: null,
+            status_start_date: null,
+            status_end_date: null,
+            status_notes: null,
+          });
+        }}
+      />
     </AppLayout>
   );
 };
