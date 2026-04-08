@@ -26,6 +26,12 @@ export interface SelectedExtra {
   savings_amount?: number;
 }
 
+export interface PendingAttachment {
+  file: File;
+  category: string;
+  id: string; // local unique id for removal
+}
+
 export interface WizardState {
   currentStep: 1 | 2 | 3 | 4;
   
@@ -64,6 +70,9 @@ export interface WizardState {
   
   // Organisation billing
   billing_organisation_id: string | null;
+
+  // Attachments queued for upload
+  pendingAttachments: PendingAttachment[];
 
   // After submission
   reservationId: string | null;
@@ -108,6 +117,7 @@ export const initialWizardState: WizardState = {
   signatureUrl: null,
   termsAccepted: false,
   billing_organisation_id: null,
+  pendingAttachments: [],
   reservationId: null,
   contractId: null,
   contractNumber: null,
