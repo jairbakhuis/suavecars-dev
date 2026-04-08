@@ -19,6 +19,7 @@ import { useCreateContract } from "@/hooks/use-contracts";
 import { useAddReservationExtra, useRentalExtras } from "@/hooks/use-rental-extras";
 import { useCreateInvoice } from "@/hooks/use-invoices";
 import { insertInvoiceItems, buildNotesFromItems } from "@/hooks/use-invoice-items";
+import { useCreateClientAttachment } from "@/hooks/use-client-attachments";
 import type { InvoiceItemLineType } from "@/hooks/use-invoice-items";
 import { useVehicles } from "@/hooks/use-vehicles";
 import { useCarModels } from "@/hooks/use-car-models";
@@ -54,6 +55,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
   const createContract = useCreateContract();
   const addReservationExtra = useAddReservationExtra();
   const createInvoice = useCreateInvoice();
+  const createAttachment = useCreateClientAttachment();
 
   const { data: vehicles = [] } = useVehicles();
   const { data: carModels = [] } = useCarModels();
