@@ -43,7 +43,7 @@ import {
 import { useUpdateReservation } from "@/hooks/use-reservations";
 import { useSettings, useActiveSeasons } from "@/hooks/use-settings";
 import { useCurrency } from "@/hooks/use-currency";
-import { downloadInvoicePdf, viewInvoicePdf, InvoicePDFData } from "@/lib/invoice-pdf-generator";
+import { downloadInvoicePdf, viewInvoicePdf, downloadBalanceStatementPdf, viewBalanceStatementPdf, InvoicePDFData, BalanceStatementData } from "@/lib/invoice-pdf-generator";
 import { useDualCurrency } from "@/hooks/use-dual-currency";
 import { supabase } from "@/integrations/supabase/client";
 import { openWhatsAppWithDocument } from "@/lib/whatsapp-utils";
