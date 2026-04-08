@@ -84,6 +84,8 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const isMobile = useIsMobile();
   const [calendarMonth, setCalendarMonth] = useState<Date>(state.start_date ?? new Date());
+  const attachmentInputRef = useRef<HTMLInputElement>(null);
+  const [attachmentCategory, setAttachmentCategory] = useState("other");
 
   const { data: blockedDates = [] } = useFleetBlockedDates(calendarMonth, tenantId);
 
