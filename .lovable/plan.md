@@ -1,30 +1,34 @@
 
 
-# Add Attachments to Reservation Wizard (Step 1)
+# Add "Download Balance Statement" to Invoice Details
 
 ## Overview
-Add a file attachment section to Step 1 of the admin reservation wizard. Files are uploaded to the existing `client-attachments` storage bucket and saved to the `client_attachments` table, linked to the selected client.
+Add a button to the invoice detail dialog that generates a downloadable **Balance Statement PDF** — a customer-facing summary showing the invoice total, payments received so far, and the remaining balance. This gives tenants a quick way to share payment status with customers.
 
 ## Plan
 
-### 1. Add pending attachments to wizard state (`types.ts`)
-- Add a `pendingAttachments` field to `WizardState` — an array of `{ file: File; category: string }` objects
-- These are held in memory during Step 1 and uploaded on wizard submission
+### 1. Add statement PDF generator function (`src/lib/invoice-pdf-generator.ts`)
+- Add a new exported function `generateBalanceStatementPdf(data)` that creates a single-page PDF containing:
+  - Company header (logo, name, address)
+  - Title: "Balance Statement"
+  - Invoice reference (number, date, type)
+  - Client name and details
+  - Vehicle / reservation reference (if applicable)
+  - **Charges section**: invoice total amount
+  - **Payments section**: list of individual payment records (date, method, amount)
+  - Deposit applied (if any)
+  - **Summary**: Total Paid, Remaining Balance (highlighted)
+  - Footer with date generated
+- Add companion `viewBalanceStatementPdf()` and `downloadBalanceStatementPdf()` functions
+- Reuse the existing PDF header/logo logic from `generateInvoicePdf`
 
-### 2. Add attachment UI to `ReservationDetailsStep.tsx`
-- After the "Notes" section (before Price Summary), add an "Attachments" collapsible/section
-- Include a category selector (reuse the same categories: Driver License, ID Document, Contract, Insurance, Other) and a file input
-- Show a list of queued files with name, category, and a remove button
-- Only show this section when a client is selected (`state.client_id` is set)
-
-### 3. Upload attachments on wizard submission (`ReservationWizard.tsx`)
-- After the reservation is successfully created, loop through `state.pendingAttachments`
-- Upload each file to `client-attachments` storage bucket under `{client_id}/{timestamp}-{filename}`
-- Create a `client_attachments` record for each via the existing `useCreateClientAttachment` hook
-- Non-blocking: if an attachment upload fails, show a warning toast but don't fail the reservation
+### 2. Add button to `InvoiceDetailsDialog.tsx`
+- Add a "Balance Statement" button in the action buttons row (next to View PDF / Download)
+- Only show when the invoice has a remaining balance > 0 (partially paid or pending with payments)
+- On click, call `downloadBalanceStatementPdf()` with current invoice data, payment records, company info, and currency settings
+- Also add a "View" variant that opens in a new tab
 
 ### Files to modify
-- `src/components/reservations/wizard/types.ts` — add `pendingAttachments` to state
-- `src/components/reservations/wizard/ReservationDetailsStep.tsx` — add attachment UI
-- `src/components/reservations/ReservationWizard.tsx` — upload attachments after submission
+- `src/lib/invoice-pdf-generator.ts` — add balance statement PDF generation functions
+- `src/components/invoices/InvoiceDetailsDialog.tsx` — add the button and wire up the data
 
