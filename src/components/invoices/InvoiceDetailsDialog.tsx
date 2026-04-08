@@ -846,6 +846,18 @@ export function InvoiceDetailsDialog({
                   <Download className="h-4 w-4 mr-2" />
                   Download
                 </Button>
+                {remainingBalance > 0 && (
+                  <>
+                    <Button variant="outline" onClick={handleViewBalanceStatement} disabled={isGeneratingPdf}>
+                      <FileText className="h-4 w-4 mr-2" />
+                      Balance Statement
+                    </Button>
+                    <Button variant="outline" onClick={handleDownloadBalanceStatement} disabled={isGeneratingPdf}>
+                      <Download className="h-4 w-4 mr-2" />
+                      Download Statement
+                    </Button>
+                  </>
+                )}
                 {invoice.invoice_type !== "settlement" && (
                   <>
                     <Button onClick={handleSendEmail} disabled={isSendingEmail || !client?.email}>
