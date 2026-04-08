@@ -1102,12 +1102,13 @@ export type Database = {
           paid_date: string | null
           payment_method: string | null
           payment_status: Database["public"]["Enums"]["payment_status"]
-          reservation_id: string
+          reservation_id: string | null
           subtotal: number
           tax_amount: number | null
           tenant_id: string | null
           total_amount: number
           updated_at: string
+          vehicle_id: string | null
           zoho_invoice_id: string | null
           zoho_invoice_number: string | null
           zoho_sync_error: string | null
@@ -1134,12 +1135,13 @@ export type Database = {
           paid_date?: string | null
           payment_method?: string | null
           payment_status?: Database["public"]["Enums"]["payment_status"]
-          reservation_id: string
+          reservation_id?: string | null
           subtotal: number
           tax_amount?: number | null
           tenant_id?: string | null
           total_amount: number
           updated_at?: string
+          vehicle_id?: string | null
           zoho_invoice_id?: string | null
           zoho_invoice_number?: string | null
           zoho_sync_error?: string | null
@@ -1166,12 +1168,13 @@ export type Database = {
           paid_date?: string | null
           payment_method?: string | null
           payment_status?: Database["public"]["Enums"]["payment_status"]
-          reservation_id?: string
+          reservation_id?: string | null
           subtotal?: number
           tax_amount?: number | null
           tenant_id?: string | null
           total_amount?: number
           updated_at?: string
+          vehicle_id?: string | null
           zoho_invoice_id?: string | null
           zoho_invoice_number?: string | null
           zoho_sync_error?: string | null
