@@ -1889,3 +1889,274 @@ export async function downloadMergedPackagePdf(data: MergedPackageData, filename
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
+// ── BALANCE STATEMENT PDF ─────────────────────────────────────────────────────
+
+export interface BalanceStatementData {
+  invoice: Invoice;
+  companyInfo: {
+    name: string;
+    address?: string;
+    phone?: string;
+    email?: string;
+    kvk?: string;
+    cribNumber?: string;
+  };
+  paymentRecords: PaymentRecord[];
+  depositApplied?: number;
+  amountPaid: number;
+  remainingBalance: number;
+  effectiveTotal: number;
+  currencyCode?: string;
+  logoUrl?: string;
+}
+
+export async function generateBalanceStatementPdf(data: BalanceStatementData): Promise<Blob> {
+  const { invoice, companyInfo, paymentRecords, depositApplied = 0, amountPaid, remainingBalance, effectiveTotal, currencyCode = "EUR", logoUrl } = data;
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const fmt = (amount: number) => formatCurrencySimple(r2(amount), currencyCode);
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const margin = 18;
+  const contentWidth = pageWidth - margin * 2;
+  let y = margin;
+
+  // ── HEADER ──
+  const logoHeight = await addLogoToHeader(doc, logoUrl, margin, y);
+  const headerStartY = y;
+
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...BLACK);
+  doc.text(companyInfo.name, pageWidth - margin, y + 2, { align: "right" });
+  y = headerStartY + 7;
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...MID_GRAY);
+
+  const companyLines: string[] = [];
+  if (companyInfo.address) companyLines.push(companyInfo.address);
+  const contactParts: string[] = [];
+  if (companyInfo.phone) contactParts.push(`Tel: ${companyInfo.phone}`);
+  if (companyInfo.email) contactParts.push(companyInfo.email);
+  if (contactParts.length > 0) companyLines.push(contactParts.join(" | "));
+  const regParts: string[] = [];
+  if (companyInfo.kvk) regParts.push(`KVK: ${companyInfo.kvk}`);
+  if (companyInfo.cribNumber) regParts.push(`CRIB: ${companyInfo.cribNumber}`);
+  if (regParts.length > 0) companyLines.push(regParts.join(" | "));
+
+  companyLines.forEach((line) => {
+    doc.text(line, pageWidth - margin, y, { align: "right" });
+    y += 3.5;
+  });
+
+  y = Math.max(y, headerStartY + logoHeight + 2) + 4;
+
+  doc.setDrawColor(...BLACK);
+  doc.setLineWidth(0.8);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 10;
+
+  // ── TITLE ──
+  doc.setFontSize(18);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...BLACK);
+  doc.text("BALANCE STATEMENT", margin, y);
+  y += 4;
+
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...DARK_GRAY);
+  doc.text(`Generated: ${format(new Date(), "MMMM d, yyyy")}`, pageWidth - margin, y, { align: "right" });
+  y += 10;
+
+  // ── INVOICE REFERENCE ──
+  doc.setDrawColor(...LIGHT_GRAY);
+  doc.setLineWidth(0.3);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 6;
+
+  const client = invoice.clients;
+  const reservation = invoice.reservations;
+
+  const infoRow = (label: string, value: string, xOff = 0) => {
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(label, margin + xOff, y);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...BLACK);
+    doc.text(value, margin + xOff + 42, y);
+  };
+
+  const halfW = contentWidth / 2;
+
+  infoRow("Invoice #:", invoice.invoice_number);
+  const invDate = (invoice as any).invoice_date
+    ? format(new Date((invoice as any).invoice_date + "T00:00:00"), "MMM d, yyyy")
+    : format(new Date(invoice.created_at), "MMM d, yyyy");
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...MID_GRAY);
+  doc.text("Invoice Date:", margin + halfW, y);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...BLACK);
+  doc.text(invDate, margin + halfW + 42, y);
+  y += 5;
+
+  if (client) {
+    infoRow("Client:", `${client.first_name} ${client.last_name}`.trim());
+    y += 5;
+  }
+
+  if (reservation) {
+    infoRow("Reservation #:", reservation.reservation_number);
+    const vehicle = reservation.vehicles;
+    const carModel = vehicle?.car_models;
+    if (vehicle || carModel) {
+      const plate = vehicle?.license_plate || "";
+      const brandModel = carModel ? `${carModel.brand} ${carModel.model}` : "";
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(...MID_GRAY);
+      doc.text("Vehicle:", margin + halfW, y);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...BLACK);
+      doc.text([plate, brandModel].filter(Boolean).join(" — "), margin + halfW + 42, y);
+    }
+    y += 5;
+  }
+
+  y += 6;
+
+  // ── TOTAL CHARGE ──
+  doc.setFillColor(...TABLE_HEADER_BG);
+  doc.rect(margin, y - 4, contentWidth, 8, "F");
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...DARK_GRAY);
+  doc.text("Total Invoice Amount", margin + 3, y);
+  doc.text(fmt(effectiveTotal), pageWidth - margin - 3, y, { align: "right" });
+  y += 12;
+
+  // ── PAYMENTS TABLE ──
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...BLACK);
+  doc.text("Payments Received", margin, y);
+  y += 2;
+  doc.setDrawColor(...BLACK);
+  doc.setLineWidth(0.4);
+  doc.line(margin, y, margin + 50, y);
+  y += 6;
+
+  if (paymentRecords.length === 0 && depositApplied <= 0) {
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(...MID_GRAY);
+    doc.text("No payments recorded yet.", margin + 3, y);
+    y += 8;
+  } else {
+    // Table header
+    const colDate = margin + 3;
+    const colMethod = margin + 45;
+    const colAmount = pageWidth - margin - 3;
+
+    doc.setFillColor(...TABLE_HEADER_BG);
+    doc.rect(margin, y - 4, contentWidth, 7, "F");
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...DARK_GRAY);
+    doc.text("Date", colDate, y);
+    doc.text("Method", colMethod, y);
+    doc.text("Amount", colAmount, y, { align: "right" });
+    y += 6;
+
+    // Payment rows
+    const sortedPayments = [...paymentRecords].sort((a, b) => new Date(a.payment_date).getTime() - new Date(b.payment_date).getTime());
+    sortedPayments.forEach((pr, idx) => {
+      if (idx % 2 === 1) {
+        doc.setFillColor(...ROW_ALT_BG);
+        doc.rect(margin, y - 3.5, contentWidth, 6, "F");
+      }
+      doc.setFontSize(8.5);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...BLACK);
+      doc.text(format(new Date(pr.payment_date + "T00:00:00"), "MMM d, yyyy"), colDate, y);
+      doc.text(pr.payment_method || "—", colMethod, y);
+      doc.text(fmt(pr.amount), colAmount, y, { align: "right" });
+      y += 6;
+    });
+
+    if (depositApplied > 0) {
+      doc.setFillColor(...ROW_ALT_BG);
+      doc.rect(margin, y - 3.5, contentWidth, 6, "F");
+      doc.setFontSize(8.5);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...BLACK);
+      doc.text("Deposit Applied", colDate, y);
+      doc.text("Deposit", colMethod, y);
+      doc.text(fmt(depositApplied), colAmount, y, { align: "right" });
+      y += 6;
+    }
+
+    y += 4;
+  }
+
+  // ── SUMMARY ──
+  doc.setDrawColor(...BLACK);
+  doc.setLineWidth(0.6);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 8;
+
+  const summaryLabelX = pageWidth - margin - 70;
+  const summaryValueX = pageWidth - margin - 3;
+
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...DARK_GRAY);
+  doc.text("Total Charges:", summaryLabelX, y);
+  doc.setTextColor(...BLACK);
+  doc.text(fmt(effectiveTotal), summaryValueX, y, { align: "right" });
+  y += 6;
+
+  doc.setTextColor(...DARK_GRAY);
+  doc.text("Total Paid:", summaryLabelX, y);
+  doc.setTextColor(34, 139, 34);
+  doc.text(fmt(amountPaid + depositApplied), summaryValueX, y, { align: "right" });
+  y += 8;
+
+  // Remaining balance — highlighted
+  doc.setFillColor(255, 245, 245);
+  doc.rect(summaryLabelX - 5, y - 5, pageWidth - margin - summaryLabelX + 8, 10, "F");
+  doc.setDrawColor(220, 50, 50);
+  doc.setLineWidth(0.4);
+  doc.rect(summaryLabelX - 5, y - 5, pageWidth - margin - summaryLabelX + 8, 10, "S");
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(200, 30, 30);
+  doc.text("Remaining Balance:", summaryLabelX, y + 1);
+  doc.text(fmt(remainingBalance), summaryValueX, y + 1, { align: "right" });
+
+  return doc.output("blob");
+}
+
+export async function viewBalanceStatementPdf(data: BalanceStatementData): Promise<void> {
+  const newWindow = window.open("", "_blank");
+  const blob = await generateBalanceStatementPdf(data);
+  const url = URL.createObjectURL(blob);
+  if (newWindow) { newWindow.location.href = url; } else { window.location.href = url; }
+}
+
+export async function downloadBalanceStatementPdf(data: BalanceStatementData, filename?: string): Promise<void> {
+  const blob = await generateBalanceStatementPdf(data);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename || `Balance-Statement-${data.invoice.invoice_number}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
