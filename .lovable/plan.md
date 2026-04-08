@@ -1,76 +1,61 @@
 
+# Vehicle Sale Invoice Feature
 
-## Smart Setup Wizard for New Tenants
+## Overview
+When a tenant marks a vehicle as "sold," a wizard dialog will appear to capture the sale price and an optional initial payment. This generates a **sale invoice** (type: `sale`) that behaves like other invoices — supporting partial payments, payment history, Zoho sync, and CSV export.
 
-### Summary
+## Technical Plan
 
-Build a multi-step setup wizard that appears only for newly registered tenants. It asks business-type questions and auto-configures settings based on answers, replacing the current checklist-style onboarding for new tenants while leaving existing tenants completely unaffected.
+### 1. Database Migration
+- Add `'sale'` as a valid `invoice_type` value (the column is `text NOT NULL DEFAULT 'rental'` — no enum constraint, so no schema change needed for the type itself)
+- Make `reservation_id` **nullable** on the `invoices` table — sale invoices have no reservation. Currently it's `NOT NULL`
+- Update the **public INSERT RLS policy** on `invoices` to allow `reservation_id IS NULL` when `invoice_type = 'sale'`
+- Add a `vehicle_id` column to `invoices` (nullable UUID) to link sale invoices directly to the sold vehicle
 
-### How New vs Existing Tenants Are Separated
+### 2. Update Invoice Types (`src/hooks/use-invoices.ts`)
+- Add `"sale"` to the `InvoiceType` union type
+- Update `generateInvoiceNumber` to use prefix `SAL` for sale invoices
+- Update `useCreateInvoice` to allow `reservation_id` to be optional/null and accept `vehicle_id`
 
-Add a `setup_wizard_completed` boolean column (default `false`) to the `tenants` table, then immediately set it to `true` for all existing tenants via a migration. New tenants created after the migration will default to `false` and see the wizard. Once the wizard is completed or skipped, it flips to `true` and never shows again.
+### 3. Create Sale Wizard Dialog (`src/components/fleet/VehicleSaleWizardDialog.tsx`)
+- Modal triggered when vehicle status changes to "sold" in Fleet page
+- **Step 1**: Confirm sale price (pre-filled from amount entered), sale date, optional buyer name/notes
+- **Step 2**: Register initial payment — full or partial, with payment method selector (cash/card/transfer)
+- On submit: creates the sale invoice + payment record, then updates vehicle status to sold
 
-### Wizard Flow
+### 4. Update Fleet Page (`src/pages/Fleet.tsx`)
+- When status is changed to "sold" and form is submitted, instead of immediately saving, open the `VehicleSaleWizardDialog`
+- The wizard handles creating the invoice and updating the vehicle status
 
-The wizard appears as a full-screen overlay (similar to the agreement dialog) immediately after login redirect, before the admin dashboard loads. It consists of 5-6 concise steps:
+### 5. Update Invoices Page (`src/pages/Invoices.tsx`)
+- Add a **"Sales"** tab alongside Rental, Damage, Fuel, Settlements
+- Update `tabFilteredInvoices` to filter `invoice_type === "sale"` for the new tab and exclude sales from other tabs (like settlements are excluded)
+- Update `nonSettlementInvoices` to also exclude sale invoices from rental stats (or include them separately)
+- Update filter options to include "Sale" type
+- Add `Car` icon for sale invoice type badge
 
-```text
-Step 1: Business Basics
-  - Business location/country (pre-selects currency, tax defaults)
-  - "Do your rates include tax?" (yes/no)
-  - Tax percentage (pre-filled based on country)
+### 6. Update Invoice Details Dialog (`src/components/invoices/InvoiceDetailsDialog.tsx`)
+- Handle sale invoices that have no `reservation_id` — show vehicle info instead
+- Payment recording already works generically, so no changes needed there
 
-Step 2: Fleet & Pricing
-  - "Do you offer weekly/monthly discounts?" (yes/no)
-  - "Do you charge a security deposit?" (yes/no → amount)
-  - "Do you require a minimum rental period?" (yes/no → days)
+### 7. Zoho Books Sync (`supabase/functions/zoho-sync-invoice/index.ts`)
+- Add handling for `invoice_type === 'sale'` — use "Vehicle Sale" as the line item description
+- Fetch vehicle details (brand, model, license plate) for the line item description
+- Tax handling: sale invoices follow the same tax policy (taxable on vehicle sale amount)
+- Payment sync already works via the existing `zoho-record-payment` flow
 
-Step 3: Locations & Delivery
-  - "How many pickup locations do you have?" (1 / multiple)
-  - Quick-add first location name + address
-  - "Do you offer delivery to customer address?" (yes/no)
+### 8. CSV Export (`src/lib/export/`)
+- Update QuickBooks and Zoho export mappings to handle "Vehicle Sale" invoice type
 
-Step 4: Extras & Add-ons
-  - "Do you offer rental extras like GPS, child seats?" (yes/no)
-  - If yes: checkboxes for common extras (GPS, Child Seat, WiFi, Additional Driver)
-  - Auto-creates selected extras with sensible default prices
+### Files to Create
+- `src/components/fleet/VehicleSaleWizardDialog.tsx`
 
-Step 5: Communication
-  - "How do you prefer to communicate with customers?" (Email / WhatsApp / Both)
-  - "Do you want automated pickup reminders?" (yes/no)
-
-Step 6: Review & Finish
-  - Summary of what was configured
-  - "You can always change these in Settings"
-  - Complete button
-```
-
-### Technical Approach
-
-**Database migration:**
-- Add `setup_wizard_completed boolean NOT NULL DEFAULT false` to `tenants`
-- Run `UPDATE tenants SET setup_wizard_completed = true` for all existing rows
-
-**New files:**
-- `src/components/onboarding/SetupWizard.tsx` — full-screen multi-step wizard component
-- `src/hooks/use-setup-wizard.ts` — manages wizard state, reads tenant flag, writes settings on completion
-
-**Modified files:**
-- `src/pages/platform/LoginRedirect.tsx` — after agreement check, if `setup_wizard_completed = false`, show wizard instead of navigating to dashboard
-- `src/contexts/TenantContext.tsx` — expose `setup_wizard_completed` from tenant data
-
-**Auto-configuration logic** (runs on wizard completion):
-- Upserts `business_settings` rows for: `tax_rate`, `rates_include_tax`, `currency`, `deposit_enabled`, `deposit_amount`, `min_rental_days`, `communication_preference`
-- Creates `pickup_locations` rows if location data was provided
-- Creates `rental_extras` rows for selected common extras with default pricing
-- Creates a `communication_reminders` row if reminders were enabled
-- Sets `tenants.setup_wizard_completed = true`
-
-**Existing onboarding guide** remains as-is for any remaining manual steps (contract template, car models, vehicles, first reservation) — the wizard handles the settings-heavy configuration, and the checklist guides the operational steps after.
-
-### What Does Not Change
-- Existing tenants see no difference (flag set to `true` on migration)
-- Current onboarding checklist continues to work alongside the wizard
-- No changes to the public booking flow, invoices, or any other features
-- No changes to the register-tenant edge function
-
+### Files to Modify
+- `supabase/migrations/` — new migration for `reservation_id` nullable + `vehicle_id` column
+- `src/hooks/use-invoices.ts` — type + create mutation updates
+- `src/pages/Fleet.tsx` — trigger wizard on sold status
+- `src/pages/Invoices.tsx` — add Sales tab + filtering
+- `src/components/invoices/InvoiceDetailsDialog.tsx` — handle no-reservation invoices
+- `src/lib/export/quickbooks-export.ts` — add sale type mapping
+- `src/lib/export/zoho-export.ts` — add sale type mapping
+- `supabase/functions/zoho-sync-invoice/index.ts` — handle sale invoices
