@@ -19,6 +19,7 @@ import { useCreateContract } from "@/hooks/use-contracts";
 import { useAddReservationExtra, useRentalExtras } from "@/hooks/use-rental-extras";
 import { useCreateInvoice } from "@/hooks/use-invoices";
 import { insertInvoiceItems, buildNotesFromItems } from "@/hooks/use-invoice-items";
+import { useCreateClientAttachment } from "@/hooks/use-client-attachments";
 import type { InvoiceItemLineType } from "@/hooks/use-invoice-items";
 import { useVehicles } from "@/hooks/use-vehicles";
 import { useCarModels } from "@/hooks/use-car-models";
@@ -54,6 +55,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
   const createContract = useCreateContract();
   const addReservationExtra = useAddReservationExtra();
   const createInvoice = useCreateInvoice();
+  const createAttachment = useCreateClientAttachment();
 
   const { data: vehicles = [] } = useVehicles();
   const { data: carModels = [] } = useCarModels();
@@ -404,7 +406,36 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         await insertInvoiceItems(invoice.id, tenantId, invoiceLineItems);
       }
 
-      // Update state with reservation, contract, and invoice info
+      // 7. Upload pending attachments to client record (non-blocking)
+      if (state.pendingAttachments.length > 0) {
+        try {
+          for (const att of state.pendingAttachments) {
+            const storagePath = `${state.client_id}/${Date.now()}-${att.file.name}`;
+            const { error: uploadError } = await supabase.storage
+              .from("client-attachments")
+              .upload(storagePath, att.file, {
+                upsert: false,
+                contentType: att.file.type || "application/octet-stream",
+              });
+            if (uploadError) {
+              console.error("Attachment upload error:", uploadError);
+              continue;
+            }
+            await createAttachment.mutateAsync({
+              client_id: state.client_id,
+              file_name: att.file.name,
+              file_path: storagePath,
+              file_type: att.file.type,
+              file_size: att.file.size,
+              category: att.category,
+            });
+          }
+        } catch (attErr) {
+          console.warn("Some attachments failed to upload:", attErr);
+          toast.warning("Some attachments could not be uploaded");
+        }
+      }
+
       setState((prev) => ({
         ...prev,
         currentStep: 4,
