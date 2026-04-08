@@ -375,11 +375,11 @@ Deno.serve(async (req) => {
     // Sale invoices may not have a real client — skip Zoho sync for those
     if (!client) {
       if (invoice.invoice_type === "sale") {
-        // Sale invoices without a real client can't be synced to Zoho (no contact to link)
-        await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", "Sale invoices require a linked client to sync to Zoho Books.");
+        // Sale invoices without a client can't be synced to Zoho — mark as not_connected (no error)
+        await updateInvoiceSyncStatus(adminClient, invoiceId, "not_connected", null);
         return new Response(
-          JSON.stringify({ error: "Sale invoices require a linked client for Zoho sync" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          JSON.stringify({ message: "Sale invoice has no client — Zoho sync skipped", skipped: true }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
       return new Response(
