@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -35,7 +35,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2, ChevronLeft, ChevronRight, AlertTriangle, Info } from "lucide-react";
+import { CalendarIcon, UserPlus, ChevronsUpDown, Check, Building2, ChevronLeft, ChevronRight, AlertTriangle, Info, Upload, X, FileText, Image, CreditCard, FileCheck, File as FileIcon } from "lucide-react";
 import { calculateAge, validateMinimumAge } from "@/lib/age-utils";
 import { useClientOrganisations, useOrganisations, useCreateOrganisation, useLinkClientToOrg, Organisation } from "@/hooks/use-organisations";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -47,11 +47,19 @@ import { combineDateAndTime } from "@/lib/date-time-utils";
 import { getBufferedEndTime } from "@/lib/buffer-utils";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { StepProps } from "./types";
+import { StepProps, PendingAttachment } from "./types";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useTenant } from "@/contexts/TenantContext";
 import { useFleetBlockedDates } from "@/hooks/use-fleet-blocked-dates";
 import { CalendarBlockedLegend } from "@/components/booking/CalendarBlockedLegend";
+
+const ATTACHMENT_CATEGORIES = [
+  { value: "driver_license", label: "Driver License", icon: CreditCard },
+  { value: "id_document", label: "ID Document", icon: FileCheck },
+  { value: "contract", label: "Contract", icon: FileText },
+  { value: "insurance", label: "Insurance", icon: FileText },
+  { value: "other", label: "Other", icon: FileIcon },
+] as const;
 
 export function ReservationDetailsStep({ state, setState }: StepProps) {
   const { data: vehicles = [] } = useVehicles();
