@@ -1891,7 +1891,6 @@ const Invoices = () => {
         invoiceId={selectedInvoiceId}
         open={detailsDialogOpen}
         onOpenChange={setDetailsDialogOpen}
-        readOnly
       />
 
       {/* Reservation Details Dialog */}
