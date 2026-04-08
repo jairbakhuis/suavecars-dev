@@ -1094,6 +1094,94 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
         />
       </div>
 
+      {/* Attachments */}
+      {state.client_id && (
+        <div className="space-y-3">
+          <Label>Attachments</Label>
+          <div className="flex items-end gap-3">
+            <div className="space-y-1 flex-1">
+              <Label className="text-xs text-muted-foreground">Category</Label>
+              <Select value={attachmentCategory} onValueChange={setAttachmentCategory}>
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ATTACHMENT_CATEGORIES.map((c) => (
+                    <SelectItem key={c.value} value={c.value}>
+                      {c.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <input
+                ref={attachmentInputRef}
+                type="file"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  const files = e.target.files;
+                  if (!files || files.length === 0) return;
+                  const newAttachments: PendingAttachment[] = Array.from(files).map((file) => ({
+                    file,
+                    category: attachmentCategory,
+                    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                  }));
+                  setState((prev) => ({
+                    ...prev,
+                    pendingAttachments: [...prev.pendingAttachments, ...newAttachments],
+                  }));
+                  if (attachmentInputRef.current) attachmentInputRef.current.value = "";
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => attachmentInputRef.current?.click()}
+              >
+                <Upload className="h-4 w-4 mr-1" />
+                Add Files
+              </Button>
+            </div>
+          </div>
+
+          {state.pendingAttachments.length > 0 && (
+            <div className="space-y-1.5">
+              {state.pendingAttachments.map((att) => {
+                const catInfo = ATTACHMENT_CATEGORIES.find((c) => c.value === att.category) || ATTACHMENT_CATEGORIES[4];
+                const CatIcon = catInfo.icon;
+                return (
+                  <div
+                    key={att.id}
+                    className="flex items-center gap-2 rounded-md border bg-muted/50 px-3 py-2 text-sm"
+                  >
+                    <CatIcon className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <span className="truncate flex-1">{att.file.name}</span>
+                    <span className="text-xs text-muted-foreground shrink-0">{catInfo.label}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 shrink-0"
+                      onClick={() =>
+                        setState((prev) => ({
+                          ...prev,
+                          pendingAttachments: prev.pendingAttachments.filter((a) => a.id !== att.id),
+                        }))
+                      }
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Price Summary */}
       {state.vehicle_id && state.start_date && state.end_date && (() => {
         const { totalRentalCost, days, breakdown, tierLabel, discountPct, effectiveRate } = calculateRentalWithSeasons();
