@@ -74,6 +74,7 @@ import { useCurrency } from "@/hooks/use-currency";
 import { getEffectiveStatus, getStatusBadgeLabel, isStatusOverdue } from "@/lib/vehicle-status-utils";
 import { Plus, Car, Trash2, Edit, ClipboardCheck, AlertTriangle, Eye, Upload, X, Image, Wrench, AlertCircle, CheckCircle2, CalendarDays, Download, CalendarIcon } from "lucide-react";
 import { ExportExpensesDialog } from "@/components/fleet/ExportExpensesDialog";
+import { VehicleSaleWizardDialog } from "@/components/fleet/VehicleSaleWizardDialog";
 import { FleetCalendarView } from "@/components/reservations/FleetCalendarView";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -157,6 +158,8 @@ const Fleet = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [filteredVehicles, setFilteredVehicles] = useState<Vehicle[]>([]);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [saleWizardVehicle, setSaleWizardVehicle] = useState<Vehicle | null>(null);
+  const [saleWizardAmount, setSaleWizardAmount] = useState<number | null>(null);
   const currencyCode = settings.find((s) => s.key === "currency")?.value || "EUR";
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -354,9 +357,25 @@ const Fleet = () => {
       return;
     }
 
-    // Validate sold amount when status is sold
-    if (vehicleForm.status === "sold" && (vehicleForm.sold_amount === null || vehicleForm.sold_amount <= 0)) {
-      toast.error(t("fleet.soldAmountRequired", "Please enter the sold amount"));
+    // For sold status on edit, open the sale wizard instead
+    if (editingVehicle && vehicleForm.status === "sold") {
+      const vehicleObj = vehicles.find(v => v.id === editingVehicle);
+      if (vehicleObj && vehicleObj.status !== "sold") {
+        // Only open wizard if transitioning TO sold
+        if (vehicleForm.sold_amount === null || vehicleForm.sold_amount <= 0) {
+          toast.error(t("fleet.soldAmountRequired", "Please enter the sold amount"));
+          return;
+        }
+        setSaleWizardVehicle(vehicleObj);
+        setSaleWizardAmount(vehicleForm.sold_amount);
+        setVehicleDialogOpen(false);
+        return;
+      }
+    }
+
+    // For new vehicles set to sold, also validate
+    if (!editingVehicle && vehicleForm.status === "sold") {
+      toast.error("New vehicles cannot be added with 'sold' status. Add the vehicle first, then mark as sold.");
       return;
     }
 
