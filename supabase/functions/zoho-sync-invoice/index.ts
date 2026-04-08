@@ -319,6 +319,20 @@ Deno.serve(async (req) => {
       );
     }
 
+    // For sale invoices, fetch vehicle details for line item description
+    let saleVehicleDesc = "";
+    if (invoice.invoice_type === "sale" && invoice.vehicle_id) {
+      const { data: vehicleData } = await adminClient
+        .from("vehicles")
+        .select("license_plate, car_models(brand, model)")
+        .eq("id", invoice.vehicle_id)
+        .single();
+      if (vehicleData) {
+        const cm = vehicleData.car_models as any;
+        saleVehicleDesc = cm ? `${cm.brand} ${cm.model} (${vehicleData.license_plate})` : vehicleData.license_plate || "";
+      }
+    }
+
     // Fetch tenant's base currency and exchange rates from business_settings
     const { data: bizSettings } = await adminClient
       .from("business_settings")
@@ -358,7 +372,16 @@ Deno.serve(async (req) => {
     }
 
     const client = invoice.clients;
+    // Sale invoices may not have a real client — skip Zoho sync for those
     if (!client) {
+      if (invoice.invoice_type === "sale") {
+        // Sale invoices without a real client can't be synced to Zoho (no contact to link)
+        await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", "Sale invoices require a linked client to sync to Zoho Books.");
+        return new Response(
+          JSON.stringify({ error: "Sale invoices require a linked client for Zoho sync" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
       return new Response(
         JSON.stringify({ error: "Client not found for this invoice" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
