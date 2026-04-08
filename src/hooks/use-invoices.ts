@@ -6,7 +6,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { useZohoAutoSync } from "@/hooks/use-zoho-sync";
 
 export type PaymentStatus = "pending" | "paid" | "partial" | "overdue" | "refunded";
-export type InvoiceType = "rental" | "damage" | "fuel" | "settlement";
+export type InvoiceType = "rental" | "damage" | "fuel" | "settlement" | "sale";
 
 export interface Invoice {
   id: string;
@@ -30,6 +30,7 @@ export interface Invoice {
   deposit_received: number | null;
   deposit_applied: number | null;
   tenant_id: string | null;
+  vehicle_id: string | null;
   zoho_invoice_id: string | null;
   zoho_sync_status: string | null;
   zoho_sync_error: string | null;
@@ -79,7 +80,7 @@ export function useInvoice(id: string) {
 }
 
 function generateInvoiceNumber(invoiceType?: string): string {
-  const prefix = invoiceType === "settlement" ? "SET" : "INV";
+  const prefix = invoiceType === "settlement" ? "SET" : invoiceType === "sale" ? "SAL" : "INV";
   const year = new Date().getFullYear();
   const timestamp = Date.now().toString(36).toUpperCase().slice(-4);
   const random = Math.random().toString(36).substring(2, 5).toUpperCase();
@@ -92,7 +93,7 @@ export function useCreateInvoice() {
   const { syncInvoice, isConnected } = useZohoAutoSync();
   
   return useMutation({
-    mutationFn: async (invoice: Omit<Invoice, "id" | "invoice_number" | "created_at" | "updated_at" | "reservations" | "clients" | "tenant_id" | "paid_date" | "last_exported_at" | "export_hash" | "zoho_invoice_id" | "zoho_sync_status" | "zoho_sync_error" | "zoho_synced_at" | "invoice_date"> & { paid_date?: string | null; invoice_date?: string | null }) => {
+    mutationFn: async (invoice: Omit<Invoice, "id" | "invoice_number" | "created_at" | "updated_at" | "reservations" | "clients" | "tenant_id" | "paid_date" | "last_exported_at" | "export_hash" | "zoho_invoice_id" | "zoho_sync_status" | "zoho_sync_error" | "zoho_synced_at" | "invoice_date" | "vehicle_id"> & { paid_date?: string | null; invoice_date?: string | null; vehicle_id?: string | null }) => {
       // Default due_date to 30 days from now if not provided
       const defaultDueDate = new Date();
       defaultDueDate.setDate(defaultDueDate.getDate() + 30);
