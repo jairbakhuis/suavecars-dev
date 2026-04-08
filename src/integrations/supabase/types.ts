@@ -1084,7 +1084,7 @@ export type Database = {
       invoices: {
         Row: {
           amount_paid: number | null
-          client_id: string
+          client_id: string | null
           created_at: string
           deposit_applied: number | null
           deposit_received: number | null
@@ -1117,7 +1117,7 @@ export type Database = {
         }
         Insert: {
           amount_paid?: number | null
-          client_id: string
+          client_id?: string | null
           created_at?: string
           deposit_applied?: number | null
           deposit_received?: number | null
@@ -1150,7 +1150,7 @@ export type Database = {
         }
         Update: {
           amount_paid?: number | null
-          client_id?: string
+          client_id?: string | null
           created_at?: string
           deposit_applied?: number | null
           deposit_received?: number | null
