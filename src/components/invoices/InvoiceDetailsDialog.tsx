@@ -244,23 +244,10 @@ export function InvoiceDetailsDialog({
     });
   }, [invoice, reservationExtras, taxRate, ratesIncludeTax, seasons, getSetting]);
 
-  // Keep rental invoices aligned with the reservation pricing calculation
-  useEffect(() => {
-    if (!invoice || !rentalPricing) return;
+  // Never mutate invoice totals just by opening the details dialog.
+  // Invoice totals are created/synced in the reservation flows and can include
+  // tenant-specific tax behavior that should not be overwritten on view.
 
-    if (
-      Math.abs((invoice.total_amount || 0) - rentalPricing.total) > 0.01 ||
-      Math.abs((invoice.subtotal || 0) - rentalPricing.subtotalBeforeDiscount) > 0.01 ||
-      Math.abs((invoice.tax_amount || 0) - rentalPricing.taxAmount) > 0.01
-    ) {
-      updateInvoice.mutateAsync({
-        id: invoice.id,
-        total_amount: rentalPricing.total,
-        subtotal: rentalPricing.subtotalBeforeDiscount,
-        tax_amount: rentalPricing.taxAmount,
-      }).catch(() => {});
-    }
-  }, [invoice, rentalPricing, updateInvoice]);
 
   // Derive paid amount from actual payment records to stay consistent with payment history
   const paymentRecordsTotal = paymentRecords.reduce((sum, pr) => sum + pr.amount, 0);
