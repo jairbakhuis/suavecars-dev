@@ -113,7 +113,7 @@ export function VehicleSaleWizardDialog({
       // Create sale invoice
       const createdInvoice = await createInvoice.mutateAsync({
         reservation_id: null as any,
-        client_id: vehicle.id, // Use vehicle ID as pseudo-client for sale invoices
+        client_id: null as any,
         subtotal: salePrice,
         tax_amount: 0,
         discount_amount: 0,
