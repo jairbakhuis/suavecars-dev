@@ -270,13 +270,14 @@ export function calculateReservationPricing({
   const fullRentalWithSeasonal = roundCurrency(fullRateRentalSubtotal + roundedSeasonalAdjustment);
   const subtotalBeforeDiscount = roundCurrency(fullRentalWithSeasonal + pickupFee + dropoffFee + extrasTotal);
   
-  // Total discount = tiered discount + manual discounts
+  // Total discount shown in the UI = tiered discount + manual discounts
   const safeDiscountAmount = roundCurrency(Math.max(0, discountAmount));
   const totalDiscountAmount = roundCurrency(tieredDiscountAmt + safeDiscountAmount);
   const subtotalAfterDiscount = roundCurrency(Math.max(0, subtotalBeforeDiscount - totalDiscountAmount));
 
-  // Tax only applies to taxable items (rental + extras), NOT fees (pickup/dropoff)
-  const taxableAmount = roundCurrency(Math.max(0, rentalSubtotal + roundCurrency(extrasTotal) - totalDiscountAmount));
+  // rentalSubtotal already includes any tiered discount.
+  // Only subtract additional/manual discounts here to avoid double-counting.
+  const taxableAmount = roundCurrency(Math.max(0, rentalSubtotal + roundCurrency(extrasTotal) - safeDiscountAmount));
   const nonTaxableAmount = roundCurrency(pickupFee + dropoffFee);
 
   let finalTotal: number;
