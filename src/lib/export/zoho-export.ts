@@ -42,6 +42,8 @@ function getItemName(invoiceType: string): string {
       return "Damage Repair";
     case "fuel":
       return "Fuel Charge";
+    case "sale":
+      return "Vehicle Sale";
     case "rental":
     default:
       return "Vehicle Rental";
