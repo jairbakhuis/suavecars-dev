@@ -1730,7 +1730,44 @@ initTimes();
 initDates();
 initLicenseUpload();
 initBillerToggle();
-loadLocations();
+loadLocations().then(function(){
+  // If we have prefill data from the vehicles widget, auto-advance
+  if (PREFILL_CAR && PREFILL_PD && PREFILL_RD) {
+    // Set dates
+    document.getElementById('pickup_date').value = PREFILL_PD;
+    document.getElementById('return_date').value = PREFILL_RD;
+    document.getElementById('return_date').min = PREFILL_PD;
+    // Set times if provided
+    if (PREFILL_PT) document.getElementById('pickup_time').value = PREFILL_PT;
+    if (PREFILL_RT) document.getElementById('return_time').value = PREFILL_RT;
+    // Set location if provided
+    if (PREFILL_LOC) {
+      var locSel = document.getElementById('pickup_location');
+      for (var i = 0; i < locSel.options.length; i++) {
+        if (locSel.options[i].value === PREFILL_LOC) { locSel.selectedIndex = i; break; }
+      }
+      checkPickupDetails();
+    }
+    // Load vehicles and auto-select the chosen car, then skip to extras
+    currentStep = 0;
+    loadVehicles().then(function() {
+      var found = vehicles.find(function(v) { return v.id === PREFILL_CAR; });
+      if (found) {
+        selectedVehicle = found;
+        document.getElementById('btn-to-extras').disabled = false;
+        // Skip directly to extras step
+        loadExtras();
+        currentStep = 2;
+        document.querySelectorAll('.step-panel').forEach(function(p) { p.classList.add('hidden'); });
+        document.getElementById('step-2').classList.remove('hidden');
+        document.querySelectorAll('.step-dot').forEach(function(d, i) {
+          d.classList.toggle('active', i === 2);
+          d.classList.toggle('done', i < 2);
+        });
+      }
+    });
+  }
+});
 </script>
 </body>
 </html>`;
