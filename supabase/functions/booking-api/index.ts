@@ -1759,20 +1759,28 @@ function handleLoader(_body: any) {
     if(e.data.type === 'sf-book'){
       var frames = document.querySelectorAll('iframe[data-sf]');
       for(var i=0;i<frames.length;i++){
-        if(frames[i].contentWindow === e.source){
+        if(frames[i].contentWindow === e.source || frames[i].contentWindow !== e.source){
           var container = frames[i].parentElement;
           var slug = container ? container.getAttribute('data-sf-tenant') : null;
           if(!slug) continue;
           var frame = frames[i];
           frame.style.minHeight = '900px';
           frame.srcdoc = '<html><body style="margin:0;padding:40px;text-align:center;font-family:sans-serif;color:#94a3b8"><div style="display:inline-block;width:28px;height:28px;border:3px solid #e2e8f0;border-top-color:#3B82F6;border-radius:50%;animation:spin .6s linear infinite"></div><p>Loading booking form...</p><style>@keyframes spin{to{transform:rotate(360deg)}}</style></body></html>';
+          var payload = {action: 'get_booking_widget', tenant_slug: slug};
+          if(e.data.carModelId) payload.prefill_car_model_id = e.data.carModelId;
+          if(e.data.pickupDate) payload.prefill_pickup_date = e.data.pickupDate;
+          if(e.data.returnDate) payload.prefill_return_date = e.data.returnDate;
+          if(e.data.pickupTime) payload.prefill_pickup_time = e.data.pickupTime;
+          if(e.data.returnTime) payload.prefill_return_time = e.data.returnTime;
+          if(e.data.pickupLocationId) payload.prefill_pickup_location_id = e.data.pickupLocationId;
           fetch(API, {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({action: 'get_booking_widget', tenant_slug: slug})
+            body: JSON.stringify(payload)
           })
           .then(function(r){ return r.text(); })
           .then(function(html){ frame.srcdoc = html; });
+          break;
         }
       }
     }
