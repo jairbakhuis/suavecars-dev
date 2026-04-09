@@ -2695,9 +2695,9 @@ new ResizeObserver(_sfR).observe(document.body);setTimeout(_sfR,100);
 .sfh-row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
 .sfh-field{flex:1;min-width:140px}
 .sfh-field label{display:block;font-size:.78rem;font-weight:600;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;opacity:.7}
-.sfh-field input,.sfh-field select{width:100%;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:${borderRadius}px;font-size:.95rem;background:${secondaryColor};outline:none;font-family:inherit;-webkit-appearance:none;appearance:none}
+.sfh-field input,.sfh-field select{width:100%;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:${borderRadius}px;font-size:.95rem;background:${secondaryColor};color:${secondaryTextColor};outline:none;font-family:inherit;-webkit-appearance:none;appearance:none}
 .sfh-field input:focus,.sfh-field select:focus{border-color:${primaryColor}}
-.sfh-btn{padding:12px 28px;background:${primaryColor};color:#fff;border:none;border-radius:${btnRadius};font-size:.95rem;font-weight:700;cursor:pointer;white-space:nowrap;min-width:140px;font-family:inherit}
+.sfh-btn{padding:12px 28px;background:${primaryColor};color:${primaryTextColor};border:none;border-radius:${btnRadius};font-size:.95rem;font-weight:700;cursor:pointer;white-space:nowrap;min-width:140px;font-family:inherit}
 .sfh-btn:hover{opacity:.88}
 @media(max-width:768px){.sfh-row{flex-direction:column}.sfh-field{min-width:100%}.sfh-btn{width:100%}}
 </style>${bodyStart}
