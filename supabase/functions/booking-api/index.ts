@@ -1367,6 +1367,12 @@ input:focus,select:focus{outline:none;border-color:var(--primary)}
 const API = "${apiBase}";
 const TENANT_SLUG = "${escapeHtml(tenantSlug)}";
 const CURRENCY = "${escapeHtml(currency)}";
+const PREFILL_CAR = "${escapeHtml(prefillCarModelId)}";
+const PREFILL_PD = "${escapeHtml(prefillPickupDate)}";
+const PREFILL_RD = "${escapeHtml(prefillReturnDate)}";
+const PREFILL_PT = "${escapeHtml(prefillPickupTime)}";
+const PREFILL_RT = "${escapeHtml(prefillReturnTime)}";
+const PREFILL_LOC = "${escapeHtml(prefillPickupLocationId)}";
 let currentStep = 0;
 let locations = [];
 let vehicles = [];
