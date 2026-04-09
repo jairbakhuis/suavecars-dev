@@ -1990,10 +1990,17 @@ function handleGetEmbedScript(body: any) {
     var searchDates = null; // {pickup, returnDate, pickupTime, returnTime}
     var ws = null; // resolved widget styles
 
-    // Listen for hero search events
+    // Listen for hero search events (same-page custom events)
     document.addEventListener('suavefleet-search', function(e){
       searchDates = e.detail;
       loadAndRender();
+    });
+    // Listen for hero search events relayed via postMessage (cross-iframe)
+    window.addEventListener('message', function(e){
+      if(e.data && e.data.type === 'sf-search'){
+        searchDates = {pickup:e.data.pickup, returnDate:e.data.returnDate, pickupTime:e.data.pickupTime, returnTime:e.data.returnTime, locationId:e.data.locationId};
+        loadAndRender();
+      }
     });
 
     function loadAndRender(){
