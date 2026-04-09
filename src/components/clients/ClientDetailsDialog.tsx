@@ -321,11 +321,12 @@ export function ClientDetailsDialog({
         </DialogHeader>
 
         <Tabs defaultValue="details" className="flex-1 overflow-hidden flex flex-col">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="details">Client Details</TabsTrigger>
             <TabsTrigger value="history">
               Reservations ({clientReservations.length})
             </TabsTrigger>
+            <TabsTrigger value="quotes">Quotes</TabsTrigger>
             <TabsTrigger value="exceptions">Special Pricing</TabsTrigger>
             <TabsTrigger value="attachments">
               <Paperclip className="h-3.5 w-3.5 mr-1" />

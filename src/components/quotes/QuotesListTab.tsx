@@ -174,6 +174,8 @@ export function QuotesListTab({ onConvert, onEdit }: QuotesListTabProps) {
         quote={detailsQuote}
         open={!!detailsQuote}
         onOpenChange={open => { if (!open) setDetailsQuote(null); }}
+        onEdit={onEdit}
+        onConvert={onConvert}
       />
     </>
   );
