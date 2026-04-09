@@ -1677,6 +1677,7 @@ export type Database = {
       }
       quotes: {
         Row: {
+          acceptance_token: string | null
           accepted_at: string | null
           client_id: string | null
           converted_reservation_id: string | null
@@ -1707,6 +1708,7 @@ export type Database = {
           vehicle_id: string | null
         }
         Insert: {
+          acceptance_token?: string | null
           accepted_at?: string | null
           client_id?: string | null
           converted_reservation_id?: string | null
@@ -1737,6 +1739,7 @@ export type Database = {
           vehicle_id?: string | null
         }
         Update: {
+          acceptance_token?: string | null
           accepted_at?: string | null
           client_id?: string | null
           converted_reservation_id?: string | null
