@@ -2699,11 +2699,28 @@ window.parent.postMessage({type:'sf-search',pickup:pd.value,returnDate:rd.value,
       .eq("tenant_id", tenantId);
     const vehicles = carModels || [];
 
+    // Extract unique filter values
+    const categories = [...new Set(vehicles.map((v: any) => v.category).filter(Boolean))].sort();
+    const transmissions = [...new Set(vehicles.map((v: any) => v.transmission).filter(Boolean))].sort();
+    const fuelTypes = [...new Set(vehicles.map((v: any) => v.fuel_type).filter(Boolean))].sort();
+
+    const filterBarHtml = (categories.length > 0 || transmissions.length > 0 || fuelTypes.length > 0) ? `
+<div class="sfv-filters">
+  ${categories.length > 0 ? `<select id="sfv-cat" onchange="sfvFilter()"><option value="">All Categories</option>${categories.map((c: string) => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select>` : ""}
+  ${transmissions.length > 0 ? `<select id="sfv-trans" onchange="sfvFilter()"><option value="">All Transmissions</option>${transmissions.map((t: string) => `<option value="${esc(t)}">${esc(t)}</option>`).join("")}</select>` : ""}
+  ${fuelTypes.length > 0 ? `<select id="sfv-fuel" onchange="sfvFilter()"><option value="">All Fuel Types</option>${fuelTypes.map((f: string) => `<option value="${esc(f)}">${esc(f)}</option>`).join("")}</select>` : ""}
+  <select id="sfv-sort" onchange="sfvFilter()"><option value="">Sort by</option><option value="price-asc">Price: Low → High</option><option value="price-desc">Price: High → Low</option><option value="name-asc">Name: A → Z</option></select>
+</div>` : "";
+
     return htmlResponse(`${head}
 <style>*{box-sizing:border-box}
+.sfv-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;padding:4px 0}
+.sfv-filters select{padding:8px 12px;border:1.5px solid #e2e8f0;border-radius:${borderRadius}px;font-size:.85rem;background:#fff;color:#1e293b;outline:none;font-family:inherit;cursor:pointer;min-width:140px;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
+.sfv-filters select:focus{border-color:${primaryColor}}
 .sfv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px;padding:8px 0}
 .sfv-card{background:#fff;border-radius:${borderRadius}px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.1);transition:box-shadow .2s,transform .2s}
 .sfv-card:hover{box-shadow:0 10px 25px rgba(0,0,0,.1);transform:translateY(-2px)}
+.sfv-card.hidden{display:none}
 .sfv-img{width:100%;height:200px;object-fit:cover;background:${secondaryColor}}
 .sfv-info{padding:16px}
 .sfv-name{font-size:1.2rem;font-weight:700;margin:0 0 8px}
@@ -2715,14 +2732,48 @@ window.parent.postMessage({type:'sf-search',pickup:pd.value,returnDate:rd.value,
 .sfv-deposit{font-size:.8rem;color:#94a3b8;margin:4px 0 12px}
 .sfv-btn{display:block;text-align:center;background:${primaryColor};color:#fff;padding:10px 16px;border-radius:${btnRadius};text-decoration:none;font-weight:600;font-size:.95rem;border:none;cursor:pointer;width:100%;font-family:inherit}
 .sfv-btn:hover{opacity:.9}
-.sfv-count{font-size:.85rem;color:#94a3b8;margin-bottom:12px}
-@media(max-width:640px){.sfv-grid{grid-template-columns:1fr;gap:16px}}
+.sfv-count{font-size:.85rem;color:#94a3b8;margin-bottom:4px}
+.sfv-no-results{text-align:center;padding:40px 20px;color:#94a3b8;font-size:1rem;display:none}
+@media(max-width:640px){.sfv-grid{grid-template-columns:1fr;gap:16px}.sfv-filters{flex-direction:column}.sfv-filters select{width:100%}}
 </style>${bodyStart}
-<div class="sfv-count">${vehicles.length} vehicle${vehicles.length!==1?"s":""} available</div>
-<div class="sfv-grid">${vehicles.map((v: any) => {
+${filterBarHtml}
+<div class="sfv-count" id="sfv-count">${vehicles.length} vehicle${vehicles.length!==1?"s":""} available</div>
+<div class="sfv-grid" id="sfv-grid">${vehicles.map((v: any) => {
   const img = v.image_url || "https://placehold.co/400x250/e2e8f0/64748b?text=No+Image";
-  return `<div class="sfv-card"><img src="${esc(img)}" alt="${esc(v.brand+" "+v.model)}" class="sfv-img" loading="lazy"/><div class="sfv-info"><h3 class="sfv-name">${esc(v.brand)} ${esc(v.model)}${v.year?` <span class="sfv-year">(${v.year})</span>`:""}</h3><div class="sfv-specs">${v.seats?`<span class="sfv-spec">👤 ${v.seats} seats</span>`:""}${v.transmission?`<span class="sfv-spec">⚙️ ${esc(v.transmission)}</span>`:""}${v.fuel_type?`<span class="sfv-spec">⛽ ${esc(v.fuel_type)}</span>`:""}</div><div><span class="sfv-price">${esc(currency)}${Number(v.daily_rate).toFixed(2)}</span> <span class="sfv-per">/ day</span></div>${v.deposit_amount?`<div class="sfv-deposit">Deposit: ${esc(currency)}${Number(v.deposit_amount).toFixed(2)}</div>`:""}<button class="sfv-btn" onclick="window.parent.postMessage({type:'sf-book',carModelId:'${v.id}'},'*')">Book Now</button></div></div>`;
-}).join("")}</div>${foot}`);
+  return `<div class="sfv-card" data-cat="${esc(v.category||"")}" data-trans="${esc(v.transmission||"")}" data-fuel="${esc(v.fuel_type||"")}" data-price="${v.daily_rate}" data-name="${esc(v.brand+" "+v.model)}"><img src="${esc(img)}" alt="${esc(v.brand+" "+v.model)}" class="sfv-img" loading="lazy"/><div class="sfv-info"><h3 class="sfv-name">${esc(v.brand)} ${esc(v.model)}${v.year?` <span class="sfv-year">(${v.year})</span>`:""}</h3><div class="sfv-specs">${v.seats?`<span class="sfv-spec">👤 ${v.seats} seats</span>`:""}${v.transmission?`<span class="sfv-spec">⚙️ ${esc(v.transmission)}</span>`:""}${v.fuel_type?`<span class="sfv-spec">⛽ ${esc(v.fuel_type)}</span>`:""}</div><div><span class="sfv-price">${esc(currency)}${Number(v.daily_rate).toFixed(2)}</span> <span class="sfv-per">/ day</span></div>${v.deposit_amount?`<div class="sfv-deposit">Deposit: ${esc(currency)}${Number(v.deposit_amount).toFixed(2)}</div>`:""}<button class="sfv-btn" onclick="window.parent.postMessage({type:'sf-book',carModelId:'${v.id}'},'*')">Book Now</button></div></div>`;
+}).join("")}</div>
+<div class="sfv-no-results" id="sfv-empty">No vehicles match your filters.</div>
+<script>
+function sfvFilter(){
+  var cat=document.getElementById('sfv-cat'),trans=document.getElementById('sfv-trans'),fuel=document.getElementById('sfv-fuel'),sort=document.getElementById('sfv-sort');
+  var fc=cat?cat.value:'',ft=trans?trans.value:'',ff=fuel?fuel.value:'',fs=sort?sort.value:'';
+  var cards=Array.from(document.querySelectorAll('.sfv-card'));
+  var visible=0;
+  cards.forEach(function(c){
+    var show=true;
+    if(fc&&c.getAttribute('data-cat')!==fc)show=false;
+    if(ft&&c.getAttribute('data-trans')!==ft)show=false;
+    if(ff&&c.getAttribute('data-fuel')!==ff)show=false;
+    if(show){c.classList.remove('hidden');visible++;}else{c.classList.add('hidden');}
+  });
+  // Sort visible cards
+  if(fs){
+    var grid=document.getElementById('sfv-grid');
+    var sorted=cards.filter(function(c){return !c.classList.contains('hidden');});
+    var hidden=cards.filter(function(c){return c.classList.contains('hidden');});
+    sorted.sort(function(a,b){
+      if(fs==='price-asc')return parseFloat(a.getAttribute('data-price'))-parseFloat(b.getAttribute('data-price'));
+      if(fs==='price-desc')return parseFloat(b.getAttribute('data-price'))-parseFloat(a.getAttribute('data-price'));
+      if(fs==='name-asc')return a.getAttribute('data-name').localeCompare(b.getAttribute('data-name'));
+      return 0;
+    });
+    sorted.concat(hidden).forEach(function(c){grid.appendChild(c);});
+  }
+  document.getElementById('sfv-count').textContent=visible+' vehicle'+(visible!==1?'s':'')+' available';
+  document.getElementById('sfv-empty').style.display=visible===0?'block':'none';
+  if(typeof _sfR==='function')_sfR();
+}
+</script>${foot}`);
   }
 
   if (widgetType === "booking") {
