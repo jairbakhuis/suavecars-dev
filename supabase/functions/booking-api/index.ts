@@ -1142,6 +1142,12 @@ async function handleGetBookingWidget(supabase: any, tenantId: string, body: any
   const logoUrl = tenant?.logo_url || "";
   const apiBase = Deno.env.get("SUPABASE_URL") + "/functions/v1/booking-api";
   const lang = sanitize(body.lang || "en", 5);
+  const prefillCarModelId = sanitize(body.prefill_car_model_id || "", 50);
+  const prefillPickupDate = sanitize(body.prefill_pickup_date || "", 20);
+  const prefillReturnDate = sanitize(body.prefill_return_date || "", 20);
+  const prefillPickupTime = sanitize(body.prefill_pickup_time || "", 10);
+  const prefillReturnTime = sanitize(body.prefill_return_time || "", 10);
+  const prefillPickupLocationId = sanitize(body.prefill_pickup_location_id || "", 50);
 
   const html = `<!DOCTYPE html>
 <html lang="${lang}">
@@ -1361,6 +1367,12 @@ input:focus,select:focus{outline:none;border-color:var(--primary)}
 const API = "${apiBase}";
 const TENANT_SLUG = "${escapeHtml(tenantSlug)}";
 const CURRENCY = "${escapeHtml(currency)}";
+const PREFILL_CAR = "${escapeHtml(prefillCarModelId)}";
+const PREFILL_PD = "${escapeHtml(prefillPickupDate)}";
+const PREFILL_RD = "${escapeHtml(prefillReturnDate)}";
+const PREFILL_PT = "${escapeHtml(prefillPickupTime)}";
+const PREFILL_RT = "${escapeHtml(prefillReturnTime)}";
+const PREFILL_LOC = "${escapeHtml(prefillPickupLocationId)}";
 let currentStep = 0;
 let locations = [];
 let vehicles = [];
@@ -1718,7 +1730,44 @@ initTimes();
 initDates();
 initLicenseUpload();
 initBillerToggle();
-loadLocations();
+loadLocations().then(function(){
+  // If we have prefill data from the vehicles widget, auto-advance
+  if (PREFILL_CAR && PREFILL_PD && PREFILL_RD) {
+    // Set dates
+    document.getElementById('pickup_date').value = PREFILL_PD;
+    document.getElementById('return_date').value = PREFILL_RD;
+    document.getElementById('return_date').min = PREFILL_PD;
+    // Set times if provided
+    if (PREFILL_PT) document.getElementById('pickup_time').value = PREFILL_PT;
+    if (PREFILL_RT) document.getElementById('return_time').value = PREFILL_RT;
+    // Set location if provided
+    if (PREFILL_LOC) {
+      var locSel = document.getElementById('pickup_location');
+      for (var i = 0; i < locSel.options.length; i++) {
+        if (locSel.options[i].value === PREFILL_LOC) { locSel.selectedIndex = i; break; }
+      }
+      checkPickupDetails();
+    }
+    // Load vehicles and auto-select the chosen car, then skip to extras
+    currentStep = 0;
+    loadVehicles().then(function() {
+      var found = vehicles.find(function(v) { return v.id === PREFILL_CAR; });
+      if (found) {
+        selectedVehicle = found;
+        document.getElementById('btn-to-extras').disabled = false;
+        // Skip directly to extras step
+        loadExtras();
+        currentStep = 2;
+        document.querySelectorAll('.step-panel').forEach(function(p) { p.classList.add('hidden'); });
+        document.getElementById('step-2').classList.remove('hidden');
+        document.querySelectorAll('.step-dot').forEach(function(d, i) {
+          d.classList.toggle('active', i === 2);
+          d.classList.toggle('done', i < 2);
+        });
+      }
+    });
+  }
+});
 </script>
 </body>
 </html>`;
@@ -1759,20 +1808,28 @@ function handleLoader(_body: any) {
     if(e.data.type === 'sf-book'){
       var frames = document.querySelectorAll('iframe[data-sf]');
       for(var i=0;i<frames.length;i++){
-        if(frames[i].contentWindow === e.source){
+        if(frames[i].contentWindow === e.source || frames[i].contentWindow !== e.source){
           var container = frames[i].parentElement;
           var slug = container ? container.getAttribute('data-sf-tenant') : null;
           if(!slug) continue;
           var frame = frames[i];
           frame.style.minHeight = '900px';
           frame.srcdoc = '<html><body style="margin:0;padding:40px;text-align:center;font-family:sans-serif;color:#94a3b8"><div style="display:inline-block;width:28px;height:28px;border:3px solid #e2e8f0;border-top-color:#3B82F6;border-radius:50%;animation:spin .6s linear infinite"></div><p>Loading booking form...</p><style>@keyframes spin{to{transform:rotate(360deg)}}</style></body></html>';
+          var payload = {action: 'get_booking_widget', tenant_slug: slug};
+          if(e.data.carModelId) payload.prefill_car_model_id = e.data.carModelId;
+          if(e.data.pickupDate) payload.prefill_pickup_date = e.data.pickupDate;
+          if(e.data.returnDate) payload.prefill_return_date = e.data.returnDate;
+          if(e.data.pickupTime) payload.prefill_pickup_time = e.data.pickupTime;
+          if(e.data.returnTime) payload.prefill_return_time = e.data.returnTime;
+          if(e.data.pickupLocationId) payload.prefill_pickup_location_id = e.data.pickupLocationId;
           fetch(API, {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({action: 'get_booking_widget', tenant_slug: slug})
+            body: JSON.stringify(payload)
           })
           .then(function(r){ return r.text(); })
           .then(function(html){ frame.srcdoc = html; });
+          break;
         }
       }
     }
@@ -2807,10 +2864,12 @@ var _API='${apiBase}';
 var _SLG='${tenantSlug}';
 var _CUR='${currency}';
 var _PC='${primaryColor}';
+var _searchCtx={pickupDate:'',returnDate:'',pickupTime:'',returnTime:'',pickupLocationId:''};
 window.addEventListener('message',function(ev){
   if(!ev.data||ev.data.type!=='sf-search')return;
   var pu=ev.data.pickup,re=ev.data.returnDate,pt=ev.data.pickupTime||'',rt=ev.data.returnTime||'';
   if(!pu||!re)return;
+  _searchCtx={pickupDate:pu,returnDate:re,pickupTime:pt,returnTime:rt,pickupLocationId:ev.data.pickupLocationId||''};
   var pdt=pu+(pt?'T'+pt:''),rdt=re+(rt?'T'+rt:'');
   document.getElementById('sfv-count').textContent='Searching...';
   document.getElementById('sfv-grid').innerHTML='<div style="text-align:center;padding:40px;color:#94a3b8;grid-column:1/-1">Checking availability...</div>';
@@ -2829,7 +2888,7 @@ window.addEventListener('message',function(ev){
         +'<div class="sfv-specs">'+(v.seats?'<span class="sfv-spec">\\u{1F464} '+v.seats+' seats</span>':'')+(v.transmission?'<span class="sfv-spec">\\u2699\\uFE0F '+v.transmission+'</span>':'')+(v.fuel_type?'<span class="sfv-spec">\\u26FD '+v.fuel_type+'</span>':'')+'</div>'
         +'<div><span class="sfv-price">'+_CUR+Number(v.daily_rate).toFixed(2)+'</span> <span class="sfv-per">/ day</span></div>'
         +(v.deposit_amount?'<div class="sfv-deposit">Deposit: '+_CUR+Number(v.deposit_amount).toFixed(2)+'</div>':'')
-        +"<button class=\\"sfv-btn\\" onclick=\\"window.parent.postMessage({type:'sf-book',carModelId:'"+v.id+"'},'*')\\">Book Now</button>"
+        +"<button class=\\"sfv-btn\\" onclick=\\"window.parent.postMessage({type:'sf-book',carModelId:'"+v.id+"',pickupDate:'"+_searchCtx.pickupDate+"',returnDate:'"+_searchCtx.returnDate+"',pickupTime:'"+_searchCtx.pickupTime+"',returnTime:'"+_searchCtx.returnTime+"',pickupLocationId:'"+_searchCtx.pickupLocationId+"'},'*')\\">Book Now</button>"
         +'</div></div>';
     }).join('');
     document.getElementById('sfv-count').textContent=vs.length+' vehicle'+(vs.length!==1?'s':'')+' available';
