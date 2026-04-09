@@ -98,6 +98,8 @@ const Reservations = () => {
   const { subscriptionStatus } = useTenant();
 
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [quoteWizardOpen, setQuoteWizardOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("reservations");
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editingReservation, setEditingReservation] = useState<Reservation | null>(null);
   const [editForm, setEditForm] = useState({
