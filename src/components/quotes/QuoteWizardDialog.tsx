@@ -532,7 +532,7 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
                   )}
                   {pricing.discountAmount > 0 && (
                     <div className="flex justify-between text-green-600">
-                      <span>Discount</span>
+                      <span>Discount{form.discount_type === "percentage" ? ` (${form.discount_percentage}%)` : ""}</span>
                       <span>-{formatCurrency(pricing.discountAmount)}</span>
                     </div>
                   )}
