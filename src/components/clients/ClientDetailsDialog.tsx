@@ -31,6 +31,7 @@ import { ReservationDocumentsCard } from "./ReservationDocumentsCard";
 import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
 import { CustomerExceptionsTab } from "./CustomerExceptionsTab";
 import { ClientAttachmentsTab } from "./ClientAttachmentsTab";
+import { ClientQuotesSection } from "./ClientQuotesSection";
 import { supabase } from "@/integrations/supabase/client";
 import { useClientOrganisations, useUnlinkClientFromOrg } from "@/hooks/use-organisations";
 import { format } from "date-fns";
