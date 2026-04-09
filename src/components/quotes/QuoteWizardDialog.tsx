@@ -226,7 +226,7 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
       daily_rate: form.daily_rate || null,
       rental_days: rentalDays || null,
       extras: form.extras,
-      discount_amount: form.discount_amount,
+      discount_amount: effectiveDiscountAmount,
       subtotal: pricing?.subtotalAfterDiscount || null,
       tax_amount: pricing?.taxAmount || null,
       total_amount: pricing?.total || null,
