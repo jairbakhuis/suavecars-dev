@@ -751,6 +751,10 @@ export function ClientDetailsDialog({
             )}
           </TabsContent>
 
+          <TabsContent value="quotes" className="flex-1 overflow-y-auto mt-4">
+            <ClientQuotesSection clientId={client.id} clientName={`${client.first_name} ${client.last_name}`} />
+          </TabsContent>
+
           <TabsContent value="attachments" className="flex-1 overflow-y-auto mt-4">
             <ClientAttachmentsTab clientId={client.id} />
           </TabsContent>
