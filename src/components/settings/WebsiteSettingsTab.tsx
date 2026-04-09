@@ -30,8 +30,10 @@ export function WebsiteSettingsTab() {
   const updateSetting = useUpdateBusinessSetting();
   const [uploading, setUploading] = useState(false);
   const [uploadingHero, setUploadingHero] = useState(false);
+  const [uploadingAboutImage, setUploadingAboutImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const heroInputRef = useRef<HTMLInputElement>(null);
+  const aboutImageInputRef = useRef<HTMLInputElement>(null);
 
   const getSetting = (key: string) => settings.find((s) => s.key === key)?.value || "";
 
@@ -784,6 +786,116 @@ export function WebsiteSettingsTab() {
               className="min-h-[60px]"
             />
           </div>
+        </CardContent>
+      </Card>
+
+      {/* About Us Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Building2 className="h-5 w-5" />
+            About Us Section
+          </CardTitle>
+          <CardDescription>Add an optional section to tell customers about your company.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="space-y-0.5">
+              <Label>Enable About Us Section</Label>
+              <p className="text-xs text-muted-foreground">Show an about section on your homepage</p>
+            </div>
+            <Switch
+              checked={getSetting("about_us_enabled") === "true"}
+              onCheckedChange={(checked) => handleUpdateSetting("about_us_enabled", checked ? "true" : "false")}
+            />
+          </div>
+          {getSetting("about_us_enabled") === "true" && (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="about_us_title">Section Title</Label>
+                <Input
+                  id="about_us_title"
+                  defaultValue={getSetting("about_us_title")}
+                  onBlur={(e) => handleUpdateSetting("about_us_title", e.target.value)}
+                  placeholder="About Us"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="about_us_text">About Text</Label>
+                <Textarea
+                  id="about_us_text"
+                  defaultValue={getSetting("about_us_text")}
+                  onBlur={(e) => handleUpdateSetting("about_us_text", e.target.value)}
+                  placeholder="Tell your customers about your company, your mission, and what makes you stand out..."
+                  className="min-h-[120px]"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>About Image (optional)</Label>
+                <div className="flex items-center gap-4">
+                  {getSetting("about_us_image") ? (
+                    <div className="relative">
+                      <img
+                        src={getSetting("about_us_image")}
+                        alt="About us"
+                        className="h-24 w-36 object-cover border rounded-lg"
+                      />
+                      <Button
+                        variant="destructive"
+                        size="icon"
+                        className="absolute -top-2 -right-2 h-6 w-6"
+                        onClick={() => handleUpdateSetting("about_us_image", "")}
+                      >
+                        <X className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="h-24 w-36 border-2 border-dashed rounded-lg flex items-center justify-center text-muted-foreground">
+                      <Image className="h-6 w-6" />
+                    </div>
+                  )}
+                  <div>
+                    <input
+                      type="file"
+                      ref={aboutImageInputRef}
+                      accept="image/*"
+                      onChange={async (event) => {
+                        const file = event.target.files?.[0];
+                        if (!file) return;
+                        if (!file.type.startsWith("image/")) { toast.error(t("settings.invalidFileType")); return; }
+                        if (file.size > 5 * 1024 * 1024) { toast.error(t("settings.fileTooLarge")); return; }
+                        setUploadingAboutImage(true);
+                        try {
+                          const fileExt = file.name.split(".").pop();
+                          const fileName = `about-${Date.now()}.${fileExt}`;
+                          const { error: uploadError } = await supabase.storage.from("website-assets").upload(fileName, file, { upsert: true });
+                          if (uploadError) throw uploadError;
+                          const { data: { publicUrl } } = supabase.storage.from("website-assets").getPublicUrl(fileName);
+                          await updateSetting.mutateAsync({ key: "about_us_image", value: publicUrl, is_public: true });
+                          toast.success(t("common.saved"));
+                        } catch (error) {
+                          console.error("Upload error:", error);
+                          toast.error(t("settings.uploadError"));
+                        } finally {
+                          setUploadingAboutImage(false);
+                          if (aboutImageInputRef.current) aboutImageInputRef.current.value = "";
+                        }
+                      }}
+                      className="hidden"
+                    />
+                    <Button
+                      variant="outline"
+                      onClick={() => aboutImageInputRef.current?.click()}
+                      disabled={uploadingAboutImage}
+                    >
+                      {uploadingAboutImage ? "Uploading..." : "Upload Image"}
+                    </Button>
+                    <p className="text-xs text-muted-foreground mt-1">Max 5MB. Recommended landscape format.</p>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
 

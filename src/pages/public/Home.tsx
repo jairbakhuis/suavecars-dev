@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { BookingSearchForm } from "@/components/booking/BookingSearchForm";
-import { Car, Shield, Clock, MapPin, CheckCircle, Users, Fuel, Key, Award, Star, ThumbsUp, Zap, Heart, Phone, Headphones, CreditCard, BadgeCheck, Sparkles, ArrowRight, ChevronRight } from "lucide-react";
+import { Car, Shield, Clock, MapPin, CheckCircle, Users, Fuel, Key, Award, Star, ThumbsUp, Zap, Heart, Phone, Headphones, CreditCard, BadgeCheck, Sparkles, ArrowRight, ChevronRight, Building2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { usePublicCarModels } from "@/hooks/use-public-data";
 import { useCurrency } from "@/hooks/use-currency";
@@ -300,7 +300,48 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Google Reviews CTA */}
+      {/* About Us Section */}
+      {getSetting("about_us_enabled") === "true" && getSetting("about_us_text") && (
+        <section 
+          className="py-20 md:py-28"
+          style={{ backgroundColor: `hsl(var(--dynamic-muted, var(--muted)))` }}
+        >
+          <div className="container">
+            <div className="max-w-6xl mx-auto">
+              <div className="text-center mb-12">
+                <Badge 
+                  className="mb-4"
+                  style={{ 
+                    backgroundColor: `hsl(var(--dynamic-accent, var(--accent)) / 0.1)`,
+                    color: `hsl(var(--dynamic-accent, var(--accent)))`
+                  }}
+                >
+                  {getSetting("about_us_title") || "About Us"}
+                </Badge>
+                <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold">
+                  {getSetting("about_us_title") || "About Us"}
+                </h2>
+              </div>
+              <div className={`grid gap-10 items-center ${getSetting("about_us_image") ? "md:grid-cols-2" : "max-w-3xl mx-auto"}`}>
+                {getSetting("about_us_image") && (
+                  <div className="rounded-2xl overflow-hidden shadow-lg">
+                    <img
+                      src={getSetting("about_us_image")}
+                      alt={getSetting("about_us_title") || "About Us"}
+                      className="w-full h-auto object-cover aspect-[4/3]"
+                    />
+                  </div>
+                )}
+                <div className="space-y-4">
+                  <p className="text-lg text-muted-foreground leading-relaxed whitespace-pre-line">
+                    {getSetting("about_us_text")}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
       {getSetting("google_review_link") && (
         <section className="py-16 md:py-20">
           <div className="container">
