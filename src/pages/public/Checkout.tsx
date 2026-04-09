@@ -528,6 +528,37 @@ export default function Checkout() {
       // Send confirmation email in background
       sendConfirmationEmail(result.reservationId, result.contractId);
 
+      // If this booking came from a quote acceptance, update the quote
+      if (quoteToken) {
+        try {
+          await supabase
+            .from("quotes")
+            .update({
+              status: "accepted",
+              accepted_at: new Date().toISOString(),
+              converted_reservation_id: result.reservationId,
+            })
+            .eq("acceptance_token", quoteToken);
+
+          const { data: quoteData } = await supabase
+            .from("quotes")
+            .select("id")
+            .eq("acceptance_token", quoteToken)
+            .single();
+          if (quoteData) {
+            supabase.functions.invoke("send-quote-email", {
+              body: {
+                action: "notify_accept",
+                quoteId: quoteData.id,
+                clientName: customerData ? `${customerData.firstName} ${customerData.lastName}` : "Customer",
+              },
+            }).catch(() => {});
+          }
+        } catch (err) {
+          console.warn("Failed to update quote status:", err);
+        }
+      }
+
       // Build success/cancel URLs
       const origin = window.location.origin;
       const successUrl = `${origin}${basePath}/confirmation/${result.reservationId}?payment=success`;
