@@ -39,6 +39,7 @@ import Confirmation from "./pages/public/Confirmation";
 import ManageReservation from "./pages/public/ManageReservation";
 import Terms from "./pages/public/Terms";
 import ApiDocs from "./pages/public/ApiDocs";
+import QuoteAccept from "./pages/public/QuoteAccept";
 
 // Layout & Auth
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
@@ -73,6 +74,7 @@ function AppRoutes() {
           <Route path="confirmation/:id" element={<Confirmation />} />
           <Route path="manage-reservation" element={<ManageReservation />} />
           <Route path="terms" element={<Terms />} />
+          <Route path="quote/accept" element={<QuoteAccept />} />
 
           {/* Admin routes on custom domain */}
           <Route path="admin" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
@@ -153,6 +155,7 @@ function AppRoutes() {
         <Route path="confirmation/:id" element={<Confirmation />} />
         <Route path="manage-reservation" element={<ManageReservation />} />
         <Route path="terms" element={<Terms />} />
+        <Route path="quote/accept" element={<QuoteAccept />} />
 
         <Route path="admin" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
         <Route path="admin/fleet" element={<ProtectedRoute><Fleet /></ProtectedRoute>} />
