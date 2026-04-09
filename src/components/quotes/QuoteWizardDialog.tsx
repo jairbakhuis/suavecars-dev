@@ -77,6 +77,8 @@ const initialState: QuoteFormState = {
   daily_rate: 0,
   extras: [],
   discount_amount: 0,
+  discount_type: "fixed",
+  discount_percentage: 0,
   notes: "",
 };
 
