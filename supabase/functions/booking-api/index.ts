@@ -1212,7 +1212,7 @@ input:focus,select:focus{outline:none;border-color:var(--primary)}
 .extra-item:hover{border-color:var(--primary)}
 .extra-item.selected{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 5%,transparent)}
 .extra-check{width:20px;height:20px;border:2px solid var(--border);border-radius:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
-.extra-item.selected .extra-check{background:var(--primary);border-color:var(--primary);color:#fff}
+.extra-item.selected .extra-check{background:var(--primary);border-color:var(--primary);color:${primaryBtnColor}}
 .extra-info{flex:1}
 .extra-name{font-weight:600;font-size:.95rem}
 .extra-desc{font-size:.8rem;color:var(--text2)}
