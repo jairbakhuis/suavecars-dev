@@ -132,17 +132,17 @@ export function QuoteDetailsDialog({ quote, open, onOpenChange, onEdit, onConver
 
           {/* Status banners */}
           {effectiveStatus === "expired" && (
-            <Alert className="border-amber-200 bg-amber-50 dark:bg-amber-950/20">
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
-              <AlertDescription className="text-amber-800 dark:text-amber-200">
+            <Alert variant="destructive" className="border-destructive/30 bg-destructive/5">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>
                 This quote has expired. Update the valid until date to reactivate.
               </AlertDescription>
             </Alert>
           )}
           {effectiveStatus === "accepted" && quote.converted_reservation_id && (
-            <Alert className="border-green-200 bg-green-50 dark:bg-green-950/20">
-              <CheckCircle2 className="h-4 w-4 text-green-600" />
-              <AlertDescription className="text-green-800 dark:text-green-200">
+            <Alert className="border-primary/30 bg-primary/5">
+              <CheckCircle2 className="h-4 w-4 text-primary" />
+              <AlertDescription>
                 Accepted{quote.accepted_at ? ` on ${format(new Date(quote.accepted_at), "MMM d, yyyy")}` : ""}.
                 Reservation created.
               </AlertDescription>
