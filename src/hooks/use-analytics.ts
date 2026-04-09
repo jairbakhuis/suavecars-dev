@@ -1283,3 +1283,82 @@ function getGranularityHelpers(granularity: string, dateRange: DateRange) {
   }
   return { intervals, formatStr, matchFn };
 }
+
+// ─── Tax Analytics ───────────────────────────────────────────────────────────
+
+export interface TaxAnalyticsData {
+  totalTaxCollected: number;
+  totalTaxPending: number;
+  totalRevenue: number;
+  effectiveTaxRate: number;
+  taxByType: { type: string; tax: number }[];
+  taxTimeSeries: { date: string; collected: number; pending: number }[];
+  dataTable: { date: string; paidInvoices: number; revenue: number; taxCollected: number; taxPending: number }[];
+}
+
+export function useTaxAnalytics(dateRange: DateRange, granularity: "daily" | "weekly" | "monthly" = "daily") {
+  const { tenantId } = useTenant();
+  return useQuery({
+    queryKey: ["analytics-tax", tenantId, dateRange.from.toISOString(), dateRange.to.toISOString(), granularity],
+    queryFn: async (): Promise<TaxAnalyticsData> => {
+      const fromISO = dateRange.from.toISOString();
+      const toISO = dateRange.to.toISOString();
+
+      const { data: invoices } = await supabase
+        .from("invoices")
+        .select("id, tax_amount, total_amount, invoice_type, payment_status, paid_at, created_at")
+        .eq("tenant_id", tenantId!)
+        .gte("created_at", fromISO)
+        .lte("created_at", toISO);
+
+      const rows = (invoices || []) as any[];
+
+      const paid = rows.filter((i) => i.payment_status === "paid");
+      const pending = rows.filter((i) => i.payment_status !== "paid" && i.payment_status !== "cancelled");
+
+      const totalTaxCollected = paid.reduce((s: number, i: any) => s + (i.tax_amount || 0), 0);
+      const totalTaxPending = pending.reduce((s: number, i: any) => s + (i.tax_amount || 0), 0);
+      const totalRevenue = paid.reduce((s: number, i: any) => s + (i.total_amount || 0), 0);
+      const effectiveTaxRate = totalRevenue > 0 ? (totalTaxCollected / totalRevenue) * 100 : 0;
+
+      // Tax by invoice type
+      const typeMap = new Map<string, number>();
+      paid.forEach((i: any) => {
+        const t = i.invoice_type || "rental";
+        typeMap.set(t, (typeMap.get(t) || 0) + (i.tax_amount || 0));
+      });
+      const taxByType = Array.from(typeMap.entries())
+        .map(([type, tax]) => ({ type: type.charAt(0).toUpperCase() + type.slice(1), tax }))
+        .sort((a, b) => b.tax - a.tax);
+
+      // Time series
+      const { intervals, formatStr, matchFn } = getGranularityHelpers(granularity, dateRange);
+
+      const taxTimeSeries = intervals.map((interval) => {
+        const label = format(interval, formatStr);
+        const pCol = paid.filter((i: any) => i.paid_at && matchFn(new Date(i.paid_at), interval))
+          .reduce((s: number, i: any) => s + (i.tax_amount || 0), 0);
+        const pPen = pending.filter((i: any) => matchFn(new Date(i.created_at), interval))
+          .reduce((s: number, i: any) => s + (i.tax_amount || 0), 0);
+        return { date: label, collected: pCol, pending: pPen };
+      });
+
+      const dataTable = intervals.map((interval) => {
+        const label = format(interval, formatStr);
+        const pPaid = paid.filter((i: any) => i.paid_at && matchFn(new Date(i.paid_at), interval));
+        const pPen = pending.filter((i: any) => matchFn(new Date(i.created_at), interval));
+        return {
+          date: label,
+          paidInvoices: pPaid.length,
+          revenue: pPaid.reduce((s: number, i: any) => s + (i.total_amount || 0), 0),
+          taxCollected: pPaid.reduce((s: number, i: any) => s + (i.tax_amount || 0), 0),
+          taxPending: pPen.reduce((s: number, i: any) => s + (i.tax_amount || 0), 0),
+        };
+      });
+
+      return { totalTaxCollected, totalTaxPending, totalRevenue, effectiveTaxRate, taxByType, taxTimeSeries, dataTable };
+    },
+    staleTime: STALE_TIME,
+    enabled: !!tenantId,
+  });
+}

@@ -10,6 +10,7 @@ import { CustomersTab } from "@/components/analytics/CustomersTab";
 import { BookingsTab } from "@/components/analytics/BookingsTab";
 import { ExtrasTab } from "@/components/analytics/ExtrasTab";
 import { CouponsTab } from "@/components/analytics/CouponsTab";
+import { TaxTab } from "@/components/analytics/TaxTab";
 import { AnalyticsPaywall } from "@/components/analytics/AnalyticsPaywall";
 import { useTenant } from "@/contexts/TenantContext";
 
@@ -34,6 +35,7 @@ export default function Analytics() {
                 <TabsTrigger value="bookings">Bookings</TabsTrigger>
                 <TabsTrigger value="extras">Extras & Add-ons</TabsTrigger>
                 <TabsTrigger value="coupons">Coupons</TabsTrigger>
+                <TabsTrigger value="tax">Tax</TabsTrigger>
               </TabsList>
 
               <div className="mt-6">
@@ -44,6 +46,7 @@ export default function Analytics() {
                 <TabsContent value="bookings"><BookingsTab /></TabsContent>
                 <TabsContent value="extras"><ExtrasTab /></TabsContent>
                 <TabsContent value="coupons"><CouponsTab /></TabsContent>
+                <TabsContent value="tax"><TaxTab /></TabsContent>
               </div>
             </Tabs>
           </AnalyticsProvider>
