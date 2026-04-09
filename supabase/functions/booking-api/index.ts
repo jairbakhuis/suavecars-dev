@@ -2756,11 +2756,11 @@ window.parent.postMessage({type:'sf-search',pickup:pd.value,returnDate:rd.value,
 .sfv-name{font-size:1.2rem;font-weight:700;margin:0 0 8px}
 .sfv-year{font-weight:400;color:#64748b;font-size:.9rem}
 .sfv-specs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.sfv-spec{font-size:.85rem;background:${secondaryColor};padding:3px 8px;border-radius:6px;opacity:.8}
+.sfv-spec{font-size:.85rem;background:${secondaryColor};color:${secondaryTextColor};padding:3px 8px;border-radius:6px;opacity:.8}
 .sfv-price{font-size:1.4rem;font-weight:800;color:${primaryColor}}
 .sfv-per{font-size:.9rem;color:#64748b}
 .sfv-deposit{font-size:.8rem;color:#94a3b8;margin:4px 0 12px}
-.sfv-btn{display:block;text-align:center;background:${primaryColor};color:#fff;padding:10px 16px;border-radius:${btnRadius};text-decoration:none;font-weight:600;font-size:.95rem;border:none;cursor:pointer;width:100%;font-family:inherit}
+.sfv-btn{display:block;text-align:center;background:${primaryColor};color:${primaryTextColor};padding:10px 16px;border-radius:${btnRadius};text-decoration:none;font-weight:600;font-size:.95rem;border:none;cursor:pointer;width:100%;font-family:inherit}
 .sfv-btn:hover{opacity:.9}
 .sfv-count{font-size:.85rem;color:#94a3b8;margin-bottom:4px}
 .sfv-no-results{text-align:center;padding:40px 20px;color:#94a3b8;font-size:1rem;display:none}
