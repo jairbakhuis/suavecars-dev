@@ -459,8 +459,42 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
             )}
 
             <div className="space-y-2">
-              <Label>Discount Amount</Label>
-              <Input type="number" step="0.01" value={form.discount_amount || ""} onChange={e => setForm(prev => ({ ...prev, discount_amount: parseFloat(e.target.value) || 0 }))} />
+              <Label>Discount</Label>
+              <div className="flex gap-2">
+                <Select value={form.discount_type} onValueChange={(v: "fixed" | "percentage") => setForm(prev => ({ ...prev, discount_type: v, discount_amount: 0, discount_percentage: 0 }))}>
+                  <SelectTrigger className="w-[140px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="fixed">Fixed amount</SelectItem>
+                    <SelectItem value="percentage">Percentage (%)</SelectItem>
+                  </SelectContent>
+                </Select>
+                {form.discount_type === "fixed" ? (
+                  <Input
+                    type="number"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={form.discount_amount || ""}
+                    onChange={e => setForm(prev => ({ ...prev, discount_amount: parseFloat(e.target.value) || 0 }))}
+                  />
+                ) : (
+                  <div className="flex items-center gap-2 flex-1">
+                    <Input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="100"
+                      placeholder="0"
+                      value={form.discount_percentage || ""}
+                      onChange={e => setForm(prev => ({ ...prev, discount_percentage: Math.min(100, parseFloat(e.target.value) || 0) }))}
+                    />
+                    <span className="text-sm text-muted-foreground whitespace-nowrap">
+                      {effectiveDiscountAmount > 0 && `= ${formatCurrency(effectiveDiscountAmount)}`}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Pricing Preview */}
