@@ -1776,6 +1776,15 @@ function handleLoader(_body: any) {
         }
       }
     }
+    // Relay hero search to all vehicle widget iframes
+    if(e.data.type === 'sf-search'){
+      var frames = document.querySelectorAll('iframe[data-sf]');
+      for(var i=0;i<frames.length;i++){
+        if(frames[i].contentWindow !== e.source){
+          frames[i].contentWindow.postMessage(e.data,'*');
+        }
+      }
+    }
   });
   els.forEach(function(el){
     var slug = el.getAttribute('data-sf-tenant');
