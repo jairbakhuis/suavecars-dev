@@ -10,6 +10,7 @@ import { CustomersTab } from "@/components/analytics/CustomersTab";
 import { BookingsTab } from "@/components/analytics/BookingsTab";
 import { ExtrasTab } from "@/components/analytics/ExtrasTab";
 import { CouponsTab } from "@/components/analytics/CouponsTab";
+import { TaxTab } from "@/components/analytics/TaxTab";
 import { AnalyticsPaywall } from "@/components/analytics/AnalyticsPaywall";
 import { useTenant } from "@/contexts/TenantContext";
 
