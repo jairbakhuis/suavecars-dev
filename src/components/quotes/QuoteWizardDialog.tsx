@@ -243,12 +243,12 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Client</Label>
-              <Select value={form.client_id} onValueChange={v => setForm(prev => ({ ...prev, client_id: v }))}>
+               <Select value={form.client_id || "none"} onValueChange={v => setForm(prev => ({ ...prev, client_id: v === "none" ? "" : v }))}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select client (optional)" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">No client — prospect</SelectItem>
+                  <SelectItem value="none">No client — prospect</SelectItem>
                   {clients.map(c => (
                     <SelectItem key={c.id} value={c.id}>{c.first_name} {c.last_name}</SelectItem>
                   ))}
