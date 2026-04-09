@@ -497,6 +497,8 @@ const Reservations = () => {
           />
         </TabsContent>
       </Tabs>
+      </>
+      )}
 
       <ReservationDetailsDialog
         reservation={detailsReservation}
@@ -507,6 +509,8 @@ const Reservations = () => {
       />
 
       <ReservationWizard open={wizardOpen} onOpenChange={setWizardOpen} />
+
+      <QuoteWizardDialog open={quoteWizardOpen} onOpenChange={setQuoteWizardOpen} />
 
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
         <DialogContent>
