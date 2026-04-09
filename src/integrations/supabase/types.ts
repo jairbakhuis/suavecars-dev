@@ -1675,6 +1675,149 @@ export type Database = {
         }
         Relationships: []
       }
+      quotes: {
+        Row: {
+          accepted_at: string | null
+          client_id: string | null
+          converted_reservation_id: string | null
+          created_at: string
+          daily_rate: number | null
+          declined_at: string | null
+          discount_amount: number | null
+          dropoff_location: string | null
+          extras: Json | null
+          id: string
+          notes: string | null
+          pickup_location: string | null
+          prospect_email: string | null
+          prospect_name: string | null
+          quote_number: string
+          rental_days: number | null
+          rental_end_date: string | null
+          rental_start_date: string | null
+          sent_at: string | null
+          sent_to_email: string | null
+          status: string
+          subtotal: number | null
+          tax_amount: number | null
+          tenant_id: string
+          total_amount: number | null
+          updated_at: string
+          valid_until: string | null
+          vehicle_id: string | null
+        }
+        Insert: {
+          accepted_at?: string | null
+          client_id?: string | null
+          converted_reservation_id?: string | null
+          created_at?: string
+          daily_rate?: number | null
+          declined_at?: string | null
+          discount_amount?: number | null
+          dropoff_location?: string | null
+          extras?: Json | null
+          id?: string
+          notes?: string | null
+          pickup_location?: string | null
+          prospect_email?: string | null
+          prospect_name?: string | null
+          quote_number: string
+          rental_days?: number | null
+          rental_end_date?: string | null
+          rental_start_date?: string | null
+          sent_at?: string | null
+          sent_to_email?: string | null
+          status?: string
+          subtotal?: number | null
+          tax_amount?: number | null
+          tenant_id: string
+          total_amount?: number | null
+          updated_at?: string
+          valid_until?: string | null
+          vehicle_id?: string | null
+        }
+        Update: {
+          accepted_at?: string | null
+          client_id?: string | null
+          converted_reservation_id?: string | null
+          created_at?: string
+          daily_rate?: number | null
+          declined_at?: string | null
+          discount_amount?: number | null
+          dropoff_location?: string | null
+          extras?: Json | null
+          id?: string
+          notes?: string | null
+          pickup_location?: string | null
+          prospect_email?: string | null
+          prospect_name?: string | null
+          quote_number?: string
+          rental_days?: number | null
+          rental_end_date?: string | null
+          rental_start_date?: string | null
+          sent_at?: string | null
+          sent_to_email?: string | null
+          status?: string
+          subtotal?: number | null
+          tax_amount?: number | null
+          tenant_id?: string
+          total_amount?: number | null
+          updated_at?: string
+          valid_until?: string | null
+          vehicle_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quotes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_converted_reservation_id_fkey"
+            columns: ["converted_reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_converted_reservation_id_fkey"
+            columns: ["converted_reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations_availability"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_converted_reservation_id_fkey"
+            columns: ["converted_reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reminder_logs: {
         Row: {
           id: string
