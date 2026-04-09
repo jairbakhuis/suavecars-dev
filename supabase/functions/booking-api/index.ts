@@ -1142,6 +1142,12 @@ async function handleGetBookingWidget(supabase: any, tenantId: string, body: any
   const logoUrl = tenant?.logo_url || "";
   const apiBase = Deno.env.get("SUPABASE_URL") + "/functions/v1/booking-api";
   const lang = sanitize(body.lang || "en", 5);
+  const prefillCarModelId = sanitize(body.prefill_car_model_id || "", 50);
+  const prefillPickupDate = sanitize(body.prefill_pickup_date || "", 20);
+  const prefillReturnDate = sanitize(body.prefill_return_date || "", 20);
+  const prefillPickupTime = sanitize(body.prefill_pickup_time || "", 10);
+  const prefillReturnTime = sanitize(body.prefill_return_time || "", 10);
+  const prefillPickupLocationId = sanitize(body.prefill_pickup_location_id || "", 50);
 
   const html = `<!DOCTYPE html>
 <html lang="${lang}">
