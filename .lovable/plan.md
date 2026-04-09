@@ -1,34 +1,35 @@
 
 
-# Add "Download Balance Statement" to Invoice Details
+# Tax Overview in Analytics
 
 ## Overview
-Add a button to the invoice detail dialog that generates a downloadable **Balance Statement PDF** — a customer-facing summary showing the invoice total, payments received so far, and the remaining balance. This gives tenants a quick way to share payment status with customers.
+Add a new **Tax** tab to the Analytics page that gives tenants a clear summary of how much tax they owe for a selected period. It pulls data from the `invoices` table (`tax_amount` column) filtered by the analytics date range, grouped by time interval and invoice type.
 
 ## Plan
 
-### 1. Add statement PDF generator function (`src/lib/invoice-pdf-generator.ts`)
-- Add a new exported function `generateBalanceStatementPdf(data)` that creates a single-page PDF containing:
-  - Company header (logo, name, address)
-  - Title: "Balance Statement"
-  - Invoice reference (number, date, type)
-  - Client name and details
-  - Vehicle / reservation reference (if applicable)
-  - **Charges section**: invoice total amount
-  - **Payments section**: list of individual payment records (date, method, amount)
-  - Deposit applied (if any)
-  - **Summary**: Total Paid, Remaining Balance (highlighted)
-  - Footer with date generated
-- Add companion `viewBalanceStatementPdf()` and `downloadBalanceStatementPdf()` functions
-- Reuse the existing PDF header/logo logic from `generateInvoicePdf`
+### 1. Extend `use-analytics.ts` — add `useTaxAnalytics` hook
+- Query `invoices` table for the selected tenant and date range, fetching `id`, `tax_amount`, `total_amount`, `invoice_type`, `payment_status`, `paid_at`, `created_at`
+- Calculate:
+  - **Total tax collected** (sum of `tax_amount` on paid invoices)
+  - **Total tax pending** (sum of `tax_amount` on pending/partial invoices)
+  - **Tax by invoice type** (rental, damage, fuel, settlement, sale)
+  - **Tax over time** (time series grouped by granularity)
+  - **Data table** with per-period breakdown (date, paid invoices count, revenue, tax amount)
+- Return all aggregated data
 
-### 2. Add button to `InvoiceDetailsDialog.tsx`
-- Add a "Balance Statement" button in the action buttons row (next to View PDF / Download)
-- Only show when the invoice has a remaining balance > 0 (partially paid or pending with payments)
-- On click, call `downloadBalanceStatementPdf()` with current invoice data, payment records, company info, and currency settings
-- Also add a "View" variant that opens in a new tab
+### 2. Create `src/components/analytics/TaxTab.tsx`
+- KPI cards: Total Tax Collected, Tax Pending, Effective Tax Rate (total tax / total revenue %)
+- Line/bar chart: tax collected over time
+- Pie chart: tax by invoice type
+- Paginated data table with per-period rows
+- CSV export via `setExportFn`
+- Loading skeleton and empty state
+
+### 3. Update `src/pages/Analytics.tsx`
+- Import `TaxTab`, add a "Tax" tab trigger and content
 
 ### Files to modify
-- `src/lib/invoice-pdf-generator.ts` — add balance statement PDF generation functions
-- `src/components/invoices/InvoiceDetailsDialog.tsx` — add the button and wire up the data
+- `src/hooks/use-analytics.ts` — new `useTaxAnalytics` hook
+- `src/components/analytics/TaxTab.tsx` — new file
+- `src/pages/Analytics.tsx` — add tab
 
