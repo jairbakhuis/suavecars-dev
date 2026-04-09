@@ -367,14 +367,24 @@ const Reservations = () => {
   return (
     <AppLayout>
       <PageHeader title={t("reservations.title")} description={t("reservations.description")}>
-        <Button 
-          onClick={() => setWizardOpen(true)}
-          disabled={!isSuperAdmin && subscriptionStatus === "suspended"}
-          title={!isSuperAdmin && subscriptionStatus === "suspended" ? "Your account has been suspended. Please contact support to restore access." : undefined}
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          {t("reservations.newReservation")}
-        </Button>
+        <div className="flex gap-2">
+          <Button 
+            variant="outline"
+            onClick={() => setQuoteWizardOpen(true)}
+            disabled={!isSuperAdmin && subscriptionStatus === "suspended"}
+          >
+            <FileText className="mr-2 h-4 w-4" />
+            New Quote
+          </Button>
+          <Button 
+            onClick={() => setWizardOpen(true)}
+            disabled={!isSuperAdmin && subscriptionStatus === "suspended"}
+            title={!isSuperAdmin && subscriptionStatus === "suspended" ? "Your account has been suspended. Please contact support to restore access." : undefined}
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            {t("reservations.newReservation")}
+          </Button>
+        </div>
       </PageHeader>
 
       {/* Stats Overview */}
@@ -385,6 +395,35 @@ const Reservations = () => {
         <StatCard title={t("reservations.status.completed")} value={stats.completed} icon={CircleCheckBig} />
       </div>
 
+      {/* Main view toggle: Reservations vs Quotes */}
+      <div className="flex gap-2 mb-4">
+        <Button
+          variant={activeTab === "reservations" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setActiveTab("reservations")}
+        >
+          Reservations
+        </Button>
+        <Button
+          variant={activeTab === "quotes" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setActiveTab("quotes")}
+        >
+          <FileText className="mr-1 h-4 w-4" />
+          Quotes
+        </Button>
+      </div>
+
+      {activeTab === "quotes" ? (
+        <QuotesListTab
+          onConvert={(quote) => {
+            // Open reservation wizard — conversion handled by pre-filling
+            toast.info("Open the New Reservation wizard and use the quote details to create a reservation.");
+          }}
+          onEdit={() => {}}
+        />
+      ) : (
+      <>
       <Tabs defaultValue="list" className="space-y-4">
         <TabsList>
           <TabsTrigger value="list" className="gap-1.5">
