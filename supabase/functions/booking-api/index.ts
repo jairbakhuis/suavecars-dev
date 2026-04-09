@@ -1187,7 +1187,7 @@ input:focus,select:focus{outline:none;border-color:var(--primary)}
 
 /* Buttons */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:12px 24px;border:none;border-radius:var(--radius);font-size:.95rem;font-weight:600;cursor:pointer;transition:all .2s}
-.btn-primary{background:var(--primary);color:#fff}
+.btn-primary{background:var(--primary);color:${primaryBtnColor}}
 .btn-primary:hover{background:var(--primary-hover)}
 .btn-primary:disabled{opacity:.5;cursor:not-allowed}
 .btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
