@@ -2803,10 +2803,12 @@ var _API='${apiBase}';
 var _SLG='${tenantSlug}';
 var _CUR='${currency}';
 var _PC='${primaryColor}';
+var _searchCtx={pickupDate:'',returnDate:'',pickupTime:'',returnTime:'',pickupLocationId:''};
 window.addEventListener('message',function(ev){
   if(!ev.data||ev.data.type!=='sf-search')return;
   var pu=ev.data.pickup,re=ev.data.returnDate,pt=ev.data.pickupTime||'',rt=ev.data.returnTime||'';
   if(!pu||!re)return;
+  _searchCtx={pickupDate:pu,returnDate:re,pickupTime:pt,returnTime:rt,pickupLocationId:ev.data.pickupLocationId||''};
   var pdt=pu+(pt?'T'+pt:''),rdt=re+(rt?'T'+rt:'');
   document.getElementById('sfv-count').textContent='Searching...';
   document.getElementById('sfv-grid').innerHTML='<div style="text-align:center;padding:40px;color:#94a3b8;grid-column:1/-1">Checking availability...</div>';
@@ -2825,7 +2827,7 @@ window.addEventListener('message',function(ev){
         +'<div class="sfv-specs">'+(v.seats?'<span class="sfv-spec">\\u{1F464} '+v.seats+' seats</span>':'')+(v.transmission?'<span class="sfv-spec">\\u2699\\uFE0F '+v.transmission+'</span>':'')+(v.fuel_type?'<span class="sfv-spec">\\u26FD '+v.fuel_type+'</span>':'')+'</div>'
         +'<div><span class="sfv-price">'+_CUR+Number(v.daily_rate).toFixed(2)+'</span> <span class="sfv-per">/ day</span></div>'
         +(v.deposit_amount?'<div class="sfv-deposit">Deposit: '+_CUR+Number(v.deposit_amount).toFixed(2)+'</div>':'')
-        +"<button class=\\"sfv-btn\\" onclick=\\"window.parent.postMessage({type:'sf-book',carModelId:'"+v.id+"'},'*')\\">Book Now</button>"
+        +"<button class=\\"sfv-btn\\" onclick=\\"window.parent.postMessage({type:'sf-book',carModelId:'"+v.id+"',pickupDate:'"+_searchCtx.pickupDate+"',returnDate:'"+_searchCtx.returnDate+"',pickupTime:'"+_searchCtx.pickupTime+"',returnTime:'"+_searchCtx.returnTime+"',pickupLocationId:'"+_searchCtx.pickupLocationId+"'},'*')\\">Book Now</button>"
         +'</div></div>';
     }).join('');
     document.getElementById('sfv-count').textContent=vs.length+' vehicle'+(vs.length!==1?'s':'')+' available';
