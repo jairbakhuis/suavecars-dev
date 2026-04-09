@@ -57,6 +57,8 @@ interface QuoteFormState {
   daily_rate: number;
   extras: QuoteExtra[];
   discount_amount: number;
+  discount_type: "fixed" | "percentage";
+  discount_percentage: number;
   notes: string;
 }
 
@@ -75,6 +77,8 @@ const initialState: QuoteFormState = {
   daily_rate: 0,
   extras: [],
   discount_amount: 0,
+  discount_type: "fixed",
+  discount_percentage: 0,
   notes: "",
 };
 
@@ -109,6 +113,34 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
     return calculateRentalDays(start, end, gracePeriodHours);
   }, [form.start_date, form.end_date, form.pickup_time, form.return_time, gracePeriodHours]);
 
+  const effectiveDiscountAmount = useMemo(() => {
+    if (form.discount_type === "percentage" && form.discount_percentage > 0) {
+      if (!form.start_date || !form.end_date || form.daily_rate <= 0) return 0;
+      const start = combineDateAndTime(form.start_date, form.pickup_time);
+      const end = combineDateAndTime(form.end_date, form.return_time);
+      const extrasTotal = form.extras.reduce((sum, e) => sum + e.total_price, 0);
+      const pickupLoc = locations.find(l => l.id === form.pickup_location);
+      const dropoffLoc = locations.find(l => l.id === form.dropoff_location);
+      // Calculate base pricing without discount to get the subtotal
+      const base = calculateReservationPricing({
+        startDate: start,
+        endDate: end,
+        gracePeriodHours,
+        dailyRate: form.daily_rate,
+        weeklyDiscountPct: selectedModel?.weekly_discount_percentage,
+        monthlyDiscountPct: selectedModel?.monthly_discount_percentage,
+        pickupFee: pickupLoc?.pickup_fee || 0,
+        dropoffFee: dropoffLoc?.dropoff_fee || 0,
+        extrasTotal,
+        discountAmount: 0,
+        taxRate,
+        ratesIncludeTax,
+      });
+      return Math.round(base.subtotalBeforeDiscount * form.discount_percentage / 100 * 100) / 100;
+    }
+    return form.discount_amount;
+  }, [form, locations, selectedModel, taxRate, ratesIncludeTax, gracePeriodHours]);
+
   const pricing = useMemo(() => {
     if (!form.start_date || !form.end_date || form.daily_rate <= 0) return null;
     const start = combineDateAndTime(form.start_date, form.pickup_time);
@@ -127,11 +159,11 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
       pickupFee: pickupLoc?.pickup_fee || 0,
       dropoffFee: dropoffLoc?.dropoff_fee || 0,
       extrasTotal,
-      discountAmount: form.discount_amount,
+      discountAmount: effectiveDiscountAmount,
       taxRate,
       ratesIncludeTax,
     });
-  }, [form, locations, selectedModel, taxRate, ratesIncludeTax, gracePeriodHours]);
+  }, [form, locations, selectedModel, taxRate, ratesIncludeTax, gracePeriodHours, effectiveDiscountAmount]);
 
   const handleVehicleChange = (vehicleId: string) => {
     const vehicle = vehicles.find(v => v.id === vehicleId);
@@ -194,7 +226,7 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
       daily_rate: form.daily_rate || null,
       rental_days: rentalDays || null,
       extras: form.extras,
-      discount_amount: form.discount_amount,
+      discount_amount: effectiveDiscountAmount,
       subtotal: pricing?.subtotalAfterDiscount || null,
       tax_amount: pricing?.taxAmount || null,
       total_amount: pricing?.total || null,
@@ -427,8 +459,42 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
             )}
 
             <div className="space-y-2">
-              <Label>Discount Amount</Label>
-              <Input type="number" step="0.01" value={form.discount_amount || ""} onChange={e => setForm(prev => ({ ...prev, discount_amount: parseFloat(e.target.value) || 0 }))} />
+              <Label>Discount</Label>
+              <div className="flex gap-2">
+                <Select value={form.discount_type} onValueChange={(v: "fixed" | "percentage") => setForm(prev => ({ ...prev, discount_type: v, discount_amount: 0, discount_percentage: 0 }))}>
+                  <SelectTrigger className="w-[140px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="fixed">Fixed amount</SelectItem>
+                    <SelectItem value="percentage">Percentage (%)</SelectItem>
+                  </SelectContent>
+                </Select>
+                {form.discount_type === "fixed" ? (
+                  <Input
+                    type="number"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={form.discount_amount || ""}
+                    onChange={e => setForm(prev => ({ ...prev, discount_amount: parseFloat(e.target.value) || 0 }))}
+                  />
+                ) : (
+                  <div className="flex items-center gap-2 flex-1">
+                    <Input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="100"
+                      placeholder="0"
+                      value={form.discount_percentage || ""}
+                      onChange={e => setForm(prev => ({ ...prev, discount_percentage: Math.min(100, parseFloat(e.target.value) || 0) }))}
+                    />
+                    <span className="text-sm text-muted-foreground whitespace-nowrap">
+                      {effectiveDiscountAmount > 0 && `= ${formatCurrency(effectiveDiscountAmount)}`}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Pricing Preview */}
@@ -466,7 +532,7 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
                   )}
                   {pricing.discountAmount > 0 && (
                     <div className="flex justify-between text-green-600">
-                      <span>Discount</span>
+                      <span>Discount{form.discount_type === "percentage" ? ` (${form.discount_percentage}%)` : ""}</span>
                       <span>-{formatCurrency(pricing.discountAmount)}</span>
                     </div>
                   )}
