@@ -113,6 +113,34 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
     return calculateRentalDays(start, end, gracePeriodHours);
   }, [form.start_date, form.end_date, form.pickup_time, form.return_time, gracePeriodHours]);
 
+  const effectiveDiscountAmount = useMemo(() => {
+    if (form.discount_type === "percentage" && form.discount_percentage > 0) {
+      if (!form.start_date || !form.end_date || form.daily_rate <= 0) return 0;
+      const start = combineDateAndTime(form.start_date, form.pickup_time);
+      const end = combineDateAndTime(form.end_date, form.return_time);
+      const extrasTotal = form.extras.reduce((sum, e) => sum + e.total_price, 0);
+      const pickupLoc = locations.find(l => l.id === form.pickup_location);
+      const dropoffLoc = locations.find(l => l.id === form.dropoff_location);
+      // Calculate base pricing without discount to get the subtotal
+      const base = calculateReservationPricing({
+        startDate: start,
+        endDate: end,
+        gracePeriodHours,
+        dailyRate: form.daily_rate,
+        weeklyDiscountPct: selectedModel?.weekly_discount_percentage,
+        monthlyDiscountPct: selectedModel?.monthly_discount_percentage,
+        pickupFee: pickupLoc?.pickup_fee || 0,
+        dropoffFee: dropoffLoc?.dropoff_fee || 0,
+        extrasTotal,
+        discountAmount: 0,
+        taxRate,
+        ratesIncludeTax,
+      });
+      return Math.round(base.subtotalBeforeDiscount * form.discount_percentage / 100 * 100) / 100;
+    }
+    return form.discount_amount;
+  }, [form, locations, selectedModel, taxRate, ratesIncludeTax, gracePeriodHours]);
+
   const pricing = useMemo(() => {
     if (!form.start_date || !form.end_date || form.daily_rate <= 0) return null;
     const start = combineDateAndTime(form.start_date, form.pickup_time);
@@ -131,11 +159,11 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
       pickupFee: pickupLoc?.pickup_fee || 0,
       dropoffFee: dropoffLoc?.dropoff_fee || 0,
       extrasTotal,
-      discountAmount: form.discount_amount,
+      discountAmount: effectiveDiscountAmount,
       taxRate,
       ratesIncludeTax,
     });
-  }, [form, locations, selectedModel, taxRate, ratesIncludeTax, gracePeriodHours]);
+  }, [form, locations, selectedModel, taxRate, ratesIncludeTax, gracePeriodHours, effectiveDiscountAmount]);
 
   const handleVehicleChange = (vehicleId: string) => {
     const vehicle = vehicles.find(v => v.id === vehicleId);
