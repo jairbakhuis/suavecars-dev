@@ -2632,6 +2632,18 @@ async function handleWidget(supabase: any, tenantId: string, body: any) {
   const currencyMap: Record<string,string> = {"EUR":"€","USD":"$","GBP":"£","XCG":"cg","ANG":"ƒ","AWG":"ƒ"};
   const currency = settings.currency_symbol || currencyMap[settings.currency || "EUR"] || "€";
 
+  // Contrast helper: returns "#fff" or "#1e293b" based on luminance of hex color
+  function contrastText(hex: string): string {
+    const h = hex.replace("#", "");
+    const r = parseInt(h.length === 3 ? h[0]+h[0] : h.substring(0,2), 16);
+    const g = parseInt(h.length === 3 ? h[1]+h[1] : h.substring(2,4), 16);
+    const b = parseInt(h.length === 3 ? h[2]+h[2] : h.substring(4,6), 16);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.55 ? "#1e293b" : "#ffffff";
+  }
+  const primaryTextColor = contrastText(primaryColor);
+  const secondaryTextColor = contrastText(secondaryColor);
+
   // No external redirects — widgets stay self-contained inside the iframe
 
   const fontStack = fontFamily
