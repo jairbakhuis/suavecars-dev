@@ -31,6 +31,7 @@ import { ReservationDocumentsCard } from "./ReservationDocumentsCard";
 import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
 import { CustomerExceptionsTab } from "./CustomerExceptionsTab";
 import { ClientAttachmentsTab } from "./ClientAttachmentsTab";
+import { ClientQuotesSection } from "./ClientQuotesSection";
 import { supabase } from "@/integrations/supabase/client";
 import { useClientOrganisations, useUnlinkClientFromOrg } from "@/hooks/use-organisations";
 import { format } from "date-fns";
@@ -321,11 +322,12 @@ export function ClientDetailsDialog({
         </DialogHeader>
 
         <Tabs defaultValue="details" className="flex-1 overflow-hidden flex flex-col">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="details">Client Details</TabsTrigger>
             <TabsTrigger value="history">
               Reservations ({clientReservations.length})
             </TabsTrigger>
+            <TabsTrigger value="quotes">Quotes</TabsTrigger>
             <TabsTrigger value="exceptions">Special Pricing</TabsTrigger>
             <TabsTrigger value="attachments">
               <Paperclip className="h-3.5 w-3.5 mr-1" />
@@ -748,6 +750,10 @@ export function ClientDetailsDialog({
                 );
               })
             )}
+          </TabsContent>
+
+          <TabsContent value="quotes" className="flex-1 overflow-y-auto mt-4">
+            <ClientQuotesSection clientId={client.id} clientName={`${client.first_name} ${client.last_name}`} />
           </TabsContent>
 
           <TabsContent value="attachments" className="flex-1 overflow-y-auto mt-4">

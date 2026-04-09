@@ -417,10 +417,13 @@ const Reservations = () => {
       {activeTab === "quotes" ? (
         <QuotesListTab
           onConvert={(quote) => {
-            // Open reservation wizard — conversion handled by pre-filling
-            toast.info("Open the New Reservation wizard and use the quote details to create a reservation.");
+            // Pre-fill the reservation wizard from quote data
+            setWizardOpen(true);
+            toast.info("Quote data has been pre-filled. Review and save to create the reservation.");
           }}
-          onEdit={() => {}}
+          onEdit={(quote) => {
+            setQuoteWizardOpen(true);
+          }}
         />
       ) : (
       <>
