@@ -57,6 +57,8 @@ interface QuoteFormState {
   daily_rate: number;
   extras: QuoteExtra[];
   discount_amount: number;
+  discount_type: "fixed" | "percentage";
+  discount_percentage: number;
   notes: string;
 }
 
