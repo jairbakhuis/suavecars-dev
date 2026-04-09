@@ -41,7 +41,10 @@ import { VehiclePickupReturn, InspectionType } from "@/components/reservations/V
 import { ReservationWizard } from "@/components/reservations/ReservationWizard";
 import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
 import { FleetCalendarView } from "@/components/reservations/FleetCalendarView";
-import { Plus, Trash2, Edit, PlayCircle, StopCircle, CheckCircle2, Car, CalendarClock, CalendarCheck, CircleCheckBig, List, CalendarDays } from "lucide-react";
+import { QuoteWizardDialog } from "@/components/quotes/QuoteWizardDialog";
+import { QuotesListTab } from "@/components/quotes/QuotesListTab";
+import { Quote } from "@/hooks/use-quotes";
+import { Plus, Trash2, Edit, PlayCircle, StopCircle, CheckCircle2, Car, CalendarClock, CalendarCheck, CircleCheckBig, List, CalendarDays, FileText } from "lucide-react";
 import { format, startOfWeek, endOfWeek } from "date-fns";
 import { toast } from "sonner";
 import { StatCard } from "@/components/ui/stat-card";
