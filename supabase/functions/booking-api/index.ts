@@ -1137,6 +1137,13 @@ async function handleGetBookingWidget(supabase: any, tenantId: string, body: any
 
   const currency = currSetting?.value || "€";
   const primaryColor = tenant?.primary_color || "#3B82F6";
+  // Compute contrast text color for primary
+  const pHex = primaryColor.replace("#", "");
+  const pR = parseInt(pHex.length === 3 ? pHex[0]+pHex[0] : pHex.substring(0,2), 16);
+  const pG = parseInt(pHex.length === 3 ? pHex[1]+pHex[1] : pHex.substring(2,4), 16);
+  const pB = parseInt(pHex.length === 3 ? pHex[2]+pHex[2] : pHex.substring(4,6), 16);
+  const pLum = (0.299 * pR + 0.587 * pG + 0.114 * pB) / 255;
+  const primaryBtnColor = pLum > 0.55 ? "#1e293b" : "#ffffff";
   const tenantName = tenant?.name || "";
   const tenantSlug = tenant?.slug || "";
   const logoUrl = tenant?.logo_url || "";
@@ -1180,7 +1187,7 @@ input:focus,select:focus{outline:none;border-color:var(--primary)}
 
 /* Buttons */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:12px 24px;border:none;border-radius:var(--radius);font-size:.95rem;font-weight:600;cursor:pointer;transition:all .2s}
-.btn-primary{background:var(--primary);color:#fff}
+.btn-primary{background:var(--primary);color:${primaryBtnColor}}
 .btn-primary:hover{background:var(--primary-hover)}
 .btn-primary:disabled{opacity:.5;cursor:not-allowed}
 .btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
@@ -1205,7 +1212,7 @@ input:focus,select:focus{outline:none;border-color:var(--primary)}
 .extra-item:hover{border-color:var(--primary)}
 .extra-item.selected{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 5%,transparent)}
 .extra-check{width:20px;height:20px;border:2px solid var(--border);border-radius:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
-.extra-item.selected .extra-check{background:var(--primary);border-color:var(--primary);color:#fff}
+.extra-item.selected .extra-check{background:var(--primary);border-color:var(--primary);color:${primaryBtnColor}}
 .extra-info{flex:1}
 .extra-name{font-weight:600;font-size:.95rem}
 .extra-desc{font-size:.8rem;color:var(--text2)}
