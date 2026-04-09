@@ -1332,7 +1332,7 @@ export function useTaxAnalytics(dateRange: DateRange, granularity: "daily" | "we
         .sort((a, b) => b.tax - a.tax);
 
       // Time series
-      const { intervals, formatStr, matchFn } = getTimeIntervals(granularity, dateRange);
+      const { intervals, formatStr, matchFn } = getGranularityHelpers(granularity, dateRange);
 
       const taxTimeSeries = intervals.map((interval) => {
         const label = format(interval, formatStr);
