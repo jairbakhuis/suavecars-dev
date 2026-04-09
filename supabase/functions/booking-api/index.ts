@@ -1964,6 +1964,8 @@ function handleGetEmbedScript(body: any) {
           locationId: locEl ? locEl.value : ''
         };
         document.dispatchEvent(new CustomEvent('suavefleet-search',{detail:detail}));
+        // Also postMessage to parent for cross-iframe relay (loader-based embeds)
+        window.parent.postMessage({type:'sf-search',pickup:detail.pickup,returnDate:detail.returnDate,pickupTime:detail.pickupTime,returnTime:detail.returnTime,locationId:detail.locationId},'*');
       });
     }).catch(function(){el.innerHTML='<p style="color:red">Failed to load search bar</p>';});
   }
