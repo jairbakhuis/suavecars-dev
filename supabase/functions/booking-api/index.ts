@@ -2852,7 +2852,7 @@ window.addEventListener('message',function(ev){
 .sf-cta{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:300px;gap:16px;text-align:center;padding:40px 20px}
 .sf-cta h2{font-size:1.5rem;font-weight:700;margin:0}
 .sf-cta p{color:#64748b;margin:0;max-width:400px}
-.sf-cta-btn{display:inline-block;background:${primaryColor};color:#fff;padding:14px 36px;border-radius:${btnRadius};text-decoration:none;font-weight:700;font-size:1.1rem}
+.sf-cta-btn{display:inline-block;background:${primaryColor};color:${primaryTextColor};padding:14px 36px;border-radius:${btnRadius};text-decoration:none;font-weight:700;font-size:1.1rem}
 .sf-cta-btn:hover{opacity:.88}
 </style>${bodyStart}
 <div class="sf-cta">
