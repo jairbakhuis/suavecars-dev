@@ -41,7 +41,10 @@ import { VehiclePickupReturn, InspectionType } from "@/components/reservations/V
 import { ReservationWizard } from "@/components/reservations/ReservationWizard";
 import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
 import { FleetCalendarView } from "@/components/reservations/FleetCalendarView";
-import { Plus, Trash2, Edit, PlayCircle, StopCircle, CheckCircle2, Car, CalendarClock, CalendarCheck, CircleCheckBig, List, CalendarDays } from "lucide-react";
+import { QuoteWizardDialog } from "@/components/quotes/QuoteWizardDialog";
+import { QuotesListTab } from "@/components/quotes/QuotesListTab";
+import { Quote } from "@/hooks/use-quotes";
+import { Plus, Trash2, Edit, PlayCircle, StopCircle, CheckCircle2, Car, CalendarClock, CalendarCheck, CircleCheckBig, List, CalendarDays, FileText } from "lucide-react";
 import { format, startOfWeek, endOfWeek } from "date-fns";
 import { toast } from "sonner";
 import { StatCard } from "@/components/ui/stat-card";
@@ -95,6 +98,8 @@ const Reservations = () => {
   const { subscriptionStatus } = useTenant();
 
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [quoteWizardOpen, setQuoteWizardOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("reservations");
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editingReservation, setEditingReservation] = useState<Reservation | null>(null);
   const [editForm, setEditForm] = useState({
@@ -362,14 +367,24 @@ const Reservations = () => {
   return (
     <AppLayout>
       <PageHeader title={t("reservations.title")} description={t("reservations.description")}>
-        <Button 
-          onClick={() => setWizardOpen(true)}
-          disabled={!isSuperAdmin && subscriptionStatus === "suspended"}
-          title={!isSuperAdmin && subscriptionStatus === "suspended" ? "Your account has been suspended. Please contact support to restore access." : undefined}
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          {t("reservations.newReservation")}
-        </Button>
+        <div className="flex gap-2">
+          <Button 
+            variant="outline"
+            onClick={() => setQuoteWizardOpen(true)}
+            disabled={!isSuperAdmin && subscriptionStatus === "suspended"}
+          >
+            <FileText className="mr-2 h-4 w-4" />
+            New Quote
+          </Button>
+          <Button 
+            onClick={() => setWizardOpen(true)}
+            disabled={!isSuperAdmin && subscriptionStatus === "suspended"}
+            title={!isSuperAdmin && subscriptionStatus === "suspended" ? "Your account has been suspended. Please contact support to restore access." : undefined}
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            {t("reservations.newReservation")}
+          </Button>
+        </div>
       </PageHeader>
 
       {/* Stats Overview */}
@@ -380,6 +395,35 @@ const Reservations = () => {
         <StatCard title={t("reservations.status.completed")} value={stats.completed} icon={CircleCheckBig} />
       </div>
 
+      {/* Main view toggle: Reservations vs Quotes */}
+      <div className="flex gap-2 mb-4">
+        <Button
+          variant={activeTab === "reservations" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setActiveTab("reservations")}
+        >
+          Reservations
+        </Button>
+        <Button
+          variant={activeTab === "quotes" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setActiveTab("quotes")}
+        >
+          <FileText className="mr-1 h-4 w-4" />
+          Quotes
+        </Button>
+      </div>
+
+      {activeTab === "quotes" ? (
+        <QuotesListTab
+          onConvert={(quote) => {
+            // Open reservation wizard — conversion handled by pre-filling
+            toast.info("Open the New Reservation wizard and use the quote details to create a reservation.");
+          }}
+          onEdit={() => {}}
+        />
+      ) : (
+      <>
       <Tabs defaultValue="list" className="space-y-4">
         <TabsList>
           <TabsTrigger value="list" className="gap-1.5">
@@ -453,6 +497,8 @@ const Reservations = () => {
           />
         </TabsContent>
       </Tabs>
+      </>
+      )}
 
       <ReservationDetailsDialog
         reservation={detailsReservation}
@@ -463,6 +509,8 @@ const Reservations = () => {
       />
 
       <ReservationWizard open={wizardOpen} onOpenChange={setWizardOpen} />
+
+      <QuoteWizardDialog open={quoteWizardOpen} onOpenChange={setQuoteWizardOpen} />
 
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
         <DialogContent>
