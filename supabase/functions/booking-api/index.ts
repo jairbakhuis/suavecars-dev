@@ -2791,6 +2791,46 @@ function sfvFilter(){
   document.getElementById('sfv-empty').style.display=visible===0?'block':'none';
   if(typeof _sfR==='function')_sfR();
 }
+var _API='${apiBase}';
+var _SLG='${tenantSlug}';
+var _CUR='${currency}';
+var _PC='${primaryColor}';
+window.addEventListener('message',function(ev){
+  if(!ev.data||ev.data.type!=='sf-search')return;
+  var pu=ev.data.pickup,re=ev.data.returnDate,pt=ev.data.pickupTime||'',rt=ev.data.returnTime||'';
+  if(!pu||!re)return;
+  var pdt=pu+(pt?'T'+pt:''),rdt=re+(rt?'T'+rt:'');
+  document.getElementById('sfv-count').textContent='Searching...';
+  document.getElementById('sfv-grid').innerHTML='<div style="text-align:center;padding:40px;color:#94a3b8;grid-column:1/-1">Checking availability...</div>';
+  document.getElementById('sfv-empty').style.display='none';
+  fetch(_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_vehicles',tenant_slug:_SLG,pickup_date:pdt,return_date:rdt})})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    var vs=d.vehicles||[];
+    var g=document.getElementById('sfv-grid');
+    g.innerHTML=vs.map(function(v){
+      var im=v.image_url||'';
+      var n=(v.brand||'')+' '+(v.model||'');
+      return '<div class="sfv-card" data-cat="'+(v.category||'')+'" data-trans="'+(v.transmission||'')+'" data-fuel="'+(v.fuel_type||'')+'" data-price="'+v.daily_rate+'" data-name="'+n.trim()+'">'
+        +'<img src="'+im+'" alt="'+n.trim()+'" class="sfv-img" loading="lazy"/>'
+        +'<div class="sfv-info"><h3 class="sfv-name">'+n.trim()+(v.year?' <span class="sfv-year">('+v.year+')</span>':'')+'</h3>'
+        +'<div class="sfv-specs">'+(v.seats?'<span class="sfv-spec">\\u{1F464} '+v.seats+' seats</span>':'')+(v.transmission?'<span class="sfv-spec">\\u2699\\uFE0F '+v.transmission+'</span>':'')+(v.fuel_type?'<span class="sfv-spec">\\u26FD '+v.fuel_type+'</span>':'')+'</div>'
+        +'<div><span class="sfv-price">'+_CUR+Number(v.daily_rate).toFixed(2)+'</span> <span class="sfv-per">/ day</span></div>'
+        +(v.deposit_amount?'<div class="sfv-deposit">Deposit: '+_CUR+Number(v.deposit_amount).toFixed(2)+'</div>':'')
+        +"<button class=\\"sfv-btn\\" onclick=\\"window.parent.postMessage({type:'sf-book',carModelId:'"+v.id+"'},'*')\\">Book Now</button>"
+        +'</div></div>';
+    }).join('');
+    document.getElementById('sfv-count').textContent=vs.length+' vehicle'+(vs.length!==1?'s':'')+' available';
+    document.getElementById('sfv-empty').style.display=vs.length===0?'block':'none';
+    sfvFilter();
+    if(typeof _sfR==='function')_sfR();
+  })
+  .catch(function(){
+    document.getElementById('sfv-grid').innerHTML='';
+    document.getElementById('sfv-count').textContent='Error loading vehicles';
+    if(typeof _sfR==='function')_sfR();
+  });
+});
 </script>${foot}`);
   }
 
