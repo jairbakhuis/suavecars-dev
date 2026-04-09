@@ -19,8 +19,105 @@ serve(async (req) => {
     const resendApiKey = Deno.env.get("RESEND_API_KEY");
     const supabase = createClient(supabaseUrl, serviceKey);
 
-    const { quoteId, recipientEmail } = await req.json();
+    const body = await req.json();
+    const { quoteId, recipientEmail, action, clientName: declineClientName } = body;
 
+    // ── Handle decline notification ──
+    if (action === "notify_decline" && quoteId) {
+      const { data: quote } = await supabase
+        .from("quotes")
+        .select("quote_number, tenant_id")
+        .eq("id", quoteId)
+        .single();
+      if (!quote) throw new Error("Quote not found");
+
+      const { data: settings } = await supabase
+        .from("business_settings")
+        .select("key, value")
+        .eq("tenant_id", quote.tenant_id);
+
+      const getSetting = (key: string, fallback = "") =>
+        settings?.find((s: any) => s.key === key)?.value || fallback;
+
+      const companyEmail = getSetting("business_email");
+      const companyName = getSetting("business_name", "Rental Company");
+
+      if (companyEmail && resendApiKey) {
+        await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${resendApiKey}`,
+          },
+          body: JSON.stringify({
+            from: `${companyName} <noreply@suavecars.com>`,
+            to: [companyEmail],
+            subject: `Quote ${quote.quote_number} was declined`,
+            html: `<p>Your quote <strong>${quote.quote_number}</strong> was declined by <strong>${declineClientName || "a customer"}</strong>.</p>`,
+          }),
+        });
+      }
+
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // ── Handle acceptance notification ──
+    if (action === "notify_accept" && quoteId) {
+      const { data: quote } = await supabase
+        .from("quotes")
+        .select("quote_number, tenant_id, converted_reservation_id")
+        .eq("id", quoteId)
+        .single();
+      if (!quote) throw new Error("Quote not found");
+
+      const { data: settings } = await supabase
+        .from("business_settings")
+        .select("key, value")
+        .eq("tenant_id", quote.tenant_id);
+
+      const getSetting = (key: string, fallback = "") =>
+        settings?.find((s: any) => s.key === key)?.value || fallback;
+
+      const companyEmail = getSetting("business_email");
+      const companyName = getSetting("business_name", "Rental Company");
+
+      // Get reservation number if available
+      let resNumber = "";
+      if (quote.converted_reservation_id) {
+        const { data: res } = await supabase
+          .from("reservations")
+          .select("reservation_number")
+          .eq("id", quote.converted_reservation_id)
+          .single();
+        resNumber = res?.reservation_number || "";
+      }
+
+      if (companyEmail && resendApiKey) {
+        await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${resendApiKey}`,
+          },
+          body: JSON.stringify({
+            from: `${companyName} <noreply@suavecars.com>`,
+            to: [companyEmail],
+            subject: `Quote ${quote.quote_number} accepted – Reservation ${resNumber} created`,
+            html: `<p>Quote <strong>${quote.quote_number}</strong> was accepted by <strong>${declineClientName || "a customer"}</strong>.</p>${resNumber ? `<p>A new reservation <strong>${resNumber}</strong> has been created.</p>` : ""}`,
+          }),
+        });
+      }
+
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // ── Standard send quote flow ──
     if (!quoteId || !recipientEmail) {
       return new Response(JSON.stringify({ error: "quoteId and recipientEmail required" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -56,7 +153,6 @@ serve(async (req) => {
     const taxRate = parseFloat(getSetting("tax_rate", "0"));
     const ratesIncludeTax = getSetting("rates_include_tax") === "true";
     const currencyCode = getSetting("currency", "EUR");
-    const logoUrl = getSetting("company_logo_url");
     const emailSenderName = getSetting("email_sender_name", companyName);
 
     // Format currency
@@ -90,6 +186,22 @@ serve(async (req) => {
       return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
     };
 
+    // ── Resolve tenant public URL for accept link ──
+    // Check for custom domain first, then fall back to slug
+    const { data: tenantData } = await supabase
+      .from("tenants")
+      .select("slug, custom_domain")
+      .eq("id", quote.tenant_id)
+      .single();
+
+    let acceptUrl = "";
+    if (quote.acceptance_token && tenantData) {
+      const baseUrl = tenantData.custom_domain
+        ? `https://${tenantData.custom_domain}`
+        : `https://saas.suavecars.com/${tenantData.slug}`;
+      acceptUrl = `${baseUrl}/quote/accept?token=${quote.acceptance_token}`;
+    }
+
     // ── Generate PDF ──
     const doc = new jsPDF({ unit: "mm", format: "a4" });
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -100,7 +212,6 @@ serve(async (req) => {
     doc.setFontSize(10);
     doc.setTextColor(100, 100, 100);
 
-    // Right side: company info
     const rightX = pageWidth - margin;
     doc.text(companyName, rightX, y, { align: "right" });
     y += 5;
@@ -111,13 +222,11 @@ serve(async (req) => {
 
     y = Math.max(y, 55);
 
-    // QUOTATION title
     doc.setFontSize(24);
     doc.setTextColor(0, 0, 0);
     doc.text("QUOTATION", margin, y);
     y += 10;
 
-    // Quote meta
     doc.setFontSize(10);
     doc.setTextColor(100, 100, 100);
     doc.text(`Quote #: ${quote.quote_number}`, margin, y);
@@ -128,12 +237,10 @@ serve(async (req) => {
     }
     y += 8;
 
-    // Divider
     doc.setDrawColor(200, 200, 200);
     doc.line(margin, y, pageWidth - margin, y);
     y += 8;
 
-    // Client info
     doc.setFontSize(11);
     doc.setTextColor(100, 100, 100);
     doc.text("PREPARED FOR", margin, y);
@@ -145,7 +252,6 @@ serve(async (req) => {
     if (quote.clients?.phone) { doc.text(quote.clients.phone, margin, y); y += 5; }
     y += 5;
 
-    // Rental details
     doc.setFontSize(11);
     doc.setTextColor(100, 100, 100);
     doc.text("RENTAL DETAILS", margin, y);
@@ -160,7 +266,6 @@ serve(async (req) => {
     if (quote.rental_days) { doc.text(`Duration: ${quote.rental_days} day${quote.rental_days > 1 ? "s" : ""}`, margin, y); y += 5; }
     y += 5;
 
-    // Vehicle
     if (quote.vehicles) {
       doc.setFontSize(11);
       doc.setTextColor(100, 100, 100);
@@ -173,7 +278,6 @@ serve(async (req) => {
       y += 8;
     }
 
-    // Pricing
     doc.setFontSize(11);
     doc.setTextColor(100, 100, 100);
     doc.text("PRICING", margin, y);
@@ -183,7 +287,6 @@ serve(async (req) => {
 
     const colRight = pageWidth - margin;
 
-    // Rental line
     if (quote.rental_days && quote.daily_rate) {
       const rentalTotal = quote.rental_days * quote.daily_rate;
       doc.text(`${quote.rental_days} days × ${fmt(quote.daily_rate)}/day`, margin, y);
@@ -191,7 +294,6 @@ serve(async (req) => {
       y += 6;
     }
 
-    // Extras
     const extras = Array.isArray(quote.extras) ? quote.extras : [];
     for (const extra of extras) {
       doc.text(`${extra.name}${extra.quantity > 1 ? ` × ${extra.quantity}` : ""}`, margin, y);
@@ -199,7 +301,6 @@ serve(async (req) => {
       y += 6;
     }
 
-    // Discount
     if ((quote.discount_amount || 0) > 0) {
       doc.setTextColor(22, 101, 52);
       doc.text("Discount", margin, y);
@@ -208,12 +309,10 @@ serve(async (req) => {
       doc.setTextColor(0, 0, 0);
     }
 
-    // Divider
     doc.setDrawColor(200, 200, 200);
     doc.line(colRight - 60, y, colRight, y);
     y += 5;
 
-    // Subtotal
     if (quote.subtotal != null) {
       const subtotalLabel = ratesIncludeTax ? "Subtotal (incl. tax)" : "Subtotal (excl. tax)";
       doc.text(subtotalLabel, margin, y);
@@ -221,14 +320,12 @@ serve(async (req) => {
       y += 6;
     }
 
-    // Tax
     if (quote.tax_amount != null && taxRate > 0) {
       doc.text(`Tax (${taxRate}%)`, margin, y);
       doc.text(fmt(quote.tax_amount), colRight, y, { align: "right" });
       y += 6;
     }
 
-    // Total
     doc.setDrawColor(200, 200, 200);
     doc.line(colRight - 60, y, colRight, y);
     y += 6;
@@ -239,7 +336,6 @@ serve(async (req) => {
     doc.setFont("helvetica", "normal");
     y += 10;
 
-    // Notes
     if (quote.notes) {
       doc.setFontSize(11);
       doc.setTextColor(100, 100, 100);
@@ -252,7 +348,6 @@ serve(async (req) => {
       y += noteLines.length * 5 + 5;
     }
 
-    // Footer
     doc.setDrawColor(200, 200, 200);
     doc.line(margin, y, pageWidth - margin, y);
     y += 8;
@@ -278,17 +373,48 @@ serve(async (req) => {
       });
     }
 
+    const validUntilStr = quote.valid_until
+      ? new Date(quote.valid_until + "T00:00:00").toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+      : null;
+
+    const acceptButtonHtml = acceptUrl
+      ? `
+      <div style="text-align: center; margin: 30px 0;">
+        <a href="${acceptUrl}" 
+           style="display: inline-block; background-color: #16a34a; color: #ffffff; padding: 14px 32px; 
+                  text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: bold;">
+          ACCEPT QUOTE &amp; BOOK NOW
+        </a>
+      </div>
+      `
+      : "";
+
     const emailHtml = `
 <!DOCTYPE html>
 <html>
-<body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+<body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #333;">
   <h2 style="color: #333;">Quotation from ${companyName}</h2>
   <p>Dear ${clientName},</p>
-  <p>Please find attached our quotation <strong>${quote.quote_number}</strong> for your review.</p>
-  ${quote.total_amount != null ? `<p style="font-size: 18px; font-weight: bold; color: #333;">Total: ${fmt(quote.total_amount)}</p>` : ""}
-  ${quote.valid_until ? `<p>This quote is valid until <strong>${new Date(quote.valid_until + "T00:00:00").toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</strong>.</p>` : ""}
-  <p>If you have any questions or would like to proceed, please don't hesitate to contact us.</p>
-  <p style="margin-top: 30px; color: #666; font-size: 14px;">Kind regards,<br/>${companyName}</p>
+  <p>Please find your rental quote attached.</p>
+  
+  <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+    <tr><td style="padding: 6px 0; color: #666;">Quote #:</td><td style="padding: 6px 0; font-weight: bold;">${quote.quote_number}</td></tr>
+    ${vehicleName !== "Vehicle TBD" ? `<tr><td style="padding: 6px 0; color: #666;">Vehicle:</td><td style="padding: 6px 0;">${vehicleName}</td></tr>` : ""}
+    ${quote.rental_start_date && quote.rental_end_date ? `<tr><td style="padding: 6px 0; color: #666;">Dates:</td><td style="padding: 6px 0;">${formatDate(quote.rental_start_date)} – ${formatDate(quote.rental_end_date)}</td></tr>` : ""}
+    ${quote.total_amount != null ? `<tr><td style="padding: 6px 0; color: #666;">Total:</td><td style="padding: 6px 0; font-weight: bold; font-size: 18px;">${fmt(quote.total_amount)}</td></tr>` : ""}
+    ${validUntilStr ? `<tr><td style="padding: 6px 0; color: #666;">Valid until:</td><td style="padding: 6px 0;">${validUntilStr}</td></tr>` : ""}
+  </table>
+
+  <p>To accept this quote and complete your booking, click the button below:</p>
+  
+  ${acceptButtonHtml}
+
+  ${validUntilStr ? `<p style="color: #666; font-size: 13px;">This quote is valid until ${validUntilStr}. After this date the offer may no longer be available.</p>` : ""}
+  
+  <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;" />
+  <p style="color: #666; font-size: 14px; margin: 0;">${companyName}</p>
+  ${companyPhone ? `<p style="color: #666; font-size: 14px; margin: 4px 0;">${companyPhone}</p>` : ""}
+  ${companyEmail ? `<p style="color: #666; font-size: 14px; margin: 4px 0;">${companyEmail}</p>` : ""}
 </body>
 </html>`;
 

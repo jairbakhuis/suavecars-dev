@@ -52,6 +52,7 @@ export default function Checkout() {
   const returnTime = searchParams.get("returnTime") || "09:00";
   const locationId = searchParams.get("location") || undefined;
   const returnLocationParam = searchParams.get("returnLocation") || undefined;
+  const quoteToken = searchParams.get("quote_token") || undefined;
 
   const pickupDate = useMemo(() => {
     const raw = searchParams.get("pickup");
@@ -474,6 +475,38 @@ export default function Checkout() {
         // the status should be confirmed. The webhook or admin will handle this.
       }
 
+      // If this booking came from a quote acceptance, update the quote
+      if (quoteToken) {
+        try {
+          await supabase
+            .from("quotes")
+            .update({
+              status: "accepted",
+              accepted_at: new Date().toISOString(),
+              converted_reservation_id: result.reservationId,
+            })
+            .eq("acceptance_token", quoteToken);
+
+          // Notify tenant about acceptance
+          const { data: quoteData } = await supabase
+            .from("quotes")
+            .select("id")
+            .eq("acceptance_token", quoteToken)
+            .single();
+          if (quoteData) {
+            supabase.functions.invoke("send-quote-email", {
+              body: {
+                action: "notify_accept",
+                quoteId: quoteData.id,
+                clientName: `${customerData.firstName} ${customerData.lastName}`,
+              },
+            }).catch(() => {});
+          }
+        } catch (err) {
+          console.warn("Failed to update quote status:", err);
+        }
+      }
+
       navigate(`${basePath}/confirmation/${result.reservationId}`);
     } catch (error: any) {
       console.error("Booking error:", error);
@@ -494,6 +527,37 @@ export default function Checkout() {
 
       // Send confirmation email in background
       sendConfirmationEmail(result.reservationId, result.contractId);
+
+      // If this booking came from a quote acceptance, update the quote
+      if (quoteToken) {
+        try {
+          await supabase
+            .from("quotes")
+            .update({
+              status: "accepted",
+              accepted_at: new Date().toISOString(),
+              converted_reservation_id: result.reservationId,
+            })
+            .eq("acceptance_token", quoteToken);
+
+          const { data: quoteData } = await supabase
+            .from("quotes")
+            .select("id")
+            .eq("acceptance_token", quoteToken)
+            .single();
+          if (quoteData) {
+            supabase.functions.invoke("send-quote-email", {
+              body: {
+                action: "notify_accept",
+                quoteId: quoteData.id,
+                clientName: customerData ? `${customerData.firstName} ${customerData.lastName}` : "Customer",
+              },
+            }).catch(() => {});
+          }
+        } catch (err) {
+          console.warn("Failed to update quote status:", err);
+        }
+      }
 
       // Build success/cancel URLs
       const origin = window.location.origin;
