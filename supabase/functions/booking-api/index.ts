@@ -2632,6 +2632,18 @@ async function handleWidget(supabase: any, tenantId: string, body: any) {
   const currencyMap: Record<string,string> = {"EUR":"€","USD":"$","GBP":"£","XCG":"cg","ANG":"ƒ","AWG":"ƒ"};
   const currency = settings.currency_symbol || currencyMap[settings.currency || "EUR"] || "€";
 
+  // Contrast helper: returns "#fff" or "#1e293b" based on luminance of hex color
+  function contrastText(hex: string): string {
+    const h = hex.replace("#", "");
+    const r = parseInt(h.length === 3 ? h[0]+h[0] : h.substring(0,2), 16);
+    const g = parseInt(h.length === 3 ? h[1]+h[1] : h.substring(2,4), 16);
+    const b = parseInt(h.length === 3 ? h[2]+h[2] : h.substring(4,6), 16);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.55 ? "#1e293b" : "#ffffff";
+  }
+  const primaryTextColor = contrastText(primaryColor);
+  const secondaryTextColor = contrastText(secondaryColor);
+
   // No external redirects — widgets stay self-contained inside the iframe
 
   const fontStack = fontFamily
@@ -2683,9 +2695,9 @@ new ResizeObserver(_sfR).observe(document.body);setTimeout(_sfR,100);
 .sfh-row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
 .sfh-field{flex:1;min-width:140px}
 .sfh-field label{display:block;font-size:.78rem;font-weight:600;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;opacity:.7}
-.sfh-field input,.sfh-field select{width:100%;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:${borderRadius}px;font-size:.95rem;background:${secondaryColor};outline:none;font-family:inherit;-webkit-appearance:none;appearance:none}
+.sfh-field input,.sfh-field select{width:100%;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:${borderRadius}px;font-size:.95rem;background:${secondaryColor};color:${secondaryTextColor};outline:none;font-family:inherit;-webkit-appearance:none;appearance:none}
 .sfh-field input:focus,.sfh-field select:focus{border-color:${primaryColor}}
-.sfh-btn{padding:12px 28px;background:${primaryColor};color:#fff;border:none;border-radius:${btnRadius};font-size:.95rem;font-weight:700;cursor:pointer;white-space:nowrap;min-width:140px;font-family:inherit}
+.sfh-btn{padding:12px 28px;background:${primaryColor};color:${primaryTextColor};border:none;border-radius:${btnRadius};font-size:.95rem;font-weight:700;cursor:pointer;white-space:nowrap;min-width:140px;font-family:inherit}
 .sfh-btn:hover{opacity:.88}
 @media(max-width:768px){.sfh-row{flex-direction:column}.sfh-field{min-width:100%}.sfh-btn{width:100%}}
 </style>${bodyStart}
@@ -2744,11 +2756,11 @@ window.parent.postMessage({type:'sf-search',pickup:pd.value,returnDate:rd.value,
 .sfv-name{font-size:1.2rem;font-weight:700;margin:0 0 8px}
 .sfv-year{font-weight:400;color:#64748b;font-size:.9rem}
 .sfv-specs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.sfv-spec{font-size:.85rem;background:${secondaryColor};padding:3px 8px;border-radius:6px;opacity:.8}
+.sfv-spec{font-size:.85rem;background:${secondaryColor};color:${secondaryTextColor};padding:3px 8px;border-radius:6px;opacity:.8}
 .sfv-price{font-size:1.4rem;font-weight:800;color:${primaryColor}}
 .sfv-per{font-size:.9rem;color:#64748b}
 .sfv-deposit{font-size:.8rem;color:#94a3b8;margin:4px 0 12px}
-.sfv-btn{display:block;text-align:center;background:${primaryColor};color:#fff;padding:10px 16px;border-radius:${btnRadius};text-decoration:none;font-weight:600;font-size:.95rem;border:none;cursor:pointer;width:100%;font-family:inherit}
+.sfv-btn{display:block;text-align:center;background:${primaryColor};color:${primaryTextColor};padding:10px 16px;border-radius:${btnRadius};text-decoration:none;font-weight:600;font-size:.95rem;border:none;cursor:pointer;width:100%;font-family:inherit}
 .sfv-btn:hover{opacity:.9}
 .sfv-count{font-size:.85rem;color:#94a3b8;margin-bottom:4px}
 .sfv-no-results{text-align:center;padding:40px 20px;color:#94a3b8;font-size:1rem;display:none}
@@ -2840,7 +2852,7 @@ window.addEventListener('message',function(ev){
 .sf-cta{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:300px;gap:16px;text-align:center;padding:40px 20px}
 .sf-cta h2{font-size:1.5rem;font-weight:700;margin:0}
 .sf-cta p{color:#64748b;margin:0;max-width:400px}
-.sf-cta-btn{display:inline-block;background:${primaryColor};color:#fff;padding:14px 36px;border-radius:${btnRadius};text-decoration:none;font-weight:700;font-size:1.1rem}
+.sf-cta-btn{display:inline-block;background:${primaryColor};color:${primaryTextColor};padding:14px 36px;border-radius:${btnRadius};text-decoration:none;font-weight:700;font-size:1.1rem}
 .sf-cta-btn:hover{opacity:.88}
 </style>${bodyStart}
 <div class="sf-cta">
