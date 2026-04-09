@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { BookingSearchForm } from "@/components/booking/BookingSearchForm";
-import { Car, Shield, Clock, MapPin, CheckCircle, Users, Fuel, Key, Award, Star, ThumbsUp, Zap, Heart, Phone, Headphones, CreditCard, BadgeCheck, Sparkles, ArrowRight, ChevronRight } from "lucide-react";
+import { Car, Shield, Clock, MapPin, CheckCircle, Users, Fuel, Key, Award, Star, ThumbsUp, Zap, Heart, Phone, Headphones, CreditCard, BadgeCheck, Sparkles, ArrowRight, ChevronRight, Building2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { usePublicCarModels } from "@/hooks/use-public-data";
 import { useCurrency } from "@/hooks/use-currency";
