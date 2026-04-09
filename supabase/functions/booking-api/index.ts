@@ -1776,6 +1776,15 @@ function handleLoader(_body: any) {
         }
       }
     }
+    // Relay hero search to all vehicle widget iframes
+    if(e.data.type === 'sf-search'){
+      var frames = document.querySelectorAll('iframe[data-sf]');
+      for(var i=0;i<frames.length;i++){
+        if(frames[i].contentWindow !== e.source){
+          frames[i].contentWindow.postMessage(e.data,'*');
+        }
+      }
+    }
   });
   els.forEach(function(el){
     var slug = el.getAttribute('data-sf-tenant');
@@ -1964,6 +1973,8 @@ function handleGetEmbedScript(body: any) {
           locationId: locEl ? locEl.value : ''
         };
         document.dispatchEvent(new CustomEvent('suavefleet-search',{detail:detail}));
+        // Also postMessage to parent for cross-iframe relay (loader-based embeds)
+        window.parent.postMessage({type:'sf-search',pickup:detail.pickup,returnDate:detail.returnDate,pickupTime:detail.pickupTime,returnTime:detail.returnTime,locationId:detail.locationId},'*');
       });
     }).catch(function(){el.innerHTML='<p style="color:red">Failed to load search bar</p>';});
   }
@@ -1979,10 +1990,17 @@ function handleGetEmbedScript(body: any) {
     var searchDates = null; // {pickup, returnDate, pickupTime, returnTime}
     var ws = null; // resolved widget styles
 
-    // Listen for hero search events
+    // Listen for hero search events (same-page custom events)
     document.addEventListener('suavefleet-search', function(e){
       searchDates = e.detail;
       loadAndRender();
+    });
+    // Listen for hero search events relayed via postMessage (cross-iframe)
+    window.addEventListener('message', function(e){
+      if(e.data && e.data.type === 'sf-search'){
+        searchDates = {pickup:e.data.pickup, returnDate:e.data.returnDate, pickupTime:e.data.pickupTime, returnTime:e.data.returnTime, locationId:e.data.locationId};
+        loadAndRender();
+      }
     });
 
     function loadAndRender(){
