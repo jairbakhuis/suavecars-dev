@@ -1137,6 +1137,13 @@ async function handleGetBookingWidget(supabase: any, tenantId: string, body: any
 
   const currency = currSetting?.value || "€";
   const primaryColor = tenant?.primary_color || "#3B82F6";
+  // Compute contrast text color for primary
+  const pHex = primaryColor.replace("#", "");
+  const pR = parseInt(pHex.length === 3 ? pHex[0]+pHex[0] : pHex.substring(0,2), 16);
+  const pG = parseInt(pHex.length === 3 ? pHex[1]+pHex[1] : pHex.substring(2,4), 16);
+  const pB = parseInt(pHex.length === 3 ? pHex[2]+pHex[2] : pHex.substring(4,6), 16);
+  const pLum = (0.299 * pR + 0.587 * pG + 0.114 * pB) / 255;
+  const primaryBtnColor = pLum > 0.55 ? "#1e293b" : "#ffffff";
   const tenantName = tenant?.name || "";
   const tenantSlug = tenant?.slug || "";
   const logoUrl = tenant?.logo_url || "";
