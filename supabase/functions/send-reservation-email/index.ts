@@ -537,7 +537,10 @@ function generateInvoicePDF(data: {
   // Extras
   if (data.extras && data.extras.length > 0) {
     for (const extra of data.extras) {
-      drawRow(extra.rental_extras?.name || "Extra", extra.quantity || 1, extra.unit_price, extra.total_price);
+      const unitPrice = extra.unit_price || 0;
+      const totalPrice = extra.total_price || 0;
+      const effectiveQty = unitPrice > 0 ? Math.round(totalPrice / unitPrice) : (extra.quantity || 1);
+      drawRow(extra.rental_extras?.name || "Extra", effectiveQty, unitPrice, totalPrice);
     }
   }
 
@@ -1322,7 +1325,10 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
   drawRow(`Daily Car Rental Rate`, days, invoiceData.dailyRate, rentalSubtotal);
   if (invoiceData.extras && invoiceData.extras.length > 0) {
     for (const extra of invoiceData.extras) {
-      drawRow(extra.rental_extras?.name || "Extra", extra.quantity || 1, extra.unit_price, extra.total_price);
+      const unitPrice = extra.unit_price || 0;
+      const totalPrice = extra.total_price || 0;
+      const effectiveQty = unitPrice > 0 ? Math.round(totalPrice / unitPrice) : (extra.quantity || 1);
+      drawRow(extra.rental_extras?.name || "Extra", effectiveQty, unitPrice, totalPrice);
     }
   }
   if (invoiceData.pickupFee > 0) drawRow(`Pickup Fee (${invoiceData.pickupLocation?.name || "Location"})`, 1, invoiceData.pickupFee, invoiceData.pickupFee);
@@ -2335,12 +2341,17 @@ serve(async (req) => {
       : subtotalExTax;
 
     const extrasHtml = extras.length > 0
-      ? extras.map((e: any) => `
-        <tr>
-          <td style="padding: 8px; border-bottom: 1px solid #eee;">${e.rental_extras?.name || "Extra"} (x${e.quantity})</td>
-          <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right;">${fmtCharge(e.total_price || 0)}</td>
-        </tr>
-      `).join("")
+      ? extras.map((e: any) => {
+          const uP = e.unit_price || 0;
+          const tP = e.total_price || 0;
+          const eQty = uP > 0 ? Math.round(tP / uP) : (e.quantity || 1);
+          return `
+          <tr>
+            <td style="padding: 8px; border-bottom: 1px solid #eee;">${e.rental_extras?.name || "Extra"} (x${eQty})</td>
+            <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right;">${fmtCharge(tP)}</td>
+          </tr>
+        `;
+        }).join("")
       : "";
 
     const emailHtml = `

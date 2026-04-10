@@ -293,12 +293,19 @@ export function InvoiceDetailsDialog({
   };
 
   // Build extras line items for the PDF
-  const extrasLineItems = reservationExtras.map((re: any) => ({
-    description: re.rental_extras?.name || "Extra",
-    quantity: re.quantity || 1,
-    unitPrice: re.unit_price || 0,
-    total: re.total_price || 0,
-  }));
+  // unit_price is the per-day rate, quantity is the count of extras (e.g. 1 driver),
+  // total_price = unit_price × quantity × rental_days. Derive effective QTY for the invoice.
+  const extrasLineItems = reservationExtras.map((re: any) => {
+    const unitPrice = re.unit_price || 0;
+    const totalPrice = re.total_price || 0;
+    const effectiveQty = unitPrice > 0 ? Math.round(totalPrice / unitPrice) : (re.quantity || 1);
+    return {
+      description: re.rental_extras?.name || "Extra",
+      quantity: effectiveQty,
+      unitPrice,
+      total: totalPrice,
+    };
+  });
 
   // Downpayment settings
   const dpEnabled = getSetting("downpayment_enabled") === "true";
