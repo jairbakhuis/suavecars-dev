@@ -126,12 +126,18 @@ export function ReservationDocumentsCard({
   });
 
   // Convert reservation extras to InvoiceLineItem format
-  const extrasLineItems = (reservationExtras || []).map((ext: any) => ({
-    description: ext.rental_extras?.name || "Extra",
-    quantity: ext.quantity || 1,
-    unitPrice: ext.unit_price || 0,
-    total: ext.total_price || 0,
-  }));
+  // unit_price is the per-day rate; total_price = unit_price × quantity × rental_days
+  const extrasLineItems = (reservationExtras || []).map((ext: any) => {
+    const unitPrice = ext.unit_price || 0;
+    const totalPrice = ext.total_price || 0;
+    const effectiveQty = unitPrice > 0 ? Math.round(totalPrice / unitPrice) : (ext.quantity || 1);
+    return {
+      description: ext.rental_extras?.name || "Extra",
+      quantity: effectiveQty,
+      unitPrice,
+      total: totalPrice,
+    };
+  });
 
   // Downpayment settings for invoice PDF
   const dpEnabled = getSettingFn("downpayment_enabled", "false") === "true";
