@@ -152,7 +152,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
   doc.setFontSize(18);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(...BLACK);
-  const titleText = invoice.invoice_type === "settlement" ? "FINAL SETTLEMENT" : invoice.invoice_type === "damage" ? "DAMAGE INVOICE" : "RENTAL INVOICE";
+  const titleText = invoice.invoice_type === "settlement" ? "FINAL SETTLEMENT" : invoice.invoice_type === "damage" ? "DAMAGE INVOICE" : invoice.invoice_type === "sale" ? "SALE INVOICE" : invoice.invoice_type === "fuel" ? "FUEL INVOICE" : "RENTAL INVOICE";
   doc.text(titleText, margin, y);
 
   // Invoice # and Date on the right
