@@ -195,11 +195,16 @@ export function ReservationDocumentsCard({
       (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)
     );
 
-    const extras = (reservationExtras || []).map((ext: any) => ({
-      name: ext.rental_extras?.name || "Extra",
-      quantity: ext.quantity || 1,
-      totalPrice: ext.total_price || 0,
-    }));
+    const extras = (reservationExtras || []).map((ext: any) => {
+      const unitPrice = ext.unit_price || 0;
+      const totalPrice = ext.total_price || 0;
+      const effectiveQty = unitPrice > 0 ? Math.round(totalPrice / unitPrice) : (ext.quantity || 1);
+      return {
+        name: ext.rental_extras?.name || "Extra",
+        quantity: effectiveQty,
+        totalPrice,
+      };
+    });
 
     const pickupFee = reservation.pickup_location?.pickup_fee || 0;
     const dropoffFee = reservation.return_location?.dropoff_fee || 0;
