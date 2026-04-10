@@ -635,7 +635,7 @@ const Invoices = () => {
 
     setForm({
       reservation_id: invoice.reservation_id || "",
-      client_id: invoice.client_id,
+      client_id: invoice.client_id || "",
       subtotal: displaySubtotal,
       tax_amount: inferredTax,
       discount_amount: invoice.discount_amount || 0,
