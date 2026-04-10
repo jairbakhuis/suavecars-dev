@@ -2007,7 +2007,28 @@ export async function generateBalanceStatementPdf(data: BalanceStatementData): P
 
   if (client) {
     infoRow("Client:", `${client.first_name} ${client.last_name}`.trim());
+    if (client.email) {
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(...MID_GRAY);
+      doc.text("Email:", margin + halfW, y);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...BLACK);
+      doc.text(client.email, margin + halfW + 42, y);
+    }
     y += 5;
+    if (client.phone) {
+      infoRow("Phone:", client.phone);
+      y += 5;
+    }
+    const addressParts: string[] = [];
+    if (client.address) addressParts.push(client.address);
+    if (client.city) addressParts.push(client.city);
+    if (client.country) addressParts.push(client.country);
+    if (addressParts.length > 0) {
+      infoRow("Address:", addressParts.join(", "));
+      y += 5;
+    }
   }
 
   if (reservation) {
