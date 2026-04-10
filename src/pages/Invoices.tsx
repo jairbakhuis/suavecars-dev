@@ -432,7 +432,8 @@ const Invoices = () => {
   };
 
   const handleSubmit = async () => {
-    if (!form.reservation_id || !form.client_id) {
+    const isSaleInvoice = form.invoice_type === "sale";
+    if (!isSaleInvoice && (!form.reservation_id || !form.client_id)) {
       toast.error("Please select a reservation");
       return;
     }
@@ -633,8 +634,8 @@ const Invoices = () => {
       : autoCalcTax(displaySubtotal);
 
     setForm({
-      reservation_id: invoice.reservation_id,
-      client_id: invoice.client_id,
+      reservation_id: invoice.reservation_id || "",
+      client_id: invoice.client_id || "",
       subtotal: displaySubtotal,
       tax_amount: inferredTax,
       discount_amount: invoice.discount_amount || 0,
