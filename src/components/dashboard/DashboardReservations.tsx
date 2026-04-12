@@ -68,6 +68,12 @@ export function DashboardReservations({
   const [filteredUpcoming, setFilteredUpcoming] = useState<Reservation[]>([]);
   const [filteredCompleted, setFilteredCompleted] = useState<Reservation[]>([]);
 
+  const dismissNewBadge = async (reservationId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    await supabase.from("reservations").update({ viewed_at: new Date().toISOString() } as any).eq("id", reservationId);
+    queryClient.invalidateQueries({ queryKey: ["reservations"] });
+  };
+
   const today = startOfDay(new Date());
 
   const todaysActivity = useMemo(() => reservations.filter((r) => {
