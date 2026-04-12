@@ -27,6 +27,7 @@ interface Reservation {
   status: "pending" | "confirmed" | "active" | "completed" | "cancelled";
   vehicle_id?: string;
   client_id?: string;
+  viewed_at?: string | null;
   clients?: {
     first_name: string;
     last_name: string;
