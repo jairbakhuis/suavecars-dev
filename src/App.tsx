@@ -25,6 +25,7 @@ import DamageReports from "./pages/DamageReports";
 import Coupons from "./pages/Coupons";
 import Analytics from "./pages/Analytics";
 import Settings from "./pages/Settings";
+import Notifications from "./pages/Notifications";
 import NotFound from "./pages/NotFound";
 import Auth from "./pages/admin/Auth";
 import ResetPassword from "./pages/admin/ResetPassword";
@@ -106,6 +107,7 @@ function AppRoutes() {
           <Route path="admin/coupons" element={<Coupons />} />
           <Route path="admin/damage-reports" element={<DamageReports />} />
           <Route path="admin/analytics" element={<Analytics />} />
+          <Route path="admin/notifications" element={<Notifications />} />
         </Route>
 
         <Route path="*" element={<NotFound />} />
@@ -145,7 +147,9 @@ function AppRoutes() {
         <Route path="admin/coupons" element={<Coupons />} />
         <Route path="admin/damage-reports" element={<DamageReports />} />
         <Route path="admin/analytics" element={<Analytics />} />
-      </Route>
+        <Route path="admin/analytics" element={<Analytics />} />
+          <Route path="admin/notifications" element={<Notifications />} />
+        </Route>
 
       <Route path="/:slug" element={<TenantRouteWrapper />}>
         <Route index element={<Home />} />
@@ -166,6 +170,7 @@ function AppRoutes() {
         <Route path="admin/damage-reports" element={<ProtectedRoute><DamageReports /></ProtectedRoute>} />
         <Route path="admin/coupons" element={<ProtectedRoute><Coupons /></ProtectedRoute>} />
         <Route path="admin/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
+        <Route path="admin/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
         <Route path="admin/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
       </Route>
 
