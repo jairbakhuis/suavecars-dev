@@ -182,7 +182,12 @@ export function DashboardReservations({
         );
       },
     },
-    { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const, sortable: true },
+    { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const, sortable: true, cell: (row: Reservation) => (
+      <span className="flex items-center gap-2">
+        {row.reservation_number}
+        {!row.viewed_at && <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 leading-none">NEW</Badge>}
+      </span>
+    ) },
     { header: t("reservations.client"), sortable: true, sortFn: clientSortFn, cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-" },
     { header: t("reservations.vehicle"), sortable: true, sortFn: vehicleSortFn, cell: (row: Reservation) => row.vehicles?.car_models ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model} (${row.vehicles.license_plate})` : "-" },
     { header: t("common.status"), sortable: true, sortFn: statusSortFn, cell: (row: Reservation) => {
@@ -235,7 +240,12 @@ export function DashboardReservations({
   ];
 
   const upcomingColumns = [
-    { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const, sortable: true },
+    { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const, sortable: true, cell: (row: Reservation) => (
+      <span className="flex items-center gap-2">
+        {row.reservation_number}
+        {!row.viewed_at && <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 leading-none">NEW</Badge>}
+      </span>
+    ) },
     { header: t("reservations.client"), sortable: true, sortFn: clientSortFn, cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-" },
     { header: t("reservations.vehicle"), sortable: true, sortFn: vehicleSortFn, cell: (row: Reservation) => row.vehicles?.car_models ? `${row.vehicles.car_models.brand} ${row.vehicles.car_models.model}` : "-" },
     { header: t("common.date"), sortable: true, sortFn: dateSortFn, cell: (row: Reservation) => `${format(parseISO(row.start_date), "MMM d")} - ${format(parseISO(row.end_date), "MMM d, yyyy")}` },
