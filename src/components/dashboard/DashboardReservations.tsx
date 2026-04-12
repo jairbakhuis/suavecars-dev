@@ -1,5 +1,7 @@
 import { useState, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
 import { Reservation as FullReservation } from "@/hooks/use-reservations";
 import { useVehicles, Vehicle } from "@/hooks/use-vehicles";
@@ -16,7 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TableFilters, FilterConfig } from "@/components/ui/table-filters";
-import { Calendar as CalendarIcon, Clock, CheckCircle, ArrowUp, ArrowDown, PlayCircle, StopCircle } from "lucide-react";
+import { Calendar as CalendarIcon, Clock, CheckCircle, ArrowUp, ArrowDown, PlayCircle, StopCircle, X as XIcon } from "lucide-react";
 import { format, isToday, isFuture, parseISO, startOfDay, addDays, addMonths, isBefore } from "date-fns";
 
 interface Reservation {
@@ -51,6 +53,7 @@ export function DashboardReservations({
   isLoading,
 }: DashboardReservationsProps) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const { data: vehicles = [] } = useVehicles();
   const { user } = useAuth();
   const riskScores = useRiskScores(reservations as unknown as FullReservation[]);
@@ -64,6 +67,12 @@ export function DashboardReservations({
   const [filteredToday, setFilteredToday] = useState<Reservation[]>([]);
   const [filteredUpcoming, setFilteredUpcoming] = useState<Reservation[]>([]);
   const [filteredCompleted, setFilteredCompleted] = useState<Reservation[]>([]);
+
+  const dismissNewBadge = async (reservationId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    await supabase.from("reservations").update({ viewed_at: new Date().toISOString() } as any).eq("id", reservationId);
+    queryClient.invalidateQueries({ queryKey: ["reservations"] });
+  };
 
   const today = startOfDay(new Date());
 
@@ -185,7 +194,14 @@ export function DashboardReservations({
     { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const, sortable: true, cell: (row: Reservation) => (
       <span className="flex items-center gap-2">
         {row.reservation_number}
-        {!row.viewed_at && <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 leading-none">NEW</Badge>}
+        {!row.viewed_at && (
+          <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 leading-none gap-1 bg-green-500 hover:bg-green-600 text-white">
+            NEW
+            <button onClick={(e) => dismissNewBadge(row.id, e)} className="ml-0.5 hover:bg-white/20 rounded-full p-0" aria-label="Dismiss">
+              <XIcon className="h-2.5 w-2.5" />
+            </button>
+          </Badge>
+        )}
       </span>
     ) },
     { header: t("reservations.client"), sortable: true, sortFn: clientSortFn, cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-" },
@@ -243,7 +259,14 @@ export function DashboardReservations({
     { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const, sortable: true, cell: (row: Reservation) => (
       <span className="flex items-center gap-2">
         {row.reservation_number}
-        {!row.viewed_at && <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 leading-none">NEW</Badge>}
+        {!row.viewed_at && (
+          <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 leading-none gap-1 bg-green-500 hover:bg-green-600 text-white">
+            NEW
+            <button onClick={(e) => dismissNewBadge(row.id, e)} className="ml-0.5 hover:bg-white/20 rounded-full p-0" aria-label="Dismiss">
+              <XIcon className="h-2.5 w-2.5" />
+            </button>
+          </Badge>
+        )}
       </span>
     ) },
     { header: t("reservations.client"), sortable: true, sortFn: clientSortFn, cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-" },
