@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { supabase } from "@/integrations/supabase/client";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTenant } from "@/contexts/TenantContext";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/page-header";
@@ -48,9 +49,18 @@ import { Plus, Trash2, Edit, PlayCircle, StopCircle, CheckCircle2, Car, Calendar
 import { format, startOfWeek, endOfWeek } from "date-fns";
 import { toast } from "sonner";
 import { StatCard } from "@/components/ui/stat-card";
+import { Badge } from "@/components/ui/badge";
+import { X as XIcon } from "lucide-react";
 
 const Reservations = () => {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
+
+  const dismissNewBadge = async (reservationId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    await supabase.from("reservations").update({ viewed_at: new Date().toISOString() } as any).eq("id", reservationId);
+    queryClient.invalidateQueries({ queryKey: ["reservations"] });
+  };
 
   const reservationFilters: FilterConfig[] = [
     {
@@ -225,6 +235,23 @@ const Reservations = () => {
       accessorKey: "reservation_number" as const,
       className: "font-medium",
       sortable: true,
+      cell: (row: Reservation) => (
+        <span className="flex items-center gap-2 font-medium">
+          {row.reservation_number}
+          {!row.viewed_at && (
+            <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 leading-none gap-1 bg-green-500 hover:bg-green-600 text-white">
+              NEW
+              <button
+                onClick={(e) => dismissNewBadge(row.id, e)}
+                className="ml-0.5 hover:bg-white/20 rounded-full p-0"
+                aria-label="Dismiss new badge"
+              >
+                <XIcon className="h-2.5 w-2.5" />
+              </button>
+            </Badge>
+          )}
+        </span>
+      ),
     },
     {
       header: t("reservations.client"),
