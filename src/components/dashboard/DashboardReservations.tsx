@@ -194,7 +194,14 @@ export function DashboardReservations({
     { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const, sortable: true, cell: (row: Reservation) => (
       <span className="flex items-center gap-2">
         {row.reservation_number}
-        {!row.viewed_at && <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 leading-none">NEW</Badge>}
+        {!row.viewed_at && (
+          <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 leading-none gap-1 bg-green-500 hover:bg-green-600 text-white">
+            NEW
+            <button onClick={(e) => dismissNewBadge(row.id, e)} className="ml-0.5 hover:bg-white/20 rounded-full p-0" aria-label="Dismiss">
+              <XIcon className="h-2.5 w-2.5" />
+            </button>
+          </Badge>
+        )}
       </span>
     ) },
     { header: t("reservations.client"), sortable: true, sortFn: clientSortFn, cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-" },
@@ -252,7 +259,14 @@ export function DashboardReservations({
     { header: t("reservations.reservationNumber"), accessorKey: "reservation_number" as const, sortable: true, cell: (row: Reservation) => (
       <span className="flex items-center gap-2">
         {row.reservation_number}
-        {!row.viewed_at && <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 leading-none">NEW</Badge>}
+        {!row.viewed_at && (
+          <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 leading-none gap-1 bg-green-500 hover:bg-green-600 text-white">
+            NEW
+            <button onClick={(e) => dismissNewBadge(row.id, e)} className="ml-0.5 hover:bg-white/20 rounded-full p-0" aria-label="Dismiss">
+              <XIcon className="h-2.5 w-2.5" />
+            </button>
+          </Badge>
+        )}
       </span>
     ) },
     { header: t("reservations.client"), sortable: true, sortFn: clientSortFn, cell: (row: Reservation) => row.clients ? `${row.clients.first_name} ${row.clients.last_name}` : "-" },
