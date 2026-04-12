@@ -256,6 +256,7 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
         biller_email: state.has_separate_biller ? state.biller_email || null : null,
         biller_address: state.has_separate_biller ? state.biller_address || null : null,
         billing_organisation_id: state.billing_organisation_id || null,
+        viewed_at: new Date().toISOString(),
       });
 
       // Save DOB to reservation and update client if needed
