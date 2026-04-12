@@ -1,5 +1,6 @@
+import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import {
+import { supabase } from "@/integrations/supabase/client";
   Dialog,
   DialogContent,
   DialogHeader,
