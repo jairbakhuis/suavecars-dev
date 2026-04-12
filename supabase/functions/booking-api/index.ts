@@ -1755,24 +1755,16 @@ loadLocations().then(function(){
       }
       checkPickupDetails();
     }
-    // Load vehicles and auto-select the chosen car, then skip to extras
-    currentStep = 0;
-    loadVehicles().then(function() {
-      var found = vehicles.find(function(v) { return v.id === PREFILL_CAR; });
-      if (found) {
-        selectedVehicle = found;
-        document.getElementById('btn-to-extras').disabled = false;
-        // Skip directly to extras step
-        loadExtras();
-        currentStep = 2;
-        document.querySelectorAll('.step-panel').forEach(function(p) { p.classList.add('hidden'); });
-        document.getElementById('step-2').classList.remove('hidden');
-        document.querySelectorAll('.step-dot').forEach(function(d, i) {
-          d.classList.toggle('active', i === 2);
-          d.classList.toggle('done', i < 2);
-        });
-      }
-    });
+     // Pre-select the chosen car so step 1 has it ready, but stay on step 0
+     // so the user can choose a drop-off location before proceeding
+     currentStep = 0;
+     loadVehicles().then(function() {
+       var found = vehicles.find(function(v) { return v.id === PREFILL_CAR; });
+       if (found) {
+         selectedVehicle = found;
+         document.getElementById('btn-to-extras').disabled = false;
+       }
+     });
   }
 });
 </script>
