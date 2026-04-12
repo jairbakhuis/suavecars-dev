@@ -1472,7 +1472,7 @@ async function loadLocations() {
     }
     sel.innerHTML = locations.map(l => '<option value="'+l.id+'" data-addr="'+(l.requires_customer_address||false)+'">'+esc(l.name+(l.city?' - '+l.city:''))+(l.pickup_fee>0?' (+'+CURRENCY+Number(l.pickup_fee).toFixed(2)+')':'')+'</option>').join('');
     retSel.innerHTML = '<option value="">Same as pickup</option>' + locations.map(l => '<option value="'+l.id+'">'+esc(l.name+(l.city?' - '+l.city:''))+(l.dropoff_fee>0?' (+'+CURRENCY+Number(l.dropoff_fee).toFixed(2)+')':'')+'</option>').join('');
-    if (locations.length > 1) document.getElementById('return_location_field').classList.remove('hidden');
+    document.getElementById('return_location_field').classList.remove('hidden');
     sel.addEventListener('change', checkPickupDetails);
     checkPickupDetails();
   } catch(e) { console.error('Failed to load locations', e); }
