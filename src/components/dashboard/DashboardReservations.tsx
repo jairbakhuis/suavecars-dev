@@ -18,7 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TableFilters, FilterConfig } from "@/components/ui/table-filters";
-import { Calendar as CalendarIcon, Clock, CheckCircle, ArrowUp, ArrowDown, PlayCircle, StopCircle } from "lucide-react";
+import { Calendar as CalendarIcon, Clock, CheckCircle, ArrowUp, ArrowDown, PlayCircle, StopCircle, X as XIcon } from "lucide-react";
 import { format, isToday, isFuture, parseISO, startOfDay, addDays, addMonths, isBefore } from "date-fns";
 
 interface Reservation {
@@ -53,6 +53,7 @@ export function DashboardReservations({
   isLoading,
 }: DashboardReservationsProps) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const { data: vehicles = [] } = useVehicles();
   const { user } = useAuth();
   const riskScores = useRiskScores(reservations as unknown as FullReservation[]);
