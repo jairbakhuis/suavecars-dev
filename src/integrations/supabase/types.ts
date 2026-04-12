@@ -1240,6 +1240,45 @@ export type Database = {
           },
         ]
       }
+      notifications: {
+        Row: {
+          created_at: string
+          dismissed_at: string | null
+          entity_id: string | null
+          entity_type: string | null
+          id: string
+          message: string
+          read_at: string | null
+          tenant_id: string
+          title: string
+          type: string
+        }
+        Insert: {
+          created_at?: string
+          dismissed_at?: string | null
+          entity_id?: string | null
+          entity_type?: string | null
+          id?: string
+          message: string
+          read_at?: string | null
+          tenant_id: string
+          title: string
+          type: string
+        }
+        Update: {
+          created_at?: string
+          dismissed_at?: string | null
+          entity_id?: string | null
+          entity_type?: string | null
+          id?: string
+          message?: string
+          read_at?: string | null
+          tenant_id?: string
+          title?: string
+          type?: string
+        }
+        Relationships: []
+      }
       onboarding_progress: {
         Row: {
           completed_steps: string[] | null
@@ -2045,6 +2084,7 @@ export type Database = {
           total_amount: number
           updated_at: string
           vehicle_id: string
+          viewed_at: string | null
         }
         Insert: {
           actual_return_date?: string | null
@@ -2081,6 +2121,7 @@ export type Database = {
           total_amount: number
           updated_at?: string
           vehicle_id: string
+          viewed_at?: string | null
         }
         Update: {
           actual_return_date?: string | null
@@ -2117,6 +2158,7 @@ export type Database = {
           total_amount?: number
           updated_at?: string
           vehicle_id?: string
+          viewed_at?: string | null
         }
         Relationships: [
           {
