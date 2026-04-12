@@ -1,5 +1,7 @@
 import { useState, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
 import { Reservation as FullReservation } from "@/hooks/use-reservations";
 import { useVehicles, Vehicle } from "@/hooks/use-vehicles";
