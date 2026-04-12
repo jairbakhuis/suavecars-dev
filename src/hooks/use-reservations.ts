@@ -39,7 +39,9 @@ export interface Reservation {
   modification_count: number;
   billing_organisation_id: string | null;
   tenant_id: string | null;
+  viewed_at: string | null;
   created_at: string;
+  updated_at: string;
   updated_at: string;
   vehicles?: Vehicle;
   clients?: Client;
