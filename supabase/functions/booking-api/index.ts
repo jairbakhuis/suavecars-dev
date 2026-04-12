@@ -1318,7 +1318,7 @@ input:focus,select:focus{outline:none;border-color:var(--primary)}
           📷 Upload a photo of your driver license
           <input type="file" accept="image/*" id="c_license_image" style="display:none" />
         </label>
-        <div id="license_preview" style="display:none;margin-top:8px;position:relative;display:inline-block">
+        <div id="license_preview" style="display:none;margin-top:8px;position:relative">
           <img id="license_preview_img" style="height:120px;border-radius:8px;border:1px solid var(--border);object-fit:cover" />
           <button type="button" id="license_remove_btn" style="position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:50%;background:#dc2626;color:#fff;border:none;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center">✕</button>
         </div>
