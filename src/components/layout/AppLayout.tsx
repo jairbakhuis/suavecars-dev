@@ -62,6 +62,7 @@ import {
 import { ChangelogDialog } from "@/components/changelog/ChangelogDialog";
 import { CURRENT_VERSION, hasUnseenChangelog, markChangelogSeen } from "@/lib/changelog";
 import { Info } from "lucide-react";
+import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 
 interface NavItem {
   titleKey: string;
@@ -464,6 +465,7 @@ function AppLayoutInner({ children }: AppLayoutProps) {
             </Link>
           )}
           <div className="flex-1" />
+          <NotificationCenter />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="flex items-center gap-2 px-2">
