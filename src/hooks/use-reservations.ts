@@ -42,7 +42,6 @@ export interface Reservation {
   viewed_at: string | null;
   created_at: string;
   updated_at: string;
-  updated_at: string;
   vehicles?: Vehicle;
   clients?: Client;
   pickup_location?: PickupLocation;
