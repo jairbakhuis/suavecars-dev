@@ -35,6 +35,19 @@ export function ReservationDetailsDialog({
   const { data: liveReservation } = useReservation(initialReservation?.id || "");
   const reservation = liveReservation || initialReservation;
 
+  // Mark viewed_at when dialog opens for the first time
+  useEffect(() => {
+    if (open && reservation && !reservation.viewed_at) {
+      supabase
+        .from("reservations")
+        .update({ viewed_at: new Date().toISOString() } as any)
+        .eq("id", reservation.id)
+        .then(() => {
+          queryClient.invalidateQueries({ queryKey: ["reservations"] });
+        });
+    }
+  }, [open, reservation?.id, reservation?.viewed_at, queryClient]);
+
   if (!reservation) return null;
 
   const contract = contracts.find((c) => c.reservation_id === reservation.id);
