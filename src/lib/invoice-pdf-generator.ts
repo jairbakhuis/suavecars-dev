@@ -739,25 +739,20 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     }
     y += 10;
   } else if (showInclusiveBreakdown) {
-    // Non-settlement inclusive mode — use stored tax_amount when available (already correctly
-    // computed at invoice creation, excluding non-taxable fees from the tax basis)
+    // Non-settlement inclusive mode — show gross subtotal, then total, then tax as informational
     const storedTax = invoice.tax_amount && invoice.tax_amount > 0 ? r2(invoice.tax_amount) : null;
     const fallbackInclusive = extractTaxFromInclusive(invoice.total_amount, taxRate);
     const taxDisplay = storedTax !== null ? storedTax : fallbackInclusive.tax;
-    const subtotalExTax = r2(invoice.total_amount - taxDisplay);
 
     doc.setFontSize(8.5);
+
+    // Subtotal (sum of line items at gross)
+    const grossLineItemTotal = r2(lineItems.reduce((sum, item) => sum + item.total, 0));
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...DARK_GRAY);
-    doc.text("Subtotal (excl. tax)", totalsLabelX, y, { align: "right" });
+    doc.text("Subtotal", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(subtotalExTax), col4X - 3, y, { align: "right" });
-    y += 6;
-
-    doc.setTextColor(...DARK_GRAY);
-    doc.text(`Tax (${taxRate}%)`, totalsLabelX, y, { align: "right" });
-    doc.setTextColor(...BLACK);
-    doc.text(fmt(taxDisplay), col4X - 3, y, { align: "right" });
+    doc.text(fmt(grossLineItemTotal), col4X - 3, y, { align: "right" });
     y += 6;
 
     // Discount
@@ -788,7 +783,7 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     doc.setFontSize(11);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...BLACK);
-    doc.text("TOTAL (incl. tax)", totalsLabelX, y, { align: "right" });
+    doc.text("TOTAL", totalsLabelX, y, { align: "right" });
     doc.text(fmt(invoice.total_amount), col4X - 3, y, { align: "right" });
     if (fmtDual) {
       y += 5;
@@ -797,6 +792,15 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
       doc.setTextColor(...MID_GRAY);
       doc.text(`(${fmtDual(invoice.total_amount)})`, col4X - 3, y, { align: "right" });
     }
+    y += 5;
+
+    // Tax informational line (below total)
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`Incl. ${fmt(taxDisplay)} tax (${taxRate}%)`, totalsLabelX, y, { align: "right" });
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...BLACK);
     y += 10;
   } else {
     // Exclusive mode (original logic)
