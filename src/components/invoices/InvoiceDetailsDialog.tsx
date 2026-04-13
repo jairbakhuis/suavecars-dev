@@ -1639,16 +1639,12 @@ export function InvoiceDetailsDialog({
                                 {showInclBreakdown && inclusiveInfo && grossTotal > 0 ? (
                                   <>
                                     <div className="flex justify-between font-semibold mt-1">
-                                      <span>Subtotal (excl. tax):</span>
-                                      <span>{formatCurrency(inclusiveInfo.exTax)}</span>
-                                    </div>
-                                    <div className="flex justify-between mt-1">
-                                      <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                                      <span>{formatCurrency(inclusiveInfo.tax)}</span>
-                                    </div>
-                                    <div className="flex justify-between font-semibold mt-1">
-                                      <span>Total charges (incl. tax):</span>
+                                      <span>Total charges:</span>
                                       <span>{formatCurrency(grossTotal)}</span>
+                                    </div>
+                                    <div className="flex justify-between mt-1 text-muted-foreground">
+                                      <span>Incl. Tax ({taxRate}%)</span>
+                                      <span>{formatCurrency(inclusiveInfo.tax)}</span>
                                     </div>
                                   </>
                                 ) : (
@@ -1805,8 +1801,8 @@ export function InvoiceDetailsDialog({
                           {showInclBreakdown ? (
                             <>
                               <div className="flex justify-between">
-                                <span className="text-muted-foreground">Subtotal (excl. tax)</span>
-                                <span>{formatCurrency(inclusiveTaxInfo?.exTax ?? 0)}</span>
+                                <span className="text-muted-foreground">Subtotal</span>
+                                <span>{formatCurrency(grossSubtotal)}</span>
                               </div>
                               {!hasStoredDiscountLine && (amountBreakdown?.discountAmount ?? 0) > 0 && (
                                 <div className="flex justify-between text-green-600">
@@ -1814,10 +1810,6 @@ export function InvoiceDetailsDialog({
                                   <span>-{formatCurrency(amountBreakdown?.discountAmount ?? 0)}</span>
                                 </div>
                               )}
-                              <div className="flex justify-between">
-                                <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                                <span>{formatCurrency(displayTax)}</span>
-                              </div>
                             </>
                           ) : (
                             <>
@@ -1860,9 +1852,15 @@ export function InvoiceDetailsDialog({
                           )}
                           <Separator />
                           <div className="flex justify-between font-semibold text-lg">
-                            <span>{showInclBreakdown ? "Total (incl. tax)" : "Total"}</span>
+                            <span>Total</span>
                             <span>{formatCurrency(displayTotal)}</span>
                           </div>
+                          {showInclBreakdown && displayTax > 0 && (
+                            <div className="flex justify-between text-muted-foreground text-sm">
+                              <span>Incl. Tax ({taxRate}%)</span>
+                              <span>{formatCurrency(displayTax)}</span>
+                            </div>
+                          )}
 
                           <Separator />
 
@@ -1955,42 +1953,21 @@ export function InvoiceDetailsDialog({
                         ))}
                         <Separator />
 
-                        {showInclBreakdown ? (
-                          <>
-                            <div className="flex justify-between">
-                              <span className="text-muted-foreground">Subtotal (excl. tax)</span>
-                              <span>{formatCurrency(inclusiveTaxInfo?.exTax ?? 0)}</span>
-                            </div>
-                            {grossDiscount > 0 && (
-                              <div className="flex justify-between text-green-600">
-                                <span>Discount</span>
-                                <span>-{formatCurrency(amountBreakdown?.discountAmount ?? 0)}</span>
-                              </div>
-                            )}
-                            <div className="flex justify-between">
-                              <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                              <span>{formatCurrency(displayTax)}</span>
-                            </div>
-                          </>
-                        ) : (
-                          <>
-                            <div className="flex justify-between">
-                              <span className="text-muted-foreground">Subtotal</span>
-                              <span>{formatCurrency(grossSubtotal)}</span>
-                            </div>
-                            {grossDiscount > 0 && (
-                              <div className="flex justify-between text-green-600">
-                                <span>Discount</span>
-                                <span>-{formatCurrency(grossDiscount)}</span>
-                              </div>
-                            )}
-                            {displayTax > 0 && (
-                              <div className="flex justify-between">
-                                <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                                <span>{formatCurrency(displayTax)}</span>
-                              </div>
-                            )}
-                          </>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Subtotal</span>
+                          <span>{formatCurrency(showInclBreakdown ? displayTotal : grossSubtotal)}</span>
+                        </div>
+                        {grossDiscount > 0 && !showInclBreakdown && (
+                          <div className="flex justify-between text-green-600">
+                            <span>Discount</span>
+                            <span>-{formatCurrency(grossDiscount)}</span>
+                          </div>
+                        )}
+                        {!showInclBreakdown && displayTax > 0 && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                            <span>{formatCurrency(displayTax)}</span>
+                          </div>
                         )}
 
                         {taxRate > 0 && invoice.subtotal > 0 && !showInclBreakdown && canRecordPayments && !readOnly && (
@@ -2013,9 +1990,15 @@ export function InvoiceDetailsDialog({
                         )}
                         <Separator />
                         <div className="flex justify-between font-semibold text-lg">
-                          <span>{showInclBreakdown ? "Total (incl. tax)" : "Total"}</span>
+                          <span>Total</span>
                           <span>{formatCurrency(displayTotal)}</span>
                         </div>
+                        {showInclBreakdown && displayTax > 0 && (
+                          <div className="flex justify-between text-muted-foreground text-sm">
+                            <span>Incl. Tax ({taxRate}%)</span>
+                            <span>{formatCurrency(displayTax)}</span>
+                          </div>
+                        )}
                         
                         <Separator />
                         <div className="flex justify-between text-green-600">
