@@ -713,7 +713,8 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     // Tax breakdown (informational, extracted from taxable items only)
     doc.setTextColor(...MID_GRAY);
     doc.setFont("helvetica", "italic");
-    doc.text(`Incl. ${fmt(extracted.tax)} tax (${taxRate}% on rental)`, totalsLabelX, y, { align: "right" });
+    const settleTaxDualStr = fmtDual ? ` (${fmtDual(extracted.tax)})` : "";
+    doc.text(`Incl. ${fmt(extracted.tax)}${settleTaxDualStr} tax (${taxRate}% on rental)`, totalsLabelX, y, { align: "right" });
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
     y += 6;
@@ -746,14 +747,24 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
 
     doc.setFontSize(8.5);
 
-    // Subtotal (sum of line items at gross)
-    const grossLineItemTotal = r2(lineItems.reduce((sum, item) => sum + item.total, 0));
+    // Subtotal (sum of line items at gross, excluding discount line items)
+    const grossLineItemTotal = r2(lineItems.filter(item => item.total >= 0).reduce((sum, item) => sum + item.total, 0));
+    const lineItemDiscountTotal = r2(Math.abs(lineItems.filter(item => item.total < 0).reduce((sum, item) => sum + item.total, 0)));
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...DARK_GRAY);
     doc.text("Subtotal", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
     doc.text(fmt(grossLineItemTotal), col4X - 3, y, { align: "right" });
     y += 6;
+
+    // Tiered discount (from negative line items like weekly/monthly discount)
+    if (lineItemDiscountTotal > 0) {
+      doc.setTextColor(34, 139, 34);
+      doc.text(tieredDiscountLabel || "Discount", totalsLabelX, y, { align: "right" });
+      doc.text(`-${fmt(lineItemDiscountTotal)}`, col4X - 3, y, { align: "right" });
+      doc.setTextColor(...BLACK);
+      y += 6;
+    }
 
     // Discount
     if (invoice.discount_amount && invoice.discount_amount > 0) {
@@ -798,7 +809,8 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
     doc.setFontSize(8);
     doc.setFont("helvetica", "italic");
     doc.setTextColor(...MID_GRAY);
-    doc.text(`Incl. ${fmt(taxDisplay)} tax (${taxRate}%)`, totalsLabelX, y, { align: "right" });
+    const taxDualStr = fmtDual ? ` (${fmtDual(taxDisplay)})` : "";
+    doc.text(`Incl. ${fmt(taxDisplay)}${taxDualStr} tax (${taxRate}%)`, totalsLabelX, y, { align: "right" });
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
     y += 10;
