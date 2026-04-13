@@ -1508,7 +1508,6 @@ const Invoices = () => {
                     <span>{formatCurrency(displayTax)}</span>
                   </div>
                 )}
-                </div>
               </div>
             );
           })()}
