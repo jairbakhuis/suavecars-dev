@@ -563,13 +563,13 @@ function generateInvoicePDF(data: {
     const fallbackInclusive = extractTaxServer(data.totalAmount, data.taxRate);
     const taxDisplay = data.taxAmount > 0 ? data.taxAmount : fallbackInclusive.tax;
 
-    // Subtotal (gross sum of line items)
+    // Subtotal (gross sum of line items, before discount)
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...DARK_GRAY);
     doc.text("Subtotal", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(data.totalAmount), col4X - 3, y, { align: "right" });
+    doc.text(fmt(data.grossSubtotal), col4X - 3, y, { align: "right" });
     y += 6;
 
     // Discount
@@ -606,7 +606,8 @@ function generateInvoicePDF(data: {
     doc.setFontSize(8);
     doc.setFont("helvetica", "italic");
     doc.setTextColor(...MID_GRAY);
-    doc.text(`Incl. ${fmt(taxDisplay)} tax (${data.taxRate}%)`, totalsLabelX, y, { align: "right" });
+    const taxDualStr = fmtDual ? ` (${fmtDual(taxDisplay)})` : "";
+    doc.text(`Incl. ${fmt(taxDisplay)}${taxDualStr} tax (${data.taxRate}%)`, totalsLabelX, y, { align: "right" });
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
     y += 10;
@@ -1342,13 +1343,13 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     const fallbackInclusive = extractTaxMerged(invoiceData.totalAmount, invoiceData.taxRate);
     const taxDisplay = invoiceData.taxAmount > 0 ? invoiceData.taxAmount : fallbackInclusive.tax;
 
-    // Subtotal (gross)
+    // Subtotal (gross, before discount)
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...DARK_GRAY);
     doc.text("Subtotal", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(invoiceData.totalAmount), col4X - 3, y, { align: "right" });
+    doc.text(fmt(invoiceData.grossSubtotal), col4X - 3, y, { align: "right" });
     y += 6;
 
     if (invoiceData.discountAmount > 0) {
@@ -1383,7 +1384,8 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     doc.setFontSize(8);
     doc.setFont("helvetica", "italic");
     doc.setTextColor(...MID_GRAY);
-    doc.text(`Incl. ${fmt(taxDisplay)} tax (${invoiceData.taxRate}%)`, totalsLabelX, y, { align: "right" });
+    const taxDualStrMerged = fmtDual ? ` (${fmtDual(taxDisplay)})` : "";
+    doc.text(`Incl. ${fmt(taxDisplay)}${taxDualStrMerged} tax (${invoiceData.taxRate}%)`, totalsLabelX, y, { align: "right" });
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
     y += 10;
