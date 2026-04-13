@@ -441,14 +441,13 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
             <CardContent className="text-sm space-y-2">
               {(() => {
                 const showInclBreakdown = ratesIncludeTax && taxRate > 0;
-                const getExTax = (amt: number) => showInclBreakdown ? extractTaxFromInclusive(amt, taxRate).exTax : amt;
                 const inclusiveInfo = showInclBreakdown ? extractTaxFromInclusive(grandTotal, taxRate) : null;
                 return (
                   <>
                     {lineItems.map((item, idx) => (
                       <div key={idx} className="flex justify-between">
                         <span>{item.description}</span>
-                        <span>${getExTax(item.total).toFixed(2)}</span>
+                        <span>${item.total.toFixed(2)}</span>
                       </div>
                     ))}
                     <Separator />
@@ -461,42 +460,24 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
                         <span>-${totalDiscount.toFixed(2)}</span>
                       </div>
                     )}
-                    {showInclBreakdown ? (
-                      <>
-                        <div className="flex justify-between">
-                          <span>Subtotal (excl. tax)</span>
-                          <span>${inclusiveInfo!.exTax.toFixed(2)}</span>
-                        </div>
-                        <div className="flex justify-between text-muted-foreground">
-                          <span>Tax ({taxRate}%)</span>
-                          <span>${inclusiveInfo!.tax.toFixed(2)}</span>
-                        </div>
-                        <div className="flex justify-between text-lg font-bold">
-                          <span>TOTAL (incl. tax)</span>
-                          <span>${grandTotal.toFixed(2)}</span>
-                        </div>
-                      </>
-                    ) : (taxRate > 0 || totalDiscount > 0) ? (
-                      <>
-                        <div className="flex justify-between">
-                          <span>Subtotal</span>
-                          <span>${subtotal.toFixed(2)}</span>
-                        </div>
-                        {taxRate > 0 && (
-                          <div className="flex justify-between text-muted-foreground">
-                            <span>Tax ({taxRate}%)</span>
-                            <span>${taxAmount.toFixed(2)}</span>
-                          </div>
-                        )}
-                        <div className="flex justify-between text-lg font-bold">
-                          <span>TOTAL</span>
-                          <span>${grandTotal.toFixed(2)}</span>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="flex justify-between text-lg font-bold">
-                        <span>TOTAL</span>
-                        <span>${grandTotal.toFixed(2)}</span>
+                    <div className="flex justify-between">
+                      <span>Subtotal</span>
+                      <span>${(showInclBreakdown ? grandTotal : subtotal).toFixed(2)}</span>
+                    </div>
+                    {!showInclBreakdown && taxRate > 0 && (
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Tax ({taxRate}%)</span>
+                        <span>${taxAmount.toFixed(2)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-lg font-bold">
+                      <span>TOTAL</span>
+                      <span>${grandTotal.toFixed(2)}</span>
+                    </div>
+                    {showInclBreakdown && inclusiveInfo && (
+                      <div className="flex justify-between text-muted-foreground text-sm">
+                        <span>Incl. Tax ({taxRate}%)</span>
+                        <span>${inclusiveInfo.tax.toFixed(2)}</span>
                       </div>
                     )}
                     {depositEnabled && depositAmount > 0 && (
