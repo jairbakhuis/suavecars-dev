@@ -952,16 +952,10 @@ export function ReturnPaymentStep({
                     </div>
                   )}
                   {showInclBreakdown && inclusiveInfo && grossTotal > 0 && (
-                    <>
-                      <div className="flex justify-between text-sm font-medium">
-                        <span>Subtotal (excl. tax)</span>
-                        <span>{formatCurrency(inclusiveInfo.exTax)}</span>
-                      </div>
-                      <div className="flex justify-between text-sm text-muted-foreground">
-                        <span>Tax ({showInclBreakdown}%)</span>
-                        <span>{formatCurrency(inclusiveInfo.tax)}</span>
-                      </div>
-                    </>
+                    <div className="flex justify-between text-sm text-muted-foreground">
+                      <span>Incl. Tax ({showInclBreakdown}%)</span>
+                      <span>{formatCurrency(inclusiveInfo.tax)}</span>
+                    </div>
                   )}
                 </>
               );
