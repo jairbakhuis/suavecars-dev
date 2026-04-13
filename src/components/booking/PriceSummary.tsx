@@ -125,24 +125,26 @@ export function PriceSummary({
         </div>
       )}
 
-      {showInclusiveBreakdown && inclusiveTaxInfo ? (
+      {showInclusiveBreakdown ? (
         <>
           <Separator />
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">{t("booking.priceSummary.subtotal", "Subtotal")} (excl. tax)</span>
-              <span>{format(inclusiveTaxInfo.exTax)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">{t("booking.priceSummary.tax", "Tax")} ({taxRate}%)</span>
-              <span>{format(inclusiveTaxInfo.tax)}</span>
+              <span className="text-muted-foreground">{t("booking.priceSummary.subtotal", "Subtotal")}</span>
+              <span>{format(total)}</span>
             </div>
           </div>
           <Separator />
           <div className="flex justify-between font-semibold text-lg">
-            <span>{t("booking.priceSummary.total")} (incl. tax)</span>
+            <span>{t("booking.priceSummary.total")}</span>
             <span>{format(total)}</span>
           </div>
+          {inclusiveTaxInfo && (
+            <div className="flex justify-between text-sm text-muted-foreground">
+              <span>{t("booking.priceSummary.tax", "Tax")} ({taxRate}%)</span>
+              <span>{format(inclusiveTaxInfo.tax)}</span>
+            </div>
+          )}
         </>
       ) : (
         <>

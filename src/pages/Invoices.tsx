@@ -1471,12 +1471,8 @@ const Invoices = () => {
                 {showInclBreakdown ? (
                   <>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Subtotal (excl. tax)</span>
-                      <span>{formatCurrency(inclusiveTaxInfo?.exTax ?? 0)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                      <span>{formatCurrency(displayTax)}</span>
+                      <span className="text-muted-foreground">Subtotal</span>
+                      <span>{formatCurrency(grossTotal)}</span>
                     </div>
                   </>
                 ) : (
@@ -1501,10 +1497,17 @@ const Invoices = () => {
                 )}
                 <Separator className="my-1" />
                 <div className="flex items-center justify-between">
-                  <span className="font-medium">{showInclBreakdown ? "Total (incl. tax)" : "Total Amount"}</span>
+                  <span className="font-medium">Total Amount</span>
                   <span className="text-xl font-bold">
                     {formatCurrency(calculateTotal())}
                   </span>
+                </div>
+                {showInclBreakdown && displayTax > 0 && (
+                  <div className="flex justify-between text-muted-foreground text-sm">
+                    <span>Incl. Tax ({taxRate}%)</span>
+                    <span>{formatCurrency(displayTax)}</span>
+                  </div>
+                )}
                 </div>
               </div>
             );

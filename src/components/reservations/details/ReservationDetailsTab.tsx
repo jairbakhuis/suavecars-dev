@@ -1697,18 +1697,11 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
                 <Separator className="my-2" />
 
-                {/* Tax-inclusive: show subtotal excl tax extracted from final total */}
-                {showInclBreakdown ? (
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Subtotal (excl. tax)</span>
-                    <span>${(inclusiveTaxInfo?.exTax ?? 0).toFixed(2)}</span>
-                  </div>
-                ) : (
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Subtotal</span>
-                    <span>${subtotalBeforeDiscount.toFixed(2)}</span>
-                  </div>
-                )}
+                {/* Subtotal */}
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Subtotal</span>
+                  <span>${(showInclBreakdown ? grandTotal : subtotalBeforeDiscount).toFixed(2)}</span>
+                </div>
 
                 {/* Discount */}
                 {currentDiscountAmount > 0 && (
@@ -1740,11 +1733,11 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                   </>
                 )}
 
-                {/* Tax — extracted from final total for inclusive mode */}
-                {(showInclBreakdown || taxAmount > 0) && (
+                {/* Tax — shown as exclusive additive line when not inclusive */}
+                {!showInclBreakdown && taxAmount > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                    <span>${(showInclBreakdown ? (inclusiveTaxInfo?.tax ?? taxAmount) : taxAmount).toFixed(2)}</span>
+                    <span>${taxAmount.toFixed(2)}</span>
                   </div>
                 )}
 
@@ -1752,9 +1745,17 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
                 {/* Grand Total */}
                 <div className="flex justify-between text-lg font-bold">
-                  <span>{showInclBreakdown ? "Total Amount (incl. tax)" : "Total Amount"}</span>
+                  <span>Total Amount</span>
                   <span className="text-primary">${grandTotal.toFixed(2)}</span>
                 </div>
+
+                {/* Tax informational line for inclusive mode */}
+                {showInclBreakdown && (inclusiveTaxInfo?.tax ?? taxAmount) > 0 && (
+                  <div className="flex justify-between text-sm text-muted-foreground">
+                    <span>Incl. Tax ({taxRate}%)</span>
+                    <span>${(inclusiveTaxInfo?.tax ?? taxAmount).toFixed(2)}</span>
+                  </div>
+                )}
               </div>
             );
           })()}
