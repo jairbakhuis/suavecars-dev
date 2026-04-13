@@ -1308,16 +1308,14 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
       doc.setFillColor(...ROW_ALT_BG);
       doc.rect(margin, y - 3.5, contentWidth, 6, "F");
     }
-    const displayUnitPrice = getExTaxMergedAmount(unitPrice);
-    const displayTotal = getExTaxMergedAmount(total);
-
+    // Always show gross (tax-inclusive) amounts — no per-line extraction
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
     doc.text(desc, col1X + 3, y);
     doc.text(String(qty), col2X, y, { align: "center" });
-    doc.text(fmt(displayUnitPrice), col3X, y, { align: "center" });
-    doc.text(fmt(displayTotal), col4X - 3, y, { align: "right" });
+    doc.text(fmt(unitPrice), col3X, y, { align: "center" });
+    doc.text(fmt(total), col4X - 3, y, { align: "right" });
     y += 6;
     rowIndex++;
   };
@@ -1342,22 +1340,15 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
 
   if (showInclusiveBreakdownMerged) {
     const fallbackInclusive = extractTaxMerged(invoiceData.totalAmount, invoiceData.taxRate);
-    const grossSubtotalExTax = invoiceData.grossSubtotal > 0 ? extractTaxMerged(invoiceData.grossSubtotal, invoiceData.taxRate).exTax : fallbackInclusive.exTax;
-    const subtotalExTax = invoiceData.subtotal > 0 ? invoiceData.subtotal : fallbackInclusive.exTax;
     const taxDisplay = invoiceData.taxAmount > 0 ? invoiceData.taxAmount : fallbackInclusive.tax;
 
+    // Subtotal (gross)
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...DARK_GRAY);
-    doc.text("Subtotal (excl. tax)", totalsLabelX, y, { align: "right" });
+    doc.text("Subtotal", totalsLabelX, y, { align: "right" });
     doc.setTextColor(...BLACK);
-    doc.text(fmt(invoiceData.discountAmount > 0 ? grossSubtotalExTax : subtotalExTax), col4X - 3, y, { align: "right" });
-    y += 6;
-
-    doc.setTextColor(...DARK_GRAY);
-    doc.text(`Tax (${invoiceData.taxRate}%)`, totalsLabelX, y, { align: "right" });
-    doc.setTextColor(...BLACK);
-    doc.text(fmt(taxDisplay), col4X - 3, y, { align: "right" });
+    doc.text(fmt(invoiceData.totalAmount), col4X - 3, y, { align: "right" });
     y += 6;
 
     if (invoiceData.discountAmount > 0) {
@@ -1377,7 +1368,7 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     doc.setFontSize(11);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...BLACK);
-    doc.text("TOTAL (incl. tax)", totalsLabelX, y, { align: "right" });
+    doc.text("TOTAL", totalsLabelX, y, { align: "right" });
     doc.text(fmt(invoiceData.totalAmount), col4X - 3, y, { align: "right" });
     if (fmtDual) {
       y += 5;
@@ -1386,6 +1377,15 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
       doc.setTextColor(...MID_GRAY);
       doc.text(`(${fmtDual(invoiceData.totalAmount)})`, col4X - 3, y, { align: "right" });
     }
+    y += 5;
+
+    // Tax informational line
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(...MID_GRAY);
+    doc.text(`Incl. ${fmt(taxDisplay)} tax (${invoiceData.taxRate}%)`, totalsLabelX, y, { align: "right" });
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...BLACK);
     y += 10;
   } else {
     doc.setFontSize(8.5);
