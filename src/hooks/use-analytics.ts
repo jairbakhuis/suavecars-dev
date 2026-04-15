@@ -1333,7 +1333,7 @@ export function useTaxAnalytics(dateRange: DateRange, granularity: "daily" | "we
           .select("id, tax_amount, total_amount, invoice_type, payment_status, created_at")
           .eq("tenant_id", tenantId!)
           .neq("invoice_type", "rental")
-          .neq("payment_status", "cancelled")
+          .in("payment_status", ["pending", "paid", "partial", "overdue"])
           .gte("created_at", fromISO)
           .lte("created_at", toISO),
       ]);
