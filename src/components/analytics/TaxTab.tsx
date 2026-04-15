@@ -45,6 +45,7 @@ export function TaxTab() {
 
   return (
     <div className="space-y-6 animate-fade-in">
+      <p className="text-xs text-muted-foreground -mt-2">Tax is allocated based on the rental service period (accrual basis), not the invoice date.</p>
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
