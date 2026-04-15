@@ -1284,7 +1284,7 @@ function getGranularityHelpers(granularity: string, dateRange: DateRange) {
   return { intervals, formatStr, matchFn };
 }
 
-// ─── Tax Analytics ───────────────────────────────────────────────────────────
+// ─── Tax Analytics (Accrual-Based) ──────────────────────────────────────────
 
 export interface TaxAnalyticsData {
   totalTaxCollected: number;
@@ -1293,7 +1293,16 @@ export interface TaxAnalyticsData {
   effectiveTaxRate: number;
   taxByType: { type: string; tax: number }[];
   taxTimeSeries: { date: string; collected: number; pending: number }[];
-  dataTable: { date: string; paidInvoices: number; revenue: number; taxCollected: number; taxPending: number }[];
+  dataTable: { date: string; reservations: number; revenue: number; taxCollected: number; taxPending: number }[];
+}
+
+interface DailyAllocation {
+  date: Date;
+  revenue: number;
+  tax: number;
+  isPaid: boolean;
+  invoiceType: string;
+  reservationId: string | null;
 }
 
 export function useTaxAnalytics(dateRange: DateRange, granularity: "daily" | "weekly" | "monthly" = "daily") {
@@ -1303,56 +1312,158 @@ export function useTaxAnalytics(dateRange: DateRange, granularity: "daily" | "we
     queryFn: async (): Promise<TaxAnalyticsData> => {
       const fromISO = dateRange.from.toISOString();
       const toISO = dateRange.to.toISOString();
+      const rangeStart = dateRange.from;
+      const rangeEnd = dateRange.to;
 
-      const { data: invoices } = await supabase
-        .from("invoices")
-        .select("id, tax_amount, total_amount, invoice_type, payment_status, paid_at, created_at")
-        .eq("tenant_id", tenantId!)
-        .gte("created_at", fromISO)
-        .lte("created_at", toISO);
+      // Fetch tax settings, reservations overlapping range, and all invoices for those reservations
+      const [settingsResult, resResult, nonRentalInvResult] = await Promise.all([
+        supabase.from("business_settings")
+          .select("key, value")
+          .eq("tenant_id", tenantId!)
+          .in("key", ["tax_rate", "rates_include_tax"]),
+        // Reservations overlapping the date range (service period overlap)
+        supabase.from("reservations")
+          .select("id, start_date, end_date, actual_return_date, total_amount, status, vehicle_id")
+          .eq("tenant_id", tenantId!)
+          .neq("status", "cancelled")
+          .lte("start_date", toISO)
+          .gte("end_date", fromISO),
+        // Non-rental invoices in the date range (point-in-time allocation)
+        supabase.from("invoices")
+          .select("id, tax_amount, total_amount, invoice_type, payment_status, created_at")
+          .eq("tenant_id", tenantId!)
+          .neq("invoice_type", "rental")
+          .in("payment_status", ["pending", "paid", "partial", "overdue"])
+          .gte("created_at", fromISO)
+          .lte("created_at", toISO),
+      ]);
 
-      const rows = (invoices || []) as any[];
+      const settings = (settingsResult.data || []) as { key: string; value: string }[];
+      const taxRateSetting = settings.find((s) => s.key === "tax_rate");
+      const taxInclusiveSetting = settings.find((s) => s.key === "rates_include_tax");
+      const taxRate = parseFloat(taxRateSetting?.value || "0") / 100; // e.g. 9% -> 0.09
+      const isInclusive = taxInclusiveSetting?.value === "true";
 
-      const paid = rows.filter((i) => i.payment_status === "paid");
-      const pending = rows.filter((i) => i.payment_status !== "paid" && i.payment_status !== "cancelled");
+      const reservations = (resResult.data || []) as any[];
 
-      const totalTaxCollected = paid.reduce((s: number, i: any) => s + (i.tax_amount || 0), 0);
-      const totalTaxPending = pending.reduce((s: number, i: any) => s + (i.tax_amount || 0), 0);
-      const totalRevenue = paid.reduce((s: number, i: any) => s + (i.total_amount || 0), 0);
+      // Fetch rental invoices for these reservations
+      const resIds = reservations.map((r: any) => r.id);
+      let rentalInvoiceMap = new Map<string, { total_amount: number; payment_status: string }>();
+
+      if (resIds.length > 0) {
+        // Batch fetch in chunks of 100 to avoid query limits
+        for (let i = 0; i < resIds.length; i += 100) {
+          const chunk = resIds.slice(i, i + 100);
+          const { data: rentalInvs } = await supabase.from("invoices")
+            .select("id, reservation_id, total_amount, payment_status, invoice_type")
+            .eq("tenant_id", tenantId!)
+            .eq("invoice_type", "rental")
+            .in("reservation_id", chunk);
+          (rentalInvs || []).forEach((inv: any) => {
+            // Use the first rental invoice per reservation
+            if (!rentalInvoiceMap.has(inv.reservation_id)) {
+              rentalInvoiceMap.set(inv.reservation_id, {
+                total_amount: inv.total_amount,
+                payment_status: inv.payment_status,
+              });
+            }
+          });
+        }
+      }
+
+      // Build daily allocations
+      const allocations: DailyAllocation[] = [];
+
+      // 1. Rental invoices: prorate across service days
+      for (const res of reservations) {
+        const invoice = rentalInvoiceMap.get(res.id);
+        if (!invoice) continue; // no rental invoice for this reservation
+
+        const serviceStart = new Date(res.start_date);
+        const serviceEnd = res.actual_return_date ? new Date(res.actual_return_date) : new Date(res.end_date);
+        const totalDays = Math.max(1, Math.ceil((serviceEnd.getTime() - serviceStart.getTime()) / (1000 * 60 * 60 * 24)));
+
+        const dailyRevenue = invoice.total_amount / totalDays;
+        let dailyTax: number;
+        if (isInclusive) {
+          dailyTax = dailyRevenue / (1 + taxRate) * taxRate;
+        } else {
+          dailyTax = dailyRevenue * taxRate;
+        }
+
+        const isPaid = invoice.payment_status === "paid";
+
+        // Iterate each day of the service period, but only include days within the report range
+        const loopStart = new Date(Math.max(serviceStart.getTime(), rangeStart.getTime()));
+        const loopEnd = new Date(Math.min(serviceEnd.getTime(), rangeEnd.getTime()));
+
+        for (let d = new Date(loopStart); d <= loopEnd; d.setDate(d.getDate() + 1)) {
+          allocations.push({
+            date: new Date(d),
+            revenue: dailyRevenue,
+            tax: dailyTax,
+            isPaid,
+            invoiceType: "rental",
+            reservationId: res.id,
+          });
+        }
+      }
+
+      // 2. Non-rental invoices: allocate to created_at date
+      const nonRentalInvoices = (nonRentalInvResult.data || []) as any[];
+      for (const inv of nonRentalInvoices) {
+        const invDate = new Date(inv.created_at);
+        const invTax = inv.tax_amount || 0;
+        const isPaid = inv.payment_status === "paid";
+        allocations.push({
+          date: invDate,
+          revenue: inv.total_amount || 0,
+          tax: invTax > 0 ? invTax : (isInclusive ? (inv.total_amount || 0) / (1 + taxRate) * taxRate : (inv.total_amount || 0) * taxRate),
+          isPaid,
+          invoiceType: inv.invoice_type || "other",
+          reservationId: null,
+        });
+      }
+
+      // Aggregate KPIs
+      const totalTaxCollected = allocations.filter((a) => a.isPaid).reduce((s, a) => s + a.tax, 0);
+      const totalTaxPending = allocations.filter((a) => !a.isPaid).reduce((s, a) => s + a.tax, 0);
+      const totalRevenue = allocations.filter((a) => a.isPaid).reduce((s, a) => s + a.revenue, 0);
       const effectiveTaxRate = totalRevenue > 0 ? (totalTaxCollected / totalRevenue) * 100 : 0;
 
       // Tax by invoice type
       const typeMap = new Map<string, number>();
-      paid.forEach((i: any) => {
-        const t = i.invoice_type || "rental";
-        typeMap.set(t, (typeMap.get(t) || 0) + (i.tax_amount || 0));
+      allocations.filter((a) => a.isPaid).forEach((a) => {
+        const t = a.invoiceType;
+        typeMap.set(t, (typeMap.get(t) || 0) + a.tax);
       });
       const taxByType = Array.from(typeMap.entries())
         .map(([type, tax]) => ({ type: type.charAt(0).toUpperCase() + type.slice(1), tax }))
         .sort((a, b) => b.tax - a.tax);
 
-      // Time series
+      // Time series & data table
       const { intervals, formatStr, matchFn } = getGranularityHelpers(granularity, dateRange);
 
       const taxTimeSeries = intervals.map((interval) => {
         const label = format(interval, formatStr);
-        const pCol = paid.filter((i: any) => i.paid_at && matchFn(new Date(i.paid_at), interval))
-          .reduce((s: number, i: any) => s + (i.tax_amount || 0), 0);
-        const pPen = pending.filter((i: any) => matchFn(new Date(i.created_at), interval))
-          .reduce((s: number, i: any) => s + (i.tax_amount || 0), 0);
-        return { date: label, collected: pCol, pending: pPen };
+        const periodAllocations = allocations.filter((a) => matchFn(a.date, interval));
+        const collected = periodAllocations.filter((a) => a.isPaid).reduce((s, a) => s + a.tax, 0);
+        const pending = periodAllocations.filter((a) => !a.isPaid).reduce((s, a) => s + a.tax, 0);
+        return { date: label, collected, pending };
       });
 
       const dataTable = intervals.map((interval) => {
         const label = format(interval, formatStr);
-        const pPaid = paid.filter((i: any) => i.paid_at && matchFn(new Date(i.paid_at), interval));
-        const pPen = pending.filter((i: any) => matchFn(new Date(i.created_at), interval));
+        const periodAllocations = allocations.filter((a) => matchFn(a.date, interval));
+        const paidAllocations = periodAllocations.filter((a) => a.isPaid);
+        // Count unique reservations in this period
+        const uniqueResIds = new Set(periodAllocations.map((a) => a.reservationId).filter(Boolean));
         return {
           date: label,
-          paidInvoices: pPaid.length,
-          revenue: pPaid.reduce((s: number, i: any) => s + (i.total_amount || 0), 0),
-          taxCollected: pPaid.reduce((s: number, i: any) => s + (i.tax_amount || 0), 0),
-          taxPending: pPen.reduce((s: number, i: any) => s + (i.tax_amount || 0), 0),
+          reservations: uniqueResIds.size,
+          revenue: paidAllocations.reduce((s, a) => s + a.revenue, 0),
+          taxCollected: paidAllocations.reduce((s, a) => s + a.tax, 0),
+          taxPending: periodAllocations.filter((a) => !a.isPaid).reduce((s, a) => s + a.tax, 0),
         };
       });
 

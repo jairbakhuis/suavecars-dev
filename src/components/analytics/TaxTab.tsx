@@ -27,9 +27,9 @@ export function TaxTab() {
   useEffect(() => {
     if (!data) { setExportFn(null); return; }
     setExportFn(() => {
-      const headers = ["Date", "Paid Invoices", "Revenue", "Tax Collected", "Tax Pending"];
+      const headers = ["Date", "Reservations", "Revenue", "Tax Collected", "Tax Pending"];
       const rows = data.dataTable.map((r) => [
-        r.date, String(r.paidInvoices), String(r.revenue),
+        r.date, String(r.reservations), String(r.revenue),
         String(r.taxCollected), String(r.taxPending),
       ]);
       downloadCsv(generateCsvString(headers, rows), `tax-overview-${format(dateRange.from, "yyyy-MM-dd")}.csv`);
@@ -45,6 +45,7 @@ export function TaxTab() {
 
   return (
     <div className="space-y-6 animate-fade-in">
+      <p className="text-xs text-muted-foreground -mt-2">Tax is allocated based on the rental service period (accrual basis), not the invoice date.</p>
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
@@ -144,7 +145,7 @@ export function TaxTab() {
             <table className="w-full text-sm">
               <thead><tr className="border-b text-muted-foreground">
                 <th className="text-left py-2 font-medium">Date</th>
-                <th className="text-right py-2 font-medium">Paid Invoices</th>
+                <th className="text-right py-2 font-medium">Reservations</th>
                 <th className="text-right py-2 font-medium">Revenue</th>
                 <th className="text-right py-2 font-medium">Tax Collected</th>
                 <th className="text-right py-2 font-medium">Tax Pending</th>
@@ -153,7 +154,7 @@ export function TaxTab() {
                 {pagedData.map((row) => (
                   <tr key={row.date} className="border-b last:border-0 hover:bg-muted/50 transition-colors">
                     <td className="py-2 font-medium">{row.date}</td>
-                    <td className="py-2 text-right">{row.paidInvoices}</td>
+                    <td className="py-2 text-right">{row.reservations}</td>
                     <td className="py-2 text-right">{fmtCurrency(row.revenue)}</td>
                     <td className="py-2 text-right">{fmtCurrency(row.taxCollected)}</td>
                     <td className="py-2 text-right">{fmtCurrency(row.taxPending)}</td>
