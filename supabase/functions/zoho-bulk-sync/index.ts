@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
       .from("invoices")
       .select("id, invoice_number, zoho_sync_status, invoice_date")
       .eq("tenant_id", tenantId)
-      .in("zoho_sync_status", ["pending", "failed"])
+      .in("zoho_sync_status", ["pending", "failed", "not_connected"])
       .not("invoice_date", "is", null)  // Only sync invoices with an assigned date
       .order("created_at", { ascending: true })
       .limit(100); // cap to avoid timeout
