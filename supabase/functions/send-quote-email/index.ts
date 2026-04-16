@@ -252,6 +252,27 @@ serve(async (req) => {
     if (quote.clients?.phone) { doc.text(quote.clients.phone, margin, y); y += 5; }
     y += 5;
 
+    // Resolve location names from UUIDs
+    let pickupLocationName = quote.pickup_location || "";
+    let dropoffLocationName = quote.dropoff_location || "";
+    
+    if (quote.pickup_location) {
+      const { data: pickupLoc } = await supabase
+        .from("pickup_locations")
+        .select("name")
+        .eq("id", quote.pickup_location)
+        .maybeSingle();
+      pickupLocationName = pickupLoc?.name || quote.pickup_location;
+    }
+    if (quote.dropoff_location) {
+      const { data: dropoffLoc } = await supabase
+        .from("pickup_locations")
+        .select("name")
+        .eq("id", quote.dropoff_location)
+        .maybeSingle();
+      dropoffLocationName = dropoffLoc?.name || quote.dropoff_location;
+    }
+
     doc.setFontSize(11);
     doc.setTextColor(100, 100, 100);
     doc.text("RENTAL DETAILS", margin, y);
@@ -259,9 +280,9 @@ serve(async (req) => {
     doc.setTextColor(0, 0, 0);
     doc.setFontSize(10);
 
-    if (quote.pickup_location) { doc.text(`Pickup: ${quote.pickup_location}`, margin, y); y += 5; }
+    if (pickupLocationName) { doc.text(`Pickup: ${pickupLocationName}`, margin, y); y += 5; }
     doc.text(`Start: ${formatDate(quote.rental_start_date)}`, margin, y); y += 5;
-    if (quote.dropoff_location) { doc.text(`Dropoff: ${quote.dropoff_location}`, margin, y); y += 5; }
+    if (dropoffLocationName) { doc.text(`Dropoff: ${dropoffLocationName}`, margin, y); y += 5; }
     doc.text(`End: ${formatDate(quote.rental_end_date)}`, margin, y); y += 5;
     if (quote.rental_days) { doc.text(`Duration: ${quote.rental_days} day${quote.rental_days > 1 ? "s" : ""}`, margin, y); y += 5; }
     y += 5;
