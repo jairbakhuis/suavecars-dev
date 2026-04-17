@@ -45,6 +45,8 @@ import {
   InvoiceType,
   Invoice,
   getInvoiceBalance,
+  getInvoiceOverpayment,
+  isInvoiceOverpaid,
 } from "@/hooks/use-invoices";
 import { useReservations, Reservation } from "@/hooks/use-reservations";
 import { ReservationDetailsDialog } from "@/components/reservations/ReservationDetailsDialog";
@@ -212,12 +214,22 @@ const Invoices = () => {
       filtered = filtered.filter((i) => i.invoice_type === "settlement");
     } else if (activeTab === "sales") {
       filtered = filtered.filter((i) => i.invoice_type === "sale");
+    } else if (activeTab === "integrity") {
+      // Data integrity tab: show only invoices with anomalies
+      // - overpaid (amount_paid > total_amount)
+      // - status mismatch (marked paid but underpaid by more than €0.01)
+      filtered = filtered.filter((i) => {
+        if (isInvoiceOverpaid(i)) return true;
+        const totalPaid = (i.amount_paid || 0) + (i.deposit_applied || 0);
+        if (i.payment_status === "paid" && totalPaid + 0.01 < i.total_amount) return true;
+        return false;
+      });
     } else {
       // Always exclude settlements and sales from main tabs
       filtered = filtered.filter((i) => i.invoice_type !== "settlement" && i.invoice_type !== "sale");
       if (activeTab !== "all") filtered = filtered.filter((i) => i.invoice_type === activeTab);
     }
-    if (hidePaid) filtered = filtered.filter((i) => i.payment_status !== "paid");
+    if (hidePaid && activeTab !== "integrity") filtered = filtered.filter((i) => i.payment_status !== "paid");
     if (exportStatusFilter !== "all") {
       filtered = filtered.filter((i) => getExportStatus(i) === exportStatusFilter);
     }
@@ -757,6 +769,16 @@ const Invoices = () => {
   const totalTax = nonSettlementInvoices.reduce((sum, i) => sum + (i.tax_amount || 0), 0);
   const totalDiscount = nonSettlementInvoices.reduce((sum, i) => sum + (i.discount_amount || 0), 0);
 
+  // Data integrity: count invoices that need human review (overpaid OR marked-paid-but-underpaid)
+  const integrityIssueCount = useMemo(() => {
+    return invoices.filter((i) => {
+      if (isInvoiceOverpaid(i)) return true;
+      const totalPaid = (i.amount_paid || 0) + (i.deposit_applied || 0);
+      if (i.payment_status === "paid" && totalPaid + 0.01 < i.total_amount) return true;
+      return false;
+    }).length;
+  }, [invoices]);
+
 
   const handleViewInvoice = (invoice: Invoice) => {
     setSelectedInvoiceId(invoice.id);
@@ -877,10 +899,29 @@ const Invoices = () => {
       accessorKey: "amount_paid" as const,
       cell: (row: Invoice) => {
         const paid = getRealPaid(row);
+        const overpayment = getInvoiceOverpayment(row);
         return (
           <div>
             <span className="text-emerald-600">{formatCurrency(paid)}</span>
             {showDual && <div className="text-xs text-muted-foreground/70">{formatDual(paid)}</div>}
+            {overpayment > 0 && (
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Badge variant="outline" className="mt-1 border-amber-500 bg-amber-50 text-amber-700 hover:bg-amber-100 cursor-help">
+                      <AlertTriangle className="h-3 w-3 mr-1" />
+                      Overpaid {formatCurrency(overpayment)}
+                    </Badge>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p className="max-w-xs text-xs">
+                      Amount paid exceeds invoice total by {formatCurrency(overpayment)}.
+                      Review payment records — this may need a refund or credit note.
+                    </p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            )}
           </div>
         );
       },
@@ -1818,6 +1859,15 @@ const Invoices = () => {
                 Sales
               </TabsTrigger>
               <TabsTrigger value="settlements">Settlements</TabsTrigger>
+              <TabsTrigger value="integrity" className="data-[state=active]:bg-amber-100 data-[state=active]:text-amber-900">
+                <AlertTriangle className="mr-1 h-3.5 w-3.5" />
+                Data Integrity
+                {integrityIssueCount > 0 && (
+                  <Badge variant="outline" className="ml-2 h-5 px-1.5 border-amber-500 bg-amber-50 text-amber-700 text-xs">
+                    {integrityIssueCount}
+                  </Badge>
+                )}
+              </TabsTrigger>
             </TabsList>
           </Tabs>
           <div className="flex items-center gap-4 flex-wrap">

@@ -102,6 +102,20 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Block sync if invoice is overpaid (data anomaly that needs human review)
+    // Without this guard, Zoho will reject the payment or apply a wrong amount.
+    const invoiceTotal = Number(invoice.total_amount || 0);
+    const invoiceAmountPaid = Number(invoice.amount_paid || 0);
+    if (!paymentRecord && invoiceAmountPaid > invoiceTotal + 0.01) {
+      const overpaidBy = (invoiceAmountPaid - invoiceTotal).toFixed(2);
+      const errorMsg = `Overpayment detected: amount paid (${invoiceAmountPaid.toFixed(2)}) exceeds invoice total (${invoiceTotal.toFixed(2)}) by ${overpaidBy}. Please review and adjust before syncing to Zoho.`;
+      await updateSyncStatus(adminClient, invoiceId, "failed", errorMsg, paymentRecordId);
+      return new Response(
+        JSON.stringify({ error: errorMsg, overpayment: true }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // Determine conversion factor to Zoho export currency
     const { data: tenantRow } = await adminClient
       .from("tenants")

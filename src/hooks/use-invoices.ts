@@ -46,6 +46,22 @@ export function getInvoiceBalance(invoice: Invoice): number {
   return Math.max(0, invoice.total_amount - (invoice.amount_paid || 0));
 }
 
+/**
+ * Returns the overpaid amount for an invoice (positive number) or 0 if not overpaid.
+ * An invoice is overpaid when the recorded amount_paid exceeds the invoice total.
+ */
+export function getInvoiceOverpayment(invoice: Pick<Invoice, "amount_paid" | "total_amount">): number {
+  const paid = Number(invoice.amount_paid || 0);
+  const total = Number(invoice.total_amount || 0);
+  // Use a small tolerance to ignore rounding noise
+  const diff = paid - total;
+  return diff > 0.01 ? diff : 0;
+}
+
+export function isInvoiceOverpaid(invoice: Pick<Invoice, "amount_paid" | "total_amount">): boolean {
+  return getInvoiceOverpayment(invoice) > 0;
+}
+
 export function useInvoices() {
   const { tenantId } = useTenant();
   return useQuery({
