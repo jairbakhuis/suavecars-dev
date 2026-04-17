@@ -12,6 +12,7 @@ import { ExtrasTab } from "@/components/analytics/ExtrasTab";
 import { CouponsTab } from "@/components/analytics/CouponsTab";
 import { TaxTab } from "@/components/analytics/TaxTab";
 import { MileageTab } from "@/components/analytics/MileageTab";
+import { GeographyTab } from "@/components/analytics/GeographyTab";
 import { AnalyticsPaywall } from "@/components/analytics/AnalyticsPaywall";
 import { useTenant } from "@/contexts/TenantContext";
 
@@ -37,6 +38,7 @@ export default function Analytics() {
                 <TabsTrigger value="extras">Extras & Add-ons</TabsTrigger>
                 <TabsTrigger value="coupons">Coupons</TabsTrigger>
                 <TabsTrigger value="mileage">Mileage</TabsTrigger>
+                <TabsTrigger value="geography">Geography</TabsTrigger>
                 <TabsTrigger value="tax">Tax</TabsTrigger>
               </TabsList>
 
@@ -49,6 +51,7 @@ export default function Analytics() {
                 <TabsContent value="extras"><ExtrasTab /></TabsContent>
                 <TabsContent value="coupons"><CouponsTab /></TabsContent>
                 <TabsContent value="mileage"><MileageTab /></TabsContent>
+                <TabsContent value="geography"><GeographyTab /></TabsContent>
                 <TabsContent value="tax"><TaxTab /></TabsContent>
               </div>
             </Tabs>
