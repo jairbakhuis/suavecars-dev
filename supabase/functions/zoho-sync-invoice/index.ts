@@ -330,6 +330,20 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Skip voided invoices that have been consolidated into a Final Settlement.
+    // These have no line items and a notes marker; Zoho rejects them as zero-total.
+    const isVoidConsolidated =
+      typeof invoice.notes === "string" &&
+      /voided\s*[—-]\s*consolidated/i.test(invoice.notes) &&
+      invoiceItems.length === 0;
+    if (isVoidConsolidated) {
+      await updateInvoiceSyncStatus(adminClient, invoiceId, "synced", "Skipped: invoice was voided and consolidated into a Final Settlement");
+      return new Response(
+        JSON.stringify({ success: true, skipped: true, reason: "voided_consolidated" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // For sale invoices, fetch vehicle details for line item description
     let saleVehicleDesc = "";
     if (invoice.invoice_type === "sale" && invoice.vehicle_id) {
