@@ -546,17 +546,32 @@ Deno.serve(async (req) => {
     });
 
     // Send as tax-exclusive rates with tax calculated on top
+    // Normalize to YYYY-MM-DD (Postgres date columns may serialize with time component)
+    const toDateOnly = (d: string | null | undefined): string | null => {
+      if (!d) return null;
+      const s = String(d);
+      return s.length >= 10 ? s.substring(0, 10) : s;
+    };
+    const invoiceDate = toDateOnly(invoice.invoice_date) || toDateOnly(invoice.created_at) || new Date().toISOString().split("T")[0];
+    // Zoho requires due_date > invoice_date. If invalid, bump to invoice_date + 1 day.
+    let dueDate: string | undefined = toDateOnly(invoice.due_date) || undefined;
+    if (!dueDate || dueDate <= invoiceDate) {
+      const d = new Date(invoiceDate + "T00:00:00Z");
+      d.setUTCDate(d.getUTCDate() + 1);
+      dueDate = d.toISOString().split("T")[0];
+    }
     const invoicePayload: Record<string, unknown> = {
       customer_id: zohoContactId,
       invoice_number: invoice.invoice_number,
       currency_code: zohoExportCurrency,
-      date: invoice.invoice_date || invoice.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
-      due_date: invoice.due_date || undefined,
+      date: invoiceDate,
+      due_date: dueDate,
       line_items: lineItems,
       notes: invoice.notes || undefined,
       reference_number: invoice.invoice_number,
       is_inclusive_tax: false,
     };
+    console.log(`[zoho-sync] invoice=${invoice.invoice_number} date=${invoiceDate} due=${dueDate} raw_due=${invoice.due_date} raw_inv=${invoice.invoice_date}`);
 
 
     let zohoInvoiceId = invoice.zoho_invoice_id;
