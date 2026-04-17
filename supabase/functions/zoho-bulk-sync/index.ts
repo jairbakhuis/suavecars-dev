@@ -45,12 +45,13 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Find unsynced invoices
+    // Find unsynced invoices (excluding settlements — they're internal closing records)
     const { data: invoices, error: fetchErr } = await adminClient
       .from("invoices")
       .select("id, invoice_number, zoho_sync_status, invoice_date")
       .eq("tenant_id", tenantId)
       .in("zoho_sync_status", ["pending", "failed", "not_connected"])
+      .neq("invoice_type", "settlement")  // Settlements are not synced to Zoho
       .not("invoice_date", "is", null)  // Only sync invoices with an assigned date
       .order("created_at", { ascending: true })
       .limit(100); // cap to avoid timeout
