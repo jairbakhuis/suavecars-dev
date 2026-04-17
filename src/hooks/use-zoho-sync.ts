@@ -172,6 +172,40 @@ export function useBulkSyncToZoho() {
 }
 
 /**
+ * Find paid invoices in SuaveCars that are not marked paid in Zoho Books
+ * and push the missing customer payments. Useful when the rental sync succeeded
+ * but the payment registration step failed (or was previously silenced).
+ */
+export function useSyncPaymentsToZoho() {
+  const { tenantId } = useTenant();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.functions.invoke("zoho-sync-payments", {
+        body: { tenantId },
+      });
+      if (error) throw error;
+      return data as { total: number; synced: number; failed: number; errors: Array<{ invoice_number: string; error: string }> };
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["payment-records"] });
+      if (data.total === 0) {
+        toast.success("All paid invoices are already up to date in Zoho Books");
+      } else if (data.failed === 0) {
+        toast.success(`Recorded ${data.synced} missing payment(s) in Zoho Books`);
+      } else {
+        toast.warning(`Recorded ${data.synced} of ${data.total} payments. ${data.failed} failed.`);
+      }
+    },
+    onError: (err: Error) => {
+      toast.error(`Payment sync failed: ${err.message}`);
+    },
+  });
+}
+
+/**
  * Fire-and-forget Zoho sync for background auto-triggers.
  * Does not show toast or block UI — errors are silently logged.
  */
