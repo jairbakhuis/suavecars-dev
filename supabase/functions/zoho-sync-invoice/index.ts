@@ -319,6 +319,17 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Skip settlement invoices entirely — damages/fuel are billed via dedicated invoices
+    // and settlements are purely internal closing records (deposit applied/refunded).
+    // Mark as synced so they disappear from the unsynced queue.
+    if (invoice.invoice_type === "settlement") {
+      await updateInvoiceSyncStatus(adminClient, invoiceId, "synced", "Skipped: settlement invoices are not synced to Zoho (damages and fuel are billed via dedicated invoices)");
+      return new Response(
+        JSON.stringify({ success: true, skipped: true, reason: "settlement" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // For sale invoices, fetch vehicle details for line item description
     let saleVehicleDesc = "";
     if (invoice.invoice_type === "sale" && invoice.vehicle_id) {

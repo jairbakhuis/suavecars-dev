@@ -51,10 +51,12 @@ Deno.serve(async (req) => {
     );
 
     // Find candidate invoices: synced to Zoho, with money paid, but missing Zoho payment id
+    // Excludes settlements — they're internal closing records, not synced to Zoho
     const { data: invoices, error: fetchErr } = await adminClient
       .from("invoices")
       .select("id, invoice_number, amount_paid, deposit_applied, zoho_invoice_id, payment_status")
       .eq("tenant_id", tenantId)
+      .neq("invoice_type", "settlement")
       .not("zoho_invoice_id", "is", null)
       .in("payment_status", ["paid", "partial"])
       .or("amount_paid.gt.0,deposit_applied.gt.0")
