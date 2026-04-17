@@ -877,10 +877,27 @@ const Invoices = () => {
       accessorKey: "amount_paid" as const,
       cell: (row: Invoice) => {
         const paid = getRealPaid(row);
+        const overpayment = getInvoiceOverpayment(row);
         return (
           <div>
             <span className="text-emerald-600">{formatCurrency(paid)}</span>
             {showDual && <div className="text-xs text-muted-foreground/70">{formatDual(paid)}</div>}
+            {overpayment > 0 && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Badge variant="outline" className="mt-1 border-amber-500 bg-amber-50 text-amber-700 hover:bg-amber-100 cursor-help">
+                    <AlertTriangle className="h-3 w-3 mr-1" />
+                    Overpaid {formatCurrency(overpayment)}
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p className="max-w-xs text-xs">
+                    Amount paid exceeds invoice total by {formatCurrency(overpayment)}.
+                    Review payment records — this may need a refund or credit note.
+                  </p>
+                </TooltipContent>
+              </Tooltip>
+            )}
           </div>
         );
       },
