@@ -769,6 +769,16 @@ const Invoices = () => {
   const totalTax = nonSettlementInvoices.reduce((sum, i) => sum + (i.tax_amount || 0), 0);
   const totalDiscount = nonSettlementInvoices.reduce((sum, i) => sum + (i.discount_amount || 0), 0);
 
+  // Data integrity: count invoices that need human review (overpaid OR marked-paid-but-underpaid)
+  const integrityIssueCount = useMemo(() => {
+    return invoices.filter((i) => {
+      if (isInvoiceOverpaid(i)) return true;
+      const totalPaid = (i.amount_paid || 0) + (i.deposit_applied || 0);
+      if (i.payment_status === "paid" && totalPaid + 0.01 < i.total_amount) return true;
+      return false;
+    }).length;
+  }, [invoices]);
+
 
   const handleViewInvoice = (invoice: Invoice) => {
     setSelectedInvoiceId(invoice.id);
