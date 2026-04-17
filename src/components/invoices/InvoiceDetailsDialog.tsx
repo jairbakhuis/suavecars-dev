@@ -1040,6 +1040,11 @@ export function InvoiceDetailsDialog({
                           Remaining: <span className="font-medium text-amber-600">{formatCurrency(remainingBalance)}</span>
                         </span>
                       )}
+                      {amountPaid > invoice.total_amount + 0.01 && (
+                        <span className="text-muted-foreground">
+                          Overpaid: <span className="font-medium text-amber-700">{formatCurrency(amountPaid - invoice.total_amount)}</span>
+                        </span>
+                      )}
                     </div>
                   </div>
                   {invoice.payment_status !== "paid" && !isEditing && !isRecordingPayment && canRecordPayments && !readOnly && (
