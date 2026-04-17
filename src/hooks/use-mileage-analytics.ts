@@ -170,8 +170,6 @@ export function useMileageAnalytics(dateRange: DateRange) {
         }))
         .sort((a, b) => b.totalKm - a.totalKm);
 
-      byReservation: reservationRows.sort((a, b) => b.km - a.km);
-
       const totalRentals = reservationRows.length;
 
       return {
