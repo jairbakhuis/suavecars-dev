@@ -817,6 +817,8 @@ Deno.serve(async (req) => {
       });
     }
 
+    let paymentRecordingError: string | null = null;
+
     if (skipPaymentRecording) {
       console.warn("Skipping payment recording for replacement invoice to avoid duplicate payment entries.");
     } else {
@@ -858,12 +860,32 @@ Deno.serve(async (req) => {
           );
           const payData = await payResp.json();
           if (!payResp.ok || payData.code !== 0) {
-            console.warn("Zoho payment recording failed (non-fatal):", payData);
+            const errMsg = payData?.message || `HTTP ${payResp.status}`;
+            console.error("Zoho payment recording failed:", payData);
+            paymentRecordingError = `Payment recording failed: ${errMsg}`;
           }
         } catch (payErr) {
-          console.warn("Payment recording error (non-fatal):", payErr);
+          console.error("Payment recording error:", payErr);
+          paymentRecordingError = `Payment recording error: ${(payErr as Error).message || "unknown"}`;
         }
       }
+    }
+
+    // If payment recording failed, mark invoice as 'failed' so bulk sync can retry.
+    // The Zoho invoice itself was created successfully (we keep zoho_invoice_id), but the
+    // payment side did not register, leaving an incorrect open balance in Zoho.
+    if (paymentRecordingError) {
+      await updateInvoiceSyncStatus(adminClient, invoiceId, "failed", paymentRecordingError, zohoInvoiceId, zohoInvoiceNumber || undefined);
+
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: paymentRecordingError,
+          zoho_invoice_id: zohoInvoiceId,
+          zoho_contact_id: zohoContactId,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     // Update invoice with sync status
