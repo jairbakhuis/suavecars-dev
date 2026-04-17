@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useTenant } from "@/contexts/TenantContext";
 import { supabase } from "@/integrations/supabase/client";
-import { useTestZohoConnection, useBulkSyncToZoho } from "@/hooks/use-zoho-sync";
+import { useTestZohoConnection, useBulkSyncToZoho, useSyncPaymentsToZoho } from "@/hooks/use-zoho-sync";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -96,6 +96,7 @@ export function IntegrationsSettingsTab() {
 
   const testConnection = useTestZohoConnection();
   const bulkSync = useBulkSyncToZoho();
+  const syncPayments = useSyncPaymentsToZoho();
 
   // Fetch Zoho tax name setting
   useEffect(() => {
@@ -250,6 +251,10 @@ export function IntegrationsSettingsTab() {
     bulkSync.mutate();
   };
 
+  const handleSyncPayments = () => {
+    syncPayments.mutate();
+  };
+
   return (
     <div className="space-y-6">
       <Card>
@@ -384,6 +389,21 @@ export function IntegrationsSettingsTab() {
                   {bulkSync.isPending ? "Syncing..." : "Sync All Unsynced Invoices"}
                 </Button>
 
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSyncPayments}
+                  disabled={syncPayments.isPending}
+                  title="Push missing customer payments for invoices that are paid in SuaveCars but still show an open balance in Zoho Books"
+                >
+                  {syncPayments.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                  ) : (
+                    <RefreshCw className="h-4 w-4 mr-1" />
+                  )}
+                  {syncPayments.isPending ? "Recording..." : "Sync Missing Payments"}
+                </Button>
+
                 <div className="flex-1" />
 
                 <Button
@@ -405,7 +425,7 @@ export function IntegrationsSettingsTab() {
               {bulkSync.data && (
                 <div className="rounded-lg border p-3 text-sm space-y-1">
                   <p className="font-medium">
-                    Sync complete: {bulkSync.data.synced} synced, {bulkSync.data.failed} failed out of {bulkSync.data.total}
+                    Invoice sync: {bulkSync.data.synced} synced, {bulkSync.data.failed} failed out of {bulkSync.data.total}
                   </p>
                   {bulkSync.data.errors.length > 0 && (
                     <ul className="text-destructive text-xs space-y-0.5">
@@ -414,6 +434,25 @@ export function IntegrationsSettingsTab() {
                       ))}
                       {bulkSync.data.errors.length > 5 && (
                         <li>...and {bulkSync.data.errors.length - 5} more</li>
+                      )}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              {/* Payment sync results */}
+              {syncPayments.data && (
+                <div className="rounded-lg border p-3 text-sm space-y-1">
+                  <p className="font-medium">
+                    Payment sync: {syncPayments.data.synced} recorded, {syncPayments.data.failed} failed out of {syncPayments.data.total}
+                  </p>
+                  {syncPayments.data.errors.length > 0 && (
+                    <ul className="text-destructive text-xs space-y-0.5">
+                      {syncPayments.data.errors.slice(0, 5).map((e, i) => (
+                        <li key={i}>• {e.invoice_number}: {e.error}</li>
+                      ))}
+                      {syncPayments.data.errors.length > 5 && (
+                        <li>...and {syncPayments.data.errors.length - 5} more</li>
                       )}
                     </ul>
                   )}
