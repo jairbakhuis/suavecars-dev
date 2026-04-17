@@ -214,12 +214,22 @@ const Invoices = () => {
       filtered = filtered.filter((i) => i.invoice_type === "settlement");
     } else if (activeTab === "sales") {
       filtered = filtered.filter((i) => i.invoice_type === "sale");
+    } else if (activeTab === "integrity") {
+      // Data integrity tab: show only invoices with anomalies
+      // - overpaid (amount_paid > total_amount)
+      // - status mismatch (marked paid but underpaid by more than €0.01)
+      filtered = filtered.filter((i) => {
+        if (isInvoiceOverpaid(i)) return true;
+        const totalPaid = (i.amount_paid || 0) + (i.deposit_applied || 0);
+        if (i.payment_status === "paid" && totalPaid + 0.01 < i.total_amount) return true;
+        return false;
+      });
     } else {
       // Always exclude settlements and sales from main tabs
       filtered = filtered.filter((i) => i.invoice_type !== "settlement" && i.invoice_type !== "sale");
       if (activeTab !== "all") filtered = filtered.filter((i) => i.invoice_type === activeTab);
     }
-    if (hidePaid) filtered = filtered.filter((i) => i.payment_status !== "paid");
+    if (hidePaid && activeTab !== "integrity") filtered = filtered.filter((i) => i.payment_status !== "paid");
     if (exportStatusFilter !== "all") {
       filtered = filtered.filter((i) => getExportStatus(i) === exportStatusFilter);
     }
@@ -1839,6 +1849,15 @@ const Invoices = () => {
                 Sales
               </TabsTrigger>
               <TabsTrigger value="settlements">Settlements</TabsTrigger>
+              <TabsTrigger value="integrity" className="data-[state=active]:bg-amber-100 data-[state=active]:text-amber-900">
+                <AlertTriangle className="mr-1 h-3.5 w-3.5" />
+                Data Integrity
+                {integrityIssueCount > 0 && (
+                  <Badge variant="outline" className="ml-2 h-5 px-1.5 border-amber-500 bg-amber-50 text-amber-700 text-xs">
+                    {integrityIssueCount}
+                  </Badge>
+                )}
+              </TabsTrigger>
             </TabsList>
           </Tabs>
           <div className="flex items-center gap-4 flex-wrap">
