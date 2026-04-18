@@ -46,6 +46,7 @@ interface QuoteFormState {
   client_id: string;
   prospect_name: string;
   prospect_email: string;
+  prospect_phone: string;
   start_date: Date | undefined;
   end_date: Date | undefined;
   pickup_time: string;
@@ -66,6 +67,7 @@ const initialState: QuoteFormState = {
   client_id: "",
   prospect_name: "",
   prospect_email: "",
+  prospect_phone: "",
   start_date: undefined,
   end_date: undefined,
   pickup_time: "10:00",
@@ -218,6 +220,7 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
       status: sendAfterSave ? "sent" : "draft",
       prospect_name: !form.client_id ? form.prospect_name || null : null,
       prospect_email: !form.client_id ? form.prospect_email || null : null,
+      prospect_phone: !form.client_id ? form.prospect_phone || null : null,
       valid_until: format(form.valid_until, "yyyy-MM-dd"),
       rental_start_date: form.start_date ? combineDateAndTime(form.start_date, form.pickup_time).toISOString() : null,
       rental_end_date: form.end_date ? combineDateAndTime(form.end_date, form.return_time).toISOString() : null,
@@ -297,6 +300,10 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
                 <div className="space-y-2">
                   <Label>Prospect Email</Label>
                   <Input type="email" value={form.prospect_email} onChange={e => setForm(prev => ({ ...prev, prospect_email: e.target.value }))} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Prospect Phone</Label>
+                  <Input type="tel" value={form.prospect_phone} onChange={e => setForm(prev => ({ ...prev, prospect_phone: e.target.value }))} />
                 </div>
               </div>
             )}

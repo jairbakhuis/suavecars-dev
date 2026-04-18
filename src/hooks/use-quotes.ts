@@ -11,6 +11,7 @@ export interface Quote {
   status: string;
   prospect_name: string | null;
   prospect_email: string | null;
+  prospect_phone: string | null;
   valid_until: string | null;
   rental_start_date: string | null;
   rental_end_date: string | null;

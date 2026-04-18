@@ -249,7 +249,9 @@ serve(async (req) => {
     doc.text(clientName, margin, y);
     y += 5;
     if (quote.clients?.email) { doc.text(quote.clients.email, margin, y); y += 5; }
+    else if (quote.prospect_email) { doc.text(quote.prospect_email, margin, y); y += 5; }
     if (quote.clients?.phone) { doc.text(quote.clients.phone, margin, y); y += 5; }
+    else if (quote.prospect_phone) { doc.text(quote.prospect_phone, margin, y); y += 5; }
     y += 5;
 
     // Resolve location names from UUIDs
