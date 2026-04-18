@@ -12,7 +12,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { supabase } from "@/integrations/supabase/client";
 import { format, parseISO, isPast } from "date-fns";
 import { formatReservationDateTime } from "@/lib/date-time-utils";
-import { CheckCircle2, XCircle, Edit, Send, Trash2, ExternalLink, AlertTriangle, RotateCcw } from "lucide-react";
+import { CheckCircle2, XCircle, Edit, Send, Trash2, ExternalLink, AlertTriangle, RotateCcw, Download } from "lucide-react";
 import { toast } from "sonner";
 
 interface QuoteDetailsDialogProps {
@@ -42,6 +42,40 @@ export function QuoteDetailsDialog({ quote, open, onOpenChange, onEdit, onConver
   const [sendDialogOpen, setSendDialogOpen] = useState(false);
   const [sendEmail, setSendEmail] = useState("");
   const [sending, setSending] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+
+  const handleDownloadPdf = async () => {
+    if (!quote) return;
+    setDownloading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("send-quote-email", {
+        body: { quoteId: quote.id, action: "download" },
+      });
+      if (error) throw error;
+      if (!data?.pdfBase64) throw new Error("No PDF returned");
+
+      // Convert base64 to Blob and trigger download
+      const byteChars = atob(data.pdfBase64);
+      const byteNumbers = new Array(byteChars.length);
+      for (let i = 0; i < byteChars.length; i++) byteNumbers[i] = byteChars.charCodeAt(i);
+      const byteArray = new Uint8Array(byteNumbers);
+      const blob = new Blob([byteArray], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = data.filename || `${quote.quote_number}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success("Quote PDF downloaded");
+    } catch (err: any) {
+      console.error("Download quote PDF error:", err);
+      toast.error("Failed to download PDF");
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   if (!quote) return null;
 
