@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ import { useRentalExtras } from "@/hooks/use-rental-extras";
 import { useLocations } from "@/hooks/use-locations";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { useCurrency } from "@/hooks/use-currency";
-import { useCreateQuote, Quote } from "@/hooks/use-quotes";
+import { useCreateQuote, useUpdateQuote, Quote } from "@/hooks/use-quotes";
 import { calculateRentalDays, calculateReservationPricing } from "@/lib/pricing-utils";
 import { combineDateAndTime } from "@/lib/date-time-utils";
 import { TimeSelect } from "@/components/booking/TimeSelect";
@@ -31,6 +31,7 @@ interface QuoteWizardDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   defaultClientId?: string;
+  editingQuote?: Quote | null;
 }
 
 interface QuoteExtra {
@@ -84,13 +85,48 @@ const initialState: QuoteFormState = {
   notes: "",
 };
 
-export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: QuoteWizardDialogProps) {
+export function QuoteWizardDialog({ open, onOpenChange, defaultClientId, editingQuote }: QuoteWizardDialogProps) {
   const { t } = useTranslation();
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<QuoteFormState>(() => ({
     ...initialState,
     client_id: defaultClientId || "",
   }));
+  const isEditing = !!editingQuote;
+
+  // Hydrate form when editing
+  useEffect(() => {
+    if (open && editingQuote) {
+      setForm({
+        client_id: editingQuote.client_id || "",
+        prospect_name: editingQuote.prospect_name || "",
+        prospect_email: editingQuote.prospect_email || "",
+        prospect_phone: editingQuote.prospect_phone || "",
+        start_date: editingQuote.rental_start_date ? new Date(editingQuote.rental_start_date) : undefined,
+        end_date: editingQuote.rental_end_date ? new Date(editingQuote.rental_end_date) : undefined,
+        pickup_time: editingQuote.rental_start_date
+          ? new Date(editingQuote.rental_start_date).toISOString().substring(11, 16)
+          : "10:00",
+        return_time: editingQuote.rental_end_date
+          ? new Date(editingQuote.rental_end_date).toISOString().substring(11, 16)
+          : "10:00",
+        pickup_location: editingQuote.pickup_location || "",
+        dropoff_location: editingQuote.dropoff_location || "",
+        valid_until: editingQuote.valid_until ? new Date(editingQuote.valid_until) : addDays(new Date(), 7),
+        vehicle_id: editingQuote.vehicle_id || "",
+        daily_rate: editingQuote.daily_rate || 0,
+        extras: Array.isArray(editingQuote.extras) ? editingQuote.extras as any : [],
+        discount_amount: editingQuote.discount_amount || 0,
+        discount_type: "fixed",
+        discount_percentage: 0,
+        notes: editingQuote.notes || "",
+      });
+      setStep(1);
+    } else if (open && !editingQuote) {
+      setForm({ ...initialState, client_id: defaultClientId || "" });
+      setStep(1);
+    }
+  }, [open, editingQuote, defaultClientId]);
 
   const { data: clients = [] } = useClients();
   const { data: vehicles = [] } = useVehicles();
@@ -100,6 +136,7 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
   const { data: settings = [] } = useBusinessSettings();
   const { format: formatCurrency } = useCurrency();
   const createQuote = useCreateQuote();
+  const updateQuote = useUpdateQuote();
 
   const taxRate = parseFloat(settings.find(s => s.key === "tax_rate")?.value || "0");
   const ratesIncludeTax = settings.find(s => s.key === "rates_include_tax")?.value === "true";
