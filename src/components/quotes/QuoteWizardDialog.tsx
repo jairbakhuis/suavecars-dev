@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ import { useRentalExtras } from "@/hooks/use-rental-extras";
 import { useLocations } from "@/hooks/use-locations";
 import { useBusinessSettings } from "@/hooks/use-settings";
 import { useCurrency } from "@/hooks/use-currency";
-import { useCreateQuote, Quote } from "@/hooks/use-quotes";
+import { useCreateQuote, useUpdateQuote, Quote } from "@/hooks/use-quotes";
 import { calculateRentalDays, calculateReservationPricing } from "@/lib/pricing-utils";
 import { combineDateAndTime } from "@/lib/date-time-utils";
 import { TimeSelect } from "@/components/booking/TimeSelect";
@@ -31,6 +31,7 @@ interface QuoteWizardDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   defaultClientId?: string;
+  editingQuote?: Quote | null;
 }
 
 interface QuoteExtra {
@@ -84,13 +85,48 @@ const initialState: QuoteFormState = {
   notes: "",
 };
 
-export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: QuoteWizardDialogProps) {
+export function QuoteWizardDialog({ open, onOpenChange, defaultClientId, editingQuote }: QuoteWizardDialogProps) {
   const { t } = useTranslation();
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<QuoteFormState>(() => ({
     ...initialState,
     client_id: defaultClientId || "",
   }));
+  const isEditing = !!editingQuote;
+
+  // Hydrate form when editing
+  useEffect(() => {
+    if (open && editingQuote) {
+      setForm({
+        client_id: editingQuote.client_id || "",
+        prospect_name: editingQuote.prospect_name || "",
+        prospect_email: editingQuote.prospect_email || "",
+        prospect_phone: editingQuote.prospect_phone || "",
+        start_date: editingQuote.rental_start_date ? new Date(editingQuote.rental_start_date) : undefined,
+        end_date: editingQuote.rental_end_date ? new Date(editingQuote.rental_end_date) : undefined,
+        pickup_time: editingQuote.rental_start_date
+          ? new Date(editingQuote.rental_start_date).toISOString().substring(11, 16)
+          : "10:00",
+        return_time: editingQuote.rental_end_date
+          ? new Date(editingQuote.rental_end_date).toISOString().substring(11, 16)
+          : "10:00",
+        pickup_location: editingQuote.pickup_location || "",
+        dropoff_location: editingQuote.dropoff_location || "",
+        valid_until: editingQuote.valid_until ? new Date(editingQuote.valid_until) : addDays(new Date(), 7),
+        vehicle_id: editingQuote.vehicle_id || "",
+        daily_rate: editingQuote.daily_rate || 0,
+        extras: Array.isArray(editingQuote.extras) ? editingQuote.extras as any : [],
+        discount_amount: editingQuote.discount_amount || 0,
+        discount_type: "fixed",
+        discount_percentage: 0,
+        notes: editingQuote.notes || "",
+      });
+      setStep(1);
+    } else if (open && !editingQuote) {
+      setForm({ ...initialState, client_id: defaultClientId || "" });
+      setStep(1);
+    }
+  }, [open, editingQuote, defaultClientId]);
 
   const { data: clients = [] } = useClients();
   const { data: vehicles = [] } = useVehicles();
@@ -100,6 +136,7 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
   const { data: settings = [] } = useBusinessSettings();
   const { format: formatCurrency } = useCurrency();
   const createQuote = useCreateQuote();
+  const updateQuote = useUpdateQuote();
 
   const taxRate = parseFloat(settings.find(s => s.key === "tax_rate")?.value || "0");
   const ratesIncludeTax = settings.find(s => s.key === "rates_include_tax")?.value === "true";
@@ -217,7 +254,7 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
     const quoteData: any = {
       client_id: form.client_id || null,
       vehicle_id: form.vehicle_id || null,
-      status: sendAfterSave ? "sent" : "draft",
+      status: sendAfterSave ? "sent" : (isEditing ? editingQuote!.status : "draft"),
       prospect_name: !form.client_id ? form.prospect_name || null : null,
       prospect_email: !form.client_id ? form.prospect_email || null : null,
       prospect_phone: !form.client_id ? form.prospect_phone || null : null,
@@ -234,18 +271,23 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
       tax_amount: pricing?.taxAmount || null,
       total_amount: pricing?.total || null,
       notes: form.notes || null,
-      sent_at: sendAfterSave ? new Date().toISOString() : null,
-      sent_to_email: sendAfterSave ? (form.client_id ? clients.find(c => c.id === form.client_id)?.email : form.prospect_email) || null : null,
+      sent_at: sendAfterSave ? new Date().toISOString() : (isEditing ? editingQuote!.sent_at : null),
+      sent_to_email: sendAfterSave ? (form.client_id ? clients.find(c => c.id === form.client_id)?.email : form.prospect_email) || null : (isEditing ? editingQuote!.sent_to_email : null),
     };
 
     try {
-      await createQuote.mutateAsync(quoteData);
-      toast.success(sendAfterSave ? "Quote created and sent" : "Quote saved as draft");
+      if (isEditing) {
+        await updateQuote.mutateAsync({ id: editingQuote!.id, ...quoteData });
+        toast.success(sendAfterSave ? "Quote updated and sent" : "Quote updated");
+      } else {
+        await createQuote.mutateAsync(quoteData);
+        toast.success(sendAfterSave ? "Quote created and sent" : "Quote saved as draft");
+      }
       onOpenChange(false);
       setStep(1);
       setForm({ ...initialState });
     } catch (err) {
-      toast.error("Failed to create quote");
+      toast.error(isEditing ? "Failed to update quote" : "Failed to create quote");
     }
   };
 
@@ -261,7 +303,7 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
     <Dialog open={open} onOpenChange={resetAndClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>New Quote — Step {step} of 3</DialogTitle>
+          <DialogTitle>{isEditing ? "Edit Quote" : "New Quote"} — Step {step} of 3</DialogTitle>
         </DialogHeader>
 
         {/* Step indicators */}
@@ -598,11 +640,11 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId }: Quote
             <div className="flex justify-between">
               <Button variant="outline" onClick={() => setStep(2)}><ChevronLeft className="mr-1 h-4 w-4" /> Back</Button>
               <div className="flex gap-2">
-                <Button variant="outline" onClick={() => handleSave(false)} disabled={createQuote.isPending}>
-                  <FileText className="mr-1 h-4 w-4" /> Save as Draft
+                <Button variant="outline" onClick={() => handleSave(false)} disabled={createQuote.isPending || updateQuote.isPending}>
+                  <FileText className="mr-1 h-4 w-4" /> {isEditing ? "Save Changes" : "Save as Draft"}
                 </Button>
-                <Button onClick={() => handleSave(true)} disabled={createQuote.isPending}>
-                  <Send className="mr-1 h-4 w-4" /> Save & Send
+                <Button onClick={() => handleSave(true)} disabled={createQuote.isPending || updateQuote.isPending}>
+                  <Send className="mr-1 h-4 w-4" /> {isEditing ? "Save & Send" : "Save & Send"}
                 </Button>
               </div>
             </div>
