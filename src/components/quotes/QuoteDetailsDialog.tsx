@@ -253,6 +253,9 @@ export function QuoteDetailsDialog({ quote, open, onOpenChange, onEdit, onConver
 
           {/* Action buttons per status */}
           <div className="flex gap-2 justify-end flex-wrap">
+            <Button variant="outline" onClick={handleDownloadPdf} disabled={downloading}>
+              <Download className="mr-1 h-4 w-4" /> {downloading ? "Generating..." : "Download PDF"}
+            </Button>
             {effectiveStatus === "draft" && (
               <>
                 {onEdit && (
