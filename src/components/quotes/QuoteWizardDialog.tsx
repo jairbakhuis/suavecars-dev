@@ -254,7 +254,7 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId, editing
     const quoteData: any = {
       client_id: form.client_id || null,
       vehicle_id: form.vehicle_id || null,
-      status: sendAfterSave ? "sent" : "draft",
+      status: sendAfterSave ? "sent" : (isEditing ? editingQuote!.status : "draft"),
       prospect_name: !form.client_id ? form.prospect_name || null : null,
       prospect_email: !form.client_id ? form.prospect_email || null : null,
       prospect_phone: !form.client_id ? form.prospect_phone || null : null,
@@ -271,18 +271,23 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId, editing
       tax_amount: pricing?.taxAmount || null,
       total_amount: pricing?.total || null,
       notes: form.notes || null,
-      sent_at: sendAfterSave ? new Date().toISOString() : null,
-      sent_to_email: sendAfterSave ? (form.client_id ? clients.find(c => c.id === form.client_id)?.email : form.prospect_email) || null : null,
+      sent_at: sendAfterSave ? new Date().toISOString() : (isEditing ? editingQuote!.sent_at : null),
+      sent_to_email: sendAfterSave ? (form.client_id ? clients.find(c => c.id === form.client_id)?.email : form.prospect_email) || null : (isEditing ? editingQuote!.sent_to_email : null),
     };
 
     try {
-      await createQuote.mutateAsync(quoteData);
-      toast.success(sendAfterSave ? "Quote created and sent" : "Quote saved as draft");
+      if (isEditing) {
+        await updateQuote.mutateAsync({ id: editingQuote!.id, ...quoteData });
+        toast.success(sendAfterSave ? "Quote updated and sent" : "Quote updated");
+      } else {
+        await createQuote.mutateAsync(quoteData);
+        toast.success(sendAfterSave ? "Quote created and sent" : "Quote saved as draft");
+      }
       onOpenChange(false);
       setStep(1);
       setForm({ ...initialState });
     } catch (err) {
-      toast.error("Failed to create quote");
+      toast.error(isEditing ? "Failed to update quote" : "Failed to create quote");
     }
   };
 
