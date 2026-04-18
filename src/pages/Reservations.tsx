@@ -109,6 +109,7 @@ const Reservations = () => {
 
   const [wizardOpen, setWizardOpen] = useState(false);
   const [quoteWizardOpen, setQuoteWizardOpen] = useState(false);
+  const [editingQuote, setEditingQuote] = useState<Quote | null>(null);
   const [activeTab, setActiveTab] = useState("reservations");
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editingReservation, setEditingReservation] = useState<Reservation | null>(null);
@@ -449,6 +450,7 @@ const Reservations = () => {
             toast.info("Quote data has been pre-filled. Review and save to create the reservation.");
           }}
           onEdit={(quote) => {
+            setEditingQuote(quote);
             setQuoteWizardOpen(true);
           }}
         />
@@ -540,7 +542,11 @@ const Reservations = () => {
 
       <ReservationWizard open={wizardOpen} onOpenChange={setWizardOpen} />
 
-      <QuoteWizardDialog open={quoteWizardOpen} onOpenChange={setQuoteWizardOpen} />
+      <QuoteWizardDialog
+        open={quoteWizardOpen}
+        onOpenChange={(o) => { setQuoteWizardOpen(o); if (!o) setEditingQuote(null); }}
+        editingQuote={editingQuote}
+      />
 
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
         <DialogContent>

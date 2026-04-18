@@ -303,7 +303,7 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId, editing
     <Dialog open={open} onOpenChange={resetAndClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>New Quote — Step {step} of 3</DialogTitle>
+          <DialogTitle>{isEditing ? "Edit Quote" : "New Quote"} — Step {step} of 3</DialogTitle>
         </DialogHeader>
 
         {/* Step indicators */}
@@ -640,11 +640,11 @@ export function QuoteWizardDialog({ open, onOpenChange, defaultClientId, editing
             <div className="flex justify-between">
               <Button variant="outline" onClick={() => setStep(2)}><ChevronLeft className="mr-1 h-4 w-4" /> Back</Button>
               <div className="flex gap-2">
-                <Button variant="outline" onClick={() => handleSave(false)} disabled={createQuote.isPending}>
-                  <FileText className="mr-1 h-4 w-4" /> Save as Draft
+                <Button variant="outline" onClick={() => handleSave(false)} disabled={createQuote.isPending || updateQuote.isPending}>
+                  <FileText className="mr-1 h-4 w-4" /> {isEditing ? "Save Changes" : "Save as Draft"}
                 </Button>
-                <Button onClick={() => handleSave(true)} disabled={createQuote.isPending}>
-                  <Send className="mr-1 h-4 w-4" /> Save & Send
+                <Button onClick={() => handleSave(true)} disabled={createQuote.isPending || updateQuote.isPending}>
+                  <Send className="mr-1 h-4 w-4" /> {isEditing ? "Save & Send" : "Save & Send"}
                 </Button>
               </div>
             </div>
