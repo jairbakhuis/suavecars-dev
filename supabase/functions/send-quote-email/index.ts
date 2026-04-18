@@ -387,6 +387,14 @@ serve(async (req) => {
 
     const pdfBase64 = doc.output("datauristring").split(",")[1];
 
+    // ── Download-only mode: return PDF base64 without sending email ──
+    if (action === "download") {
+      return new Response(
+        JSON.stringify({ success: true, pdfBase64, filename: `${quote.quote_number}.pdf` }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // ── Send email ──
     if (!resendApiKey) {
       return new Response(JSON.stringify({ error: "Email not configured" }), {
