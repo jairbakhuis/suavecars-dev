@@ -1843,7 +1843,10 @@ function handleLoader(_body: any) {
     }
   });
   els.forEach(function(el){
-    var slug = el.getAttribute('data-sf-tenant');
+    var slug = el.getAttribute('data-sf-tenant') || '';
+    // Normalize: strip leading/trailing slashes and whitespace so users can paste
+    // either "tenant-slug" or "/tenant-slug" — both work.
+    slug = slug.trim().replace(/^\/+|\/+$/g, '');
     var widget = el.getAttribute('data-sf-widget') || 'vehicles';
     var minH = el.getAttribute('data-sf-height') || (widget === 'hero' ? '200' : '600');
     el.innerHTML = '<div style="text-align:center;padding:40px;color:#94a3b8">Loading...</div>';
