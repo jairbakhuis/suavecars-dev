@@ -1731,6 +1731,7 @@ export type Database = {
           pickup_location: string | null
           prospect_email: string | null
           prospect_name: string | null
+          prospect_phone: string | null
           quote_number: string
           rental_days: number | null
           rental_end_date: string | null
@@ -1762,6 +1763,7 @@ export type Database = {
           pickup_location?: string | null
           prospect_email?: string | null
           prospect_name?: string | null
+          prospect_phone?: string | null
           quote_number: string
           rental_days?: number | null
           rental_end_date?: string | null
@@ -1793,6 +1795,7 @@ export type Database = {
           pickup_location?: string | null
           prospect_email?: string | null
           prospect_name?: string | null
+          prospect_phone?: string | null
           quote_number?: string
           rental_days?: number | null
           rental_end_date?: string | null
