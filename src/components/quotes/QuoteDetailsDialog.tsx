@@ -191,7 +191,11 @@ export function QuoteDetailsDialog({ quote, open, onOpenChange, onEdit, onConver
                 <div><span className="text-muted-foreground">Client:</span> {quote.clients.first_name} {quote.clients.last_name}</div>
               )}
               {!quote.clients && quote.prospect_name && (
-                <div><span className="text-muted-foreground">Prospect:</span> {quote.prospect_name} {quote.prospect_email && `(${quote.prospect_email})`}</div>
+                <div>
+                  <span className="text-muted-foreground">Prospect:</span> {quote.prospect_name}
+                  {quote.prospect_email && ` · ${quote.prospect_email}`}
+                  {quote.prospect_phone && ` · ${quote.prospect_phone}`}
+                </div>
               )}
               {quote.vehicles && (
                 <div>
