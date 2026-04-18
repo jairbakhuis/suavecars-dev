@@ -11,6 +11,7 @@ import { useCurrency } from "@/hooks/use-currency";
 import { useTenant } from "@/contexts/TenantContext";
 import { supabase } from "@/integrations/supabase/client";
 import { format, parseISO, isPast } from "date-fns";
+import { formatReservationDateTime } from "@/lib/date-time-utils";
 import { CheckCircle2, XCircle, Edit, Send, Trash2, ExternalLink, AlertTriangle, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 
@@ -167,7 +168,7 @@ export function QuoteDetailsDialog({ quote, open, onOpenChange, onEdit, onConver
               {quote.rental_start_date && quote.rental_end_date && (
                 <div>
                   <span className="text-muted-foreground">Rental:</span>{" "}
-                  {format(new Date(quote.rental_start_date), "MMM d, yyyy HH:mm")} – {format(new Date(quote.rental_end_date), "MMM d, yyyy HH:mm")}
+                  {formatReservationDateTime(quote.rental_start_date, "MMM d, yyyy HH:mm")} – {formatReservationDateTime(quote.rental_end_date, "MMM d, yyyy HH:mm")}
                   {quote.rental_days && ` (${quote.rental_days} days)`}
                 </div>
               )}
