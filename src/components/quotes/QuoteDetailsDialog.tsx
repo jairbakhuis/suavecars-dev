@@ -54,20 +54,29 @@ export function QuoteDetailsDialog({ quote, open, onOpenChange, onEdit, onConver
       if (error) throw error;
       if (!data?.pdfBase64) throw new Error("No PDF returned");
 
-      // Convert base64 to Blob and trigger download
+      // Convert base64 to Blob and trigger download with mobile-safe fallback
       const byteChars = atob(data.pdfBase64);
       const byteNumbers = new Array(byteChars.length);
       for (let i = 0; i < byteChars.length; i++) byteNumbers[i] = byteChars.charCodeAt(i);
       const byteArray = new Uint8Array(byteNumbers);
       const blob = new Blob([byteArray], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = data.filename || `${quote.quote_number}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+
+      const isIOS = /iPad|iPhone|iPod/.test(window.navigator.userAgent);
+      const supportsDownload = "download" in HTMLAnchorElement.prototype;
+
+      if (isIOS || !supportsDownload) {
+        window.open(url, "_blank", "noopener,noreferrer");
+      } else {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = data.filename || `${quote.quote_number}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+
+      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
       toast.success("Quote PDF downloaded");
     } catch (err: any) {
       console.error("Download quote PDF error:", err);
