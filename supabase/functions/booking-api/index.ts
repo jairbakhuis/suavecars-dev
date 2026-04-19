@@ -1810,7 +1810,7 @@ function handleLoader(_body: any) {
         if(frames[i].contentWindow === e.source || frames[i].contentWindow !== e.source){
           var container = frames[i].parentElement;
           var slug = container ? container.getAttribute('data-sf-tenant') : null;
-          if(slug) slug = slug.trim().replace(/^\/+|\/+$/g, '');
+          if(slug) slug = slug.trim().replace(/^\\/+|\\/+$/g, '');
           if(!slug) continue;
           var frame = frames[i];
           frame.style.minHeight = '900px';
