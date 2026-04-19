@@ -117,8 +117,9 @@ serve(async (req) => {
       });
     }
 
-    // ── Standard send quote flow ──
-    if (!quoteId || !recipientEmail) {
+    // ── Standard send quote / download flow ──
+    // recipientEmail is only required when actually sending an email (not for downloads)
+    if (!quoteId || (action !== "download" && !recipientEmail)) {
       return new Response(JSON.stringify({ error: "quoteId and recipientEmail required" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
