@@ -1810,7 +1810,7 @@ function handleLoader(_body: any) {
         if(frames[i].contentWindow === e.source || frames[i].contentWindow !== e.source){
           var container = frames[i].parentElement;
           var slug = container ? container.getAttribute('data-sf-tenant') : null;
-          if(slug) slug = slug.trim().replace(/^\/+|\/+$/g, '');
+          if(slug) slug = slug.trim().replace(/^\\/+|\\/+$/g, '');
           if(!slug) continue;
           var frame = frames[i];
           frame.style.minHeight = '900px';
@@ -1847,7 +1847,7 @@ function handleLoader(_body: any) {
     var slug = el.getAttribute('data-sf-tenant') || '';
     // Normalize: strip leading/trailing slashes and whitespace so users can paste
     // either "tenant-slug" or "/tenant-slug" — both work.
-    slug = slug.trim().replace(/^\/+|\/+$/g, '');
+    slug = slug.trim().replace(/^\\/+|\\/+$/g, '');
     var widget = el.getAttribute('data-sf-widget') || 'vehicles';
     var minH = el.getAttribute('data-sf-height') || (widget === 'hero' ? '200' : '600');
     el.innerHTML = '<div style="text-align:center;padding:40px;color:#94a3b8">Loading...</div>';
