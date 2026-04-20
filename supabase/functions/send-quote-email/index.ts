@@ -8,6 +8,47 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+async function loadLogoAsBase64(url: string, timeoutMs = 4000): Promise<string | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const response = await fetch(url, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!response.ok) return null;
+    const arrayBuffer = await response.arrayBuffer();
+    const uint8Array = new Uint8Array(arrayBuffer);
+    let binary = "";
+    for (let i = 0; i < uint8Array.length; i++) {
+      binary += String.fromCharCode(uint8Array[i]);
+    }
+    const base64 = btoa(binary);
+    const contentType = response.headers.get("content-type") || "image/png";
+    return `data:${contentType};base64,${base64}`;
+  } catch (e) {
+    console.error("Failed to load logo:", e);
+    return null;
+  }
+}
+
+function addLogoToDoc(doc: any, logoBase64: string, x: number, y: number, maxHeight = 18, maxWidth = 50): number {
+  try {
+    const format = logoBase64.includes("image/png") ? "PNG" : "JPEG";
+    const imgProps = doc.getImageProperties(logoBase64);
+    const aspectRatio = imgProps.width / imgProps.height;
+    let renderWidth = maxWidth;
+    let renderHeight = renderWidth / aspectRatio;
+    if (renderHeight > maxHeight) {
+      renderHeight = maxHeight;
+      renderWidth = renderHeight * aspectRatio;
+    }
+    doc.addImage(logoBase64, format, x, y, renderWidth, renderHeight);
+    return renderHeight;
+  } catch (e) {
+    console.error("Failed to add logo to PDF:", e);
+    return 0;
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
