@@ -197,19 +197,6 @@ serve(async (req) => {
     const currencyCode = getSetting("currency", "EUR");
     const emailSenderName = getSetting("email_sender_name", companyName);
 
-    // Format currency
-    const fmt = (amount: number) => {
-      try {
-        return new Intl.NumberFormat("en-US", {
-          style: "currency",
-          currency: currencyCode,
-          minimumFractionDigits: 2,
-        }).format(amount);
-      } catch {
-        return `${currencyCode} ${amount.toFixed(2)}`;
-      }
-    };
-
     // Build client name
     const clientName = quote.clients
       ? `${quote.clients.first_name} ${quote.clients.last_name}`
@@ -228,11 +215,10 @@ serve(async (req) => {
       return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
     };
 
-    // ── Resolve tenant public URL for accept link ──
-    // Check for custom domain first, then fall back to slug
+    // ── Resolve tenant for accept link + logo ──
     const { data: tenantData } = await supabase
       .from("tenants")
-      .select("slug, custom_domain")
+      .select("slug, custom_domain, logo_url, name")
       .eq("id", quote.tenant_id)
       .single();
 
@@ -244,13 +230,26 @@ serve(async (req) => {
       acceptUrl = `${baseUrl}/quote/accept?token=${quote.acceptance_token}`;
     }
 
+    // Resolve logo URL: prefer business setting, fall back to tenant.logo_url
+    const logoUrl = getSetting("website_logo_url") || tenantData?.logo_url || "";
+    let logoBase64: string | null = null;
+    if (logoUrl) {
+      logoBase64 = await loadLogoAsBase64(logoUrl);
+    }
+
     // ── Generate PDF ──
     const doc = new jsPDF({ unit: "mm", format: "a4" });
     const pageWidth = doc.internal.pageSize.getWidth();
     const margin = 20;
     let y = 25;
 
-    // Header
+    // Header — logo on the left, company info on the right
+    let logoBottomY = y;
+    if (logoBase64) {
+      const logoH = addLogoToDoc(doc, logoBase64, margin, y, 18, 50);
+      logoBottomY = y + logoH;
+    }
+
     doc.setFontSize(10);
     doc.setTextColor(100, 100, 100);
 
@@ -262,7 +261,7 @@ serve(async (req) => {
     if (companyEmail) { doc.text(companyEmail, rightX, y, { align: "right" }); y += 5; }
     if (companyPhone) { doc.text(companyPhone, rightX, y, { align: "right" }); y += 5; }
 
-    y = Math.max(y, 55);
+    y = Math.max(y, logoBottomY + 5, 55);
 
     doc.setFontSize(24);
     doc.setTextColor(0, 0, 0);
