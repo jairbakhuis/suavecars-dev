@@ -197,6 +197,19 @@ serve(async (req) => {
     const currencyCode = getSetting("currency", "EUR");
     const emailSenderName = getSetting("email_sender_name", companyName);
 
+    // Format currency
+    const fmt = (amount: number) => {
+      try {
+        return new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: currencyCode,
+          minimumFractionDigits: 2,
+        }).format(amount);
+      } catch {
+        return `${currencyCode} ${amount.toFixed(2)}`;
+      }
+    };
+
     // Build client name
     const clientName = quote.clients
       ? `${quote.clients.first_name} ${quote.clients.last_name}`
