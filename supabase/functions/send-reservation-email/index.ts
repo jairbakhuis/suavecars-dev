@@ -380,25 +380,41 @@ function generateInvoicePDF(data: {
   };
 
   // Helper for key-value info row
-  const infoRow = (label: string, value: string, xOffset = 0) => {
+  const infoRow = (label: string, value: string, xOffset = 0, maxValueWidth?: number) => {
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...MID_GRAY);
     doc.text(label, margin + xOffset, y);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
-    doc.text(value, margin + xOffset + 42, y);
+    let displayValue = value;
+    if (maxValueWidth) {
+      while (doc.getTextWidth(displayValue) > maxValueWidth && displayValue.length > 3) {
+        displayValue = displayValue.slice(0, -4) + '…';
+      }
+    }
+    doc.text(displayValue, margin + xOffset + 42, y);
   };
 
-  const infoRowRight = (label: string, value: string) => {
+  const infoRowRight = (label: string, value: string, maxValueWidth?: number) => {
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...MID_GRAY);
     doc.text(label, margin + halfWidth, y);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
-    doc.text(value, margin + halfWidth + 42, y);
+    let displayValue = value;
+    if (maxValueWidth) {
+      while (doc.getTextWidth(displayValue) > maxValueWidth && displayValue.length > 3) {
+        displayValue = displayValue.slice(0, -4) + '…';
+      }
+    }
+    doc.text(displayValue, margin + halfWidth + 42, y);
   };
+
+  // Max width available for a value before it would collide with the next column / page edge
+  const leftValueMaxWidth = halfWidth - 42 - 4; // 4mm gutter before the right column label
+  const rightValueMaxWidth = contentWidth - halfWidth - 42;
 
   // ── RESERVATION SUMMARY ────────────────────────────────────
   sectionHeading("RESERVATION SUMMARY");
