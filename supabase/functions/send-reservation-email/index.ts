@@ -1251,14 +1251,14 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
   const mergedDropoffSelf = invoiceData.returnLocation?.is_self_pickup;
   const mergedPickupLoc = [mergedPickupBase, invoiceData.pickupLocationDetails ? `/ ${invoiceData.pickupLocationDetails}` : '', mergedPickupSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
   const mergedDropoffLoc = [mergedDropoffBase, invoiceData.returnLocationDetails ? `/ ${invoiceData.returnLocationDetails}` : '', mergedDropoffSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
-  infoRow("Pickup Location:", mergedPickupLoc);
-  infoRowRight("Start Date:", formatDate(invoiceData.startDate));
+  infoRow("Pickup Location:", mergedPickupLoc, 0, leftValueMaxWidth);
+  infoRowRight("Start Date:", formatDate(invoiceData.startDate), rightValueMaxWidth);
   y += 5;
-  infoRow("Dropoff Location:", mergedDropoffLoc);
-  infoRowRight("End Date:", formatDate(invoiceData.endDate));
+  infoRow("Dropoff Location:", mergedDropoffLoc, 0, leftValueMaxWidth);
+  infoRowRight("End Date:", formatDate(invoiceData.endDate), rightValueMaxWidth);
   y += 5;
-  infoRow("Reservation #:", invoiceData.reservationNumber);
-  infoRowRight("Contract #:", invoiceData.contractNumber);
+  infoRow("Reservation #:", invoiceData.reservationNumber, 0, leftValueMaxWidth);
+  infoRowRight("Contract #:", invoiceData.contractNumber, rightValueMaxWidth);
   y += 8;
 
   // ── VEHICLE INFORMATION ──
