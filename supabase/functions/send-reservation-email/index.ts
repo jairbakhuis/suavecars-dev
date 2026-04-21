@@ -380,25 +380,41 @@ function generateInvoicePDF(data: {
   };
 
   // Helper for key-value info row
-  const infoRow = (label: string, value: string, xOffset = 0) => {
+  const infoRow = (label: string, value: string, xOffset = 0, maxValueWidth?: number) => {
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...MID_GRAY);
     doc.text(label, margin + xOffset, y);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
-    doc.text(value, margin + xOffset + 42, y);
+    let displayValue = value;
+    if (maxValueWidth) {
+      while (doc.getTextWidth(displayValue) > maxValueWidth && displayValue.length > 3) {
+        displayValue = displayValue.slice(0, -4) + '…';
+      }
+    }
+    doc.text(displayValue, margin + xOffset + 42, y);
   };
 
-  const infoRowRight = (label: string, value: string) => {
+  const infoRowRight = (label: string, value: string, maxValueWidth?: number) => {
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...MID_GRAY);
     doc.text(label, margin + halfWidth, y);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
-    doc.text(value, margin + halfWidth + 42, y);
+    let displayValue = value;
+    if (maxValueWidth) {
+      while (doc.getTextWidth(displayValue) > maxValueWidth && displayValue.length > 3) {
+        displayValue = displayValue.slice(0, -4) + '…';
+      }
+    }
+    doc.text(displayValue, margin + halfWidth + 42, y);
   };
+
+  // Max width available for a value before it would collide with the next column / page edge
+  const leftValueMaxWidth = halfWidth - 42 - 4; // 4mm gutter before the right column label
+  const rightValueMaxWidth = contentWidth - halfWidth - 42;
 
   // ── RESERVATION SUMMARY ────────────────────────────────────
   sectionHeading("RESERVATION SUMMARY");
@@ -411,11 +427,11 @@ function generateInvoicePDF(data: {
   const startDateFmt = formatDate(data.startDate);
   const endDateFmt = formatDate(data.endDate);
 
-  infoRow("Pickup Location:", pickupLocName);
-  infoRowRight("Start Date:", startDateFmt);
+  infoRow("Pickup Location:", pickupLocName, 0, leftValueMaxWidth);
+  infoRowRight("Start Date:", startDateFmt, rightValueMaxWidth);
   y += 5;
-  infoRow("Dropoff Location:", dropoffLocName);
-  infoRowRight("End Date:", endDateFmt);
+  infoRow("Dropoff Location:", dropoffLocName, 0, leftValueMaxWidth);
+  infoRowRight("End Date:", endDateFmt, rightValueMaxWidth);
   y += 5;
   infoRow("Reservation #:", data.reservationNumber);
   infoRowRight("Contract #:", data.contractNumber);
@@ -425,8 +441,8 @@ function generateInvoicePDF(data: {
   sectionHeading("VEHICLE INFORMATION");
   const licensePlate = data.vehicle?.license_plate || "—";
   const brandModel = data.carModel ? `${data.carModel.brand} ${data.carModel.model}`.trim() : "—";
-  infoRow("Unit / License Nr.:", licensePlate);
-  infoRowRight("Brand & Model:", brandModel);
+  infoRow("Unit / License Nr.:", licensePlate, 0, leftValueMaxWidth);
+  infoRowRight("Brand & Model:", brandModel, rightValueMaxWidth);
   y += 8;
 
   // ── RENTER INFORMATION ─────────────────────────────────────
@@ -434,22 +450,22 @@ function generateInvoicePDF(data: {
     sectionHeading("RENTER INFORMATION");
     const clientName = `${data.client.first_name || ""} ${data.client.last_name || ""}`.trim() || "N/A";
 
-    infoRow("Name:", clientName);
+    infoRow("Name:", clientName, 0, leftValueMaxWidth);
     if (data.client.driver_license_number) {
-      infoRowRight("Driver's License Nr.:", data.client.driver_license_number);
+      infoRowRight("Driver's License Nr.:", data.client.driver_license_number, rightValueMaxWidth);
     }
     y += 5;
 
     if (data.client.date_of_birth) {
-      infoRow("Date of Birth:", formatDateOnly(data.client.date_of_birth));
+      infoRow("Date of Birth:", formatDateOnly(data.client.date_of_birth), 0, leftValueMaxWidth);
     }
     if (data.client.email) {
-      infoRowRight("Email:", data.client.email);
+      infoRowRight("Email:", data.client.email, rightValueMaxWidth);
     }
     y += 5;
 
     if (data.client.phone) {
-      infoRow("Phone:", data.client.phone);
+      infoRow("Phone:", data.client.phone, 0, leftValueMaxWidth);
     }
     const addressParts = [data.client.address, data.client.city, data.client.country].filter(Boolean);
     if (addressParts.length > 0) {
@@ -1192,25 +1208,40 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
     y += 5;
   };
 
-  const infoRow = (label: string, value: string, xOffset = 0) => {
+  const infoRow = (label: string, value: string, xOffset = 0, maxValueWidth?: number) => {
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...MID_GRAY);
     doc.text(label, margin + xOffset, y);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
-    doc.text(value, margin + xOffset + 42, y);
+    let displayValue = value;
+    if (maxValueWidth) {
+      while (doc.getTextWidth(displayValue) > maxValueWidth && displayValue.length > 3) {
+        displayValue = displayValue.slice(0, -4) + '…';
+      }
+    }
+    doc.text(displayValue, margin + xOffset + 42, y);
   };
 
-  const infoRowRight = (label: string, value: string) => {
+  const infoRowRight = (label: string, value: string, maxValueWidth?: number) => {
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...MID_GRAY);
     doc.text(label, margin + halfWidth, y);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BLACK);
-    doc.text(value, margin + halfWidth + 42, y);
+    let displayValue = value;
+    if (maxValueWidth) {
+      while (doc.getTextWidth(displayValue) > maxValueWidth && displayValue.length > 3) {
+        displayValue = displayValue.slice(0, -4) + '…';
+      }
+    }
+    doc.text(displayValue, margin + halfWidth + 42, y);
   };
+
+  const leftValueMaxWidth = halfWidth - 42 - 4;
+  const rightValueMaxWidth = contentWidth - halfWidth - 42;
 
   // ── RESERVATION SUMMARY ──
   sectionHeading("RESERVATION SUMMARY");
@@ -1220,14 +1251,14 @@ async function generateMergedPDF(invoiceData: Parameters<typeof generateInvoiceP
   const mergedDropoffSelf = invoiceData.returnLocation?.is_self_pickup;
   const mergedPickupLoc = [mergedPickupBase, invoiceData.pickupLocationDetails ? `/ ${invoiceData.pickupLocationDetails}` : '', mergedPickupSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
   const mergedDropoffLoc = [mergedDropoffBase, invoiceData.returnLocationDetails ? `/ ${invoiceData.returnLocationDetails}` : '', mergedDropoffSelf ? '(Self Pickup)' : ''].filter(Boolean).join(' ');
-  infoRow("Pickup Location:", mergedPickupLoc);
-  infoRowRight("Start Date:", formatDate(invoiceData.startDate));
+  infoRow("Pickup Location:", mergedPickupLoc, 0, leftValueMaxWidth);
+  infoRowRight("Start Date:", formatDate(invoiceData.startDate), rightValueMaxWidth);
   y += 5;
-  infoRow("Dropoff Location:", mergedDropoffLoc);
-  infoRowRight("End Date:", formatDate(invoiceData.endDate));
+  infoRow("Dropoff Location:", mergedDropoffLoc, 0, leftValueMaxWidth);
+  infoRowRight("End Date:", formatDate(invoiceData.endDate), rightValueMaxWidth);
   y += 5;
-  infoRow("Reservation #:", invoiceData.reservationNumber);
-  infoRowRight("Contract #:", invoiceData.contractNumber);
+  infoRow("Reservation #:", invoiceData.reservationNumber, 0, leftValueMaxWidth);
+  infoRowRight("Contract #:", invoiceData.contractNumber, rightValueMaxWidth);
   y += 8;
 
   // ── VEHICLE INFORMATION ──
