@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -34,9 +34,12 @@ import { Loader2 } from "lucide-react";
 import { calculateTieredPricing, calculateRentalDays, calculateTax } from "@/lib/pricing-utils";
 import { combineDateAndTime } from "@/lib/date-time-utils";
 
+import type { Quote } from "@/hooks/use-quotes";
+
 interface ReservationWizardProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  prefillFromQuote?: Quote | null;
 }
 
 const WIZARD_STEPS = [
@@ -46,7 +49,7 @@ const WIZARD_STEPS = [
   { label: "Confirm" },
 ];
 
-export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps) {
+export function ReservationWizard({ open, onOpenChange, prefillFromQuote }: ReservationWizardProps) {
   const [state, setState] = useState<WizardState>(initialWizardState);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { tenantId } = useTenant();
@@ -70,6 +73,47 @@ export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps
     setState(initialWizardState);
     onOpenChange(false);
   };
+
+  // Prefill from a quote when the wizard opens
+  useEffect(() => {
+    if (!open || !prefillFromQuote) return;
+    const q = prefillFromQuote;
+    const startDate = q.rental_start_date ? new Date(q.rental_start_date) : undefined;
+    const endDate = q.rental_end_date ? new Date(q.rental_end_date) : undefined;
+    const toTime = (d?: Date) =>
+      d ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : "10:00";
+
+    const mappedExtras = Array.isArray(q.extras)
+      ? q.extras.map((e: any) => ({
+          extra_id: e.extra_id,
+          name: e.name,
+          quantity: e.quantity ?? 1,
+          unit_price: e.unit_price ?? 0,
+          total_price: e.total_price ?? 0,
+          is_daily: !!e.is_daily,
+        }))
+      : [];
+
+    const discounts = q.discount_amount && q.discount_amount > 0
+      ? [{ enabled: true, type: "fixed" as const, value: q.discount_amount, target: "rental", label: "Quote discount" }]
+      : [];
+
+    setState({
+      ...initialWizardState,
+      client_id: q.client_id || "",
+      vehicle_id: q.vehicle_id || "",
+      start_date: startDate,
+      end_date: endDate,
+      pickup_time: toTime(startDate),
+      return_time: toTime(endDate),
+      pickup_location_id: q.pickup_location || "",
+      return_location_id: q.dropoff_location || "",
+      notes: q.notes || "",
+      selectedExtras: mappedExtras,
+      discounts,
+    });
+  }, [open, prefillFromQuote]);
+
 
   const getVehicleModel = (vehicleId: string) => {
     const vehicle = vehicles.find((v) => v.id === vehicleId);
