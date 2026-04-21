@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -34,9 +34,12 @@ import { Loader2 } from "lucide-react";
 import { calculateTieredPricing, calculateRentalDays, calculateTax } from "@/lib/pricing-utils";
 import { combineDateAndTime } from "@/lib/date-time-utils";
 
+import type { Quote } from "@/hooks/use-quotes";
+
 interface ReservationWizardProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  prefillFromQuote?: Quote | null;
 }
 
 const WIZARD_STEPS = [
@@ -46,7 +49,7 @@ const WIZARD_STEPS = [
   { label: "Confirm" },
 ];
 
-export function ReservationWizard({ open, onOpenChange }: ReservationWizardProps) {
+export function ReservationWizard({ open, onOpenChange, prefillFromQuote }: ReservationWizardProps) {
   const [state, setState] = useState<WizardState>(initialWizardState);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { tenantId } = useTenant();
