@@ -445,7 +445,7 @@ const Reservations = () => {
       {activeTab === "quotes" ? (
         <QuotesListTab
           onConvert={(quote) => {
-            // Pre-fill the reservation wizard from quote data
+            setConvertingQuote(quote);
             setWizardOpen(true);
             toast.info("Quote data has been pre-filled. Review and save to create the reservation.");
           }}
@@ -540,7 +540,11 @@ const Reservations = () => {
         }}
       />
 
-      <ReservationWizard open={wizardOpen} onOpenChange={setWizardOpen} />
+      <ReservationWizard
+        open={wizardOpen}
+        onOpenChange={(o) => { setWizardOpen(o); if (!o) setConvertingQuote(null); }}
+        prefillFromQuote={convertingQuote}
+      />
 
       <QuoteWizardDialog
         open={quoteWizardOpen}
