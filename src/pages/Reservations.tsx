@@ -110,6 +110,7 @@ const Reservations = () => {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [quoteWizardOpen, setQuoteWizardOpen] = useState(false);
   const [editingQuote, setEditingQuote] = useState<Quote | null>(null);
+  const [convertingQuote, setConvertingQuote] = useState<Quote | null>(null);
   const [activeTab, setActiveTab] = useState("reservations");
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editingReservation, setEditingReservation] = useState<Reservation | null>(null);
