@@ -441,8 +441,8 @@ function generateInvoicePDF(data: {
   sectionHeading("VEHICLE INFORMATION");
   const licensePlate = data.vehicle?.license_plate || "—";
   const brandModel = data.carModel ? `${data.carModel.brand} ${data.carModel.model}`.trim() : "—";
-  infoRow("Unit / License Nr.:", licensePlate);
-  infoRowRight("Brand & Model:", brandModel);
+  infoRow("Unit / License Nr.:", licensePlate, 0, leftValueMaxWidth);
+  infoRowRight("Brand & Model:", brandModel, rightValueMaxWidth);
   y += 8;
 
   // ── RENTER INFORMATION ─────────────────────────────────────
@@ -450,22 +450,22 @@ function generateInvoicePDF(data: {
     sectionHeading("RENTER INFORMATION");
     const clientName = `${data.client.first_name || ""} ${data.client.last_name || ""}`.trim() || "N/A";
 
-    infoRow("Name:", clientName);
+    infoRow("Name:", clientName, 0, leftValueMaxWidth);
     if (data.client.driver_license_number) {
-      infoRowRight("Driver's License Nr.:", data.client.driver_license_number);
+      infoRowRight("Driver's License Nr.:", data.client.driver_license_number, rightValueMaxWidth);
     }
     y += 5;
 
     if (data.client.date_of_birth) {
-      infoRow("Date of Birth:", formatDateOnly(data.client.date_of_birth));
+      infoRow("Date of Birth:", formatDateOnly(data.client.date_of_birth), 0, leftValueMaxWidth);
     }
     if (data.client.email) {
-      infoRowRight("Email:", data.client.email);
+      infoRowRight("Email:", data.client.email, rightValueMaxWidth);
     }
     y += 5;
 
     if (data.client.phone) {
-      infoRow("Phone:", data.client.phone);
+      infoRow("Phone:", data.client.phone, 0, leftValueMaxWidth);
     }
     const addressParts = [data.client.address, data.client.city, data.client.country].filter(Boolean);
     if (addressParts.length > 0) {
