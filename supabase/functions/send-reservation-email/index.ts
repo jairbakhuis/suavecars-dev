@@ -427,11 +427,11 @@ function generateInvoicePDF(data: {
   const startDateFmt = formatDate(data.startDate);
   const endDateFmt = formatDate(data.endDate);
 
-  infoRow("Pickup Location:", pickupLocName);
-  infoRowRight("Start Date:", startDateFmt);
+  infoRow("Pickup Location:", pickupLocName, 0, leftValueMaxWidth);
+  infoRowRight("Start Date:", startDateFmt, rightValueMaxWidth);
   y += 5;
-  infoRow("Dropoff Location:", dropoffLocName);
-  infoRowRight("End Date:", endDateFmt);
+  infoRow("Dropoff Location:", dropoffLocName, 0, leftValueMaxWidth);
+  infoRowRight("End Date:", endDateFmt, rightValueMaxWidth);
   y += 5;
   infoRow("Reservation #:", data.reservationNumber);
   infoRowRight("Contract #:", data.contractNumber);
