@@ -1,9 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { Plus, Trash2 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Plus, Trash2, DollarSign, Percent } from "lucide-react";
 import { useCurrency } from "@/hooks/use-currency";
 
 export interface InvoiceLineItem {
@@ -31,6 +38,21 @@ export function InvoiceLineItems({
 }: InvoiceLineItemsProps) {
   const { format: formatCurrency } = useCurrency();
 
+  const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0);
+
+  // Local UI state: discount can be entered as a fixed amount or a percentage of subtotal.
+  // The resolved currency value is what we propagate via onDiscountChange.
+  const [discountType, setDiscountType] = useState<"fixed" | "percentage">("fixed");
+  const [discountPercent, setDiscountPercent] = useState<number>(0);
+
+  // Resolve percentage → currency whenever the subtotal changes.
+  useEffect(() => {
+    if (discountType !== "percentage") return;
+    const resolved = Math.round((subtotal * discountPercent) / 100 * 100) / 100;
+    if (resolved !== discountAmount) onDiscountChange(resolved);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtotal, discountPercent, discountType]);
+
   const addLine = () => {
     onChange([...items, { id: crypto.randomUUID(), description: "", amount: 0 }]);
   };
@@ -43,7 +65,6 @@ export function InvoiceLineItems({
     onChange(items.filter((item) => item.id !== id));
   };
 
-  const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0);
   const total = subtotal + taxAmount - discountAmount;
 
   return (
@@ -102,14 +123,63 @@ export function InvoiceLineItems({
           />
         </div>
         <div className="space-y-2">
-          <Label>Discount</Label>
-          <Input
-            type="number"
-            min="0"
-            step="0.01"
-            value={discountAmount || ""}
-            onChange={(e) => onDiscountChange(parseFloat(e.target.value) || 0)}
-          />
+          <Label>Discount (whole invoice)</Label>
+          <div className="flex gap-2">
+            <Select
+              value={discountType}
+              onValueChange={(v: "fixed" | "percentage") => {
+                setDiscountType(v);
+                if (v === "fixed") {
+                  setDiscountPercent(0);
+                } else {
+                  onDiscountChange(0);
+                }
+              }}
+            >
+              <SelectTrigger className="w-[130px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="fixed">
+                  <span className="flex items-center gap-1"><DollarSign className="h-3 w-3" /> Fixed</span>
+                </SelectItem>
+                <SelectItem value="percentage">
+                  <span className="flex items-center gap-1"><Percent className="h-3 w-3" /> Percent</span>
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            {discountType === "fixed" ? (
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="0.00"
+                value={discountAmount || ""}
+                onChange={(e) => onDiscountChange(parseFloat(e.target.value) || 0)}
+              />
+            ) : (
+              <div className="flex flex-1 items-center gap-2">
+                <Input
+                  type="number"
+                  min="0"
+                  max="100"
+                  placeholder="0"
+                  value={discountPercent || ""}
+                  onChange={(e) =>
+                    setDiscountPercent(Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))
+                  }
+                />
+                {discountAmount > 0 && (
+                  <span className="text-xs text-muted-foreground whitespace-nowrap">
+                    = {formatCurrency(discountAmount)}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+          {discountType === "percentage" && (
+            <p className="text-xs text-muted-foreground">Applied to the subtotal of all line items.</p>
+          )}
         </div>
       </div>
 
@@ -126,7 +196,9 @@ export function InvoiceLineItems({
         )}
         {discountAmount > 0 && (
           <div className="flex justify-between text-green-600">
-            <span>Discount</span>
+            <span>
+              Discount{discountType === "percentage" && discountPercent > 0 ? ` (${discountPercent}%)` : ""}
+            </span>
             <span>-{formatCurrency(discountAmount)}</span>
           </div>
         )}
