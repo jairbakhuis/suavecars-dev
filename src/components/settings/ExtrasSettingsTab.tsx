@@ -28,9 +28,11 @@ import {
   useUpdateRentalExtra,
   useDeleteRentalExtra,
   ExtraCategory,
+  ExtraType,
 } from "@/hooks/use-rental-extras";
 import { IconPicker, renderIcon } from "@/components/ui/icon-picker";
-import { Plus, Trash2, Edit, Package, Shield, Wrench, DollarSign } from "lucide-react";
+import { Plus, Trash2, Edit, Package, Shield, Wrench, DollarSign, Users, Baby, Tag } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
 export function ExtrasSettingsTab() {
@@ -50,6 +52,30 @@ export function ExtrasSettingsTab() {
     fee: { label: t("settings.fee"), icon: <DollarSign className="h-4 w-4" />, color: "text-orange-500" },
   };
 
+  const TYPE_CONFIG: Record<ExtraType, { label: string; defaultName: string; defaultIcon: string | null; defaultCategory: ExtraCategory; icon: React.ReactNode }> = {
+    additional_driver: {
+      label: t("settings.typeAdditionalDriver", "Additional Driver"),
+      defaultName: t("settings.typeAdditionalDriver", "Additional Driver"),
+      defaultIcon: "Users",
+      defaultCategory: "service",
+      icon: <Users className="h-3 w-3" />,
+    },
+    child_seat: {
+      label: t("settings.typeChildSeat", "Child Seat"),
+      defaultName: t("settings.typeChildSeat", "Child Seat"),
+      defaultIcon: "Baby",
+      defaultCategory: "equipment",
+      icon: <Baby className="h-3 w-3" />,
+    },
+    other: {
+      label: t("settings.typeOther", "Other"),
+      defaultName: "",
+      defaultIcon: null,
+      defaultCategory: "equipment",
+      icon: <Tag className="h-3 w-3" />,
+    },
+  };
+
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -59,14 +85,41 @@ export function ExtrasSettingsTab() {
     daily_rate: 0,
     flat_fee: 0,
     category: "equipment" as ExtraCategory,
+    extra_type: "other" as ExtraType,
     is_active: true,
     icon: null as string | null,
   });
+
+  const handleTypeChange = (newType: ExtraType) => {
+    const config = TYPE_CONFIG[newType];
+    setForm((prev) => ({
+      ...prev,
+      extra_type: newType,
+      // Pre-fill defaults only when switching to a special type with empty/default values,
+      // or always when switching away from "other" so admins see a sensible starting point.
+      name: newType !== "other" && (!prev.name || prev.extra_type === "other") ? config.defaultName : prev.name,
+      icon: newType !== "other" && !prev.icon ? config.defaultIcon : prev.icon,
+      category: newType !== "other" ? config.defaultCategory : prev.category,
+    }));
+  };
 
   const handleSubmit = async () => {
     if (!form.name) {
       toast.error(t("settings.nameRequired"));
       return;
+    }
+
+    // Client-side guard: only one active special extra per type per tenant
+    if (form.extra_type !== "other" && form.is_active) {
+      const conflict = extras.find(
+        (e) => e.extra_type === form.extra_type && e.is_active && e.id !== editingId
+      );
+      if (conflict) {
+        toast.error(
+          t("settings.specialTypeConflict", `You already have an active "${TYPE_CONFIG[form.extra_type].label}" extra ("${conflict.name}"). Deactivate it first.`)
+        );
+        return;
+      }
     }
 
     try {
@@ -86,14 +139,20 @@ export function ExtrasSettingsTab() {
       }
       setDialogOpen(false);
       resetForm();
-    } catch (error) {
-      toast.error(t("settings.extraSaveFailed"));
+    } catch (error: any) {
+      // Postgres unique-violation friendly message
+      const msg = error?.message || "";
+      if (msg.includes("rental_extras_one_special_per_tenant")) {
+        toast.error(t("settings.specialTypeConflictGeneric", "Only one active extra of this type is allowed."));
+      } else {
+        toast.error(t("settings.extraSaveFailed"));
+      }
     }
   };
 
   const resetForm = () => {
     setEditingId(null);
-    setForm({ name: "", description: "", daily_rate: 0, flat_fee: 0, category: "equipment", is_active: true, icon: null });
+    setForm({ name: "", description: "", daily_rate: 0, flat_fee: 0, category: "equipment", extra_type: "other", is_active: true, icon: null });
   };
 
   const openEdit = (extra: typeof extras[0]) => {
