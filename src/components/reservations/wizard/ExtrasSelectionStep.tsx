@@ -234,7 +234,11 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
   };
 
   const getTargetLabel = (target: string) => {
+    if (target === "entire_reservation") return "entire reservation";
     if (target === "rental") return "rental rate";
+    if (target === "pickup") return "pickup fee";
+    if (target === "dropoff") return "drop-off fee";
+    if (target === "delivery" || target === "both") return "delivery fees";
     const extra = state.selectedExtras.find(e => e.extra_id === target);
     return extra?.name || target;
   };
