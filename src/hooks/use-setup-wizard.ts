@@ -85,13 +85,15 @@ export function getCountryDefaults(country: string) {
   return COUNTRY_DEFAULTS[country] || { currency: "USD", tax: "0" };
 }
 
-const COMMON_EXTRAS = [
-  { key: "gps", name: "GPS Navigation", dailyRate: 5, icon: "MapPin" },
-  { key: "child_seat", name: "Child Seat", dailyRate: 8, icon: "Baby" },
-  { key: "wifi", name: "WiFi Hotspot", dailyRate: 7, icon: "Wifi" },
-  { key: "additional_driver", name: "Additional Driver", dailyRate: 10, icon: "Users" },
-  { key: "cooler", name: "Cooler Box", dailyRate: 5, icon: "Snowflake" },
-  { key: "phone_holder", name: "Phone Holder", dailyRate: 2, icon: "Smartphone" },
+type ExtraTypeKey = "additional_driver" | "child_seat" | "other";
+
+const COMMON_EXTRAS: { key: string; name: string; dailyRate: number; icon: string; extra_type: ExtraTypeKey }[] = [
+  { key: "gps", name: "GPS Navigation", dailyRate: 5, icon: "MapPin", extra_type: "other" },
+  { key: "child_seat", name: "Child Seat", dailyRate: 8, icon: "Baby", extra_type: "child_seat" },
+  { key: "wifi", name: "WiFi Hotspot", dailyRate: 7, icon: "Wifi", extra_type: "other" },
+  { key: "additional_driver", name: "Additional Driver", dailyRate: 10, icon: "Users", extra_type: "additional_driver" },
+  { key: "cooler", name: "Cooler Box", dailyRate: 5, icon: "Snowflake", extra_type: "other" },
+  { key: "phone_holder", name: "Phone Holder", dailyRate: 2, icon: "Smartphone", extra_type: "other" },
 ];
 
 export { COMMON_EXTRAS };
@@ -171,11 +173,12 @@ export function useSetupWizard() {
             name: e.name,
             daily_rate: e.dailyRate,
             icon: e.icon,
+            extra_type: e.extra_type,
             is_active: true,
           }));
 
         if (extrasToInsert.length > 0) {
-          await supabase.from("rental_extras").insert(extrasToInsert);
+          await supabase.from("rental_extras").insert(extrasToInsert as any);
         }
       }
 

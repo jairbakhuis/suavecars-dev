@@ -1919,6 +1919,7 @@ export type Database = {
           created_at: string
           daily_rate: number
           description: string | null
+          extra_type: string
           flat_fee: number | null
           icon: string | null
           id: string
@@ -1932,6 +1933,7 @@ export type Database = {
           created_at?: string
           daily_rate?: number
           description?: string | null
+          extra_type?: string
           flat_fee?: number | null
           icon?: string | null
           id?: string
@@ -1945,6 +1947,7 @@ export type Database = {
           created_at?: string
           daily_rate?: number
           description?: string | null
+          extra_type?: string
           flat_fee?: number | null
           icon?: string | null
           id?: string
