@@ -1,85 +1,39 @@
 
 
-## Revise the "Add Extra" form so each extra has a structured *type*
+## Add "Entire reservation" as a discount target
 
-### Why
-Today an extra is just a free-typed name. To trigger flows like "collect additional driver details" we'd have to match on the name string, which breaks across tenants ("Extra Driver", "Driver 2", different languages). Instead, every extra gets a **type** chosen from a fixed list. That type drives the downstream UX (forms, validation, PDFs), and the tenant only types text when they pick "Other".
+### What you'll see
+In the **Reservation Wizard → Extras & Discounts** step (and when editing a reservation), the *Apply to* dropdown on each discount row gets a new top option:
 
-### The type list
-Three options, stored as a string enum on `rental_extras.extra_type`:
+- **Entire reservation** ← new (default for new rows)
+- Rental rate
+- Pickup fee *(new — currently hidden even though the type allows it)*
+- Drop-off fee *(new)*
+- *(each selected extra, as today)*
 
-- `additional_driver` — triggers the additional-driver-details capture flow (next step in the roadmap)
-- `child_seat` — reserved for future child-seat-specific UX (e.g. age/seat-type)
-- `other` — current free-form behavior; tenant types whatever name they want
+Picking **Entire reservation** applies the discount (fixed $ or %) to the **sum of rental + pickup fee + drop-off fee + all extras**, before tax. So a "10% off everything" or "$50 off the whole booking" works in one row instead of forcing the admin to add separate discounts per item.
 
-Default for existing rows = `other`, so nothing breaks.
+### Behavior
+- **Fixed amount** on entire reservation: capped at the reservation subtotal (never goes below 0).
+- **Percentage** on entire reservation: applied to the full pre-tax subtotal (rental + fees + extras), consistent with how single-target discounts work today.
+- **Tax** continues to be calculated on the taxable portion only (rental + extras minus discount), so a whole-invoice discount correctly reduces tax. Pickup/drop-off fees remain non-taxable.
+- **Price summary** shows the discount line as `Discount: <reason> (Entire reservation)  -$X.XX`, same visual style as existing discount lines.
+- **Quote → reservation conversion**: when a quote with a `discount_amount` is converted, the seeded discount row now defaults its target to `entire_reservation` (was `rental`). More accurate, since quote-level discount is a whole-quote discount.
+- **Removing an extra** does not auto-remove an "entire reservation" discount (it only affects extra-targeted ones, as today).
 
-### UI changes — Settings → Extras
+### Where it shows up downstream
+No schema changes — the discount is still stored as the resolved amount in `reservations.coupon_discount_amount`/wizard discount labels, and as the single `invoices.discount_amount` field on the auto-created invoice. The only difference is the **label** stored alongside the invoice/notes will read "10% off Entire reservation" instead of just "10% off rental".
 
-`src/components/settings/ExtrasSettingsTab.tsx` — Add/Edit dialog:
+The standalone **Edit Invoice** dialog (`Invoices` page) already has a single invoice-level Discount field — no change needed there.
 
-```
-┌─────────────────────────────────────┐
-│ Type *      [ Additional Driver ▼ ] │   ← new field, first in the form
-│ Name *      [ Additional Driver   ] │   ← auto-filled when type ≠ Other,
-│                                     │     editable; locked label when type
-│                                     │     is fixed (still editable text)
-│ Category    [ Service          ▼ ] │
-│ Description [                     ] │
-│ Daily rate  [ 10              ]   │
-│ Flat fee    [ 0               ]   │
-│ Icon        [ Users           ]   │
-│ Active      [ ●○ ]                  │
-└─────────────────────────────────────┘
-```
+### Out of scope
+- Public customer checkout (customers use coupons, not free-form discounts).
+- Stacking rules / multiple "entire reservation" rows — they simply sum, same as today's multi-discount behavior.
+- Database/schema changes.
 
-Behavior:
-- Picking `Additional Driver` or `Child Seat` pre-fills `name`, `icon`, and `category` with sensible defaults (translated). Tenant can still tweak the displayed name (e.g. "Extra Bestuurder" in NL) — the *type* stays fixed and is what the system reads.
-- Picking `Other` clears those defaults and lets the tenant type freely (current behavior).
-- Each special type can only be used by **one active extra per tenant** (validation + DB partial unique index). This guarantees the booking flow knows which extra to attach driver-details to. If the tenant tries to mark a second one as `additional_driver`, we show a clear error pointing to the existing one.
-
-### Listing
-The Extras table gets a small "Type" badge column so admins can see at a glance which extras are special vs. generic.
-
-### Database
-
-Migration:
-```sql
-alter table public.rental_extras
-  add column extra_type text not null default 'other'
-  check (extra_type in ('additional_driver', 'child_seat', 'other'));
-
--- Only one active special-type extra per tenant
-create unique index rental_extras_one_special_per_tenant
-  on public.rental_extras (tenant_id, extra_type)
-  where extra_type <> 'other' and is_active = true;
-```
-
-`supabase/types.ts` regenerates automatically.
-
-### Setup wizard
-
-`src/hooks/use-setup-wizard.ts` — when seeding default extras, set:
-- "Additional Driver" → `extra_type = 'additional_driver'`
-- "Child Seat" → `extra_type = 'child_seat'`
-- everything else → `extra_type = 'other'`
-
-### What this unlocks (next step, not part of this change)
-Once shipped, the booking flow (public checkout + admin reservation wizard) can simply do:
-
-```ts
-const isDriverExtra = (e) => e.extra_type === 'additional_driver';
-```
-
-…and render the additional-driver-details form (first name, last name, DOB, license upload) per quantity. No string matching, language-independent, multi-tenant safe.
-
-### Files to change
-- DB migration (new)
-- `src/hooks/use-rental-extras.ts` — add `extra_type` to `RentalExtra` interface
-- `src/components/settings/ExtrasSettingsTab.tsx` — type selector, defaults, validation, table column
-- `src/hooks/use-setup-wizard.ts` — seed `extra_type` on default extras
-- `src/i18n/locales/en.json`, `src/i18n/locales/nl.json` — labels for the three types
-
-### Out of scope (handled in the next plan after you approve this)
-- The actual additional-driver-details form, contract storage, PDF rendering, license upload bucket policies. We'll plan that once this typing foundation is in.
+### Files to touch
+- `src/components/reservations/wizard/types.ts` — add `"entire_reservation"` to `DiscountTarget`; change `initialDiscountConfig.target` default to `"entire_reservation"`.
+- `src/components/reservations/wizard/ExtrasSelectionStep.tsx` — handle the new target in `calculateSingleDiscountAmount` (applicable amount = rental + delivery + extras), add the option to the *Apply to* `<Select>`, surface Pickup fee / Drop-off fee options, update `getTargetLabel`.
+- `src/components/reservations/ReservationWizard.tsx` — mirror the new branch in `calculateDiscountAmount`; default the quote-prefilled discount target to `entire_reservation`.
+- `src/i18n/locales/en.json`, `src/i18n/locales/nl.json` — labels: "Entire reservation" / "Hele reservering", "Pickup fee", "Drop-off fee".
 
