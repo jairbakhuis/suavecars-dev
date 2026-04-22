@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 
 export type ExtraCategory = "insurance" | "equipment" | "service" | "fee";
+export type ExtraType = "additional_driver" | "child_seat" | "other";
 
 export interface RentalExtra {
   id: string;
@@ -11,6 +12,7 @@ export interface RentalExtra {
   daily_rate: number;
   flat_fee: number;
   category: ExtraCategory | null;
+  extra_type: ExtraType;
   icon: string | null;
   is_active: boolean;
   created_at: string;
