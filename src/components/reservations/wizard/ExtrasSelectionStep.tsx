@@ -94,13 +94,15 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
   // Calculate total discount from all discount rows
   const calculateSingleDiscountAmount = (discount: DiscountConfig) => {
     if (!discount.enabled || discount.value <= 0) return 0;
-    
+
     const { type, value, target } = discount;
     let applicableAmount = 0;
 
-    if (target === "rental") applicableAmount = rentalCost;
-    else if (target === "delivery") applicableAmount = deliveryFees;
-    else if (target === "both") applicableAmount = rentalCost + deliveryFees;
+    if (target === "entire_reservation") applicableAmount = rentalCost + deliveryFees + extrasTotal;
+    else if (target === "rental") applicableAmount = rentalCost;
+    else if (target === "pickup") applicableAmount = pickupFee;
+    else if (target === "dropoff") applicableAmount = dropoffFee;
+    else if (target === "delivery" || target === "both") applicableAmount = deliveryFees;
     else {
       const extra = state.selectedExtras.find((e) => e.extra_id === target);
       applicableAmount = extra?.total_price || 0;
