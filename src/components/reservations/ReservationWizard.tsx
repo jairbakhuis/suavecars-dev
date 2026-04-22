@@ -95,7 +95,7 @@ export function ReservationWizard({ open, onOpenChange, prefillFromQuote }: Rese
       : [];
 
     const discounts = q.discount_amount && q.discount_amount > 0
-      ? [{ enabled: true, type: "fixed" as const, value: q.discount_amount, target: "rental", label: "Quote discount" }]
+      ? [{ enabled: true, type: "fixed" as const, value: q.discount_amount, target: "entire_reservation", label: "Quote discount" }]
       : [];
 
     setState({
