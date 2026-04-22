@@ -95,7 +95,7 @@ export function ReservationWizard({ open, onOpenChange, prefillFromQuote }: Rese
       : [];
 
     const discounts = q.discount_amount && q.discount_amount > 0
-      ? [{ enabled: true, type: "fixed" as const, value: q.discount_amount, target: "rental", label: "Quote discount" }]
+      ? [{ enabled: true, type: "fixed" as const, value: q.discount_amount, target: "entire_reservation", label: "Quote discount" }]
       : [];
 
     setState({
@@ -131,11 +131,15 @@ export function ReservationWizard({ open, onOpenChange, prefillFromQuote }: Rese
   };
 
   const calculateDiscountAmount = (rentalSubtotal: number, pickupFee: number, dropoffFee: number) => {
+    const extrasTotal = state.selectedExtras.reduce((sum, e) => sum + e.total_price, 0);
     return (state.discounts || []).reduce((total, discount) => {
       if (!discount.enabled || discount.value <= 0) return total;
-      
+
       let applicableAmount = 0;
-      if (discount.target === "rental") applicableAmount = rentalSubtotal;
+      if (discount.target === "entire_reservation") applicableAmount = rentalSubtotal + pickupFee + dropoffFee + extrasTotal;
+      else if (discount.target === "rental") applicableAmount = rentalSubtotal;
+      else if (discount.target === "pickup") applicableAmount = pickupFee;
+      else if (discount.target === "dropoff") applicableAmount = dropoffFee;
       else if (discount.target === "delivery") applicableAmount = pickupFee + dropoffFee;
       else if (discount.target === "both") applicableAmount = rentalSubtotal + pickupFee + dropoffFee;
       else {

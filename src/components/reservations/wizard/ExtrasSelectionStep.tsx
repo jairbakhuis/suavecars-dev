@@ -94,13 +94,15 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
   // Calculate total discount from all discount rows
   const calculateSingleDiscountAmount = (discount: DiscountConfig) => {
     if (!discount.enabled || discount.value <= 0) return 0;
-    
+
     const { type, value, target } = discount;
     let applicableAmount = 0;
 
-    if (target === "rental") applicableAmount = rentalCost;
-    else if (target === "delivery") applicableAmount = deliveryFees;
-    else if (target === "both") applicableAmount = rentalCost + deliveryFees;
+    if (target === "entire_reservation") applicableAmount = rentalCost + deliveryFees + extrasTotal;
+    else if (target === "rental") applicableAmount = rentalCost;
+    else if (target === "pickup") applicableAmount = pickupFee;
+    else if (target === "dropoff") applicableAmount = dropoffFee;
+    else if (target === "delivery" || target === "both") applicableAmount = deliveryFees;
     else {
       const extra = state.selectedExtras.find((e) => e.extra_id === target);
       applicableAmount = extra?.total_price || 0;
@@ -232,7 +234,11 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
   };
 
   const getTargetLabel = (target: string) => {
+    if (target === "entire_reservation") return "entire reservation";
     if (target === "rental") return "rental rate";
+    if (target === "pickup") return "pickup fee";
+    if (target === "dropoff") return "drop-off fee";
+    if (target === "delivery" || target === "both") return "delivery fees";
     const extra = state.selectedExtras.find(e => e.extra_id === target);
     return extra?.name || target;
   };
@@ -466,7 +472,10 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
+                          <SelectItem value="entire_reservation">Entire reservation</SelectItem>
                           <SelectItem value="rental">Rental rate</SelectItem>
+                          {pickupFee > 0 && <SelectItem value="pickup">Pickup fee</SelectItem>}
+                          {dropoffFee > 0 && <SelectItem value="dropoff">Drop-off fee</SelectItem>}
                           {state.selectedExtras.map((extra) => (
                             <SelectItem key={extra.extra_id} value={extra.extra_id}>
                               {extra.name}
