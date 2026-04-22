@@ -271,6 +271,28 @@ export function ExtrasSettingsTab() {
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="space-y-2">
+                <Label>{t("settings.type", "Type")} *</Label>
+                <Select value={form.extra_type} onValueChange={(value) => handleTypeChange(value as ExtraType)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="additional_driver">
+                      <span className="flex items-center gap-2"><Users className="h-4 w-4" />{t("settings.typeAdditionalDriver", "Additional Driver")}</span>
+                    </SelectItem>
+                    <SelectItem value="child_seat">
+                      <span className="flex items-center gap-2"><Baby className="h-4 w-4" />{t("settings.typeChildSeat", "Child Seat")}</span>
+                    </SelectItem>
+                    <SelectItem value="other">
+                      <span className="flex items-center gap-2"><Tag className="h-4 w-4" />{t("settings.typeOther", "Other")}</span>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                {form.extra_type !== "other" && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("settings.typeSpecialHint", "This type unlocks dedicated booking flows. Only one active extra of this type is allowed.")}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-2">
                 <Label>{t("common.name")} *</Label>
                 <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               </div>
