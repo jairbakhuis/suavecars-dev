@@ -2,7 +2,10 @@ import { ReservationStatus } from "@/hooks/use-reservations";
 import { CouponValidationResult } from "@/lib/coupon-utils";
 
 export type DiscountType = "fixed" | "percentage";
-export type DiscountTarget = "rental" | "delivery" | "both" | string; // string allows extra_id targeting
+// "entire_reservation" = rental + pickup + drop-off + extras (whole pre-tax subtotal)
+// "rental" / "delivery" / "both" = legacy targets, still supported
+// any other string = an extra_id
+export type DiscountTarget = "entire_reservation" | "rental" | "delivery" | "pickup" | "dropoff" | "both" | string;
 
 export interface DiscountConfig {
   enabled: boolean;
