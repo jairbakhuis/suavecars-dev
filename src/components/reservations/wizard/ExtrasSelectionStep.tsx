@@ -472,7 +472,10 @@ export function ExtrasSelectionStep({ state, setState }: StepProps) {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
+                          <SelectItem value="entire_reservation">Entire reservation</SelectItem>
                           <SelectItem value="rental">Rental rate</SelectItem>
+                          {pickupFee > 0 && <SelectItem value="pickup">Pickup fee</SelectItem>}
+                          {dropoffFee > 0 && <SelectItem value="dropoff">Drop-off fee</SelectItem>}
                           {state.selectedExtras.map((extra) => (
                             <SelectItem key={extra.extra_id} value={extra.extra_id}>
                               {extra.name}
