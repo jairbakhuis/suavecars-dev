@@ -640,6 +640,8 @@ const Invoices = () => {
     setEditPaidDate(invoice.paid_date || null);
     setShowEditPaidDatePicker(false);
     setNewPartialPayment(0);
+    setEditDiscountType("fixed");
+    setEditDiscountPercent(0);
 
     // In tax-inclusive mode, edit subtotal input represents tax-included amount.
     const displaySubtotal = ratesIncludeTax
