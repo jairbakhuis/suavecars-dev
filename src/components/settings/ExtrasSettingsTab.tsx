@@ -163,6 +163,7 @@ export function ExtrasSettingsTab() {
       daily_rate: extra.daily_rate,
       flat_fee: extra.flat_fee,
       category: extra.category as ExtraCategory,
+      extra_type: (extra.extra_type as ExtraType) || "other",
       is_active: extra.is_active,
       icon: extra.icon ?? null,
     });
@@ -197,6 +198,18 @@ export function ExtrasSettingsTab() {
           <span className="font-medium">{row.name}</span>
         </div>
       ),
+    },
+    {
+      header: t("settings.type", "Type"),
+      cell: (row: typeof extras[0]) => {
+        const type = (row.extra_type as ExtraType) || "other";
+        return (
+          <Badge variant={type === "other" ? "outline" : "secondary"} className="gap-1">
+            {TYPE_CONFIG[type].icon}
+            {TYPE_CONFIG[type].label}
+          </Badge>
+        );
+      },
     },
     {
       header: t("settings.category", "Category"),
