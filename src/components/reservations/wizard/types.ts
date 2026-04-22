@@ -90,7 +90,7 @@ export const initialDiscountConfig: DiscountConfig = {
   enabled: true,
   type: "fixed",
   value: 0,
-  target: "rental",
+  target: "entire_reservation",
   label: "",
 };
 
