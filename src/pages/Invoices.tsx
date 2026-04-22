@@ -294,6 +294,9 @@ const Invoices = () => {
   const [editPartialPaidDate, setEditPartialPaidDate] = useState<string | null>(new Date().toISOString().split("T")[0]);
   const [showEditPartialPaidDatePicker, setShowEditPartialPaidDatePicker] = useState(false);
   const [newPartialPayment, setNewPartialPayment] = useState<number>(0);
+  // Edit-dialog discount can be entered as a fixed amount or a percentage of the (pre-tax) subtotal.
+  const [editDiscountType, setEditDiscountType] = useState<"fixed" | "percentage">("fixed");
+  const [editDiscountPercent, setEditDiscountPercent] = useState<number>(0);
 
   const [form, setForm] = useState({
     reservation_id: "",
