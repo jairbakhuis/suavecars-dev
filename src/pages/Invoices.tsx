@@ -294,6 +294,9 @@ const Invoices = () => {
   const [editPartialPaidDate, setEditPartialPaidDate] = useState<string | null>(new Date().toISOString().split("T")[0]);
   const [showEditPartialPaidDatePicker, setShowEditPartialPaidDatePicker] = useState(false);
   const [newPartialPayment, setNewPartialPayment] = useState<number>(0);
+  // Edit-dialog discount can be entered as a fixed amount or a percentage of the (pre-tax) subtotal.
+  const [editDiscountType, setEditDiscountType] = useState<"fixed" | "percentage">("fixed");
+  const [editDiscountPercent, setEditDiscountPercent] = useState<number>(0);
 
   const [form, setForm] = useState({
     reservation_id: "",
@@ -612,6 +615,8 @@ const Invoices = () => {
     setEditPartialPaidDate(new Date().toISOString().split("T")[0]);
     setShowEditPartialPaidDatePicker(false);
     setNewPartialPayment(0);
+    setEditDiscountType("fixed");
+    setEditDiscountPercent(0);
     setLineItems([{ id: crypto.randomUUID(), description: "", amount: 0 }]);
     setForm({
       reservation_id: "",
@@ -635,6 +640,8 @@ const Invoices = () => {
     setEditPaidDate(invoice.paid_date || null);
     setShowEditPaidDatePicker(false);
     setNewPartialPayment(0);
+    setEditDiscountType("fixed");
+    setEditDiscountPercent(0);
 
     // In tax-inclusive mode, edit subtotal input represents tax-included amount.
     const displaySubtotal = ratesIncludeTax
@@ -1149,14 +1156,75 @@ const Invoices = () => {
               />
             </div>
             <div className="space-y-2">
-              <Label>Discount</Label>
-              <Input
-                type="number"
-                value={form.discount_amount}
-                onChange={(e) =>
-                  setForm({ ...form, discount_amount: parseFloat(e.target.value) || 0 })
-                }
-              />
+              <Label>Discount (whole invoice)</Label>
+              <div className="flex gap-2">
+                <Select
+                  value={editDiscountType}
+                  onValueChange={(v: "fixed" | "percentage") => {
+                    setEditDiscountType(v);
+                    if (v === "fixed") {
+                      setEditDiscountPercent(0);
+                    } else {
+                      setForm({ ...form, discount_amount: 0 });
+                    }
+                  }}
+                >
+                  <SelectTrigger className="w-[120px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="fixed">
+                      <span className="flex items-center gap-1"><DollarSign className="h-3 w-3" /> Fixed</span>
+                    </SelectItem>
+                    <SelectItem value="percentage">
+                      <span className="flex items-center gap-1"><Percent className="h-3 w-3" /> Percent</span>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                {editDiscountType === "fixed" ? (
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={form.discount_amount || ""}
+                    onChange={(e) =>
+                      setForm({ ...form, discount_amount: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                ) : (
+                  <div className="flex flex-1 items-center gap-2">
+                    <Input
+                      type="number"
+                      min="0"
+                      max="100"
+                      placeholder="0"
+                      value={editDiscountPercent || ""}
+                      onChange={(e) => {
+                        const pct = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
+                        setEditDiscountPercent(pct);
+                        // Resolve to currency against the (pre-tax) subtotal.
+                        // In tax-inclusive mode form.subtotal is gross; subtract tax to get the pre-tax base.
+                        const base = ratesIncludeTax
+                          ? Math.max(0, form.subtotal - (form.tax_amount || 0))
+                          : form.subtotal;
+                        const resolved = Math.round(base * pct) / 100;
+                        setForm({ ...form, discount_amount: resolved });
+                      }}
+                    />
+                    {form.discount_amount > 0 && (
+                      <span className="text-xs text-muted-foreground whitespace-nowrap">
+                        = {formatCurrency(form.discount_amount)}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+              {editDiscountType === "percentage" && (
+                <p className="text-xs text-muted-foreground">
+                  Applied to the {ratesIncludeTax ? "pre-tax " : ""}subtotal.
+                </p>
+              )}
             </div>
           </div>
           <div className="grid grid-cols-3 gap-4">
