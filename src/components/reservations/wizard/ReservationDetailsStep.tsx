@@ -384,19 +384,30 @@ export function ReservationDetailsStep({ state, setState }: StepProps) {
                   <CommandList>
                     <CommandEmpty>No client found.</CommandEmpty>
                     <CommandGroup>
-                      {clients.map((client) => (
-                        <CommandItem
-                          key={client.id}
-                          value={`${client.first_name} ${client.last_name}`}
-                          onSelect={() => {
-                            setState((prev) => ({ ...prev, client_id: client.id }));
-                            setClientOpen(false);
-                          }}
-                        >
-                          <Check className={cn("mr-2 h-4 w-4", state.client_id === client.id ? "opacity-100" : "opacity-0")} />
-                          {client.first_name} {client.last_name}
-                        </CommandItem>
-                      ))}
+                      {clients.map((client) => {
+                        const fullName = `${client.first_name} ${client.last_name}`.trim();
+                        const subtitle = client.email || client.phone || "";
+                        // Include id in cmdk value so duplicate-named clients each match/highlight individually
+                        const itemValue = `${fullName} ${subtitle} ${client.id}`.trim();
+                        return (
+                          <CommandItem
+                            key={client.id}
+                            value={itemValue}
+                            onSelect={() => {
+                              setState((prev) => ({ ...prev, client_id: client.id }));
+                              setClientOpen(false);
+                            }}
+                          >
+                            <Check className={cn("mr-2 h-4 w-4", state.client_id === client.id ? "opacity-100" : "opacity-0")} />
+                            <div className="flex flex-col">
+                              <span>{fullName}</span>
+                              {subtitle && (
+                                <span className="text-xs text-muted-foreground">{subtitle}</span>
+                              )}
+                            </div>
+                          </CommandItem>
+                        );
+                      })}
                     </CommandGroup>
                   </CommandList>
                 </Command>
