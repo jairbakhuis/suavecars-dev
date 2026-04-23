@@ -128,12 +128,15 @@ export function ContractPreviewStep({ state, setState }: StepProps) {
   const dropoffFee = returnLocation?.dropoff_fee || 0;
   const extrasTotal = state.selectedExtras.reduce((sum, e) => sum + e.total_price, 0);
 
-  // Calculate discount (sum of all discount rows)
+  // Calculate discount (sum of all discount rows) — must mirror ReservationWizard.calculateDiscountAmount
   const calculateDiscountAmount = () => {
     return (state.discounts || []).reduce((total, discount) => {
       if (!discount.enabled || discount.value <= 0) return total;
       let applicableAmount = 0;
-      if (discount.target === "rental") applicableAmount = rentalSubtotal;
+      if (discount.target === "entire_reservation") applicableAmount = rentalSubtotal + pickupFee + dropoffFee + extrasTotal;
+      else if (discount.target === "rental") applicableAmount = rentalSubtotal;
+      else if (discount.target === "pickup") applicableAmount = pickupFee;
+      else if (discount.target === "dropoff") applicableAmount = dropoffFee;
       else if (discount.target === "delivery") applicableAmount = pickupFee + dropoffFee;
       else if (discount.target === "both") applicableAmount = rentalSubtotal + pickupFee + dropoffFee;
       else {
