@@ -129,7 +129,7 @@ export function useUpdateVehicle() {
     mutationFn: async ({ id, ...updates }: Partial<Vehicle> & { id: string }) => {
       const { data, error } = await supabase
         .from("vehicles")
-        .update(updates)
+        .update(updates as any)
         .eq("id", id)
         .select()
         .single();
