@@ -1177,6 +1177,80 @@ const Fleet = () => {
                   }
                 />
               </div>
+
+              {/* Financial & Asset Section */}
+              <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
+                <p className="text-sm font-semibold">💰 Financial & Asset</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Purchase price</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={vehicleForm.purchase_price ?? ""}
+                      onChange={(e) => setVehicleForm({ ...vehicleForm, purchase_price: e.target.value ? parseFloat(e.target.value) : null })}
+                      placeholder="e.g., 18500"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Purchase date</Label>
+                    <Input
+                      type="date"
+                      value={vehicleForm.purchase_date ?? ""}
+                      onChange={(e) => setVehicleForm({ ...vehicleForm, purchase_date: e.target.value || null })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Residual value</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={vehicleForm.residual_value ?? ""}
+                      onChange={(e) => setVehicleForm({ ...vehicleForm, residual_value: e.target.value ? parseFloat(e.target.value) : null })}
+                      placeholder="e.g., 4000"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Depreciation period (years)</Label>
+                    <Input
+                      type="number"
+                      value={vehicleForm.depreciation_years ?? ""}
+                      onChange={(e) => setVehicleForm({ ...vehicleForm, depreciation_years: e.target.value ? parseInt(e.target.value) : null })}
+                      placeholder="e.g., 5"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Planned sell date</Label>
+                    <Input
+                      type="date"
+                      value={vehicleForm.planned_sell_date ?? ""}
+                      onChange={(e) => setVehicleForm({ ...vehicleForm, planned_sell_date: e.target.value || null })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Sell threshold mileage (km)</Label>
+                    <Input
+                      type="number"
+                      value={vehicleForm.sell_threshold_mileage ?? ""}
+                      onChange={(e) => setVehicleForm({ ...vehicleForm, sell_threshold_mileage: e.target.value ? parseInt(e.target.value) : null })}
+                      placeholder="e.g., 150000"
+                    />
+                  </div>
+                  <div className="space-y-1 col-span-2">
+                    <Label className="text-xs">Sell threshold maintenance (% of purchase price)</Label>
+                    <Input
+                      type="number"
+                      step="0.1"
+                      value={vehicleForm.sell_threshold_maintenance_pct ?? ""}
+                      onChange={(e) => setVehicleForm({ ...vehicleForm, sell_threshold_maintenance_pct: e.target.value ? parseFloat(e.target.value) : null })}
+                      placeholder="e.g., 30"
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  These thresholds drive the daily sell-signal evaluator. Leave blank to disable a check.
+                </p>
+              </div>
               <Button onClick={handleCreateVehicle} disabled={createVehicle.isPending || updateVehicle.isPending || !!rentedBlockMessage}>
                 {editingVehicle ? t("common.update") : t("fleet.addVehicle")}
               </Button>
