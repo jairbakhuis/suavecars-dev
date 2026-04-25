@@ -24,6 +24,17 @@ export interface Vehicle {
   status_start_date: string | null;
   status_end_date: string | null;
   status_notes: string | null;
+  // Fleet asset / financial tracking
+  purchase_price: number | null;
+  purchase_date: string | null;
+  residual_value: number | null;
+  depreciation_years: number | null;
+  planned_sell_date: string | null;
+  sell_threshold_mileage: number | null;
+  sell_threshold_maintenance_pct: number | null;
+  sell_recommended: boolean;
+  sell_recommended_at: string | null;
+  sell_recommended_reasons: Array<{ type: string; message: string }> | null;
   car_models?: {
     brand: string;
     model: string;
