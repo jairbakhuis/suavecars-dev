@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Bell, Check, CheckCheck, X, CreditCard, AlertTriangle, Calendar, CheckCircle, RefreshCw } from "lucide-react";
+import { Bell, Check, CheckCheck, X, CreditCard, AlertTriangle, Calendar, CheckCircle, RefreshCw, Car } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -28,6 +28,7 @@ const typeIcons: Record<string, React.ElementType> = {
   quote_accepted: CheckCircle,
   payment_received: CreditCard,
   zoho_sync_failed: AlertTriangle,
+  vehicle_sell_recommended: Car,
 };
 
 const typeColors: Record<string, string> = {
@@ -35,6 +36,7 @@ const typeColors: Record<string, string> = {
   quote_accepted: "text-yellow-500",
   payment_received: "text-emerald-500",
   zoho_sync_failed: "text-destructive",
+  vehicle_sell_recommended: "text-amber-500",
 };
 
 function NotificationItem({
@@ -161,6 +163,9 @@ export function NotificationCenter() {
         break;
       case "invoice":
         navigate(`${basePath}/invoices?open=${notification.entity_id}`);
+        break;
+      case "vehicle":
+        navigate(`${basePath}/fleet?open=${notification.entity_id}`);
         break;
     }
   };

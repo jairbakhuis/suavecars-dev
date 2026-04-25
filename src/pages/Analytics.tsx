@@ -13,6 +13,7 @@ import { CouponsTab } from "@/components/analytics/CouponsTab";
 import { TaxTab } from "@/components/analytics/TaxTab";
 import { MileageTab } from "@/components/analytics/MileageTab";
 import { GeographyTab } from "@/components/analytics/GeographyTab";
+import { FleetEconomicsTab } from "@/components/analytics/FleetEconomicsTab";
 import { AnalyticsPaywall } from "@/components/analytics/AnalyticsPaywall";
 import { useTenant } from "@/contexts/TenantContext";
 
@@ -33,6 +34,7 @@ export default function Analytics() {
                 <TabsTrigger value="overview">Overview</TabsTrigger>
                 <TabsTrigger value="revenue">Revenue</TabsTrigger>
                 <TabsTrigger value="fleet">Fleet</TabsTrigger>
+                <TabsTrigger value="fleet-economics">💰 Fleet Economics</TabsTrigger>
                 <TabsTrigger value="customers">Customers</TabsTrigger>
                 <TabsTrigger value="bookings">Bookings</TabsTrigger>
                 <TabsTrigger value="extras">Extras & Add-ons</TabsTrigger>
@@ -46,6 +48,7 @@ export default function Analytics() {
                 <TabsContent value="overview"><OverviewTab /></TabsContent>
                 <TabsContent value="revenue"><RevenueTab /></TabsContent>
                 <TabsContent value="fleet"><FleetTab /></TabsContent>
+                <TabsContent value="fleet-economics"><FleetEconomicsTab /></TabsContent>
                 <TabsContent value="customers"><CustomersTab /></TabsContent>
                 <TabsContent value="bookings"><BookingsTab /></TabsContent>
                 <TabsContent value="extras"><ExtrasTab /></TabsContent>
