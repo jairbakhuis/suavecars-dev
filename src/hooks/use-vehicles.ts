@@ -108,10 +108,10 @@ export function useCreateVehicle() {
   const queryClient = useQueryClient();
   const { tenantId } = useTenant();
   return useMutation({
-    mutationFn: async (vehicle: Omit<Vehicle, "id" | "created_at" | "updated_at" | "car_models" | "tenant_id" | "sold_amount" | "sold_at" | "status_start_date" | "status_end_date" | "status_notes"> & { status_start_date?: string | null; status_end_date?: string | null; status_notes?: string | null }) => {
+    mutationFn: async (vehicle: Partial<Omit<Vehicle, "id" | "created_at" | "updated_at" | "car_models" | "tenant_id">> & { car_model_id: string; license_plate: string; status: VehicleStatus }) => {
       const { data, error } = await supabase
         .from("vehicles")
-        .insert({ ...vehicle, tenant_id: tenantId })
+        .insert({ ...vehicle, tenant_id: tenantId } as any)
         .select()
         .single();
       if (error) throw error;
