@@ -34,7 +34,7 @@ export interface Vehicle {
   sell_threshold_maintenance_pct: number | null;
   sell_recommended: boolean;
   sell_recommended_at: string | null;
-  sell_recommended_reasons: Array<{ type: string; message: string }> | null;
+  sell_recommended_reasons: unknown;
   car_models?: {
     brand: string;
     model: string;
