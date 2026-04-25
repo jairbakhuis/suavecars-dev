@@ -3155,13 +3155,23 @@ export type Database = {
           car_model_id: string
           color: string | null
           created_at: string
+          depreciation_years: number | null
           id: string
           insurance_expiry: string | null
           last_maintenance_km: number | null
           license_plate: string
           mileage: number | null
           notes: string | null
+          planned_sell_date: string | null
+          purchase_date: string | null
+          purchase_price: number | null
           registration_expiry: string | null
+          residual_value: number | null
+          sell_recommended: boolean
+          sell_recommended_at: string | null
+          sell_recommended_reasons: Json
+          sell_threshold_maintenance_pct: number | null
+          sell_threshold_mileage: number | null
           sold_amount: number | null
           sold_at: string | null
           status: Database["public"]["Enums"]["vehicle_status"]
@@ -3176,13 +3186,23 @@ export type Database = {
           car_model_id: string
           color?: string | null
           created_at?: string
+          depreciation_years?: number | null
           id?: string
           insurance_expiry?: string | null
           last_maintenance_km?: number | null
           license_plate: string
           mileage?: number | null
           notes?: string | null
+          planned_sell_date?: string | null
+          purchase_date?: string | null
+          purchase_price?: number | null
           registration_expiry?: string | null
+          residual_value?: number | null
+          sell_recommended?: boolean
+          sell_recommended_at?: string | null
+          sell_recommended_reasons?: Json
+          sell_threshold_maintenance_pct?: number | null
+          sell_threshold_mileage?: number | null
           sold_amount?: number | null
           sold_at?: string | null
           status?: Database["public"]["Enums"]["vehicle_status"]
@@ -3197,13 +3217,23 @@ export type Database = {
           car_model_id?: string
           color?: string | null
           created_at?: string
+          depreciation_years?: number | null
           id?: string
           insurance_expiry?: string | null
           last_maintenance_km?: number | null
           license_plate?: string
           mileage?: number | null
           notes?: string | null
+          planned_sell_date?: string | null
+          purchase_date?: string | null
+          purchase_price?: number | null
           registration_expiry?: string | null
+          residual_value?: number | null
+          sell_recommended?: boolean
+          sell_recommended_at?: string | null
+          sell_recommended_reasons?: Json
+          sell_threshold_maintenance_pct?: number | null
+          sell_threshold_mileage?: number | null
           sold_amount?: number | null
           sold_at?: string | null
           status?: Database["public"]["Enums"]["vehicle_status"]
