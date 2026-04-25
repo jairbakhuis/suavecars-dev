@@ -164,6 +164,9 @@ export function NotificationCenter() {
       case "invoice":
         navigate(`${basePath}/invoices?open=${notification.entity_id}`);
         break;
+      case "vehicle":
+        navigate(`${basePath}/fleet?open=${notification.entity_id}`);
+        break;
     }
   };
 
