@@ -32,6 +32,7 @@ import { VehicleMaintenanceTab } from "./VehicleMaintenanceTab";
 import { VehicleInsuranceTab } from "./VehicleInsuranceTab";
 import { VehicleRoadTaxTab } from "./VehicleRoadTaxTab";
 import { VehiclePeriodicInspectionTab } from "./VehiclePeriodicInspectionTab";
+import { VehicleFinancialOverviewTab } from "./VehicleFinancialOverviewTab";
 import { DamageReportEditDialog, useDamageEditDialog } from "./DamageReportEditDialog";
 import { format } from "date-fns";
 import {
@@ -50,6 +51,7 @@ import {
   Shield,
   Receipt,
   AlertTriangleIcon,
+  DollarSign,
 } from "lucide-react";
 import vehicleDiagramImage from "@/assets/vehicle-damage-diagram.png";
 import { getEffectiveStatus, isStatusOverdue } from "@/lib/vehicle-status-utils";
@@ -205,10 +207,14 @@ export function VehicleDetailsDialog({
         </DialogHeader>
 
         <Tabs defaultValue="details" className="mt-4">
-           <TabsList className="grid w-full grid-cols-4 sm:grid-cols-8 h-auto">
+           <TabsList className="grid w-full grid-cols-3 sm:grid-cols-9 h-auto">
               <TabsTrigger value="details" className="text-xs sm:text-sm px-1 py-1.5">
                 <FileText className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 Details
+              </TabsTrigger>
+              <TabsTrigger value="financial" className="text-xs sm:text-sm px-1 py-1.5">
+                <DollarSign className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                Financial
               </TabsTrigger>
               <TabsTrigger value="insurance" className="text-xs sm:text-sm px-1 py-1.5">
                 <Shield className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -445,6 +451,11 @@ export function VehicleDetailsDialog({
                 </CardContent>
               </Card>
             )}
+          </TabsContent>
+
+          {/* Financial Tab */}
+          <TabsContent value="financial">
+            <VehicleFinancialOverviewTab vehicle={vehicle} />
           </TabsContent>
 
           {/* Insurance Tab */}
