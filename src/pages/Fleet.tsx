@@ -509,6 +509,13 @@ const Fleet = () => {
       status_start_date: vehicle.status_start_date || null,
       status_end_date: vehicle.status_end_date || null,
       status_notes: vehicle.status_notes || null,
+      purchase_price: vehicle.purchase_price ?? null,
+      purchase_date: vehicle.purchase_date ?? null,
+      residual_value: vehicle.residual_value ?? null,
+      depreciation_years: vehicle.depreciation_years ?? null,
+      planned_sell_date: vehicle.planned_sell_date ?? null,
+      sell_threshold_mileage: vehicle.sell_threshold_mileage ?? null,
+      sell_threshold_maintenance_pct: vehicle.sell_threshold_maintenance_pct ?? null,
     });
     setVehicleDialogOpen(true);
   };
