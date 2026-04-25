@@ -946,6 +946,13 @@ const Fleet = () => {
               status_start_date: null,
               status_end_date: null,
               status_notes: null,
+              purchase_price: null,
+              purchase_date: null,
+              residual_value: null,
+              depreciation_years: null,
+              planned_sell_date: null,
+              sell_threshold_mileage: null,
+              sell_threshold_maintenance_pct: null,
             });
             setStatusConflictConfirmed(false);
             setStatusConflictWarning(null);
@@ -1363,6 +1370,13 @@ const Fleet = () => {
             status_start_date: null,
             status_end_date: null,
             status_notes: null,
+            purchase_price: null,
+            purchase_date: null,
+            residual_value: null,
+            depreciation_years: null,
+            planned_sell_date: null,
+            sell_threshold_mileage: null,
+            sell_threshold_maintenance_pct: null,
           });
         }}
       />
