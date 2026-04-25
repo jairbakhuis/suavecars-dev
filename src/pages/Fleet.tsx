@@ -212,6 +212,14 @@ const Fleet = () => {
     status_start_date: null as string | null,
     status_end_date: null as string | null,
     status_notes: null as string | null,
+    // Financial & Asset
+    purchase_price: null as number | null,
+    purchase_date: null as string | null,
+    residual_value: null as number | null,
+    depreciation_years: null as number | null,
+    planned_sell_date: null as string | null,
+    sell_threshold_mileage: null as number | null,
+    sell_threshold_maintenance_pct: null as number | null,
   });
   const [statusConflictWarning, setStatusConflictWarning] = useState<string | null>(null);
   const [statusConflictConfirmed, setStatusConflictConfirmed] = useState(false);
