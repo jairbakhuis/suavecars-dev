@@ -150,6 +150,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const updateExtra = useUpdateReservationExtra();
   const removeExtra = useRemoveReservationExtra();
   const { user } = useAuth();
+  const { tenantId } = useTenant();
   const riskScores = useRiskScores(allReservations);
   const dismissRisk = useDismissRiskFlag();
   const riskScore = riskScores.get(reservation.id);
