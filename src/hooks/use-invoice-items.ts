@@ -141,3 +141,26 @@ export async function insertInvoiceItems(
     .insert(rows as any);
   if (error) console.error("Failed to insert invoice items:", error);
 }
+
+/**
+ * Replace ALL invoice items for an invoice atomically (delete then insert).
+ * Used when a reservation is edited and we need to regenerate the rental invoice's
+ * line items so PDFs and detail screens show the latest dates / fees / extras.
+ */
+export async function replaceInvoiceItems(
+  invoiceId: string,
+  tenantId: string,
+  items: InvoiceItemInput[]
+) {
+  // Delete existing items first
+  const { error: delError } = await supabase
+    .from("invoice_items" as any)
+    .delete()
+    .eq("invoice_id", invoiceId);
+  if (delError) {
+    console.error("Failed to delete existing invoice items:", delError);
+    return;
+  }
+  if (items.length === 0) return;
+  await insertInvoiceItems(invoiceId, tenantId, items);
+}

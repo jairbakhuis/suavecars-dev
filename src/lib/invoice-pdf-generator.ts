@@ -521,25 +521,61 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
       }
     }
   } else if (invoice.invoice_type === "rental" && reservation) {
-    const start = new Date(reservation.start_date);
-    const end = new Date(reservation.end_date);
-    const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
-    const dailyRate = reservation.daily_rate || 0;
-
-    lineItems.push({
-      description: "Daily Car Rental Rate",
-      quantity: days,
-      unitPrice: dailyRate,
-      total: days * dailyRate,
-    });
-
-    if (tieredDiscountAmount > 0 && tieredDiscountLabel) {
-      lineItems.push({
-        description: tieredDiscountLabel,
-        quantity: 1,
-        unitPrice: -tieredDiscountAmount,
-        total: -tieredDiscountAmount,
+    // Prefer stored invoice_items as source of truth (kept in sync on every edit).
+    // Fall back to recomputing from reservation only if no items have been written yet.
+    const rentalItems = invoiceItems.filter(i => i.line_type !== "tax" && i.line_type !== "deposit");
+    if (rentalItems.length > 0) {
+      rentalItems.forEach(item => {
+        const desc = (item.description || "Charge").replace(/→/g, "to").replace(/×/g, "x");
+        lineItems.push({
+          description: desc,
+          quantity: item.quantity,
+          unitPrice: r2(item.unit_amount),
+          total: r2(item.total_amount),
+          isTaxable: item.is_taxable ?? (item.line_type === "rental" || item.line_type === "extra"),
+        });
       });
+    } else {
+      const start = new Date(reservation.start_date);
+      const end = new Date(reservation.end_date);
+      const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
+      const dailyRate = reservation.daily_rate || 0;
+
+      lineItems.push({
+        description: "Daily Car Rental Rate",
+        quantity: days,
+        unitPrice: dailyRate,
+        total: days * dailyRate,
+      });
+
+      if (tieredDiscountAmount > 0 && tieredDiscountLabel) {
+        lineItems.push({
+          description: tieredDiscountLabel,
+          quantity: 1,
+          unitPrice: -tieredDiscountAmount,
+          total: -tieredDiscountAmount,
+        });
+      }
+
+      // Add extras + pickup/dropoff fees from props ONLY in fallback mode
+      // (when items exist they already include these)
+      extras.forEach((extra) => lineItems.push(extra));
+      if (pickupFee > 0) {
+        lineItems.push({
+          description: `Pickup Fee${pickupLocationName ? ` (${pickupLocationName})` : ""}`,
+          quantity: 1,
+          unitPrice: pickupFee,
+          total: pickupFee,
+        });
+      }
+      if (dropoffFee > 0) {
+        lineItems.push({
+          description: `Drop-off Fee${dropoffLocationName ? ` (${dropoffLocationName})` : ""}`,
+          quantity: 1,
+          unitPrice: dropoffFee,
+          total: dropoffFee,
+        });
+      }
     }
   } else if (invoice.invoice_type === "damage") {
     lineItems.push({
@@ -548,27 +584,44 @@ export async function generateInvoicePdf(data: InvoicePDFData): Promise<Blob> {
       unitPrice: invoice.subtotal,
       total: invoice.subtotal,
     });
-  }
 
-  // Add extras
-  extras.forEach((extra) => lineItems.push(extra));
-
-  // Add pickup/dropoff fees
-  if (pickupFee > 0) {
-    lineItems.push({
-      description: `Pickup Fee${pickupLocationName ? ` (${pickupLocationName})` : ""}`,
-      quantity: 1,
-      unitPrice: pickupFee,
-      total: pickupFee,
-    });
-  }
-  if (dropoffFee > 0) {
-    lineItems.push({
-      description: `Drop-off Fee${dropoffLocationName ? ` (${dropoffLocationName})` : ""}`,
-      quantity: 1,
-      unitPrice: dropoffFee,
-      total: dropoffFee,
-    });
+    // Damage invoices: keep legacy behavior of appending extras + fees
+    extras.forEach((extra) => lineItems.push(extra));
+    if (pickupFee > 0) {
+      lineItems.push({
+        description: `Pickup Fee${pickupLocationName ? ` (${pickupLocationName})` : ""}`,
+        quantity: 1,
+        unitPrice: pickupFee,
+        total: pickupFee,
+      });
+    }
+    if (dropoffFee > 0) {
+      lineItems.push({
+        description: `Drop-off Fee${dropoffLocationName ? ` (${dropoffLocationName})` : ""}`,
+        quantity: 1,
+        unitPrice: dropoffFee,
+        total: dropoffFee,
+      });
+    }
+  } else {
+    // Settlement & other types: still append extras + fees as before (above branches handle their own)
+    extras.forEach((extra) => lineItems.push(extra));
+    if (pickupFee > 0) {
+      lineItems.push({
+        description: `Pickup Fee${pickupLocationName ? ` (${pickupLocationName})` : ""}`,
+        quantity: 1,
+        unitPrice: pickupFee,
+        total: pickupFee,
+      });
+    }
+    if (dropoffFee > 0) {
+      lineItems.push({
+        description: `Drop-off Fee${dropoffLocationName ? ` (${dropoffLocationName})` : ""}`,
+        quantity: 1,
+        unitPrice: dropoffFee,
+        total: dropoffFee,
+      });
+    }
   }
 
   // Tax-inclusive display mode

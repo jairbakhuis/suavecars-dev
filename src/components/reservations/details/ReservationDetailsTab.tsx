@@ -74,6 +74,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useInvoices, useUpdateInvoice } from "@/hooks/use-invoices";
+import { replaceInvoiceItems, type InvoiceItemInput } from "@/hooks/use-invoice-items";
+import { useTenant } from "@/contexts/TenantContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useBusinessSettings, useActiveSeasons } from "@/hooks/use-settings";
 import { calculateAge } from "@/lib/age-utils";
@@ -148,6 +150,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
   const updateExtra = useUpdateReservationExtra();
   const removeExtra = useRemoveReservationExtra();
   const { user } = useAuth();
+  const { tenantId } = useTenant();
   const riskScores = useRiskScores(allReservations);
   const dismissRisk = useDismissRiskFlag();
   const riskScore = riskScores.get(reservation.id);
@@ -236,6 +239,87 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
   const handleCancelEdit = () => {
     setIsEditing(false);
+  };
+
+  /**
+   * Rebuild the rental invoice's `invoice_items` rows so PDFs and detail screens
+   * always reflect the latest reservation reality (dates, daily rate, fees, extras).
+   * Pass an explicit "snapshot" of the values to use — defaults read from current state.
+   */
+  const rebuildRentalInvoiceLineItems = async (snapshot?: {
+    rentalDays?: number;
+    dailyRate?: number;
+    rentalSubtotal?: number;
+    pickupFee?: number;
+    pickupLocationName?: string | null;
+    dropoffFee?: number;
+    dropoffLocationName?: string | null;
+    extras?: { name: string; quantity: number; unit_price: number; total_price: number }[];
+  }) => {
+    if (!rentalInvoice || !tenantId) return;
+
+    const days = snapshot?.rentalDays ?? rentalDays;
+    const rate = snapshot?.dailyRate ?? reservation.daily_rate;
+    const rentalAmt =
+      snapshot?.rentalSubtotal !== undefined
+        ? snapshot.rentalSubtotal
+        : days * rate;
+    const pFee = snapshot?.pickupFee ?? pickupFee;
+    const dFee = snapshot?.dropoffFee ?? dropoffFee;
+    const pName =
+      snapshot?.pickupLocationName !== undefined
+        ? snapshot.pickupLocationName
+        : reservation.pickup_location?.name || null;
+    const dName =
+      snapshot?.dropoffLocationName !== undefined
+        ? snapshot.dropoffLocationName
+        : reservation.return_location?.name || null;
+    const extrasList =
+      snapshot?.extras ??
+      reservationExtras.map((re) => ({
+        name: re.rental_extras?.name || "Extra",
+        quantity: re.quantity,
+        unit_price: re.unit_price,
+        total_price: re.total_price,
+      }));
+
+    const items: InvoiceItemInput[] = [];
+    items.push({
+      description: `Vehicle Rental (${days} day${days !== 1 ? "s" : ""})`,
+      quantity: days,
+      unit_amount: rate,
+      total_amount: Math.round(rentalAmt * 100) / 100,
+      line_type: "rental",
+    });
+    for (const ex of extrasList) {
+      items.push({
+        description: ex.name,
+        quantity: ex.quantity,
+        unit_amount: ex.unit_price,
+        total_amount: Math.round(ex.total_price * 100) / 100,
+        line_type: "extra",
+      });
+    }
+    if (pFee > 0) {
+      items.push({
+        description: `Pickup Fee${pName ? ` (${pName})` : ""}`,
+        quantity: 1,
+        unit_amount: pFee,
+        total_amount: pFee,
+        line_type: "fee",
+      });
+    }
+    if (dFee > 0) {
+      items.push({
+        description: `Drop-off Fee${dName ? ` (${dName})` : ""}`,
+        quantity: 1,
+        unit_amount: dFee,
+        total_amount: dFee,
+        line_type: "fee",
+      });
+    }
+
+    await replaceInvoiceItems(rentalInvoice.id, tenantId, items);
   };
 
   const handleSave = async () => {
@@ -365,6 +449,33 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
           handleSaveInvoiceUpdate.zoho_sync_status = "pending";
         }
         await updateInvoice.mutateAsync(handleSaveInvoiceUpdate);
+
+        // Rebuild line items so PDFs/details reflect the new dates, fees and extras
+        const refreshedExtras = reservationExtras.map((re) => {
+          const extraDef = rentalExtras.find((e) => e.id === re.rental_extra_id);
+          const newTotal = extraDef
+            ? calculateExtraPriceForDays(extraDef, re.quantity, editRentalDays)
+            : re.total_price;
+          const newUnit = extraDef
+            ? extraDef.daily_rate * editRentalDays + (extraDef.flat_fee || 0)
+            : re.unit_price;
+          return {
+            name: re.rental_extras?.name || extraDef?.name || "Extra",
+            quantity: re.quantity,
+            unit_price: newUnit,
+            total_price: Math.round(newTotal * 100) / 100,
+          };
+        });
+        await rebuildRentalInvoiceLineItems({
+          rentalDays: editRentalDays,
+          dailyRate,
+          rentalSubtotal: tiered.rentalTotal,
+          pickupFee: newPickupFee,
+          pickupLocationName: newPickupLocation?.name || null,
+          dropoffFee: newDropoffFee,
+          dropoffLocationName: newReturnLocation?.name || null,
+          extras: refreshedExtras,
+        });
       }
 
       // Build changes summary
@@ -457,6 +568,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       invoiceUpdate.zoho_sync_status = "pending";
     }
     await updateInvoice.mutateAsync(invoiceUpdate);
+    // Rebuild line items from current reservation state
+    await rebuildRentalInvoiceLineItems();
   };
 
   const handleAddExtra = async () => {
@@ -646,6 +759,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
           discountInvoiceUpdate.zoho_sync_status = "pending";
         }
         await updateInvoice.mutateAsync(discountInvoiceUpdate);
+        // Rebuild line items so PDFs/details reflect current reservation state
+        await rebuildRentalInvoiceLineItems();
       }
 
       if (sendEmail) {
