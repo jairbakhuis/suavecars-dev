@@ -568,6 +568,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
       invoiceUpdate.zoho_sync_status = "pending";
     }
     await updateInvoice.mutateAsync(invoiceUpdate);
+    // Rebuild line items from current reservation state
+    await rebuildRentalInvoiceLineItems();
   };
 
   const handleAddExtra = async () => {
