@@ -241,6 +241,87 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     setIsEditing(false);
   };
 
+  /**
+   * Rebuild the rental invoice's `invoice_items` rows so PDFs and detail screens
+   * always reflect the latest reservation reality (dates, daily rate, fees, extras).
+   * Pass an explicit "snapshot" of the values to use — defaults read from current state.
+   */
+  const rebuildRentalInvoiceLineItems = async (snapshot?: {
+    rentalDays?: number;
+    dailyRate?: number;
+    rentalSubtotal?: number;
+    pickupFee?: number;
+    pickupLocationName?: string | null;
+    dropoffFee?: number;
+    dropoffLocationName?: string | null;
+    extras?: { name: string; quantity: number; unit_price: number; total_price: number }[];
+  }) => {
+    if (!rentalInvoice || !tenantId) return;
+
+    const days = snapshot?.rentalDays ?? rentalDays;
+    const rate = snapshot?.dailyRate ?? reservation.daily_rate;
+    const rentalAmt =
+      snapshot?.rentalSubtotal !== undefined
+        ? snapshot.rentalSubtotal
+        : days * rate;
+    const pFee = snapshot?.pickupFee ?? pickupFee;
+    const dFee = snapshot?.dropoffFee ?? dropoffFee;
+    const pName =
+      snapshot?.pickupLocationName !== undefined
+        ? snapshot.pickupLocationName
+        : reservation.pickup_location?.name || null;
+    const dName =
+      snapshot?.dropoffLocationName !== undefined
+        ? snapshot.dropoffLocationName
+        : reservation.return_location?.name || null;
+    const extrasList =
+      snapshot?.extras ??
+      reservationExtras.map((re) => ({
+        name: re.rental_extras?.name || "Extra",
+        quantity: re.quantity,
+        unit_price: re.unit_price,
+        total_price: re.total_price,
+      }));
+
+    const items: InvoiceItemInput[] = [];
+    items.push({
+      description: `Vehicle Rental (${days} day${days !== 1 ? "s" : ""})`,
+      quantity: days,
+      unit_amount: rate,
+      total_amount: Math.round(rentalAmt * 100) / 100,
+      line_type: "rental",
+    });
+    for (const ex of extrasList) {
+      items.push({
+        description: ex.name,
+        quantity: ex.quantity,
+        unit_amount: ex.unit_price,
+        total_amount: Math.round(ex.total_price * 100) / 100,
+        line_type: "extra",
+      });
+    }
+    if (pFee > 0) {
+      items.push({
+        description: `Pickup Fee${pName ? ` (${pName})` : ""}`,
+        quantity: 1,
+        unit_amount: pFee,
+        total_amount: pFee,
+        line_type: "fee",
+      });
+    }
+    if (dFee > 0) {
+      items.push({
+        description: `Drop-off Fee${dName ? ` (${dName})` : ""}`,
+        quantity: 1,
+        unit_amount: dFee,
+        total_amount: dFee,
+        line_type: "fee",
+      });
+    }
+
+    await replaceInvoiceItems(rentalInvoice.id, tenantId, items);
+  };
+
   const handleSave = async () => {
     const effectiveStartDate = combineDateAndTime(editData.start_date, editData.start_time);
     const effectiveEndDate = combineDateAndTime(editData.end_date, editData.end_time);
