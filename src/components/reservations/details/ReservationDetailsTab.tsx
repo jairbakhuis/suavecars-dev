@@ -759,6 +759,8 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
           discountInvoiceUpdate.zoho_sync_status = "pending";
         }
         await updateInvoice.mutateAsync(discountInvoiceUpdate);
+        // Rebuild line items so PDFs/details reflect current reservation state
+        await rebuildRentalInvoiceLineItems();
       }
 
       if (sendEmail) {
