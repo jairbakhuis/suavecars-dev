@@ -74,6 +74,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useInvoices, useUpdateInvoice } from "@/hooks/use-invoices";
+import { replaceInvoiceItems, type InvoiceItemInput } from "@/hooks/use-invoice-items";
+import { useTenant } from "@/contexts/TenantContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useBusinessSettings, useActiveSeasons } from "@/hooks/use-settings";
 import { calculateAge } from "@/lib/age-utils";
