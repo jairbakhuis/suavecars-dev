@@ -449,6 +449,33 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
           handleSaveInvoiceUpdate.zoho_sync_status = "pending";
         }
         await updateInvoice.mutateAsync(handleSaveInvoiceUpdate);
+
+        // Rebuild line items so PDFs/details reflect the new dates, fees and extras
+        const refreshedExtras = reservationExtras.map((re) => {
+          const extraDef = rentalExtras.find((e) => e.id === re.rental_extra_id);
+          const newTotal = extraDef
+            ? calculateExtraPriceForDays(extraDef, re.quantity, editRentalDays)
+            : re.total_price;
+          const newUnit = extraDef
+            ? extraDef.daily_rate * editRentalDays + (extraDef.flat_fee || 0)
+            : re.unit_price;
+          return {
+            name: re.rental_extras?.name || extraDef?.name || "Extra",
+            quantity: re.quantity,
+            unit_price: newUnit,
+            total_price: Math.round(newTotal * 100) / 100,
+          };
+        });
+        await rebuildRentalInvoiceLineItems({
+          rentalDays: editRentalDays,
+          dailyRate,
+          rentalSubtotal: tiered.rentalTotal,
+          pickupFee: newPickupFee,
+          pickupLocationName: newPickupLocation?.name || null,
+          dropoffFee: newDropoffFee,
+          dropoffLocationName: newReturnLocation?.name || null,
+          extras: refreshedExtras,
+        });
       }
 
       // Build changes summary
