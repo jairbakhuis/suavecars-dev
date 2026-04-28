@@ -2790,9 +2790,9 @@ window.parent.postMessage({type:'sf-search',pickup:pd.value,returnDate:rd.value,
     const vehicles = carModels || [];
 
     // Extract unique filter values
-    const categories = [...new Set(vehicles.map((v: any) => v.category).filter(Boolean))].sort();
-    const transmissions = [...new Set(vehicles.map((v: any) => v.transmission).filter(Boolean))].sort();
-    const fuelTypes = [...new Set(vehicles.map((v: any) => v.fuel_type).filter(Boolean))].sort();
+    const categories = ([...new Set(vehicles.map((v: any) => v.category).filter(Boolean))] as string[]).sort();
+    const transmissions = ([...new Set(vehicles.map((v: any) => v.transmission).filter(Boolean))] as string[]).sort();
+    const fuelTypes = ([...new Set(vehicles.map((v: any) => v.fuel_type).filter(Boolean))] as string[]).sort();
 
     const filterBarHtml = (categories.length > 0 || transmissions.length > 0 || fuelTypes.length > 0) ? `
 <div class="sfv-filters">
