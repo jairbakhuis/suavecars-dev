@@ -1820,10 +1820,10 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
                 <Separator className="my-2" />
 
-                {/* Subtotal */}
+                {/* Subtotal — sum of the gross line items shown above (always pre-discount) */}
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Subtotal</span>
-                  <span>${(showInclBreakdown ? grandTotal : subtotalBeforeDiscount).toFixed(2)}</span>
+                  <span>${subtotalBeforeDiscount.toFixed(2)}</span>
                 </div>
 
                 {/* Discount */}

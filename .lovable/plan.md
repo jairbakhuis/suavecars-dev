@@ -1,39 +1,90 @@
+## Two bugs in the reservation Total Price Breakdown
 
+### Bug A — Wrong "Subtotal" in tax-inclusive mode
 
-## Add "Entire reservation" as a discount target
+**Where:** `src/components/reservations/details/ReservationDetailsTab.tsx`, line 1826.
 
-### What you'll see
-In the **Reservation Wizard → Extras & Discounts** step (and when editing a reservation), the *Apply to* dropdown on each discount row gets a new top option:
+**Current code:**
+```tsx
+<span>${(showInclBreakdown ? grandTotal : subtotalBeforeDiscount).toFixed(2)}</span>
+```
 
-- **Entire reservation** ← new (default for new rows)
-- Rental rate
-- Pickup fee *(new — currently hidden even though the type allows it)*
-- Drop-off fee *(new)*
-- *(each selected extra, as today)*
+In tax-inclusive mode (Kubus has `rates_include_tax = true`, 9% tax), the "Subtotal" row displays `grandTotal` ($384) — which is the **post-discount** total — instead of the actual sum of the line items above it ($464 + $17.50 + $17.50 = **$499**). The line items are already shown at gross/inclusive amounts, so they should add up to the displayed Subtotal.
 
-Picking **Entire reservation** applies the discount (fixed $ or %) to the **sum of rental + pickup fee + drop-off fee + all extras**, before tax. So a "10% off everything" or "$50 off the whole booking" works in one row instead of forcing the admin to add separate discounts per item.
+The result the user sees:
+```
+Vehicle Rental         $464.00
+Pickup Fee              $17.50
+Drop-off Fee            $17.50
+Subtotal               $384.00  ← wrong (should be $499.00)
+Discount              -$115.00
+Total                  $384.00
+```
 
-### Behavior
-- **Fixed amount** on entire reservation: capped at the reservation subtotal (never goes below 0).
-- **Percentage** on entire reservation: applied to the full pre-tax subtotal (rental + fees + extras), consistent with how single-target discounts work today.
-- **Tax** continues to be calculated on the taxable portion only (rental + extras minus discount), so a whole-invoice discount correctly reduces tax. Pickup/drop-off fees remain non-taxable.
-- **Price summary** shows the discount line as `Discount: <reason> (Entire reservation)  -$X.XX`, same visual style as existing discount lines.
-- **Quote → reservation conversion**: when a quote with a `discount_amount` is converted, the seeded discount row now defaults its target to `entire_reservation` (was `rental`). More accurate, since quote-level discount is a whole-quote discount.
-- **Removing an extra** does not auto-remove an "entire reservation" discount (it only affects extra-targeted ones, as today).
+**Fix:** Always display `subtotalBeforeDiscount` for the Subtotal row, regardless of tax mode:
+```tsx
+<span>${subtotalBeforeDiscount.toFixed(2)}</span>
+```
 
-### Where it shows up downstream
-No schema changes — the discount is still stored as the resolved amount in `reservations.coupon_discount_amount`/wizard discount labels, and as the single `invoices.discount_amount` field on the auto-created invoice. The only difference is the **label** stored alongside the invoice/notes will read "10% off Entire reservation" instead of just "10% off rental".
+`subtotalBeforeDiscount` already sums the gross line items in both inclusive and exclusive modes (verified via `pricingBreakdown.subtotalBeforeDiscount`).
 
-The standalone **Edit Invoice** dialog (`Invoices` page) already has a single invoice-level Discount field — no change needed there.
+### Bug B — Discount label leaks raw target key (`entire_reservation`)
 
-### Out of scope
-- Public customer checkout (customers use coupons, not free-form discounts).
-- Stacking rules / multiple "entire reservation" rows — they simply sum, same as today's multi-discount behavior.
-- Database/schema changes.
+**Where:** Same file, lines 718 & 731 (serialization) plus 674–684 (parser).
 
-### Files to touch
-- `src/components/reservations/wizard/types.ts` — add `"entire_reservation"` to `DiscountTarget`; change `initialDiscountConfig.target` default to `"entire_reservation"`.
-- `src/components/reservations/wizard/ExtrasSelectionStep.tsx` — handle the new target in `calculateSingleDiscountAmount` (applicable amount = rental + delivery + extras), add the option to the *Apply to* `<Select>`, surface Pickup fee / Drop-off fee options, update `getTargetLabel`.
-- `src/components/reservations/ReservationWizard.tsx` — mirror the new branch in `calculateDiscountAmount`; default the quote-prefilled discount target to `entire_reservation`.
-- `src/i18n/locales/en.json`, `src/i18n/locales/nl.json` — labels: "Entire reservation" / "Hele reservering", "Pickup fee", "Drop-off fee".
+When the user picks the new "Entire reservation" target option, the label saved/displayed becomes:
+> `$35 off entire_reservation - $35 off delivery`
 
+instead of the intended:
+> `$35 off entire reservation`
+
+Two issues:
+
+1. **Lines 718 & 731** write the raw enum (`r.target`) into the persisted string:
+   ```ts
+   `${...} off ${r.target}${r.label ? ` - ${r.label}` : ""}`
+   ```
+   For `entire_reservation`, this leaks the underscore key into UI/notes.
+
+2. **Lines 674–684** parser uses `\S+` to capture the target token, so any user-typed freeform label like `"$35 off delivery"` gets re-parsed as a target on the next round-trip — producing the duplicated `$35 off entire_reservation - $35 off delivery` text.
+
+**Fix:**
+- Add a small `formatTarget(target)` helper that maps known keys to friendly text:
+  - `entire_reservation` → `"entire reservation"`
+  - `rental` → `"rental"`, `delivery` → `"delivery"`, `both` → `"rental & delivery"`
+  - Any UUID → look up in `rentalExtras` and use the extra's name; fall back to the raw value.
+- Use `formatTarget(r.target)` in both serialization sites (lines 718, 731).
+- In the parser (674–684), match the target against the **known set** of friendly tokens (and known extra names), reverse-mapping back to the canonical key. If no match, default `target = "rental"` and treat the rest of the entry as the freeform label. This stops freeform labels from poisoning the target on edit.
+
+### Bug B cleanup — existing corrupted labels
+
+Some Kubus reservations already have `entire_reservation` literal stored in their notes/discount label. A targeted SQL migration will:
+- Replace `off entire_reservation` with `off entire reservation` in the relevant column.
+- Strip duplicated trailing `; $X off <word> - $X off <word>` segments where the second clause is a label fragment, not a real discount entry.
+
+Migration is read-and-update only; rows without these patterns are untouched.
+
+## Files to change
+
+- `src/components/reservations/details/ReservationDetailsTab.tsx`
+  - Line 1826 — Subtotal always uses `subtotalBeforeDiscount`.
+  - Add `formatTarget` helper near the discount logic.
+  - Lines 718 & 731 — use `formatTarget(r.target)`.
+  - Lines 674–684 — tighten parser to known target tokens.
+- New migration `supabase/migrations/<timestamp>_fix_discount_labels.sql` — clean up corrupted `entire_reservation` strings in existing reservations.
+
+## Verification
+
+After fix, the Kubus reservation should display:
+```
+Vehicle Rental (8 days × $58/day)   $464.00
+Pickup Fee                           $17.50
+Drop-off Fee                         $17.50
+─────────────────────────────────────────────
+Subtotal                            $499.00
+Discount ($80 off rental ...; $35 off entire reservation)  -$115.00
+Security Deposit (refundable)       $200.00 [Pending]
+─────────────────────────────────────────────
+Total Amount                        $384.00
+Incl. Tax (9%)                       $31.71
+```
