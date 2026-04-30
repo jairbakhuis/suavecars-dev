@@ -692,7 +692,11 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     return discountRows.reduce((total, row) => {
       if (row.value <= 0) return total;
       let applicableAmount = 0;
-      if (row.target === "rental") applicableAmount = baseRentalCost;
+      if (row.target === "entire_reservation") {
+        const extrasTotal = reservationExtras.reduce((sum, e) => sum + (e.total_price || 0), 0);
+        applicableAmount = baseRentalCost + pickupFee + dropoffFee + extrasTotal;
+      }
+      else if (row.target === "rental") applicableAmount = baseRentalCost;
       else if (row.target === "delivery") applicableAmount = pickupFee + dropoffFee;
       else if (row.target === "both") applicableAmount = baseRentalCost + pickupFee + dropoffFee;
       else {
@@ -1604,7 +1608,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setDiscountRows(prev => [...prev, { type: "fixed", value: 0, target: "rental", label: "" }])}
+                  onClick={() => setDiscountRows(prev => [...prev, { type: "fixed", value: 0, target: "entire_reservation", label: "" }])}
                 >
                   <Plus className="mr-1 h-3 w-3" />
                   Add Row
@@ -1672,7 +1676,11 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
+                          <SelectItem value="entire_reservation">Entire reservation</SelectItem>
                           <SelectItem value="rental">Rental rate</SelectItem>
+                          {(pickupFee > 0 || dropoffFee > 0) && (
+                            <SelectItem value="delivery">Pickup & drop-off fees</SelectItem>
+                          )}
                           {reservationExtras.map((resExtra) => {
                             const extraInfo = rentalExtras.find(e => e.id === resExtra.rental_extra_id);
                             return (
