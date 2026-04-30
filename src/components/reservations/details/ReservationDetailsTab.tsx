@@ -367,13 +367,24 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     if (currentDiscountAmount > 0 && currentDiscountLabel && (datesChanged || vehicleChanged)) {
       const entries = currentDiscountLabel.split(";").map(s => s.trim()).filter(Boolean);
       recalculatedDiscount = entries.reduce((total, entry) => {
-        const percentMatch = entry.match(/^(\d+(?:\.\d+)?)% off (\S+)/);
-        const fixedMatch = entry.match(/^\$(\d+(?:\.\d+)?) off (\S+)/);
+        const percentMatch = entry.match(/^(\d+(?:\.\d+)?)% off (.+)$/);
+        const fixedMatch = entry.match(/^\$(\d+(?:\.\d+)?) off (.+)$/);
+        const m = percentMatch ?? fixedMatch;
+        if (!m) return total;
+        const rest = m[2];
+        const dashIdx = rest.indexOf(" - ");
+        const rawTargetToken = (dashIdx >= 0 ? rest.slice(0, dashIdx) : rest).trim();
+        const target =
+          parseTargetToken(rawTargetToken) ??
+          parseTargetToken(rawTargetToken.split(/\s+/)[0]) ??
+          "rental";
+
         if (percentMatch) {
           const pct = parseFloat(percentMatch[1]);
-          const target = percentMatch[2];
           let applicableAmount = 0;
-          if (target === "rental") applicableAmount = tiered.rentalTotal;
+          if (target === "entire_reservation") {
+            applicableAmount = tiered.rentalTotal + newPickupFee + newDropoffFee + newExtrasTotal;
+          } else if (target === "rental") applicableAmount = tiered.rentalTotal;
           else if (target === "delivery") applicableAmount = newPickupFee + newDropoffFee;
           else if (target === "both") applicableAmount = tiered.rentalTotal + newPickupFee + newDropoffFee;
           else {
@@ -384,10 +395,9 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
             }
           }
           return total + Math.min(applicableAmount, applicableAmount * (pct / 100));
-        } else if (fixedMatch) {
-          return total + parseFloat(fixedMatch[1]);
         }
-        return total;
+        // Fixed amount — applies as-is regardless of target.
+        return total + parseFloat(fixedMatch![1]);
       }, 0);
       recalculatedDiscount = Math.round(recalculatedDiscount * 100) / 100;
     }
