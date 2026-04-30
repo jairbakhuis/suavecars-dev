@@ -665,19 +665,60 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     }
   };
 
+  // Map a discount-row target key to a human-friendly token used in the persisted label string.
+  const formatTarget = (target: string): string => {
+    if (target === "entire_reservation") return "entire reservation";
+    if (target === "rental") return "rental";
+    if (target === "delivery") return "delivery";
+    if (target === "both") return "rental & delivery";
+    const extra = rentalExtras.find((e) => e.id === target);
+    return extra?.name ?? target;
+  };
+
+  // Reverse-map a friendly token (from a stored label) back to the canonical target key.
+  // Returns null if the token doesn't match any known target — caller treats the entry as
+  // a freeform label rather than poisoning `target` with arbitrary text.
+  const parseTargetToken = (token: string): string | null => {
+    const t = token.trim().toLowerCase();
+    if (t === "entire reservation") return "entire_reservation";
+    if (t === "rental") return "rental";
+    if (t === "delivery") return "delivery";
+    if (t === "rental & delivery" || t === "both") return "both";
+    const extra = rentalExtras.find((e) => e.name?.toLowerCase() === t);
+    return extra ? extra.id : null;
+  };
+
   const handleStartEditDiscount = () => {
     // Parse existing discount from invoice notes
     const hasDiscount = currentDiscountAmount > 0;
     if (hasDiscount && currentDiscountLabel) {
-      // Try to parse semicolon-separated discount entries
+      // Try to parse semicolon-separated discount entries.
+      // Format: "<value> off <target token>[ - <freeform label>]"
+      // Target tokens are matched against the known set so freeform labels
+      // (which may themselves contain "off X") cannot poison the target.
       const entries = currentDiscountLabel.split(";").map(s => s.trim()).filter(Boolean);
       const parsed = entries.map(entry => {
-        const percentMatch = entry.match(/^(\d+(?:\.\d+)?)% off (\S+)/);
-        const fixedMatch = entry.match(/^\$(\d+(?:\.\d+)?) off (\S+)/);
-        if (percentMatch) {
-          return { type: "percentage" as const, value: parseFloat(percentMatch[1]), target: percentMatch[2], label: entry.replace(/^[^-]*- ?/, "") };
-        } else if (fixedMatch) {
-          return { type: "fixed" as const, value: parseFloat(fixedMatch[1]), target: fixedMatch[2], label: entry.replace(/^[^-]*- ?/, "") };
+        const percentMatch = entry.match(/^(\d+(?:\.\d+)?)% off (.+)$/);
+        const fixedMatch = entry.match(/^\$(\d+(?:\.\d+)?) off (.+)$/);
+        const match = percentMatch ?? fixedMatch;
+        const type = percentMatch ? ("percentage" as const) : ("fixed" as const);
+        if (match) {
+          const rest = match[2];
+          // Split target from label on the first " - " separator.
+          const dashIdx = rest.indexOf(" - ");
+          const rawTargetToken = (dashIdx >= 0 ? rest.slice(0, dashIdx) : rest).trim();
+          const labelPart = dashIdx >= 0 ? rest.slice(dashIdx + 3).trim() : "";
+          // Try the full token first, then fall back to the first word
+          // (back-compat with old single-word target serializations).
+          const resolved =
+            parseTargetToken(rawTargetToken) ??
+            parseTargetToken(rawTargetToken.split(/\s+/)[0]);
+          return {
+            type,
+            value: parseFloat(match[1]),
+            target: resolved ?? "rental",
+            label: resolved ? labelPart : rest, // unknown target → keep full text as label
+          };
         }
         return { type: "fixed" as const, value: currentDiscountAmount, target: "rental", label: entry };
       });
@@ -710,14 +751,18 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     }, 0);
   };
 
-  const handleConfirmDiscountSave = () => {
-    const newDiscountAmount = calculateNewDiscountAmount();
-    const activeRows = discountRows.filter(r => r.value > 0);
-    const discountLabel = activeRows.length > 0
-      ? activeRows.map(r => 
-          `${r.type === "percentage" ? `${r.value}%` : `$${r.value}`} off ${r.target}${r.label ? ` - ${r.label}` : ""}`
+  const buildDiscountLabel = (rows: typeof discountRows) => {
+    const activeRows = rows.filter(r => r.value > 0);
+    return activeRows.length > 0
+      ? activeRows.map(r =>
+          `${r.type === "percentage" ? `${r.value}%` : `$${r.value}`} off ${formatTarget(r.target)}${r.label ? ` - ${r.label}` : ""}`
         ).join("; ")
       : null;
+  };
+
+  const handleConfirmDiscountSave = () => {
+    const newDiscountAmount = calculateNewDiscountAmount();
+    const discountLabel = buildDiscountLabel(discountRows);
     setPendingDiscountAmount(newDiscountAmount);
     setPendingDiscountLabel(discountLabel);
     setShowDiscountConfirm(true);
@@ -725,12 +770,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
 
   const handleDirectSaveDiscount = async (sendEmail: boolean) => {
     const newDiscountAmount = calculateNewDiscountAmount();
-    const activeRows = discountRows.filter(r => r.value > 0);
-    const discountLabel = activeRows.length > 0
-      ? activeRows.map(r => 
-          `${r.type === "percentage" ? `${r.value}%` : `$${r.value}`} off ${r.target}${r.label ? ` - ${r.label}` : ""}`
-        ).join("; ")
-      : null;
+    const discountLabel = buildDiscountLabel(discountRows);
     setPendingDiscountAmount(newDiscountAmount);
     setPendingDiscountLabel(discountLabel);
     await handleSaveDiscountInternal(newDiscountAmount, discountLabel, sendEmail);
