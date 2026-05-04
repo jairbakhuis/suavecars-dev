@@ -339,6 +339,76 @@ Deno.serve(async (req) => {
       }
     }
 
+    // 6b. Send Getting Started / tips email to the new tenant
+    const resendApiKeyTips = Deno.env.get("RESEND_API_KEY");
+    const recipientEmail = email ? email.toLowerCase().trim() : "";
+    if (resendApiKeyTips && recipientEmail) {
+      try {
+        const PLATFORM_URL = "https://saas.suavecars.com";
+        const firstNameSafe = firstName?.trim() || "there";
+        const tipsResponse = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${resendApiKeyTips}`,
+          },
+          body: JSON.stringify({
+            from: "SuaveCars <info@suavecars.com>",
+            to: [recipientEmail],
+            reply_to: "info@suavecars.com",
+            subject: `Getting started with SuaveCars — your first 5 steps`,
+            html: `<!DOCTYPE html>
+<html><head><meta charset="utf-8"></head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; padding: 40px; margin: 0; color: #18181b;">
+  <div style="max-width: 620px; margin: 0 auto; background: white; border-radius: 12px; padding: 40px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+    <h1 style="margin-top: 0; font-size: 24px;">Welcome aboard, ${firstNameSafe} 👋</h1>
+    <p style="color: #3f3f46; line-height: 1.6;">
+      Thanks for signing up <strong>${companyName.trim()}</strong> on SuaveCars. Here's the quickest path to get your fleet live and accepting bookings.
+    </p>
+
+    <h2 style="font-size: 16px; margin-top: 28px; color: #18181b;">✅ Your first 5 steps</h2>
+
+    <ol style="color: #3f3f46; line-height: 1.7; padding-left: 20px;">
+      <li><strong>Business profile</strong> — Add your company name, address, currency and tax rate (VAT/BTW). This powers every invoice and your booking website. <em>Settings → Business</em></li>
+      <li><strong>Add a location</strong> — At least one pickup location is required before you can add vehicles. <em>Settings → Locations</em></li>
+      <li><strong>Create categories &amp; models</strong> — Define your pricing tiers (Economy, SUV, Premium…) with daily rates. Models inherit these rates. <em>Fleet → Categories / Models</em></li>
+      <li><strong>Add your first vehicle</strong> — License plate, model, current odometer and fuel level. That's all you need to start booking it. <em>Fleet → Vehicles → Add</em></li>
+      <li><strong>Test a reservation</strong> — Create a manual reservation to see the full flow: pickup inspection → contract → return → invoice.</li>
+    </ol>
+
+    <h2 style="font-size: 16px; margin-top: 28px; color: #18181b;">🚀 Once you're live</h2>
+    <ul style="color: #3f3f46; line-height: 1.7; padding-left: 20px;">
+      <li><strong>Connect Stripe</strong> to accept online payments and downpayments. <em>Settings → Payments</em></li>
+      <li><strong>Customize your contract template</strong> with your terms and branding. <em>Settings → Contracts</em></li>
+      <li><strong>Publish your booking website</strong> or embed the booking widget on your existing site. <em>Settings → Website</em></li>
+      <li><strong>Invite your team</strong> with Admin or Staff roles. <em>Settings → Team</em></li>
+    </ul>
+
+    <div style="margin: 32px 0;">
+      <a href="${PLATFORM_URL}" style="display: inline-block; background: #18181b; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 500;">Open my dashboard</a>
+    </div>
+
+    <p style="color: #3f3f46; line-height: 1.6; margin-top: 24px;">
+      Stuck on something? Just reply to this email — we read every message.
+    </p>
+
+    <p style="color: #71717a; font-size: 13px; margin-top: 32px;">
+      — The SuaveCars team
+    </p>
+  </div>
+</body></html>`,
+          }),
+        });
+        if (!tipsResponse.ok) {
+          console.error("Tips email send failed:", await tipsResponse.text());
+        } else {
+          console.log("Getting started email sent to:", recipientEmail);
+        }
+      } catch (tipsErr) {
+        console.error("Failed to send getting started email:", tipsErr);
+      }
+    }
+
     // 7. Notify platform owner about new signup
     const resendKey = Deno.env.get("RESEND_API_KEY");
     if (resendKey) {
