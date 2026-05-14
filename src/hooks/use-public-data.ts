@@ -351,7 +351,11 @@ export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
   return useQuery({
     queryKey: ["available-car-models", startDate?.toISOString(), endDate?.toISOString(), tenantId],
     queryFn: async () => {
-      let modelsQuery = supabase.from("car_models").select("*").order("brand", { ascending: true });
+      let modelsQuery = supabase
+        .from("car_models")
+        .select("*")
+        .eq("is_placeholder", false)
+        .order("brand", { ascending: true });
       if (tenantId) modelsQuery = modelsQuery.eq("tenant_id", tenantId);
       const { data: carModels, error: modelsError } = await modelsQuery;
       if (modelsError) throw modelsError;
