@@ -94,7 +94,7 @@ export default function Terms() {
       <div className="container py-12 max-w-4xl">
         <Card>
           <CardHeader>
-            <CardTitle className="text-3xl">{t("public.terms.title")}</CardTitle>
+            <h1 className="text-3xl font-semibold tracking-tight">{t("public.terms.title")}</h1>
             <p className="text-muted-foreground mt-2">{t("public.terms.subtitle")}</p>
           </CardHeader>
           <CardContent>

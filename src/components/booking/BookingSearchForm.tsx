@@ -419,6 +419,7 @@ export function BookingSearchForm({ className, variant = "hero" }: BookingSearch
           <Button
             onClick={handleSearch}
             disabled={!canSearch}
+            aria-label={t("booking.searchForm.search", "Search")}
             className="h-10 w-10 rounded-xl shrink-0 p-0 m-1 hover:opacity-90"
             style={{
               backgroundColor: `hsl(var(--dynamic-accent, var(--primary)))`,

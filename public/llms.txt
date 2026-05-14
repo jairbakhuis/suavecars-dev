@@ -1,0 +1,12 @@
+# SuaveCars
+
+> SuaveCars is a SaaS platform for car rental companies to manage fleet, reservations, contracts, invoicing, payments and a public-facing booking website.
+
+## Pages
+
+- [Home](/): Platform overview and sign-in.
+- [Booking API docs](/api-docs): Public REST API to integrate the booking engine into any website.
+
+## Optional
+
+- [Pay invoice](/pay-invoice/): Hosted invoice payment pages for tenants' customers.

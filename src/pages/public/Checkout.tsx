@@ -740,13 +740,14 @@ export default function Checkout() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <Building2 className="h-4 w-4 text-muted-foreground" />
-                          <Label className="font-medium text-sm">{t("booking.customerForm.biller", "Biller")}</Label>
+                          <Label htmlFor="separate-biller-switch" className="font-medium text-sm">{t("booking.customerForm.biller", "Biller")}</Label>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="text-sm text-muted-foreground">
                             {hasSeparateBiller ? t("booking.customerForm.separateBiller", "Separate biller") : t("booking.customerForm.sameAsDriver", "Same as driver")}
                           </span>
                           <Switch
+                            id="separate-biller-switch"
                             checked={hasSeparateBiller}
                             onCheckedChange={setHasSeparateBiller}
                           />
