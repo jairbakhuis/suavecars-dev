@@ -1127,15 +1127,16 @@ async function handleGetBookingWidget(supabase: any, tenantId: string, body: any
     .eq("id", tenantId)
     .maybeSingle();
 
-  const { data: currSetting } = await supabase
+  const { data: currSettings } = await supabase
     .from("business_settings")
-    .select("value")
-    .eq("key", "currency_symbol")
+    .select("key,value")
+    .in("key", ["currency_symbol", "currency"])
     .eq("tenant_id", tenantId)
-    .eq("is_public", true)
-    .maybeSingle();
-
-  const currency = currSetting?.value || "€";
+    .eq("is_public", true);
+  const _currMap: Record<string,string> = {EUR:"€",USD:"$",GBP:"£",XCG:"cg",ANG:"ƒ",AWG:"ƒ"};
+  const _symbol = (currSettings || []).find((s: any) => s.key === "currency_symbol")?.value;
+  const _code = (currSettings || []).find((s: any) => s.key === "currency")?.value || "EUR";
+  const currency = _symbol || _currMap[_code] || _code + " ";
   const primaryColor = tenant?.primary_color || "#3B82F6";
   // Compute contrast text color for primary
   const pHex = primaryColor.replace("#", "");
