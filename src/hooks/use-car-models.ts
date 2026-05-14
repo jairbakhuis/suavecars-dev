@@ -23,16 +23,17 @@ export interface CarModel {
   updated_at: string;
 }
 
-export function useCarModels() {
+export function useCarModels(options: { includePlaceholder?: boolean } = {}) {
   const { tenantId } = useTenant();
+  const { includePlaceholder = false } = options;
   return useQuery({
-    queryKey: ["car-models", tenantId],
+    queryKey: ["car-models", tenantId, includePlaceholder],
     queryFn: async () => {
       let query = supabase
         .from("car_models")
         .select("*")
-        .eq("is_placeholder", false)
         .order("brand", { ascending: true });
+      if (!includePlaceholder) query = query.eq("is_placeholder", false);
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
       if (error) throw error;

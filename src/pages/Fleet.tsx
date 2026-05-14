@@ -113,7 +113,7 @@ const Fleet = () => {
     },
   ];
 
-  const { data: carModels = [], isLoading: modelsLoading } = useCarModels();
+  const { data: carModels = [], isLoading: modelsLoading } = useCarModels({ includePlaceholder: true });
   const { data: vehicles = [], isLoading: vehiclesLoading } = useVehicles({ includePlaceholder: true });
   const { data: reservations = [] } = useReservations();
   const { data: settings = [] } = useBusinessSettings();
