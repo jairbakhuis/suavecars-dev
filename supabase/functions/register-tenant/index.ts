@@ -275,6 +275,47 @@ Deno.serve(async (req) => {
       console.error("Tenant membership insertion failed:", membershipError);
     }
 
+    // 5b. Create the placeholder/dummy vehicle for this tenant.
+    // It is hidden from the public website, analytics, and platform billing,
+    // and is always available for staff to assign when no real vehicle is free.
+    try {
+      const placeholderPlate = `PLACEHOLDER-${tenantId.substring(0, 8)}`;
+      const { data: placeholderModel, error: phModelError } = await supabase
+        .from("car_models")
+        .insert({
+          tenant_id: tenantId,
+          brand: "Internal",
+          model: "Placeholder",
+          year: null,
+          daily_rate: 0,
+          seats: 5,
+          transmission: "automatic",
+          fuel_type: "petrol",
+          is_placeholder: true,
+        } as any)
+        .select("id")
+        .single();
+
+      if (phModelError || !placeholderModel) {
+        console.error("Placeholder model creation failed:", phModelError);
+      } else {
+        const { error: phVehicleError } = await supabase
+          .from("vehicles")
+          .insert({
+            tenant_id: tenantId,
+            car_model_id: placeholderModel.id,
+            license_plate: placeholderPlate,
+            status: "available",
+            is_placeholder: true,
+          } as any);
+        if (phVehicleError) {
+          console.error("Placeholder vehicle creation failed:", phVehicleError);
+        }
+      }
+    } catch (phErr) {
+      console.error("Failed to provision placeholder vehicle:", phErr);
+    }
+
     // 6. Send confirmation email only for new (non-OAuth) users
     if (!existingUserId && email && password) {
       const resendApiKey = Deno.env.get("RESEND_API_KEY");
