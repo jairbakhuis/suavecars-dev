@@ -3158,6 +3158,7 @@ export type Database = {
           depreciation_years: number | null
           id: string
           insurance_expiry: string | null
+          is_placeholder: boolean
           last_maintenance_km: number | null
           license_plate: string
           mileage: number | null
@@ -3189,6 +3190,7 @@ export type Database = {
           depreciation_years?: number | null
           id?: string
           insurance_expiry?: string | null
+          is_placeholder?: boolean
           last_maintenance_km?: number | null
           license_plate: string
           mileage?: number | null
@@ -3220,6 +3222,7 @@ export type Database = {
           depreciation_years?: number | null
           id?: string
           insurance_expiry?: string | null
+          is_placeholder?: boolean
           last_maintenance_km?: number | null
           license_plate?: string
           mileage?: number | null
