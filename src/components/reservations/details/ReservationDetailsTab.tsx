@@ -136,7 +136,7 @@ export function ReservationDetailsTab({ reservation, onUpdate }: ReservationDeta
     communication_preference: reservation.communication_preference || "email",
   });
 
-  const { data: vehicles = [] } = useVehicles();
+  const { data: vehicles = [] } = useVehicles({ includePlaceholder: true });
   const { data: locations = [] } = useLocations();
   const { data: allReservations = [] } = useReservations();
   const { data: rentalExtras = [] } = useRentalExtras();
