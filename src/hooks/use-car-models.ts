@@ -9,6 +9,7 @@ export interface CarModel {
   year: number | null;
   category: string | null;
   seats: number | null;
+  luggage_capacity: number | null;
   transmission: string | null;
   fuel_type: string | null;
   daily_rate: number;

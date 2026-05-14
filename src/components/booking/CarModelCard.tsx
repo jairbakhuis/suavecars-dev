@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Car, Users, Fuel, Settings2 } from "lucide-react";
+import { Car, Users, Fuel, Settings2, Briefcase } from "lucide-react";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +15,7 @@ interface CarModelCardProps {
     daily_rate: number;
     image_url: string | null;
     seats: number | null;
+    luggage_capacity?: number | null;
     transmission: string | null;
     fuel_type: string | null;
     features: string[] | null;
@@ -86,6 +87,12 @@ export function CarModelCard({ carModel, pickupDate, returnDate, locationId }: C
             <div className="flex items-center gap-1">
               <Fuel className="h-4 w-4" />
               <span className="capitalize">{carModel.fuel_type}</span>
+            </div>
+          )}
+          {carModel.luggage_capacity != null && carModel.luggage_capacity > 0 && (
+            <div className="flex items-center gap-1">
+              <Briefcase className="h-4 w-4" />
+              <span>{carModel.luggage_capacity} bags</span>
             </div>
           )}
         </div>
