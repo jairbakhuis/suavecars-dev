@@ -169,6 +169,7 @@ export type Database = {
           fuel_type: string | null
           id: string
           image_url: string | null
+          is_placeholder: boolean
           model: string
           monthly_discount_percentage: number | null
           seats: number | null
@@ -188,6 +189,7 @@ export type Database = {
           fuel_type?: string | null
           id?: string
           image_url?: string | null
+          is_placeholder?: boolean
           model: string
           monthly_discount_percentage?: number | null
           seats?: number | null
@@ -207,6 +209,7 @@ export type Database = {
           fuel_type?: string | null
           id?: string
           image_url?: string | null
+          is_placeholder?: boolean
           model?: string
           monthly_discount_percentage?: number | null
           seats?: number | null
