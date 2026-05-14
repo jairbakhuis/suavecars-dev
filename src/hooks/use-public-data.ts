@@ -55,7 +55,11 @@ export function usePublicCarModels() {
   return useQuery({
     queryKey: ["public-car-models", tenantId],
     queryFn: async () => {
-      let query = supabase.from("car_models").select("*").order("brand", { ascending: true });
+      let query = supabase
+        .from("car_models")
+        .select("*")
+        .eq("is_placeholder", false)
+        .order("brand", { ascending: true });
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
       if (error) throw error;
@@ -73,12 +77,13 @@ export function usePublicVehicles() {
       let query = supabase
         .from("vehicles_public" as any)
         .select(`
-          id, status, car_model_id, tenant_id,
+          id, status, car_model_id, tenant_id, is_placeholder,
           car_model:car_models(id, brand, model, category, daily_rate, image_url, seats, transmission, fuel_type, features, deposit_amount)
         `)
         .neq("status", "maintenance")
         .neq("status", "reserved")
-        .neq("status", "sold");
+        .neq("status", "sold")
+        .eq("is_placeholder", false);
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
       if (error) throw error;
