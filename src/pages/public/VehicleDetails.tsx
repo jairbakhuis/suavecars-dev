@@ -312,16 +312,14 @@ export default function VehicleDetails() {
                       <div className="space-y-3">
                         <div className="flex items-center gap-2">
                           <Switch
+                            id="different-return-location"
                             checked={differentReturnLocation}
                             onCheckedChange={(checked) => {
                               setDifferentReturnLocation(checked);
                               if (!checked) setReturnLocation(pickupLocation);
                             }}
                           />
-                          <label className="text-sm cursor-pointer" onClick={() => {
-                            setDifferentReturnLocation(!differentReturnLocation);
-                            if (differentReturnLocation) setReturnLocation(pickupLocation);
-                          }}>
+                          <label htmlFor="different-return-location" className="text-sm cursor-pointer">
                             {t("booking.searchForm.differentReturnLocation")}
                           </label>
                         </div>

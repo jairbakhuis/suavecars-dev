@@ -197,6 +197,7 @@ function CodeBlock({ code, language = "json" }: { code: string; language?: strin
       <Button
         variant="ghost"
         size="icon"
+        aria-label={copied ? "Copied" : "Copy code"}
         className="absolute top-2 right-2 h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
         onClick={handleCopy}
       >
