@@ -60,7 +60,7 @@ export function ReservationWizard({ open, onOpenChange, prefillFromQuote }: Rese
   const createInvoice = useCreateInvoice();
   const createAttachment = useCreateClientAttachment();
 
-  const { data: vehicles = [] } = useVehicles();
+  const { data: vehicles = [] } = useVehicles({ includePlaceholder: true });
   const { data: carModels = [] } = useCarModels();
   const { data: locations = [] } = useLocations();
   const { data: clients = [] } = useClients();
