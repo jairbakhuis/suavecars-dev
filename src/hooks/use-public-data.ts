@@ -77,17 +77,19 @@ export function usePublicVehicles() {
       let query = supabase
         .from("vehicles_public" as any)
         .select(`
-          id, status, car_model_id, tenant_id, is_placeholder,
-          car_model:car_models(id, brand, model, category, daily_rate, image_url, seats, transmission, fuel_type, features, deposit_amount)
+          id, status, car_model_id, tenant_id,
+          car_model:car_models(id, brand, model, category, daily_rate, image_url, seats, transmission, fuel_type, features, deposit_amount, is_placeholder)
         `)
         .neq("status", "maintenance")
         .neq("status", "reserved")
-        .neq("status", "sold")
-        .eq("is_placeholder", false);
+        .neq("status", "sold");
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
       if (error) throw error;
-      return (data || []) as unknown as PublicVehicle[];
+      // Filter out placeholder vehicles via the joined car model flag
+      return ((data || []) as unknown as PublicVehicle[]).filter(
+        (v) => !(v as any).car_model?.is_placeholder
+      );
     },
   });
 }
