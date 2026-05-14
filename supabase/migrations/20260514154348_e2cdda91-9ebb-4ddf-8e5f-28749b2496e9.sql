@@ -1,0 +1,1 @@
+ALTER TABLE public.car_models ADD COLUMN IF NOT EXISTS luggage_capacity integer;

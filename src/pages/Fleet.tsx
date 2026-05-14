@@ -189,6 +189,7 @@ const Fleet = () => {
     year: new Date().getFullYear(),
     category: "",
     seats: 5,
+    luggage_capacity: null as number | null,
     transmission: "",
     fuel_type: "",
     daily_rate: 0,
@@ -324,6 +325,7 @@ const Fleet = () => {
       year: new Date().getFullYear(),
       category: "",
       seats: 5,
+      luggage_capacity: null,
       transmission: "",
       fuel_type: "",
       daily_rate: 0,
@@ -344,6 +346,7 @@ const Fleet = () => {
       year: model.year || new Date().getFullYear(),
       category: model.category || "",
       seats: model.seats || 5,
+      luggage_capacity: model.luggage_capacity ?? null,
       transmission: model.transmission || "",
       fuel_type: model.fuel_type || "",
       daily_rate: model.daily_rate,
@@ -783,6 +786,20 @@ const Fleet = () => {
                       setModelForm({ ...modelForm, seats: e.target.value ? parseInt(e.target.value) : 0 })
                     }
                     placeholder="e.g., 5"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>{t("fleet.luggageCapacity", "Luggage capacity")}</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={modelForm.luggage_capacity ?? ""}
+                    onChange={(e) =>
+                      setModelForm({ ...modelForm, luggage_capacity: e.target.value ? parseInt(e.target.value) : null })
+                    }
+                    placeholder={t("fleet.luggageCapacityPlaceholder", "e.g., 3 bags")}
                   />
                 </div>
               </div>
