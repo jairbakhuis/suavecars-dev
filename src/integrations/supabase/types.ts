@@ -170,6 +170,7 @@ export type Database = {
           id: string
           image_url: string | null
           is_placeholder: boolean
+          luggage_capacity: number | null
           model: string
           monthly_discount_percentage: number | null
           seats: number | null
@@ -190,6 +191,7 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_placeholder?: boolean
+          luggage_capacity?: number | null
           model: string
           monthly_discount_percentage?: number | null
           seats?: number | null
@@ -210,6 +212,7 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_placeholder?: boolean
+          luggage_capacity?: number | null
           model?: string
           monthly_discount_percentage?: number | null
           seats?: number | null
