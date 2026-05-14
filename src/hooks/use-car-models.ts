@@ -18,6 +18,7 @@ export interface CarModel {
   image_url: string | null;
   features: string[] | null;
   tenant_id: string | null;
+  is_placeholder?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -27,7 +28,11 @@ export function useCarModels() {
   return useQuery({
     queryKey: ["car-models", tenantId],
     queryFn: async () => {
-      let query = supabase.from("car_models").select("*").order("brand", { ascending: true });
+      let query = supabase
+        .from("car_models")
+        .select("*")
+        .eq("is_placeholder", false)
+        .order("brand", { ascending: true });
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
       if (error) throw error;

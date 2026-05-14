@@ -1,90 +1,73 @@
-## Two bugs in the reservation Total Price Breakdown
+## Goal
+Give every tenant exactly one "Placeholder Vehicle" — an internal-only stand-in usable when reassigning reservations and no real vehicle is available. It must be invisible to customers and excluded from financials/analytics, and it must never trigger overlap conflicts.
 
-### Bug A — Wrong "Subtotal" in tax-inclusive mode
+## Approach
+Mark the dummy with a single boolean flag `is_placeholder` on `vehicles`. One flag, threaded through the right filters — much simpler than a separate table or special vehicle type.
 
-**Where:** `src/components/reservations/details/ReservationDetailsTab.tsx`, line 1826.
+## Database (1 migration)
+- `ALTER TABLE vehicles ADD COLUMN is_placeholder boolean NOT NULL DEFAULT false`
+- Partial unique index: one placeholder per tenant
+  `CREATE UNIQUE INDEX vehicles_one_placeholder_per_tenant ON vehicles(tenant_id) WHERE is_placeholder = true`
+- Update `is_vehicle_available()` to short-circuit `true` for any vehicle where `is_placeholder = true` (always available, no overlap checks).
+- Backfill: insert one placeholder per existing tenant using a hidden `car_model` ("Internal — Placeholder", `daily_rate = 0`) per tenant, plate `PLACEHOLDER`, status `available`.
 
-**Current code:**
-```tsx
-<span>${(showInclBreakdown ? grandTotal : subtotalBeforeDiscount).toFixed(2)}</span>
-```
+## Auto-provisioning
+- Add a step to `register-tenant` edge function that creates the placeholder car model + vehicle right after tenant creation (mirrors the welcome-email pattern).
 
-In tax-inclusive mode (Kubus has `rates_include_tax = true`, 9% tax), the "Subtotal" row displays `grandTotal` ($384) — which is the **post-discount** total — instead of the actual sum of the line items above it ($464 + $17.50 + $17.50 = **$499**). The line items are already shown at gross/inclusive amounts, so they should add up to the displayed Subtotal.
+## Frontend filtering rules
+A small helper `isPlaceholder(v)` + consistent filtering in:
 
-The result the user sees:
-```
-Vehicle Rental         $464.00
-Pickup Fee              $17.50
-Drop-off Fee            $17.50
-Subtotal               $384.00  ← wrong (should be $499.00)
-Discount              -$115.00
-Total                  $384.00
-```
+**Hide entirely:**
+- Public booking widget, Vehicle list, Vehicle details, Availability calendar (`use-public-data`, `useCarModels` for public, `BookingSearchForm`, `AvailabilityCalendar`)
+- Analytics tabs: Fleet, FleetEconomics, Revenue, Mileage, Overview, Geography (filter in `use-analytics`, `use-mileage-analytics`, `use-geography-analytics`)
+- Dashboard financial/occupancy summaries (`DashboardFinancialSummary`, `DashboardOccupancyBreakdown`, `DashboardRevenueBreakdown`)
+- Platform usage billing (`snapshot-vehicle-counts`, `count_tenant_vehicles` → exclude placeholders so tenants aren't charged for it)
+- Maintenance, Insurance, Road tax, Periodic inspection, Damage report lists
+- Fleet calendar Gantt rows
+- Sale/sell-signal flows (`evaluate-vehicle-sell-signals`, `VehicleSaleWizardDialog`)
+- CSV/Zoho exports & invoicing auto-generation
 
-**Fix:** Always display `subtotalBeforeDiscount` for the Subtotal row, regardless of tax mode:
-```tsx
-<span>${subtotalBeforeDiscount.toFixed(2)}</span>
-```
+**Show with badge ("Placeholder"):**
+- Fleet page (with a clear pill, sorted last)
+- Reservation create/edit vehicle picker — appears at the bottom of the list, always selectable, with a subtle "Placeholder — internal use only" hint
+- Reservations list/detail (badge so staff know it's a placeholder)
 
-`subtotalBeforeDiscount` already sums the gross line items in both inclusive and exclusive modes (verified via `pricingBreakdown.subtotalBeforeDiscount`).
+**Disable on placeholder:**
+- Editing key fields (license plate, model, status dates, financial fields) — show a read-only banner "This is your tenant's placeholder vehicle"
+- Delete action (placeholder cannot be deleted)
+- Public-facing inspections, contracts PDF generation can still run (staff might want a contract printed) — no change needed beyond visibility filters
 
-### Bug B — Discount label leaks raw target key (`entire_reservation`)
+## Reservation logic
+- `is_vehicle_available()` already updated DB-side; also update client-side `isVehicleAvailableForDates()` in `vehicle-status-utils.ts` to short-circuit on placeholder.
+- Reservations on placeholder cars:
+  - Excluded from analytics revenue (filter by `vehicle.is_placeholder` in analytics queries)
+  - Still produce invoices/contracts normally if staff needs them (no special-casing)
+  - Status sync trigger should skip placeholders (they don't go to "rented")
 
-**Where:** Same file, lines 718 & 731 (serialization) plus 674–684 (parser).
+## Settings UI
+- Add a small "Placeholder Vehicle" card in Settings → General (or Fleet header banner): explains what it is, shows current placeholder, with a "Recreate" button if missing (calls a new `ensure-placeholder-vehicle` edge function or a simple insert RPC).
 
-When the user picks the new "Entire reservation" target option, the label saved/displayed becomes:
-> `$35 off entire_reservation - $35 off delivery`
+## Files to touch (high-level)
+- New migration + backfill SQL
+- `supabase/functions/register-tenant/index.ts` — create placeholder on signup
+- `src/hooks/use-vehicles.ts` — expose `is_placeholder`, optional `excludePlaceholder` flag
+- `src/hooks/use-public-data.ts`, `use-car-models.ts` — always exclude
+- `src/hooks/use-analytics.ts`, `use-mileage-analytics.ts`, `use-geography-analytics.ts` — exclude in queries
+- `src/lib/vehicle-status-utils.ts` — short-circuit availability
+- `src/components/fleet/*` — placeholder badge, lock edits, sort last
+- `src/components/reservations/*` vehicle pickers — keep visible with hint
+- `src/components/dashboard/*`, `src/components/analytics/*` — exclude
+- `src/components/booking/*`, `src/pages/public/*` — exclude
+- `supabase/functions/snapshot-vehicle-counts/*` + `count_tenant_vehicles` — exclude from billing count
+- New `mem://features/fleet-management/placeholder-vehicle` memory entry
 
-instead of the intended:
-> `$35 off entire reservation`
+## Edge cases
+- Existing tenants get a placeholder via backfill (one-time on migration).
+- If tenant deletes their placeholder via DB, settings UI offers "Recreate".
+- Status sync trigger and sell-signal evaluator: skip placeholders.
+- Platform billing: placeholder must not bump vehicle count → free for the tenant.
 
-Two issues:
-
-1. **Lines 718 & 731** write the raw enum (`r.target`) into the persisted string:
-   ```ts
-   `${...} off ${r.target}${r.label ? ` - ${r.label}` : ""}`
-   ```
-   For `entire_reservation`, this leaks the underscore key into UI/notes.
-
-2. **Lines 674–684** parser uses `\S+` to capture the target token, so any user-typed freeform label like `"$35 off delivery"` gets re-parsed as a target on the next round-trip — producing the duplicated `$35 off entire_reservation - $35 off delivery` text.
-
-**Fix:**
-- Add a small `formatTarget(target)` helper that maps known keys to friendly text:
-  - `entire_reservation` → `"entire reservation"`
-  - `rental` → `"rental"`, `delivery` → `"delivery"`, `both` → `"rental & delivery"`
-  - Any UUID → look up in `rentalExtras` and use the extra's name; fall back to the raw value.
-- Use `formatTarget(r.target)` in both serialization sites (lines 718, 731).
-- In the parser (674–684), match the target against the **known set** of friendly tokens (and known extra names), reverse-mapping back to the canonical key. If no match, default `target = "rental"` and treat the rest of the entry as the freeform label. This stops freeform labels from poisoning the target on edit.
-
-### Bug B cleanup — existing corrupted labels
-
-Some Kubus reservations already have `entire_reservation` literal stored in their notes/discount label. A targeted SQL migration will:
-- Replace `off entire_reservation` with `off entire reservation` in the relevant column.
-- Strip duplicated trailing `; $X off <word> - $X off <word>` segments where the second clause is a label fragment, not a real discount entry.
-
-Migration is read-and-update only; rows without these patterns are untouched.
-
-## Files to change
-
-- `src/components/reservations/details/ReservationDetailsTab.tsx`
-  - Line 1826 — Subtotal always uses `subtotalBeforeDiscount`.
-  - Add `formatTarget` helper near the discount logic.
-  - Lines 718 & 731 — use `formatTarget(r.target)`.
-  - Lines 674–684 — tighten parser to known target tokens.
-- New migration `supabase/migrations/<timestamp>_fix_discount_labels.sql` — clean up corrupted `entire_reservation` strings in existing reservations.
-
-## Verification
-
-After fix, the Kubus reservation should display:
-```
-Vehicle Rental (8 days × $58/day)   $464.00
-Pickup Fee                           $17.50
-Drop-off Fee                         $17.50
-─────────────────────────────────────────────
-Subtotal                            $499.00
-Discount ($80 off rental ...; $35 off entire reservation)  -$115.00
-Security Deposit (refundable)       $200.00 [Pending]
-─────────────────────────────────────────────
-Total Amount                        $384.00
-Incl. Tax (9%)                       $31.71
-```
+## Out of scope
+- Multiple placeholders per tenant
+- Showing placeholder publicly
+- Charging customers for placeholder reservations (staff can manually invoice if they want)

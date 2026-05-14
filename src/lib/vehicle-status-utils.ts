@@ -27,10 +27,12 @@ export function getEffectiveStatus(vehicle: { status: string; status_end_date: s
  * This is a client-side equivalent of the DB function is_vehicle_available().
  */
 export function isVehicleAvailableForDates(
-  vehicle: { status: string; status_start_date: string | null; status_end_date: string | null },
+  vehicle: { status: string; status_start_date: string | null; status_end_date: string | null; is_placeholder?: boolean | null },
   rentalStart: Date,
   rentalEnd: Date
 ): boolean {
+  // Placeholder vehicles are always available — they bypass all conflict checks.
+  if (vehicle.is_placeholder) return true;
   if (!["maintenance", "reserved"].includes(vehicle.status)) return true;
   
   // If expired, treat as available

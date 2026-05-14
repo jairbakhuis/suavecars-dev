@@ -55,7 +55,11 @@ export function usePublicCarModels() {
   return useQuery({
     queryKey: ["public-car-models", tenantId],
     queryFn: async () => {
-      let query = supabase.from("car_models").select("*").order("brand", { ascending: true });
+      let query = supabase
+        .from("car_models")
+        .select("*")
+        .eq("is_placeholder", false)
+        .order("brand", { ascending: true });
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
       if (error) throw error;
@@ -74,7 +78,7 @@ export function usePublicVehicles() {
         .from("vehicles_public" as any)
         .select(`
           id, status, car_model_id, tenant_id,
-          car_model:car_models(id, brand, model, category, daily_rate, image_url, seats, transmission, fuel_type, features, deposit_amount)
+          car_model:car_models(id, brand, model, category, daily_rate, image_url, seats, transmission, fuel_type, features, deposit_amount, is_placeholder)
         `)
         .neq("status", "maintenance")
         .neq("status", "reserved")
@@ -82,7 +86,10 @@ export function usePublicVehicles() {
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
       if (error) throw error;
-      return (data || []) as unknown as PublicVehicle[];
+      // Filter out placeholder vehicles via the joined car model flag
+      return ((data || []) as unknown as PublicVehicle[]).filter(
+        (v) => !(v as any).car_model?.is_placeholder
+      );
     },
   });
 }
@@ -344,7 +351,11 @@ export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
   return useQuery({
     queryKey: ["available-car-models", startDate?.toISOString(), endDate?.toISOString(), tenantId],
     queryFn: async () => {
-      let modelsQuery = supabase.from("car_models").select("*").order("brand", { ascending: true });
+      let modelsQuery = supabase
+        .from("car_models")
+        .select("*")
+        .eq("is_placeholder", false)
+        .order("brand", { ascending: true });
       if (tenantId) modelsQuery = modelsQuery.eq("tenant_id", tenantId);
       const { data: carModels, error: modelsError } = await modelsQuery;
       if (modelsError) throw modelsError;

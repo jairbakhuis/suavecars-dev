@@ -24,6 +24,7 @@ export interface Vehicle {
   status_start_date: string | null;
   status_end_date: string | null;
   status_notes: string | null;
+  is_placeholder: boolean;
   // Fleet asset / financial tracking
   purchase_price: number | null;
   purchase_date: string | null;
@@ -49,19 +50,27 @@ export interface Vehicle {
     deposit_amount?: number | null;
     image_url?: string | null;
     features?: string[] | null;
+    is_placeholder?: boolean;
   } | null;
 }
 
-export function useVehicles() {
+interface VehiclesOptions {
+  /** Include the tenant's placeholder/dummy vehicle in the result. Defaults to false. */
+  includePlaceholder?: boolean;
+}
+
+export function useVehicles(options: VehiclesOptions = {}) {
+  const { includePlaceholder = false } = options;
   const { tenantId } = useTenant();
   return useQuery({
-    queryKey: ["vehicles", tenantId],
+    queryKey: ["vehicles", tenantId, includePlaceholder],
     queryFn: async () => {
       let query = supabase
         .from("vehicles")
         .select("*, car_models(*)")
         .order("created_at", { ascending: false });
       if (tenantId) query = query.eq("tenant_id", tenantId);
+      if (!includePlaceholder) query = query.eq("is_placeholder", false);
       const { data, error } = await query;
       if (error) throw error;
       return data as Vehicle[];
@@ -94,6 +103,7 @@ export function useVehiclesByModel(modelId: string) {
         .from("vehicles")
         .select("*, car_models(*)")
         .eq("car_model_id", modelId)
+        .eq("is_placeholder", false)
         .order("license_plate");
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
@@ -146,6 +156,15 @@ export function useDeleteVehicle() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
+      // Safety: never allow deleting the placeholder vehicle
+      const { data: vehicle } = await supabase
+        .from("vehicles")
+        .select("is_placeholder")
+        .eq("id", id)
+        .single();
+      if ((vehicle as any)?.is_placeholder) {
+        throw new Error("The placeholder vehicle cannot be deleted.");
+      }
       const { error } = await supabase.from("vehicles").delete().eq("id", id);
       if (error) throw error;
     },
@@ -153,4 +172,9 @@ export function useDeleteVehicle() {
       queryClient.invalidateQueries({ queryKey: ["vehicles"] });
     },
   });
+}
+
+/** Helper to check if a vehicle is the tenant's internal placeholder. */
+export function isPlaceholderVehicle(v: { is_placeholder?: boolean | null } | null | undefined): boolean {
+  return !!v?.is_placeholder;
 }

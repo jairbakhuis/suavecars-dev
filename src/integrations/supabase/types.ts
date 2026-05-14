@@ -169,6 +169,7 @@ export type Database = {
           fuel_type: string | null
           id: string
           image_url: string | null
+          is_placeholder: boolean
           model: string
           monthly_discount_percentage: number | null
           seats: number | null
@@ -188,6 +189,7 @@ export type Database = {
           fuel_type?: string | null
           id?: string
           image_url?: string | null
+          is_placeholder?: boolean
           model: string
           monthly_discount_percentage?: number | null
           seats?: number | null
@@ -207,6 +209,7 @@ export type Database = {
           fuel_type?: string | null
           id?: string
           image_url?: string | null
+          is_placeholder?: boolean
           model?: string
           monthly_discount_percentage?: number | null
           seats?: number | null
@@ -3158,6 +3161,7 @@ export type Database = {
           depreciation_years: number | null
           id: string
           insurance_expiry: string | null
+          is_placeholder: boolean
           last_maintenance_km: number | null
           license_plate: string
           mileage: number | null
@@ -3189,6 +3193,7 @@ export type Database = {
           depreciation_years?: number | null
           id?: string
           insurance_expiry?: string | null
+          is_placeholder?: boolean
           last_maintenance_km?: number | null
           license_plate: string
           mileage?: number | null
@@ -3220,6 +3225,7 @@ export type Database = {
           depreciation_years?: number | null
           id?: string
           insurance_expiry?: string | null
+          is_placeholder?: boolean
           last_maintenance_km?: number | null
           license_plate?: string
           mileage?: number | null

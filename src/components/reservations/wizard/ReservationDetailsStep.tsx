@@ -62,7 +62,7 @@ const ATTACHMENT_CATEGORIES = [
 ] as const;
 
 export function ReservationDetailsStep({ state, setState }: StepProps) {
-  const { data: vehicles = [] } = useVehicles();
+  const { data: vehicles = [] } = useVehicles({ includePlaceholder: true });
   const { data: clients = [] } = useClients();
   const { data: locations = [] } = useLocations();
   const { data: carModels = [] } = useCarModels();
