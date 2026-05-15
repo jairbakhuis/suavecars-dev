@@ -521,6 +521,7 @@ const Fleet = () => {
       planned_sell_date: vehicle.planned_sell_date ?? null,
       sell_threshold_mileage: vehicle.sell_threshold_mileage ?? null,
       sell_threshold_maintenance_pct: vehicle.sell_threshold_maintenance_pct ?? null,
+      hidden_from_website: vehicle.hidden_from_website ?? false,
     });
     setVehicleDialogOpen(true);
   };
