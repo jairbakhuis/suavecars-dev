@@ -436,6 +436,12 @@ function VehicleCard({
               {fuelOpt?.label || carModel.fuel_type}
             </span>
           )}
+          {carModel.luggage_capacity != null && carModel.luggage_capacity > 0 && (
+            <span className="flex items-center gap-1.5 bg-muted px-3 py-1 rounded-full">
+              <Briefcase className="h-4 w-4" />
+              {carModel.luggage_capacity}
+            </span>
+          )}
         </div>
 
         <div 
