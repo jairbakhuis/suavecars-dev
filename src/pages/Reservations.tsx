@@ -240,6 +240,11 @@ const Reservations = () => {
       cell: (row: Reservation) => (
         <span className="flex items-center gap-2 font-medium">
           {row.reservation_number}
+          {row.source === "website" && (
+            <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 leading-none border-blue-500 text-blue-600">
+              WEBSITE
+            </Badge>
+          )}
           {!row.viewed_at && (
             <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 leading-none gap-1 bg-green-500 hover:bg-green-600 text-white">
               NEW
