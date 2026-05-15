@@ -221,6 +221,7 @@ const Fleet = () => {
     planned_sell_date: null as string | null,
     sell_threshold_mileage: null as number | null,
     sell_threshold_maintenance_pct: null as number | null,
+    hidden_from_website: false,
   });
   const [statusConflictWarning, setStatusConflictWarning] = useState<string | null>(null);
   const [statusConflictConfirmed, setStatusConflictConfirmed] = useState(false);
