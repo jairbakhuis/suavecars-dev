@@ -82,11 +82,13 @@ export function usePublicVehicles() {
         `)
         .neq("status", "maintenance")
         .neq("status", "reserved")
-        .neq("status", "sold");
+        .neq("status", "sold")
+        .eq("hidden_from_website", false)
+        .eq("is_placeholder", false);
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
       if (error) throw error;
-      // Filter out placeholder vehicles via the joined car model flag
+      // Defensive: also filter out placeholder car models
       return ((data || []) as unknown as PublicVehicle[]).filter(
         (v) => !(v as any).car_model?.is_placeholder
       );
