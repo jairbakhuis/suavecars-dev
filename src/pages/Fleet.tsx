@@ -470,6 +470,7 @@ const Fleet = () => {
         planned_sell_date: null,
         sell_threshold_mileage: null,
         sell_threshold_maintenance_pct: null,
+        hidden_from_website: false,
       });
       setStatusConflictConfirmed(false);
       setStatusConflictWarning(null);
@@ -971,6 +972,7 @@ const Fleet = () => {
               planned_sell_date: null,
               sell_threshold_mileage: null,
               sell_threshold_maintenance_pct: null,
+        hidden_from_website: false,
             });
             setStatusConflictConfirmed(false);
             setStatusConflictWarning(null);
@@ -1469,6 +1471,7 @@ const Fleet = () => {
             planned_sell_date: null,
             sell_threshold_mileage: null,
             sell_threshold_maintenance_pct: null,
+        hidden_from_website: false,
           });
         }}
       />
