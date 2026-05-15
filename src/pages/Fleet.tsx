@@ -1200,6 +1200,24 @@ const Fleet = () => {
                 />
               </div>
 
+              <div className="flex items-start gap-3 rounded-lg border bg-muted/30 p-3">
+                <Checkbox
+                  id="hidden_from_website"
+                  checked={vehicleForm.hidden_from_website}
+                  onCheckedChange={(checked) =>
+                    setVehicleForm({ ...vehicleForm, hidden_from_website: checked === true })
+                  }
+                />
+                <div className="space-y-1 leading-none">
+                  <Label htmlFor="hidden_from_website" className="cursor-pointer">
+                    Hide from website
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    When enabled, this vehicle will not appear on the public booking site and won't be auto-assigned for online reservations.
+                  </p>
+                </div>
+              </div>
+
               {/* Financial & Asset Section */}
               <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
                 <p className="text-sm font-semibold">💰 Financial & Asset</p>
