@@ -323,6 +323,7 @@ function VehicleCard({
     daily_rate: number;
     image_url: string | null;
     seats: number | null;
+    luggage_capacity?: number | null;
     transmission: string | null;
     fuel_type: string | null;
   };
