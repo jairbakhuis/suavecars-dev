@@ -998,7 +998,8 @@ async function handleGetVehiclesWidget(supabase: any, tenantId: string, body: an
   let query = supabase
     .from("car_models")
     .select("id, brand, model, category, daily_rate, weekly_discount_percentage, monthly_discount_percentage, seats, transmission, fuel_type, features, image_url, deposit_amount, year")
-    .eq("tenant_id", tenantId);
+    .eq("tenant_id", tenantId)
+    .eq("is_placeholder", false);
 
   if (category) query = query.eq("category", category);
 
@@ -1020,6 +1021,8 @@ async function handleGetVehiclesWidget(supabase: any, tenantId: string, body: an
       .from("vehicles")
       .select("id, car_model_id")
       .eq("tenant_id", tenantId)
+      .eq("hidden_from_website", false)
+      .eq("is_placeholder", false)
       .neq("status", "maintenance");
 
     const bookedVehicleIds = new Set((reservations || []).map((r: any) => r.vehicle_id));
