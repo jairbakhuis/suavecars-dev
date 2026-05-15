@@ -719,6 +719,7 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
       biller_name: body.has_separate_biller ? sanitize(body.biller_name, 200) || null : null,
       biller_email: body.has_separate_biller ? sanitize(body.biller_email, 255) || null : null,
       biller_address: body.has_separate_biller ? sanitize(body.biller_address, 500) || null : null,
+      source: "website",
     })
     .select("id")
     .single();
