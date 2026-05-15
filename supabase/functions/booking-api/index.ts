@@ -390,6 +390,8 @@ async function handleCheckAvailability(supabase: any, tenantId: string, body: an
     .select("id")
     .eq("car_model_id", car_model_id)
     .eq("tenant_id", tenantId)
+    .eq("hidden_from_website", false)
+    .eq("is_placeholder", false)
     .neq("status", "maintenance");
 
   const vehicleIds = (vehicles || []).map((v: any) => v.id);
