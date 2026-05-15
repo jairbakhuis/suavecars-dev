@@ -2799,7 +2799,8 @@ window.parent.postMessage({type:'sf-search',pickup:pd.value,returnDate:rd.value,
     const { data: carModels } = await supabase
       .from("car_models")
       .select("id, brand, model, category, daily_rate, seats, transmission, fuel_type, features, image_url, deposit_amount, year")
-      .eq("tenant_id", tenantId);
+      .eq("tenant_id", tenantId)
+      .eq("is_placeholder", false);
     const vehicles = carModels || [];
 
     // Extract unique filter values
