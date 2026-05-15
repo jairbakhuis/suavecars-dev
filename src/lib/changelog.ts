@@ -11,6 +11,18 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.7.0",
+    date: "2026-05-15",
+    title: "Public Website Controls & Booking Source Tracking",
+    changes: [
+      "Luggage capacity now shown on the public customer website — both on the vehicle list and vehicle detail pages",
+      "New 'Hide from website' toggle on each vehicle — hidden cars never appear on the public site or booking widget, and don't count toward availability for customers (they remain fully visible and counted in the admin)",
+      "Demo placeholder vehicles are no longer shown on the public website",
+      "Public booking API now correctly returns prices in EUR instead of USD",
+      "Reservation source tracking — bookings made through the public website now show a blue 'WEBSITE' badge in the admin reservations list, so you can instantly tell self-service bookings apart from admin-created ones",
+    ],
+  },
+  {
     version: "2.6.0",
     date: "2026-03-23",
     title: "Discount-Based Pricing & Invoice Subtotal Fix",
