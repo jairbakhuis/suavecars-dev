@@ -318,7 +318,9 @@ export function usePublicVehicle(vehicleId: string | undefined) {
           car_model:car_models(id, brand, model, category, daily_rate, weekly_discount_percentage, monthly_discount_percentage, deposit_amount, image_url, seats, luggage_capacity, transmission, fuel_type, features, year)
         `)
         .eq("id", vehicleId)
-        .single();
+        .eq("hidden_from_website", false)
+        .eq("is_placeholder", false)
+        .maybeSingle();
       if (error) throw error;
       return data as unknown as PublicVehicle;
     },
