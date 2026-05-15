@@ -217,6 +217,13 @@ export default function VehicleDetails() {
                     <div className="text-sm text-muted-foreground">{t("public.vehicleDetails.fuel")}</div>
                   </div>
                 )}
+                {carModel.luggage_capacity != null && carModel.luggage_capacity > 0 && (
+                  <div className="text-center p-4 rounded-xl" style={{ backgroundColor: `hsl(var(--dynamic-muted, var(--muted)))` }}>
+                    <Briefcase className="h-6 w-6 mx-auto mb-2" style={{ color: `hsl(var(--dynamic-accent, var(--accent)))` }} />
+                    <div className="font-bold text-lg">{carModel.luggage_capacity}</div>
+                    <div className="text-sm text-muted-foreground">Luggage</div>
+                  </div>
+                )}
               </div>
             </div>
 
