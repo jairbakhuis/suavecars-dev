@@ -26,6 +26,7 @@ import {
   Car, 
   Users, 
   Fuel, 
+  Briefcase,
   Check,
   ArrowRight,
   ArrowLeft,
