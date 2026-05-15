@@ -12,7 +12,7 @@ import { useCurrency } from "@/hooks/use-currency";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { SlidersHorizontal, CalendarIcon, AlertCircle, Car, Users, Fuel, ArrowRight, Sparkles, RefreshCw } from "lucide-react";
+import { SlidersHorizontal, CalendarIcon, AlertCircle, Car, Users, Fuel, ArrowRight, Sparkles, RefreshCw, Briefcase } from "lucide-react";
 import { renderIcon } from "@/components/ui/icon-picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -323,6 +323,7 @@ function VehicleCard({
     daily_rate: number;
     image_url: string | null;
     seats: number | null;
+    luggage_capacity?: number | null;
     transmission: string | null;
     fuel_type: string | null;
   };
@@ -433,6 +434,12 @@ function VehicleCard({
             <span className="flex items-center gap-1.5 capitalize bg-muted px-3 py-1 rounded-full">
               {fuelOpt?.icon ? renderIcon(fuelOpt.icon, "h-4 w-4") : <Fuel className="h-4 w-4" />}
               {fuelOpt?.label || carModel.fuel_type}
+            </span>
+          )}
+          {carModel.luggage_capacity != null && carModel.luggage_capacity > 0 && (
+            <span className="flex items-center gap-1.5 bg-muted px-3 py-1 rounded-full">
+              <Briefcase className="h-4 w-4" />
+              {carModel.luggage_capacity}
             </span>
           )}
         </div>
