@@ -313,7 +313,7 @@ export function usePublicVehicle(vehicleId: string | undefined) {
         .from("vehicles_public" as any)
         .select(`
           id, status, tenant_id,
-          car_model:car_models(id, brand, model, category, daily_rate, weekly_discount_percentage, monthly_discount_percentage, deposit_amount, image_url, seats, transmission, fuel_type, features, year)
+          car_model:car_models(id, brand, model, category, daily_rate, weekly_discount_percentage, monthly_discount_percentage, deposit_amount, image_url, seats, luggage_capacity, transmission, fuel_type, features, year)
         `)
         .eq("id", vehicleId)
         .single();
