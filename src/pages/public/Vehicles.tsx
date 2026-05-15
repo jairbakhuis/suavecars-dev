@@ -12,7 +12,7 @@ import { useCurrency } from "@/hooks/use-currency";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { SlidersHorizontal, CalendarIcon, AlertCircle, Car, Users, Fuel, ArrowRight, Sparkles, RefreshCw } from "lucide-react";
+import { SlidersHorizontal, CalendarIcon, AlertCircle, Car, Users, Fuel, ArrowRight, Sparkles, RefreshCw, Briefcase } from "lucide-react";
 import { renderIcon } from "@/components/ui/icon-picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
