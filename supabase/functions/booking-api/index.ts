@@ -296,11 +296,13 @@ async function handleGetVehicles(supabase: any, tenantId: string, body: any) {
       .lte("start_date", returnDate)
       .gte("end_date", fetchStart.toISOString());
 
-    // Get all vehicles per model
+    // Get all vehicles per model (exclude maintenance, hidden-from-website, and placeholders)
     const { data: allVehicles } = await supabase
       .from("vehicles")
       .select("id, car_model_id")
       .eq("tenant_id", tenantId)
+      .eq("hidden_from_website", false)
+      .eq("is_placeholder", false)
       .neq("status", "maintenance");
 
     // Calculate available count per model using buffer logic
