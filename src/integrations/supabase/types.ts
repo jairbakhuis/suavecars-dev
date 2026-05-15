@@ -2089,6 +2089,7 @@ export type Database = {
           reservation_number: string
           return_location_details: string | null
           return_location_id: string | null
+          source: string
           start_date: string
           status: Database["public"]["Enums"]["reservation_status"]
           subtotal_before_discount: number | null
@@ -2126,6 +2127,7 @@ export type Database = {
           reservation_number: string
           return_location_details?: string | null
           return_location_id?: string | null
+          source?: string
           start_date: string
           status?: Database["public"]["Enums"]["reservation_status"]
           subtotal_before_discount?: number | null
@@ -2163,6 +2165,7 @@ export type Database = {
           reservation_number?: string
           return_location_details?: string | null
           return_location_id?: string | null
+          source?: string
           start_date?: string
           status?: Database["public"]["Enums"]["reservation_status"]
           subtotal_before_discount?: number | null
