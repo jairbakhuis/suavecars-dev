@@ -3162,6 +3162,7 @@ export type Database = {
           color: string | null
           created_at: string
           depreciation_years: number | null
+          hidden_from_website: boolean
           id: string
           insurance_expiry: string | null
           is_placeholder: boolean
@@ -3194,6 +3195,7 @@ export type Database = {
           color?: string | null
           created_at?: string
           depreciation_years?: number | null
+          hidden_from_website?: boolean
           id?: string
           insurance_expiry?: string | null
           is_placeholder?: boolean
@@ -3226,6 +3228,7 @@ export type Database = {
           color?: string | null
           created_at?: string
           depreciation_years?: number | null
+          hidden_from_website?: boolean
           id?: string
           insurance_expiry?: string | null
           is_placeholder?: boolean
@@ -3558,7 +3561,9 @@ export type Database = {
           car_model_id: string | null
           color: string | null
           created_at: string | null
+          hidden_from_website: boolean | null
           id: string | null
+          is_placeholder: boolean | null
           status: Database["public"]["Enums"]["vehicle_status"] | null
           tenant_id: string | null
         }
@@ -3566,7 +3571,9 @@ export type Database = {
           car_model_id?: string | null
           color?: string | null
           created_at?: string | null
+          hidden_from_website?: boolean | null
           id?: string | null
+          is_placeholder?: boolean | null
           status?: Database["public"]["Enums"]["vehicle_status"] | null
           tenant_id?: string | null
         }
@@ -3574,7 +3581,9 @@ export type Database = {
           car_model_id?: string | null
           color?: string | null
           created_at?: string | null
+          hidden_from_website?: boolean | null
           id?: string | null
+          is_placeholder?: boolean | null
           status?: Database["public"]["Enums"]["vehicle_status"] | null
           tenant_id?: string | null
         }

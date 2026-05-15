@@ -272,7 +272,8 @@ async function handleGetVehicles(supabase: any, tenantId: string, body: any) {
   let query = supabase
     .from("car_models")
     .select("id, brand, model, category, daily_rate, weekly_discount_percentage, monthly_discount_percentage, seats, transmission, fuel_type, features, image_url, deposit_amount, year")
-    .eq("tenant_id", tenantId);
+    .eq("tenant_id", tenantId)
+    .eq("is_placeholder", false);
 
   if (category) {
     query = query.eq("category", category);
@@ -296,11 +297,13 @@ async function handleGetVehicles(supabase: any, tenantId: string, body: any) {
       .lte("start_date", returnDate)
       .gte("end_date", fetchStart.toISOString());
 
-    // Get all vehicles per model
+    // Get all vehicles per model (exclude maintenance, hidden-from-website, and placeholders)
     const { data: allVehicles } = await supabase
       .from("vehicles")
       .select("id, car_model_id")
       .eq("tenant_id", tenantId)
+      .eq("hidden_from_website", false)
+      .eq("is_placeholder", false)
       .neq("status", "maintenance");
 
     // Calculate available count per model using buffer logic
@@ -387,6 +390,8 @@ async function handleCheckAvailability(supabase: any, tenantId: string, body: an
     .select("id")
     .eq("car_model_id", car_model_id)
     .eq("tenant_id", tenantId)
+    .eq("hidden_from_website", false)
+    .eq("is_placeholder", false)
     .neq("status", "maintenance");
 
   const vehicleIds = (vehicles || []).map((v: any) => v.id);
@@ -494,6 +499,8 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
       .select("id")
       .eq("car_model_id", car_model_id)
       .eq("tenant_id", tenantId)
+      .eq("hidden_from_website", false)
+      .eq("is_placeholder", false)
       .neq("status", "maintenance");
 
     const vehicleIds = (vehicles || []).map((v: any) => v.id);
@@ -991,7 +998,8 @@ async function handleGetVehiclesWidget(supabase: any, tenantId: string, body: an
   let query = supabase
     .from("car_models")
     .select("id, brand, model, category, daily_rate, weekly_discount_percentage, monthly_discount_percentage, seats, transmission, fuel_type, features, image_url, deposit_amount, year")
-    .eq("tenant_id", tenantId);
+    .eq("tenant_id", tenantId)
+    .eq("is_placeholder", false);
 
   if (category) query = query.eq("category", category);
 
@@ -1013,6 +1021,8 @@ async function handleGetVehiclesWidget(supabase: any, tenantId: string, body: an
       .from("vehicles")
       .select("id, car_model_id")
       .eq("tenant_id", tenantId)
+      .eq("hidden_from_website", false)
+      .eq("is_placeholder", false)
       .neq("status", "maintenance");
 
     const bookedVehicleIds = new Set((reservations || []).map((r: any) => r.vehicle_id));
@@ -2789,7 +2799,8 @@ window.parent.postMessage({type:'sf-search',pickup:pd.value,returnDate:rd.value,
     const { data: carModels } = await supabase
       .from("car_models")
       .select("id, brand, model, category, daily_rate, seats, transmission, fuel_type, features, image_url, deposit_amount, year")
-      .eq("tenant_id", tenantId);
+      .eq("tenant_id", tenantId)
+      .eq("is_placeholder", false);
     const vehicles = carModels || [];
 
     // Extract unique filter values

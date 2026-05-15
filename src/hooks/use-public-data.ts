@@ -82,11 +82,13 @@ export function usePublicVehicles() {
         `)
         .neq("status", "maintenance")
         .neq("status", "reserved")
-        .neq("status", "sold");
+        .neq("status", "sold")
+        .eq("hidden_from_website", false)
+        .eq("is_placeholder", false);
       if (tenantId) query = query.eq("tenant_id", tenantId);
       const { data, error } = await query;
       if (error) throw error;
-      // Filter out placeholder vehicles via the joined car model flag
+      // Defensive: also filter out placeholder car models
       return ((data || []) as unknown as PublicVehicle[]).filter(
         (v) => !(v as any).car_model?.is_placeholder
       );
@@ -316,7 +318,9 @@ export function usePublicVehicle(vehicleId: string | undefined) {
           car_model:car_models(id, brand, model, category, daily_rate, weekly_discount_percentage, monthly_discount_percentage, deposit_amount, image_url, seats, luggage_capacity, transmission, fuel_type, features, year)
         `)
         .eq("id", vehicleId)
-        .single();
+        .eq("hidden_from_website", false)
+        .eq("is_placeholder", false)
+        .maybeSingle();
       if (error) throw error;
       return data as unknown as PublicVehicle;
     },
@@ -370,7 +374,7 @@ export function useAvailableCarModels(startDate?: Date, endDate?: Date) {
       const fetchStart = new Date(start);
       fetchStart.setDate(fetchStart.getDate() - 2);
 
-      let vehiclesQuery = supabase.from("vehicles").select("id, car_model_id, status, status_start_date, status_end_date").neq("status", "sold");
+      let vehiclesQuery = supabase.from("vehicles").select("id, car_model_id, status, status_start_date, status_end_date").neq("status", "sold").eq("hidden_from_website", false).eq("is_placeholder", false);
       if (tenantId) vehiclesQuery = vehiclesQuery.eq("tenant_id", tenantId);
       const { data: vehicles, error: vehiclesError } = await vehiclesQuery;
       if (vehiclesError) throw vehiclesError;

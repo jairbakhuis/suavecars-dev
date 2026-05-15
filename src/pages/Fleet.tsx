@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { TableFilters, FilterConfig } from "@/components/ui/table-filters";
 import {
   Dialog,
@@ -221,6 +222,7 @@ const Fleet = () => {
     planned_sell_date: null as string | null,
     sell_threshold_mileage: null as number | null,
     sell_threshold_maintenance_pct: null as number | null,
+    hidden_from_website: false,
   });
   const [statusConflictWarning, setStatusConflictWarning] = useState<string | null>(null);
   const [statusConflictConfirmed, setStatusConflictConfirmed] = useState(false);
@@ -469,6 +471,7 @@ const Fleet = () => {
         planned_sell_date: null,
         sell_threshold_mileage: null,
         sell_threshold_maintenance_pct: null,
+        hidden_from_website: false,
       });
       setStatusConflictConfirmed(false);
       setStatusConflictWarning(null);
@@ -519,6 +522,7 @@ const Fleet = () => {
       planned_sell_date: vehicle.planned_sell_date ?? null,
       sell_threshold_mileage: vehicle.sell_threshold_mileage ?? null,
       sell_threshold_maintenance_pct: vehicle.sell_threshold_maintenance_pct ?? null,
+      hidden_from_website: vehicle.hidden_from_website ?? false,
     });
     setVehicleDialogOpen(true);
   };
@@ -970,6 +974,7 @@ const Fleet = () => {
               planned_sell_date: null,
               sell_threshold_mileage: null,
               sell_threshold_maintenance_pct: null,
+        hidden_from_website: false,
             });
             setStatusConflictConfirmed(false);
             setStatusConflictWarning(null);
@@ -1193,6 +1198,24 @@ const Fleet = () => {
                     setVehicleForm({ ...vehicleForm, notes: e.target.value })
                   }
                 />
+              </div>
+
+              <div className="flex items-start gap-3 rounded-lg border bg-muted/30 p-3">
+                <Checkbox
+                  id="hidden_from_website"
+                  checked={vehicleForm.hidden_from_website}
+                  onCheckedChange={(checked) =>
+                    setVehicleForm({ ...vehicleForm, hidden_from_website: checked === true })
+                  }
+                />
+                <div className="space-y-1 leading-none">
+                  <Label htmlFor="hidden_from_website" className="cursor-pointer">
+                    Hide from website
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    When enabled, this vehicle will not appear on the public booking site and won't be auto-assigned for online reservations.
+                  </p>
+                </div>
               </div>
 
               {/* Financial & Asset Section */}
@@ -1468,6 +1491,7 @@ const Fleet = () => {
             planned_sell_date: null,
             sell_threshold_mileage: null,
             sell_threshold_maintenance_pct: null,
+        hidden_from_website: false,
           });
         }}
       />

@@ -25,6 +25,7 @@ export interface Vehicle {
   status_end_date: string | null;
   status_notes: string | null;
   is_placeholder: boolean;
+  hidden_from_website: boolean;
   // Fleet asset / financial tracking
   purchase_price: number | null;
   purchase_date: string | null;
