@@ -2521,12 +2521,17 @@ function handleGetEmbedScript(body: any) {
             var ex = extras.find(function(e){return e.id===eid});
             if(ex) extrasTotal += ex.flat_fee ? Number(ex.flat_fee) : Number(ex.daily_rate)*days;
           });
-          var tax = (subtotal+extrasTotal)*taxRate/100;
-          var total = subtotal+extrasTotal+tax;
+          var ratesIncludeTax = (settings.settings && settings.settings.rates_include_tax) === 'true';
+          var taxable = subtotal+extrasTotal;
+          var tax = 0, total = taxable;
+          if(taxRate>0){
+            if(ratesIncludeTax){ tax = taxable - (taxable/(1+taxRate/100)); total = taxable; }
+            else { tax = taxable*taxRate/100; total = taxable+tax; }
+          }
           html+='<div class="bw-summary" style="margin-top:20px">';
           html+='<div class="bw-summary-row"><span>'+escHtml((state.selectedCar?state.selectedCar.brand+' '+state.selectedCar.model:''))+' × '+days+' day'+(days>1?'s':'')+'</span><span>'+currency+subtotal.toFixed(2)+'</span></div>';
           if(extrasTotal>0) html+='<div class="bw-summary-row"><span>Extras</span><span>'+currency+extrasTotal.toFixed(2)+'</span></div>';
-          if(tax>0) html+='<div class="bw-summary-row"><span>Tax ('+taxRate+'%)</span><span>'+currency+tax.toFixed(2)+'</span></div>';
+          if(tax>0) html+='<div class="bw-summary-row"><span>'+(ratesIncludeTax?'Incl. tax':'Tax')+' ('+taxRate+'%)</span><span>'+currency+tax.toFixed(2)+'</span></div>';
           html+='<div class="bw-summary-total"><span>Total</span><span>'+currency+total.toFixed(2)+'</span></div>';
           html+='</div>';
 
