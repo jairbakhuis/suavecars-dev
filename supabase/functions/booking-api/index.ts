@@ -889,12 +889,22 @@ async function handleModifyBooking(supabase: any, tenantId: string, body: any) {
   const extrasTotal = (reservation.reservation_extras || []).reduce((s: number, e: any) => s + (e.total_price || 0), 0);
   const newSubtotal = newDays * reservation.daily_rate + extrasTotal;
 
-  const { data: taxSetting } = await supabase
-    .from("business_settings").select("value")
-    .eq("key", "tax_rate").eq("tenant_id", tenantId).maybeSingle();
-  const taxRate = parseFloat(taxSetting?.value || "0");
-  const taxAmount = taxRate > 0 ? newSubtotal * (taxRate / 100) : 0;
-  const newTotal = newSubtotal + taxAmount;
+  const { data: taxSettings } = await supabase
+    .from("business_settings").select("key,value")
+    .in("key", ["tax_rate", "rates_include_tax"]).eq("tenant_id", tenantId);
+  const taxRate = parseFloat(taxSettings?.find((s: any) => s.key === "tax_rate")?.value || "0");
+  const ratesIncludeTax = taxSettings?.find((s: any) => s.key === "rates_include_tax")?.value === "true";
+  let taxAmount = 0;
+  let newTotal = newSubtotal;
+  if (taxRate > 0) {
+    if (ratesIncludeTax) {
+      taxAmount = newSubtotal - (newSubtotal / (1 + taxRate / 100));
+      newTotal = newSubtotal;
+    } else {
+      taxAmount = newSubtotal * (taxRate / 100);
+      newTotal = newSubtotal + taxAmount;
+    }
+  }
 
   // Update reservation
   await supabase.from("reservations").update({
