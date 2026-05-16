@@ -610,15 +610,30 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
     dropoffFee = loc?.dropoff_fee || 0;
   }
 
-  const subtotal = rentalSubtotal + extrasTotal + pickupFee + dropoffFee;
+  const locationFees = pickupFee + dropoffFee;
+  const subtotal = rentalSubtotal + extrasTotal + locationFees;
 
-  // Tax
-  const { data: taxSetting } = await supabase
-    .from("business_settings").select("value")
-    .eq("key", "tax_rate").eq("tenant_id", tenantId).maybeSingle();
-  const taxRate = parseFloat(taxSetting?.value || "0");
-  const taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
-  const totalAmount = subtotal + taxAmount;
+  // Tax — mirror PriceSummary logic: tax applies only to rental + extras (not location fees),
+  // and respects rates_include_tax (tax-inclusive pricing) setting.
+  const { data: taxSettings } = await supabase
+    .from("business_settings").select("key,value")
+    .in("key", ["tax_rate", "rates_include_tax"]).eq("tenant_id", tenantId);
+  const taxRate = parseFloat(taxSettings?.find((s: any) => s.key === "tax_rate")?.value || "0");
+  const ratesIncludeTax = taxSettings?.find((s: any) => s.key === "rates_include_tax")?.value === "true";
+
+  const taxableAmount = rentalSubtotal + extrasTotal;
+  let taxAmount = 0;
+  let totalAmount = subtotal;
+  if (taxRate > 0) {
+    if (ratesIncludeTax) {
+      // Tax already embedded in taxable amount; extract for reporting, total stays the same.
+      taxAmount = taxableAmount - (taxableAmount / (1 + taxRate / 100));
+      totalAmount = subtotal;
+    } else {
+      taxAmount = taxableAmount * (taxRate / 100);
+      totalAmount = subtotal + taxAmount;
+    }
+  }
 
   const depositAmount = carModel.deposit_amount || 0;
 
