@@ -610,15 +610,30 @@ async function handleCreateBooking(supabase: any, tenantId: string, body: any) {
     dropoffFee = loc?.dropoff_fee || 0;
   }
 
-  const subtotal = rentalSubtotal + extrasTotal + pickupFee + dropoffFee;
+  const locationFees = pickupFee + dropoffFee;
+  const subtotal = rentalSubtotal + extrasTotal + locationFees;
 
-  // Tax
-  const { data: taxSetting } = await supabase
-    .from("business_settings").select("value")
-    .eq("key", "tax_rate").eq("tenant_id", tenantId).maybeSingle();
-  const taxRate = parseFloat(taxSetting?.value || "0");
-  const taxAmount = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
-  const totalAmount = subtotal + taxAmount;
+  // Tax — mirror PriceSummary logic: tax applies only to rental + extras (not location fees),
+  // and respects rates_include_tax (tax-inclusive pricing) setting.
+  const { data: taxSettings } = await supabase
+    .from("business_settings").select("key,value")
+    .in("key", ["tax_rate", "rates_include_tax"]).eq("tenant_id", tenantId);
+  const taxRate = parseFloat(taxSettings?.find((s: any) => s.key === "tax_rate")?.value || "0");
+  const ratesIncludeTax = taxSettings?.find((s: any) => s.key === "rates_include_tax")?.value === "true";
+
+  const taxableAmount = rentalSubtotal + extrasTotal;
+  let taxAmount = 0;
+  let totalAmount = subtotal;
+  if (taxRate > 0) {
+    if (ratesIncludeTax) {
+      // Tax already embedded in taxable amount; extract for reporting, total stays the same.
+      taxAmount = taxableAmount - (taxableAmount / (1 + taxRate / 100));
+      totalAmount = subtotal;
+    } else {
+      taxAmount = taxableAmount * (taxRate / 100);
+      totalAmount = subtotal + taxAmount;
+    }
+  }
 
   const depositAmount = carModel.deposit_amount || 0;
 
@@ -874,12 +889,22 @@ async function handleModifyBooking(supabase: any, tenantId: string, body: any) {
   const extrasTotal = (reservation.reservation_extras || []).reduce((s: number, e: any) => s + (e.total_price || 0), 0);
   const newSubtotal = newDays * reservation.daily_rate + extrasTotal;
 
-  const { data: taxSetting } = await supabase
-    .from("business_settings").select("value")
-    .eq("key", "tax_rate").eq("tenant_id", tenantId).maybeSingle();
-  const taxRate = parseFloat(taxSetting?.value || "0");
-  const taxAmount = taxRate > 0 ? newSubtotal * (taxRate / 100) : 0;
-  const newTotal = newSubtotal + taxAmount;
+  const { data: taxSettings } = await supabase
+    .from("business_settings").select("key,value")
+    .in("key", ["tax_rate", "rates_include_tax"]).eq("tenant_id", tenantId);
+  const taxRate = parseFloat(taxSettings?.find((s: any) => s.key === "tax_rate")?.value || "0");
+  const ratesIncludeTax = taxSettings?.find((s: any) => s.key === "rates_include_tax")?.value === "true";
+  let taxAmount = 0;
+  let newTotal = newSubtotal;
+  if (taxRate > 0) {
+    if (ratesIncludeTax) {
+      taxAmount = newSubtotal - (newSubtotal / (1 + taxRate / 100));
+      newTotal = newSubtotal;
+    } else {
+      taxAmount = newSubtotal * (taxRate / 100);
+      newTotal = newSubtotal + taxAmount;
+    }
+  }
 
   // Update reservation
   await supabase.from("reservations").update({
@@ -2496,12 +2521,17 @@ function handleGetEmbedScript(body: any) {
             var ex = extras.find(function(e){return e.id===eid});
             if(ex) extrasTotal += ex.flat_fee ? Number(ex.flat_fee) : Number(ex.daily_rate)*days;
           });
-          var tax = (subtotal+extrasTotal)*taxRate/100;
-          var total = subtotal+extrasTotal+tax;
+          var ratesIncludeTax = (settings.settings && settings.settings.rates_include_tax) === 'true';
+          var taxable = subtotal+extrasTotal;
+          var tax = 0, total = taxable;
+          if(taxRate>0){
+            if(ratesIncludeTax){ tax = taxable - (taxable/(1+taxRate/100)); total = taxable; }
+            else { tax = taxable*taxRate/100; total = taxable+tax; }
+          }
           html+='<div class="bw-summary" style="margin-top:20px">';
           html+='<div class="bw-summary-row"><span>'+escHtml((state.selectedCar?state.selectedCar.brand+' '+state.selectedCar.model:''))+' × '+days+' day'+(days>1?'s':'')+'</span><span>'+currency+subtotal.toFixed(2)+'</span></div>';
           if(extrasTotal>0) html+='<div class="bw-summary-row"><span>Extras</span><span>'+currency+extrasTotal.toFixed(2)+'</span></div>';
-          if(tax>0) html+='<div class="bw-summary-row"><span>Tax ('+taxRate+'%)</span><span>'+currency+tax.toFixed(2)+'</span></div>';
+          if(tax>0) html+='<div class="bw-summary-row"><span>'+(ratesIncludeTax?'Incl. tax':'Tax')+' ('+taxRate+'%)</span><span>'+currency+tax.toFixed(2)+'</span></div>';
           html+='<div class="bw-summary-total"><span>Total</span><span>'+currency+total.toFixed(2)+'</span></div>';
           html+='</div>';
 

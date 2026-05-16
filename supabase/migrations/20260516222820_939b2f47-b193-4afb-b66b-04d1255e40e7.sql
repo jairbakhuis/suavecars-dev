@@ -1,0 +1,1 @@
+UPDATE public.business_settings SET is_public = true WHERE key = 'rates_include_tax';
